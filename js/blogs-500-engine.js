@@ -327,6 +327,10 @@ function articlePreviewSvg(article, large = false) {
   </svg>`;
 }
 function filteredArticles() {
+  if (blogState.q && window.CWFuzzy) {
+    const fused = window.CWFuzzy.articles(NCW_BLOG_ARTICLES, blogState.q);
+    if (fused) return fused.filter((a) => blogState.cat === "all" || a.category === blogState.cat);
+  }
   return NCW_BLOG_ARTICLES.filter((a) => {
     if (blogState.cat !== "all" && a.category !== blogState.cat) return false;
     if (!blogState.q) return true;
@@ -373,24 +377,26 @@ function openArticle(articleOrId) {
   const article = typeof articleOrId === "object" ? articleOrId : NCW_BLOG_ARTICLES.find((a) => a.id === articleOrId || slugify(a.title) === slugify(String(articleOrId)));
   const modal = $("#blog-modal"), body = $("#blog-modal-body"); if (!article || !modal || !body) return false;
   const related = NCW_BLOG_ARTICLES.filter((a) => a.category === article.category && a.id !== article.id).slice(0, 3);
+  const articleUrl = `${location.origin}${location.pathname}?article=${article.id}`;
   body.innerHTML = `
+    <div class="reader-progress" aria-hidden="true"><i></i></div>
     <div class="ncw-article-preview">${articleCover(article, true)}</div>
-    <div class="article-meta"><span>${esc(article.categoryLabel)}</span><span>${esc(article.date)}</span><span>${article.readMins} min read</span></div>
+    <div class="article-meta"><span>${esc(article.categoryLabel)}</span><span>${esc(article.date)}</span><span>${article.readMins} min read</span><button type="button" class="chip chip--copy" data-copy="${esc(articleUrl)}" data-copy-msg="Article link copied">Copy link</button></div>
     <h2>${esc(article.title)}</h2>
     <p class="ncw-article-excerpt">${esc(article.excerpt)}</p>
     <div class="blog-takeaways"><h4>Key takeaways</h4><ul>${article.takeaways.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
     ${article.sections.map((s) => `<h3>${esc(s.heading)}</h3><p>${esc(s.body)}</p>`).join("")}
     <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-    <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${article.tools.map((id) => `<button type="button" class="chip" data-open-tool="${esc(id)}">${esc(toolNameById(id))}</button>`).join("")}</div></div>
+    <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${article.tools.map((id) => `<a class="chip" href="?tool=${esc(id)}" data-open-tool="${esc(id)}">${esc(toolNameById(id))}</a>`).join("")}</div></div>
     <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn btn--primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${article.title}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp</a></div>
     ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(r.title)}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";
-  const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(article.title + " — Creative World\\n" + location.origin + location.pathname + "#article-" + article.id)}`;
+  const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — Creative World\n${articleUrl}`)}`;
   document.querySelector("#ncw-blog-schema")?.remove();
   const script = document.createElement("script"); script.type = "application/ld+json"; script.id = "ncw-blog-schema";
-  script.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: article.title, description: article.excerpt, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "Natwar Rathore Creative World" }, datePublished: article.date, dateModified: article.date, mainEntityOfPage: location.origin + location.pathname + "#article-" + article.id, keywords: article.tags.join(", ") });
+  script.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: article.title, description: article.excerpt, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "Natwar Rathore Creative World" }, datePublished: article.date, dateModified: article.date, mainEntityOfPage: articleUrl, keywords: article.tags.join(", ") });
   document.head.appendChild(script);
-  history.replaceState(null, "", "#article-" + article.id);
+  history.replaceState(null, "", "?article=" + article.id);
   setTimeout(() => $("#blog-modal-close")?.focus({ preventScroll: true }), 30);
   body.scrollTop = 0;
   return true;
@@ -399,7 +405,7 @@ function closeArticle() {
   const modal = $("#blog-modal"); if (modal) modal.hidden = true;
   document.body.style.overflow = "";
   document.querySelector("#ncw-blog-schema")?.remove();
-  history.replaceState(null, "", "#blog");
+  history.replaceState(null, "", location.pathname + "#blog");
 }
 function findArticle(query) {
   if (!query) return null; const q = String(query).toLowerCase();
@@ -424,11 +430,16 @@ function initBlogs() {
   $("#blog-modal-body")?.addEventListener("click", (e) => {
     const toggle = e.target.closest("[data-preview-toggle]");
     if (toggle) { const svg = $(".ncw-article-svg", e.currentTarget.parentElement) || $(".ncw-article-svg", $("#blog-modal-body")); const rootSvg = $("[data-preview-toggle]", $("#blog-modal-body"))?.closest(".ncw-article-preview")?.querySelector("svg") || svg; if (rootSvg?.pauseAnimations) { const paused = rootSvg.animationsPaused?.(); if (paused) { rootSvg.unpauseAnimations(); toggle.textContent = "Pause motion preview"; } else { rootSvg.pauseAnimations(); toggle.textContent = "Play motion preview"; } } return; }
-    const toolBtn = e.target.closest("[data-open-tool]"); if (toolBtn) { closeArticle(); setTimeout(() => window.CWTools?.openTool(toolBtn.dataset.openTool), 60); return; }
+    const toolBtn = e.target.closest("[data-open-tool]"); if (toolBtn) { e.preventDefault(); closeArticle(); setTimeout(() => window.CWTools?.openTool(toolBtn.dataset.openTool), 60); return; }
     const rel = e.target.closest("[data-open-article]"); if (rel) openArticle(rel.dataset.openArticle);
   });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#blog-modal")?.hidden) closeArticle(); });
   if (location.hash.startsWith("#article-")) setTimeout(() => openArticle(location.hash.slice(9)), 200);
+  try {
+    const searchParams = new URL(location.href).searchParams;
+    const deepArticle = searchParams.get("article");
+    if (deepArticle && !searchParams.get("tool")) setTimeout(() => openArticle(deepArticle), 220);
+  } catch (e) { /* ignore malformed URLs */ }
 }
-window.CWBlogs = { articles: NCW_BLOG_ARTICLES, categories: BLOG_CATEGORIES, openArticle, findArticle, filterBlogs, renderBlogGrid, cover: articleCover, photo: blogPhoto };
+window.CWBlogs = { articles: NCW_BLOG_ARTICLES, categories: BLOG_CATEGORIES, openArticle, closeArticle, findArticle, filterBlogs, renderBlogGrid, cover: articleCover, photo: blogPhoto };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initBlogs, { once: true }); else initBlogs();

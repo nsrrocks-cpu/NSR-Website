@@ -27,6 +27,7 @@ function setTheme(theme) {
   }
   const pressed = theme === "dark";
   themeToggle.setAttribute("aria-pressed", String(pressed));
+  try { window.dispatchEvent(new CustomEvent("cw:themechange", { detail: { theme } })); } catch (e) { /* older browsers */ }
 }
 
 function initTheme() {

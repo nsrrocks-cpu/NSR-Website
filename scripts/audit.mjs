@@ -41,7 +41,7 @@ check("glass card token", css.includes("rgba(15, 22, 42, 0.78)"));
 check("bento hero stage present", html.includes('id="bento-stage"') && html.includes("bento-reel") && html.includes("bento-youtube") && html.includes("bento-brand") && html.includes("bento-ai"));
 check("bento floating badges", html.includes("4K · 60fps") && html.includes("24–48h Delivery") && html.includes("100+ Brands"));
 check("header/footer/mini logos share exact NR geometry", (html.match(/M12 38 V10 L30 38 V10/g) || []).length >= 3 && html.includes("brandGradientFooter") && html.includes("brandGradientMini"));
-check("dark-mode glass card styling", css.includes("backdrop-filter: blur(16px)") && css.includes('data-theme="dark"') && css.includes("--glass: rgba(15, 22, 42, 0.78)"));
+check("dark-mode glass card styling", css.includes("backdrop-filter: blur(18px)") && css.includes('data-theme="dark"') && css.includes("--glass: rgba(15, 22, 42, 0.78)"));
 check("tool category icon badges", read("js/tools-data-and-engine.js").includes("NCW_CAT_ICONS") && read("js/tools-data-and-engine.js").includes("tool-cat-badge"));
 check("tool popular & AI tags", read("js/tools-data-and-engine.js").includes("Most Popular") && read("js/tools-data-and-engine.js").includes("AI Powered"));
 check("case study WhatsApp CTA", read("js/site-content.js").includes("Order Similar Project on WhatsApp"));
@@ -50,6 +50,44 @@ check("tools split workspace markup hook", read("js/tools-data-and-engine.js").i
 check("blog editorial cover hook", read("js/blogs-500-engine.js").includes("articleCover"));
 check("page size 12/24/48 options", /value="12" selected/.test(read("js/blogs-500-engine.js")) && /value="24"/.test(read("js/blogs-500-engine.js")) && /value="48"/.test(read("js/blogs-500-engine.js")));
 check("WhatsApp number wired", (html + read("js/ai-assistant.js")).includes("919241111191"));
+
+/* ---------- 2b. Interactive flagship layer ---------- */
+const experience = read("js/experience.js");
+const hero3d = read("js/hero-3d.js");
+const toolsSrc = read("js/tools-data-and-engine.js");
+const blogsSrc = read("js/blogs-500-engine.js");
+const vendorOk = (name) => exists("js/vendor/" + name) && fs.statSync(path.join(ROOT, "js/vendor", name)).size > 1000;
+check("vendored libraries present (three, gsap, ScrollTrigger, lenis, lucide, fuse, confetti)",
+  ["three.module.min.js", "gsap.min.js", "ScrollTrigger.min.js", "lenis.min.js", "lucide.min.js", "fuse.min.js", "canvas-confetti.min.js"].every(vendorOk));
+check("all libraries wired into index.html",
+  ["gsap.min.js", "ScrollTrigger.min.js", "lenis.min.js", "lucide.min.js", "fuse.min.js", "canvas-confetti.min.js"].every((f) => html.includes(`js/vendor/${f}`)));
+check("Three.js hero stage + sculpture + particles",
+  html.includes('id="hero-3d"') && html.includes('id="hero-3d-canvas"') && hero3d.includes("TorusKnotGeometry") && hero3d.includes("PointsMaterial") && hero3d.includes("deviceorientation"));
+check("Three.js theme-aware day/night palette",
+  hero3d.includes("cw:themechange") && hero3d.includes("0x1e78ff") && hero3d.includes("0xd41ee8") && hero3d.includes("prefers-reduced-motion"));
+check("GSAP ScrollTrigger choreography",
+  experience.includes("registerPlugin(ScrollTrigger)") && experience.includes("matchMedia") && experience.includes("scrollTrigger"));
+check("Lenis smooth scroll with overlay pause",
+  experience.includes("new window.Lenis") && experience.includes("lenis.stop()") && experience.includes("lenis.start()"));
+check("magnetic cursor + tilt glare",
+  experience.includes("cw-cursor") && experience.includes("is-tilting") && css.includes(".cw-cursor.is-active") && css.includes(".is-tilting"));
+check("command bar ⌘K wiring",
+  experience.includes("command-palette") && experience.includes("metaKey") && html.includes('id="command-trigger"'));
+check("Fuse.js fuzzy bridge for tools, guides and command bar",
+  experience.includes("window.CWFuzzy") && toolsSrc.includes("window.CWFuzzy") && blogsSrc.includes("window.CWFuzzy"));
+check("tool deep links ?tool=", toolsSrc.includes('searchParams.get("tool")') && toolsSrc.includes('searchParams.set("tool"'));
+check("article deep links ?article=", blogsSrc.includes('searchParams.get("article")') && blogsSrc.includes("?article="));
+check("sample data button on every tool workspace", toolsSrc.includes("data-load-sample") && toolsSrc.includes("Sample data loaded"));
+check("tool share link + hire CTA", toolsSrc.includes('btn("Share link", "share")') && toolsSrc.includes("Hire Natwar"));
+check("daily viral drop section", html.includes('id="daily-drop"') && html.includes('id="daily-hook"') && experience.includes("DAILY_HOOKS") && experience.includes("FESTIVALS"));
+check("price & turnaround estimator", html.includes('id="estimator-app"') && html.includes("data-est-deliverable") && experience.includes("initEstimator") && experience.includes("est-speed"));
+check("trending tools strip", html.includes('id="trending-strip"') && experience.includes("cw-tool-uses"));
+check("raw→final grade compare", html.includes("data-grade-compare") && css.includes(".grade-compare"));
+check("confetti micro-celebrations", experience.includes("window.confetti") && experience.includes("celebrate("));
+check("reader progress bar", blogsSrc.includes("reader-progress") && css.includes(".reader-progress"));
+check("BlogPosting JSON-LD on article open", blogsSrc.includes('"@type": "BlogPosting"'));
+check("Lucide icon hydration", experience.includes("lucide.createIcons") && toolsSrc.includes("data-lucide"));
+check("sitemap lists tool deep links", read("sitemap.xml").includes("?tool="));
 
 const cssOpen = (css.match(/{/g) || []).length;
 const cssClose = (css.match(/}/g) || []).length;
@@ -147,6 +185,7 @@ globalThis.removeEventListener = () => {};
 globalThis.open = () => null;
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
 globalThis.CSS = { escape: (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, "\\$&") };
+globalThis.CSS = { escape: (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, "\\$&") };
 
 /* Minimal DOMParser used by the On-Page SEO tool during the audit. */
 globalThis.DOMParser = class {
@@ -228,12 +267,18 @@ globalThis.URL.revokeObjectURL = () => {};
 try { vm.runInThisContext(read("js/vendor/qrcode.js"), { filename: "qrcode.js" }); check("QR vendor loads", Boolean(globalThis.qrcode)); }
 catch (e) { check("QR vendor loads", false, e.message); }
 
+/* Fuse.js is pure JS: load the real vendored bundle so fuzzy search is tested for real. */
+try { vm.runInThisContext(read("js/vendor/fuse.min.js"), { filename: "fuse.min.js" }); check("Fuse.js vendor loads", typeof globalThis.Fuse === "function"); }
+catch (e) { check("Fuse.js vendor loads", false, e.message); }
+
 const base = path.join(ROOT, "js");
 await import("file://" + path.join(base, "theme-and-ui.js"));
 await import("file://" + path.join(base, "site-content.js"));
 await import("file://" + path.join(base, "tools-data-and-engine.js"));
 await import("file://" + path.join(base, "blogs-500-engine.js"));
 await import("file://" + path.join(base, "ai-assistant.js"));
+await import("file://" + path.join(base, "experience.js"));
+await import("file://" + path.join(base, "hero-3d.js"));
 
 /* ---------- 4. Tools audit ---------- */
 const tools = globalThis.NCW_TOOLS || globalThis.CWTools?.tools;
@@ -274,6 +319,19 @@ for (const tool of tools) {
 }
 check("all 100 tools execute without unexpected runtime errors", toolFailures.length === 0, toolFailures.slice(0, 8).join(" | "));
 
+check("all 100 tools resolve by deep-link id", tools.every((t) => globalThis.CWTools?.findTool(t.id)?.id === t.id));
+check("popular tool ids all exist", (globalThis.CWTools?.popular || []).every((id) => tools.some((t) => t.id === id)));
+let toolOpenOk = true;
+for (const id of [tools[0].id, "qr-code-generator", "indian-gst-calculator"]) {
+  try {
+    if (!globalThis.CWTools.openTool(id)) toolOpenOk = false;
+    globalThis.CWTools.closeTool();
+  } catch (e) { toolOpenOk = false; }
+}
+check("tool workspace opens & closes via deep link", toolOpenOk);
+const typoTools = globalThis.CWFuzzy?.searchTools("gst calculater") || [];
+check("fuzzy typo search finds tools", typoTools.some((t) => t.id === "indian-gst-calculator"), typoTools.slice(0, 3).map((t) => t.name).join(", "));
+
 /* ---------- 4b. Services & case studies ---------- */
 const services = globalThis.CWServices?.services;
 check("10 service cards defined", Array.isArray(services) && services.length === 10, String(services?.length));
@@ -305,6 +363,24 @@ check("all 500 articles have editorial photo covers", badCovers.length === 0, `$
 const catCount = {};
 articles.forEach((a) => { catCount[a.category] = (catCount[a.category] || 0) + 1; });
 check("blog categories populated", Object.keys(catCount).length === 8, JSON.stringify(catCount));
+
+check("all 500 guides resolve by deep-link id", articles.every((a) => globalThis.CWBlogs?.findArticle(a.id)?.id === a.id));
+let articleOpenOk = true;
+for (const a of articles.slice(0, 3)) {
+  try {
+    if (!globalThis.CWBlogs.openArticle(a.id)) articleOpenOk = false;
+    globalThis.CWBlogs.closeArticle();
+  } catch (e) { articleOpenOk = false; }
+}
+check("article reader opens & closes via deep link", articleOpenOk);
+const fuzzyArticles = globalThis.CWFuzzy?.searchArticles("reel hooks") || [];
+check("fuzzy search finds guides", fuzzyArticles.length > 0, String(fuzzyArticles.length));
+const commandItems = globalThis.CWExperience?.commandItems?.() || [];
+check("command bar indexes every tool and guide",
+  commandItems.length >= 600 && tools.every((t) => commandItems.some((i) => i.type === "tool" && i.id === t.id)) && articles.every((a) => commandItems.some((i) => i.type === "article" && i.id === a.id)),
+  `${commandItems.length} entries`);
+check("command bar includes services, cases and actions",
+  ["service", "case", "action"].every((type) => commandItems.some((i) => i.type === type)));
 
 /* ---------- 6. AI assistant ---------- */
 check("AI assistant API loaded", Boolean(globalThis.CWAIAssistant && typeof globalThis.CWAIAssistant.ask === "function"));

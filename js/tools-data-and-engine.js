@@ -17,10 +17,18 @@ const NCW_CATEGORIES = {
   construction: "Architect & Construction"
 };
 
-/* Visual identity for the flagship tools hub */
+/* Visual identity for the flagship tools hub (Lucide icons hydrate in-browser,
+   the emoji stays as the no-JS fallback) */
 const NCW_CAT_ICONS = {
-  ai: "🤖", brand: "🎨", creator: "🎬", seo: "📈", business: "💼",
-  image: "🖼️", pdf: "📄", text: "✍️", construction: "🏗️"
+  ai: '<i data-lucide="sparkles">✦</i>',
+  brand: '<i data-lucide="palette">🎨</i>',
+  creator: '<i data-lucide="clapperboard">🎬</i>',
+  seo: '<i data-lucide="trending-up">📈</i>',
+  business: '<i data-lucide="briefcase">💼</i>',
+  image: '<i data-lucide="image">🖼️</i>',
+  pdf: '<i data-lucide="file-text">📄</i>',
+  text: '<i data-lucide="pen-line">✍️</i>',
+  construction: '<i data-lucide="ruler">🏗️</i>'
 };
 const NCW_POPULAR = new Set([
   "ai-photo-enhancer", "ai-caption-hashtag-generator", "ai-background-remover-cutout",
@@ -1345,13 +1353,25 @@ function writeJson(key, val) { try { localStorage.setItem(key, JSON.stringify(va
 const favorites = () => new Set(readJson(FAV_KEY, []));
 const recents = () => readJson(RECENT_KEY, []);
 function toggleFavorite(id) { const s = favorites(); s.has(id) ? s.delete(id) : s.add(id); writeJson(FAV_KEY, [...s]); renderTools(); if (activeTool?.id === id) renderFooterActions(); toast(s.has(id) ? "Added to favorites" : "Removed from favorites"); }
-function rememberTool(id) { const r = [id, ...recents().filter((x) => x !== id)].slice(0, 12); writeJson(RECENT_KEY, r); }
+function rememberTool(id) {
+  const r = [id, ...recents().filter((x) => x !== id)].slice(0, 12);
+  writeJson(RECENT_KEY, r);
+  try {
+    const usage = JSON.parse(localStorage.getItem("cw-tool-uses") || "{}") || {};
+    usage[id] = (Number(usage[id]) || 0) + 1;
+    localStorage.setItem("cw-tool-uses", JSON.stringify(usage));
+  } catch (e) { /* usage stats are optional */ }
+}
 function categoryCounts() { const counts = { all: TOOLS.length, favorites: favorites().size, recent: recents().length }; TOOLS.forEach((t) => { counts[t.cat] = (counts[t.cat] || 0) + 1; }); return counts; }
 function toolMatches(tool) {
   if (toolState.cat === "favorites" && !favorites().has(tool.id)) return false;
   if (toolState.cat === "recent" && !recents().includes(tool.id)) return false;
   if (toolState.cat !== "all" && toolState.cat !== "favorites" && toolState.cat !== "recent" && tool.cat !== toolState.cat) return false;
   if (!toolState.q) return true;
+  if (window.CWFuzzy) {
+    const fuzzy = window.CWFuzzy.tools(tool, toolState.q);
+    if (fuzzy !== null) return fuzzy;
+  }
   const hay = `${tool.name} ${tool.desc} ${NCW_CATEGORIES[tool.cat] || tool.cat} ${tool.keywords || ""}`.toLowerCase();
   return toolState.q.split(/\s+/).every((w) => hay.includes(w));
 }
@@ -1449,10 +1469,22 @@ function renderFooterActions(custom = []) {
   const wrap = $("#tool-actions"); if (!wrap || !activeTool) return;
   const isFav = favorites().has(activeTool.id);
   const btn = (label, action, primary = false) => `<button type="button" class="btn ${primary ? "btn--primary" : "btn--tonal"} btn--small" data-tool-action="${esc(action)}">${esc(label)}</button>`;
-  wrap.innerHTML = [btn("Run", "run", true), btn("Copy output", "copy"), btn("Download .txt", "download"), `<button type="button" class="btn btn--outline btn--small" data-tool-action="favorite" aria-pressed="${isFav}">${isFav ? "★ Favorited" : "☆ Favorite"}</button>`, ...custom.map((a, i) => `<button type="button" class="btn btn--outline btn--small" data-custom-action="${i}">${esc(a.label)}</button>`)].join("");
+  const wa = `https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I'm using the ${activeTool.name} tool and need a custom design.`)}`;
+  const shareWa = `https://wa.me/?text=${encodeURIComponent(`Free tool: ${activeTool.name} → ${location.origin}${location.pathname}?tool=${activeTool.id}`)}`;
+  wrap.innerHTML = [
+    btn("Run", "run", true),
+    btn("Copy output", "copy"),
+    btn("Download .txt", "download"),
+    btn("Share link", "share"),
+    `<button type="button" class="btn btn--outline btn--small" data-tool-action="favorite" aria-pressed="${isFav}">${isFav ? "★ Favorited" : "☆ Favorite"}</button>`,
+    `<a class="btn btn--outline btn--small" href="${shareWa}" target="_blank" rel="noopener">Share on WhatsApp</a>`,
+    `<a class="btn btn--outline btn--small" href="${wa}" target="_blank" rel="noopener">Need custom design? Hire Natwar</a>`,
+    ...custom.map((a, i) => `<button type="button" class="btn btn--outline btn--small" data-custom-action="${i}">${esc(a.label)}</button>`)
+  ].join("");
   $("[data-tool-action='run']", wrap)?.addEventListener("click", runActiveTool);
   $("[data-tool-action='copy']", wrap)?.addEventListener("click", () => copyText(lastOutputText || activeCtx.outputEl.innerText.trim(), "Output copied"));
   $("[data-tool-action='download']", wrap)?.addEventListener("click", () => downloadText(`${activeTool.id}-output.txt`, lastOutputText || activeCtx.outputEl.innerText.trim()));
+  $("[data-tool-action='share']", wrap)?.addEventListener("click", () => copyText(`${location.origin}${location.pathname}?tool=${activeTool.id}`, "Direct tool link copied"));
   $("[data-tool-action='favorite']", wrap)?.addEventListener("click", () => toggleFavorite(activeTool.id));
   $$("[data-custom-action]", wrap).forEach((b) => b.addEventListener("click", async () => { try { await custom[Number(b.dataset.customAction)]?.run(gatherValues(activeCtx.root), activeCtx); } catch (e) { toast(e?.message || "Action failed"); } }));
 }
@@ -1467,14 +1499,31 @@ function openTool(toolOrQuery) {
   const tag = tool.cat === "ai" ? `<span class="tool-flag tool-flag--ai">✦ AI Powered</span>` : (NCW_POPULAR.has(tool.id) ? `<span class="tool-flag tool-flag--hot">🔥 Most Popular</span>` : "");
   body.innerHTML = `<div class="ncw-tool-identity"><span class="tool-cat-badge tool-cat-badge--${esc(tool.cat)}"><span class="tool-cat-badge__ico">${NCW_CAT_ICONS[tool.cat] || "✦"}</span><span>${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span></span>${tag}<p class="ncw-tool-desc">${esc(tool.desc)}</p></div>
     <div class="ncw-tool-split">
-      <form class="ncw-tool-form" id="ncw-tool-form" novalidate><h4 class="ncw-split-title">Inputs</h4>${tool.fields.map(fieldHtml).join("")}</form>
+      <form class="ncw-tool-form" id="ncw-tool-form" novalidate><div class="ncw-form-head"><h4 class="ncw-split-title">Inputs</h4><button type="button" class="btn btn--tonal btn--small" data-load-sample>Load sample data</button></div>${tool.fields.map(fieldHtml).join("")}</form>
       <section class="ncw-output-wrap" aria-live="polite"><h4 class="ncw-split-title">Live output</h4><div class="ncw-output" data-output></div></section>
     </div>`;
   modal.hidden = false; modal.setAttribute("aria-hidden", "false");
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set("tool", tool.id);
+    url.searchParams.delete("article");
+    history.replaceState(null, "", url.pathname + url.search);
+  } catch (e) { /* URL updates are a progressive enhancement */ }
   document.body.style.overflow = "hidden";
   const outputEl = $("[data-output]", body);
   activeCtx = { root: body, outputEl, values: () => gatherValues(body), cleanup: [], run: runActiveTool };
   const form = $("#ncw-tool-form", body);
+  $("[data-load-sample]", body)?.addEventListener("click", () => {
+    tool.fields.forEach((f) => {
+      const el = body.querySelector(`[data-field="${f.key}"]`);
+      if (!el) return;
+      if (f.type === "checkbox") el.checked = Boolean(f.def);
+      else if (f.type === "file") el.value = "";
+      else el.value = f.def ?? "";
+    });
+    runActiveTool();
+    toast("Sample data loaded");
+  });
   form.addEventListener("input", (e) => {
     const rangeOut = e.target.closest?.("[data-field]") ? $(`[data-range-for="${CSS.escape(e.target.dataset.field)}"]`, body) : null;
     if (rangeOut) rangeOut.value = e.target.value;
@@ -1485,6 +1534,7 @@ function openTool(toolOrQuery) {
   form.addEventListener("submit", (e) => { e.preventDefault(); runActiveTool(); });
   if (typeof tool.mount === "function") { try { tool.mount(body, activeCtx); } catch (e) { console.error(e); } }
   runActiveTool();
+  setTimeout(() => window.CWExperience?.refreshIcons?.(), 0);
   setTimeout(() => { const first = $("input, textarea, select, button", body) || $("#tool-modal-close"); first?.focus({ preventScroll: true }); }, 30);
   renderToolFilters();
   return true;
@@ -1493,6 +1543,13 @@ function closeTool(silent = false) {
   if (activeCtx?.cleanup) activeCtx.cleanup.forEach((fn) => { try { fn(); } catch {} });
   const modal = $("#tool-modal"); if (modal) { modal.hidden = true; modal.setAttribute("aria-hidden", "true"); }
   document.body.style.overflow = ""; activeTool = null; activeCtx = null; lastResult = null;
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.has("tool")) {
+      url.searchParams.delete("tool");
+      history.replaceState(null, "", url.pathname + url.search);
+    }
+  } catch (e) { /* ignore */ }
   if (!silent) { const card = $(`[data-tool-id="${CSS.escape(location.hash.slice(1))}"]`); if (card) card.focus?.({ preventScroll: true }); }
 }
 function findTool(query) {
@@ -1518,9 +1575,18 @@ function initTools() {
   $(".tool-modal__backdrop")?.addEventListener("click", () => closeTool());
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && activeTool) closeTool(); });
   renderToolFilters(); renderTools();
+
+  /* Deep links: ?tool=<id> (and ?q=<search>) */
+  try {
+    const searchParams = new URL(location.href).searchParams;
+    const deepTool = searchParams.get("tool");
+    const deepQuery = searchParams.get("q");
+    if (deepQuery && search) { search.value = deepQuery; toolState.q = deepQuery.trim().toLowerCase(); renderTools(); setTimeout(() => document.getElementById("tools")?.scrollIntoView({ block: "start" }), 120); }
+    if (deepTool) setTimeout(() => openTool(deepTool), 180);
+  } catch (e) { /* ignore malformed URLs */ }
   const hashTool = location.hash.startsWith("#tool-") ? location.hash.slice(6) : "";
   if (hashTool) setTimeout(() => openTool(hashTool), 250);
 }
 window.NCW_TOOLS = TOOLS;
-window.CWTools = { tools: TOOLS, categories: NCW_CATEGORIES, openTool, findTool, filterTools, renderTools };
+window.CWTools = { tools: TOOLS, categories: NCW_CATEGORIES, openTool, closeTool, findTool, filterTools, renderTools, popular: [...NCW_POPULAR] };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTools, { once: true }); else initTools();
