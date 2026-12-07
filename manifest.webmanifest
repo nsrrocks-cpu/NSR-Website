@@ -1,0 +1,15 @@
+{
+  "name": "Natwar Rathore Creative World",
+  "short_name": "Creative World",
+  "description": "Graphic design, video editing, motion graphics, AI content and 100 free browser tools. Hisar, Haryana, India — serving clients worldwide.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1e78ff",
+  "lang": "en-IN",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-touch-icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

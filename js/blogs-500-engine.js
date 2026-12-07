@@ -1,0 +1,400 @@
+/* ==========================================================================
+   Creative World — 500-Article Content Hub Engine
+   Deterministic, categorized article dataset (8 niches, 500 entries) with
+   generated SVG/video-style previews, search, filters, pagination and a
+   full reader modal. No external media dependencies.
+   ========================================================================== */
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const slugify = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const pad2 = (n) => String(n).padStart(2, "0");
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return Math.abs(h); }
+function seeded(seed) { let x = (hashStr(seed) || 1) >>> 0; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; }
+function fill(template, vars) { return String(template).replaceAll("{topic}", vars.topic).replaceAll("{audience}", vars.audience).replaceAll("{angle}", vars.angle).replaceAll("{outcome}", vars.outcome).replaceAll("{metric}", vars.metric); }
+
+const BLOG_CATEGORIES = {
+  reels: {
+    label: "Instagram Reels & Short-Form Video", short: "Reels", count: 72, hue: "#1E78FF",
+    topics: ["clinic reels", "restaurant reels", "property walkthrough reels", "coaching institute reels", "product demo reels", "before-after reels", "doctor explainers", "festival offer reels", "real-estate launch reels", "fitness transformation reels", "cafe menu reels", "e-commerce product reels"],
+    angles: ["Hook-First Editing", "Caption-Led Retention", "B-Roll Rhythm", "Loopable Endings", "Trending Audio Workflow", "Pattern-Interrupt Cuts", "Save-Worthy Tutorials", "Comment-Starting Hooks"],
+    audiences: ["doctors & clinics", "cafés & restaurants", "real-estate teams", "coaches & creators", "local shops", "e-commerce brands"],
+    outcomes: ["more saves and shares", "faster enquiries", "higher watch time", "cleaner exports", "a repeatable weekly system", "better profile visits"],
+    problems: ["Most reels lose viewers before the value lands.", "Raw footage often contains a good story buried under long pauses.", "Captions are added too late, or not at all, so mute viewers drop off."],
+    steps: [
+      "Open on the result or problem in the first 2 seconds — never with a logo animation. State the promise in one short line.",
+      "Structure the reel as Hook → Proof → Payoff → CTA. Cut every 1–3 seconds with a new visual: face, hands, product, place or text emphasis.",
+      "Burn captions in large, high-contrast type with one idea per screen. Keep key words inside the safe zone and highlight only the words that carry meaning.",
+      "Use licensed music under dialogue, duck it by 12–18 dB beneath voice, and export clean audio peaks around −1 dBTP.",
+      "End on a loopable visual or a question that invites a reply. Pin the best comment and reply within the first hour.",
+      "Review saves, shares and average watch time after 24 hours; re-cut the weakest middle section before boosting anything."
+    ],
+    mistakes: ["Starting with an intro instead of the hook.", "One long talking-head shot with no B-roll.", "Tiny captions that disappear on small screens.", "Uploading a watermarked draft export.", "Judging performance by views alone."],
+    checklist: ["Hook visible in first 2 seconds", "Captions readable on mute", "Faces/text in safe zone", "Royalty-free or licensed audio", "1080×1920 export, loudness checked", "One CTA in the final frame"],
+    metrics: ["first-2-second retention", "average watch percentage", "saves per 1,000 views"],
+    tools: ["hook-retention-pacing-timer", "teleprompter-with-auto-scroll-mirror", "9-16-vertical-safe-zone-guide-generator", "subtitle-timestamp-shifter-formatter", "voiceover-word-count-to-seconds", "chapter-timestamp-generator"]
+  },
+  youtube: {
+    label: "YouTube Growth & Long-Form Video", short: "YouTube", count: 72, hue: "#6C3CE9",
+    topics: ["doctor education videos", "faceless explainer channels", "real-estate walkthroughs", "coaching lessons", "product reviews", "clinic tours", "property evaluations", "podcast clips", "training tutorials", "brand stories", "event films", "search-led health videos"],
+    angles: ["Retention Scripting", "Thumbnail Systems", "Chapter-Led Discovery", "B-Roll Storytelling", "Search Intent Mapping", "Cold-Viewer Hooks", "Series Architecture", "Analytics-Led Sequels"],
+    audiences: ["doctors & hospitals", "educators & coaches", "real-estate creators", "faceless channels", "local brands", "consultants"],
+    outcomes: ["higher CTR", "longer sessions", "more subscribe actions", "better search visibility", "trusted authority", "a calmer upload rhythm"],
+    problems: ["Viewers decide in seconds, but most intros take minutes.", "A strong video still fails if the thumbnail promise is unclear.", "Long recordings become publishable only with a retention structure."],
+    steps: [
+      "Write the title and thumbnail promise first. Promise one clear payoff viewers can verify inside the video.",
+      "Open with the question or result, then a 5-second roadmap. Remove channel intros and sponsor reads from the cold open.",
+      "Script in chapters: problem, method, proof, objection, payoff. Record B-roll for every abstract claim.",
+      "Cut dead air aggressively, vary shot scale every 20–45 seconds, and keep captions on for technical terms.",
+      "Add chapters, end screens and pinned resources. Link the next video where the current promise naturally continues.",
+      "After publishing, compare CTR, first-30-second retention and returning viewers; fix the weakest chapter first."
+    ],
+    mistakes: ["Clickbait the video cannot deliver.", "One take with no visual changes.", "Titles written for insiders instead of searchers.", "No captions for medical or technical terms.", "Ignoring retention graphs after upload."],
+    checklist: ["Title promise matches payoff", "Thumbnail readable at 10% size", "Hook + roadmap in 10 seconds", "Chapters added", "Captions proofread", "End screen + next-video link"],
+    metrics: ["CTR", "average view duration", "returning viewers"],
+    tools: ["youtube-title-tag-optimizer", "youtube-reels-thumbnail-previewer", "video-bitrate-file-size-estimator", "b-roll-shot-list-storyboard-builder", "timecode-calculator", "frame-to-second-converter"]
+  },
+  branding: {
+    label: "Logo Design & Brand Identity Systems", short: "Branding", count: 62, hue: "#7C2AE8",
+    topics: ["clinic logos", "café identities", "real-estate brands", "coaching institutes", "e-commerce labels", "hospital marks", "restaurant packaging", "creator wordmarks", "pharma packaging", "gym logos", "jewellery identities", "consulting brands"],
+    angles: ["Strategy-First Identity", "Vector-First Craft", "Color Psychology", "Typography Systems", "Signboard-Ready Marks", "Packaging Consistency", "WhatsApp Profile Lockups", "Brand Guardian Files"],
+    audiences: ["clinics & hospitals", "cafés & restaurants", "local retailers", "real-estate firms", "coaches", "startups"],
+    outcomes: ["instant recognition", "print-ready files", "consistent socials", "premium shelf presence", "faster recall", "fewer redesign requests"],
+    problems: ["A downloaded icon cannot survive a signboard, invoice and reel cover.", "Random fonts and gradients break trust across touchpoints.", "Without source files, every future design starts from zero."],
+    steps: [
+      "Start with audience, promise and three competitor references. Decide what the mark must say at 16px and at 16 feet.",
+      "Sketch directions in pencil before software: symbol, monogram, wordmark and badge. Reduce each to one idea.",
+      "Refine the winner as pure vector geometry. Test black, white, one-color and reversed versions before color.",
+      "Build a compact palette (primary, support, neutral) with HEX/RGB/CMYK values and contrast-checked pairings.",
+      "Pair one display font with one text font. Set headline/body sizes for social, print and signage.",
+      "Deliver AI/SVG/PNG masters plus a one-page usage sheet: clear space, minimum size, do/don't examples."
+    ],
+    mistakes: ["Using a stock logo everyone has seen.", "Gradients that cannot print embroidered or stamped.", "Delivering only a JPG.", "Too many colors with no hierarchy.", "No one-color version for bills and stamps."],
+    checklist: ["Works at favicon size", "One-color version included", "AI/SVG/PNG delivered", "Palette with CMYK values", "Font licenses noted", "Usage sheet included"],
+    metrics: ["recognition in a 5-second test", "reprint consistency", "design revision requests"],
+    tools: ["contrast-checker", "css-gradient-mesh-generator", "brand-palette-extractor", "svg-blob-wave-generator", "font-pairing-preview", "mockup-frame-preview"]
+  },
+  ai: {
+    label: "AI Video, Avatars & Creative Automation", short: "AI Video", count: 72, hue: "#D41EE8",
+    topics: ["doctor avatar explainers", "AI product shoots", "AI ad videos", "multilingual spokesperson clips", "faceless health videos", "AI B-roll for clinics", "AI voiceover reels", "AI festival posters", "AI product demos", "AI training videos", "AI testimonial-style ads", "AI packshots"],
+    angles: ["Responsible Avatar Workflow", "Hybrid Human + AI Editing", "Prompt-to-Post Pipeline", "AI Voice Direction", "AI B-Roll Systems", "Batch Content Production", "Disclosure-First Publishing", "Human Review Loops"],
+    audiences: ["hospitals & clinics", "local brands", "creators", "coaches", "e-commerce sellers", "agencies"],
+    outcomes: ["faster turnaround", "lower reshoot cost", "consistent posting", "multilingual reach", "safer claims", "more usable B-roll"],
+    problems: ["AI output is fastest when a human owns script, standards and final review.", "Avatars without disclosure erode trust, especially in health content.", "Generic prompts produce generic visuals that nobody remembers."],
+    steps: [
+      "Write the script first — hook, three beats, disclaimer where needed, CTA. AI should visualize a finished script, not invent one.",
+      "Generate in batches: avatar takes, B-roll plates and product shots. Keep one visual style prompt as the project bible.",
+      "Direct voice like an actor: pace, pauses and emphasis marks. Listen at 0.8× for robotic edges before editing.",
+      "Edit human-first: real footage where trust matters, AI for inserts, diagrams and scale. Add captions and sources.",
+      "Disclose AI/synthetic elements clearly where platforms or ethics require it. Never fabricate patient outcomes or testimonials.",
+      "Archive prompts, seeds and outputs with the project so future videos stay visually consistent."
+    ],
+    mistakes: ["Publishing raw AI output without review.", "Fake before/after medical imagery.", "Inconsistent avatar styling between videos.", "No captions for AI voiceovers.", "Using unlicensed voices or faces."],
+    checklist: ["Script approved before generation", "Disclosure added where required", "Human fact-check completed", "Captions + disclaimer present", "Prompts archived", "Rights/licenses recorded"],
+    metrics: ["production hours saved", "cost per finished minute", "correction requests"],
+    tools: ["ai-video-scene-prompt-builder", "ai-image-prompt-enhancer-negative-builder", "brand-voice-system-prompt-generator", "voiceover-word-count-to-seconds", "subtitle-timestamp-shifter-formatter", "teleprompter-with-auto-scroll-mirror"]
+  },
+  local: {
+    label: "Local Business Marketing — Hisar, Haryana & Tier-2 India", short: "Local Marketing", count: 72, hue: "#1E78FF",
+    topics: ["clinic marketing in Hisar", "café launch campaigns", "property lead reels", "school admissions content", "restaurant offers", "gym membership drives", "jewellery festival campaigns", "diagnostic centre awareness", "coaching enrolment reels", "salon launch content", "pharmacy trust content", "hotel weekend offers"],
+    angles: ["Offer-Led Reels", "Google Discovery Content", "WhatsApp-First Funnels", "Festival Campaign Systems", "Review-to-Reel Repurposing", "Walk-In Friendly Content", "Retargeting Creative Sets", "Hyperlocal Storytelling"],
+    audiences: ["clinics in Hisar", "cafés & restaurants", "real-estate dealers", "schools & coaching", "local retailers", "salons & gyms"],
+    outcomes: ["more calls and walk-ins", "clearer offers", "better Google visibility", "repeat weekly content", "trust before purchase", "measurable enquiries"],
+    problems: ["Local buyers decide fast and trust people they can recognize.", "Generic brand posts rarely mention the offer, place or next step.", "Websites without updated posts look closed even when they are open."],
+    steps: [
+      "Name one audience, one offer and one action. “Book a consultation this week” beats “high-quality service since 2010.”",
+      "Film where customers already are: entrance, counter, treatment room, table, site office. Real places build local trust.",
+      "Publish the same core message as a reel, a Google post and a WhatsApp status. Consistency creates recognition.",
+      "Show proof ethically: team, process, before-care routines and frequently asked questions — never invented results.",
+      "Use Hindi/Hinglish captions where your customers actually speak. Local language is a targeting feature, not a compromise.",
+      "Track calls, directions and WhatsApp taps weekly. Repeat the creative that produced enquiries, not just likes."
+    ],
+    mistakes: ["Posting offers without date, place or CTA.", "Stock photos that locals cannot recognize.", "No Google Business Profile updates.", "English-only copy for a Hindi-first market.", "Boosting a weak creative because it is cheap."],
+    checklist: ["Offer + date + place clear", "Real location filmed", "WhatsApp/call tap tested", "Google post published", "Captions in customer language", "Enquiries tracked"],
+    metrics: ["calls + directions", "WhatsApp taps", "walk-ins from content"],
+    tools: ["whatsapp-click-to-chat-link-generator", "instagram-bio-line-break-formatter", "local-seo-google-business-post-formatter", "content-calendar-sprint-generator", "hinglish-hook-cta-headline-generator", "hashtag-mixer-safe-set-organizer"]
+  },
+  design: {
+    label: "Graphic Design, Print & Social Media Creatives", short: "Design", count: 62, hue: "#6C3CE9",
+    topics: ["festival posters", "menu design", "brochures", "business cards", "packaging labels", "ad creatives", "carousels", "event flex banners", "invoice identities", "social grids", "offer posters", "catalogue layouts"],
+    angles: ["Hierarchy-First Layout", "Print-Ready Files", "Grid Systems", "Offer Poster Psychology", "Carousel Storytelling", "Brand-Consistent Socials", "Type-Led Design", "Color-Safe Printing"],
+    audiences: ["cafés & restaurants", "retailers", "clinics", "real-estate brands", "coaching institutes", "e-commerce sellers"],
+    outcomes: ["sharper print output", "faster approvals", "consistent feeds", "clearer offers", "premium perceived value", "fewer reprints"],
+    problems: ["Beautiful files fail when margins, bleed or fonts are wrong.", "Social posts lose impact when every element shouts at once.", "Print and screen need different color thinking."],
+    steps: [
+      "Decide the one message and action first. Everything else — image, type, color — supports that hierarchy.",
+      "Set the grid before decorating: margins, columns and baseline. Strong layout makes even simple art look premium.",
+      "For print, work in CMYK with 3mm bleed, 300 DPI and outlined fonts. Keep vital text inside the safe margin.",
+      "For socials, design at final pixel size, keep text large, and leave platform UI zones empty.",
+      "Limit the palette and typefaces. Consistency across six posts teaches the audience to recognize you instantly.",
+      "Proof on a real phone and a printed sample when possible. Screens lie; paper and feeds do not."
+    ],
+    mistakes: ["Delivering RGB files for offset printing.", "Text touching the trim edge.", "Low-resolution logos stretched to banner size.", "Five fonts and eight colors in one poster.", "No print-ready PDF with bleed."],
+    checklist: ["CMYK + bleed for print", "300 DPI images", "Fonts outlined/embedded", "Hierarchy reads in 3 seconds", "Safe zones respected", "Proof checked at final size"],
+    metrics: ["approval rounds", "reprint errors", "offer response rate"],
+    tools: ["aspect-ratio-social-safe-zone-calculator", "image-compressor-format-converter", "duotone-photo-filter", "mockup-frame-preview", "glassmorphism-css-generator", "box-shadow-layer-builder"]
+  },
+  seo: {
+    label: "Technical SEO, Website Speed & Digital Growth", short: "SEO", count: 48, hue: "#7C2AE8",
+    topics: ["service-page SEO", "clinic websites", "video pages", "blog hubs", "local landing pages", "image optimization", "schema markup", "Core Web Vitals", "sitemap hygiene", "internal linking", "content clusters", "lead tracking"],
+    angles: ["Search-Intent Mapping", "Schema-First Visibility", "Speed Budgeting", "Content Cluster Systems", "Canonical Hygiene", "Conversion Tracking", "Faceted URL Control", "Technical Audit Sprints"],
+    audiences: ["clinics & hospitals", "local service businesses", "creators", "e-commerce stores", "agencies", "portfolio sites"],
+    outcomes: ["clean indexing", "faster pages", "richer results", "trackable leads", " fewer duplicate pages", "durable rankings"],
+    problems: ["Search engines reward clarity: one page, one intent, correct schema.", "Heavy hero video and uncompressed images quietly kill conversions.", "Duplicate URLs split authority and confuse reporting."],
+    steps: [
+      "Map one primary intent per URL. Title, H1, hero copy and schema must all describe the same promise.",
+      "Fix crawl basics first: canonical tags, robots rules, XML sitemap, status codes and internal links to important pages.",
+      "Add valid JSON-LD: ProfessionalService/LocalBusiness, FAQPage, BlogPosting and VideoObject where applicable.",
+      "Budget performance: compress media, lazy-load below-fold assets, preload only the hero font/video poster.",
+      "Instrument conversion events: WhatsApp clicks, calls, form starts and submissions. Ranking without measurement is guessing.",
+      "Ship in sprints: audit, fix the highest-impact cluster, submit sitemap, then measure impressions and actions."
+    ],
+    mistakes: ["Multiple H1s and competing intents per page.", "Schema that contradicts visible content.", "Autoplaying hero video on mobile data.", "Thin doorway pages for every keyword.", "No canonical on filtered/search pages."],
+    checklist: ["Canonical self-referencing", "Valid JSON-LD", "Sitemap submitted", "Hero media compressed", "Events tracked", "Internal links intentional"],
+    metrics: ["indexed pages", "impressions → clicks", "conversion events"],
+    tools: ["meta-title-description-serp-preview", "open-graph-twitter-card-generator", "schema-org-json-ld-generator", "keyword-density-readability-analyzer", "robots-txt-sitemap-xml-generator", "canonical-redirect-rule-generator"]
+  },
+  freelance: {
+    label: "Freelancing, Client Briefs & Creative Pricing", short: "Freelancing", count: 40, hue: "#D41EE8",
+    topics: ["video editing pricing", "logo project quotes", "monthly reel retainers", "client onboarding", "revision systems", "international clients", "remote delivery workflows", "rate cards", "scope documents", "payment milestones", "case-study writing", "proofing and approvals"],
+    angles: ["Value-Based Quoting", "Scope-First Agreements", "Retainer Design", "Revision Boundary Systems", "Async Client Collaboration", "Proofing Workflows", "Milestone Cashflow", "Portfolio Proof"],
+    audiences: ["freelance editors", "design studios", "solo creators", "small agencies", "remote specialists"],
+    outcomes: ["clearer quotes", "fewer unpaid revisions", "predictable cashflow", "calmer delivery days", "stronger referrals", "professional handoffs"],
+    problems: ["Most pricing stress comes from vague scope, not from the market.", "Unlimited revisions quietly convert fixed quotes into losses.", "International work needs timezone systems, not late-night heroics."],
+    steps: [
+      "Quote from deliverables, rounds and timeline — never from “one small video.” Put numbers in writing before work starts.",
+      "Use a short brief: goal, audience, assets, examples, deadline, decision-maker. Missing answers become delays later.",
+      "Include revision rounds and what counts as a new direction. Consolidate feedback into one list per round.",
+      "Share files by link with naming discipline: Client_Campaign_Ratio_Date_Version. Everyone finds the current cut instantly.",
+      "Collect an advance or milestone payment for larger work. Clear payment terms protect both sides.",
+      "Close every project with a manifest, sources/licenses note and one measurable result for your portfolio."
+    ],
+    mistakes: ["Starting before scope and price are agreed.", "Accepting feedback across five chats and calls.", "No advance on large projects.", "Sending finals without a file manifest.", "Discounting before defining deliverables."],
+    checklist: ["Written quote approved", "Advance/milestone agreed", "Revision rounds defined", "File naming followed", "Delivery manifest sent", "Testimonial requested"],
+    metrics: ["quote-to-close rate", "hours per project", "late delivery count"],
+    tools: ["freelance-project-quote-retainer-estimator", "gst-invoice-tax-split-calculator", "video-editing-rate-card-builder", "creative-brief-generator", "contract-scope-payment-milestone-planner", "delivery-package-manifest-builder", "client-onboarding-questionnaire-builder"]
+  }
+};
+
+const TITLE_FORMATS = [
+  (a) => `${a.angle} for ${a.audience}: Master ${a.topic}`,
+  (a) => `${capitalize(a.topic)} — The ${a.formatLabel} for ${a.audience}`,
+  (a) => `How ${a.audience} Can Use ${a.angle} to Improve ${capitalize(a.topic)}`,
+  (a) => `${a.angle}: A Practical Guide to ${capitalize(a.topic)} for ${a.audience}`,
+  (a) => `Avoid These ${capitalize(a.topic)} Mistakes: ${a.angle} for ${a.audience}`,
+  (a) => `${capitalize(a.topic)} Metrics: ${a.angle} for ${a.audience}`,
+  (a) => `The ${a.audience} ${a.angle} System for ${capitalize(a.topic)}`,
+  (a) => `${capitalize(a.topic)} — ${a.outcome} with ${a.angle}`
+];
+function capitalize(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
+
+function buildArticles() {
+  const articles = []; const seenTitles = new Set(); const seenIds = new Set();
+  let globalIndex = 0;
+  const baseDate = new Date("2026-12-07T00:00:00");
+  Object.entries(BLOG_CATEGORIES).forEach(([catId, cat]) => {
+    for (let n = 0; n < cat.count; n++) {
+      let salt = 0, title = "", vars = null, id = "";
+      while (true) {
+        const topic = cat.topics[(n + salt) % cat.topics.length];
+        const angle = cat.angles[Math.floor(n / cat.topics.length + salt) % cat.angles.length];
+        const audience = cat.audiences[(n * 5 + salt * 2 + n) % cat.audiences.length];
+        const outcome = cat.outcomes[(Math.floor(n / 3) + salt * 3 + n) % cat.outcomes.length];
+        const metric = cat.metrics[(n + salt) % cat.metrics.length];
+        const problem = cat.problems[(n + salt) % cat.problems.length];
+        const formatIndex = (n + salt) % TITLE_FORMATS.length;
+        const formatLabel = ["Playbook", "Checklist", "Workflow", "Guide", "Mistake Audit", "Metrics Review", "System", "Outcome Plan"][formatIndex];
+        vars = { topic, angle, audience, outcome, metric, problem, formatLabel };
+        title = TITLE_FORMATS[formatIndex](vars);
+        id = slugify(`${catId}-${title}`);
+        if (!seenTitles.has(title) && !seenIds.has(id)) break;
+        salt++;
+        if (salt > 80) { title = `${title} — ${audience}`; id = slugify(`${catId}-${title}-${n}`); break; }
+      }
+      seenTitles.add(title); seenIds.add(id);
+      const steps = [0, 1, 2, 3, 4, 5].map((i) => fill(cat.steps[(n + i) % cat.steps.length], vars));
+      const mistakes = [0, 1, 2].map((i) => fill(cat.mistakes[(n + i) % cat.mistakes.length], vars));
+      const checklist = [0, 1, 2, 3, 4, 5].map((i) => `${cat.checklist[(n + i) % cat.checklist.length]} — ${vars.topic}`);
+      const excerpt = `${vars.problem} This ${vars.formatLabel.toLowerCase()} shows ${vars.audience} a practical ${vars.angle.toLowerCase()} approach to ${vars.topic}, built for ${vars.outcome}.`;
+      const date = new Date(baseDate); date.setDate(date.getDate() - Math.floor(globalIndex / 2));
+      const toolIds = [cat.tools[n % cat.tools.length], cat.tools[(n + 2) % cat.tools.length], cat.tools[(n + 4) % cat.tools.length]];
+      articles.push({
+        id,
+        title,
+        excerpt,
+        category: catId,
+        categoryLabel: cat.label,
+        short: cat.short,
+        tags: [cat.short, vars.audience.split(" ")[0], vars.angle.split(" ")[0], vars.formatLabel],
+        audience: vars.audience,
+        angle: vars.angle,
+        topic: vars.topic,
+        outcome: vars.outcome,
+        metric: vars.metric,
+        format: vars.formatLabel,
+        date: date.toISOString().slice(0, 10),
+        readMins: 4 + (globalIndex % 4),
+        tools: toolIds,
+        takeaways: checklist.slice(0, 4),
+        sections: [
+          { heading: `Why ${vars.topic} matters now`, body: `${vars.problem} For ${vars.audience}, the goal is simple: ${vars.outcome}. The work below is organized around ${vars.angle.toLowerCase()} so it can be applied this week, not someday.` },
+          { heading: `The ${vars.angle} playbook`, body: `${steps[0]} ${steps[1]} ${steps[2]}` },
+          { heading: "Mistakes that stall progress", body: `${fill(mistakes[0], vars)} ${fill(mistakes[1], vars)} ${fill(mistakes[2], vars)}` },
+          { heading: `Measure ${vars.metric}, then improve`, body: `${steps[3]} ${steps[4]} Review ${vars.metric} after the first cycle, then ${steps[5]}` }
+        ],
+        checklist
+      });
+      globalIndex++;
+    }
+  });
+  return articles;
+}
+
+const NCW_BLOG_ARTICLES = buildArticles();
+window.NCW_BLOG_ARTICLES = NCW_BLOG_ARTICLES;
+
+/* ---------- Blog UI: previews, filters, pagination, reader ---------- */
+const blogState = { cat: "all", q: "", page: 1, pageSize: 10, initialized: false };
+function articlePreviewSvg(article, large = false) {
+  const rand = seeded(article.id);
+  const gid = "g-" + article.id.replace(/[^a-z0-9-]/gi, "");
+  const cat = BLOG_CATEGORIES[article.category] || BLOG_CATEGORIES.reels;
+  const W = large ? 880 : 640, H = large ? 420 : 360;
+  const shapes = [];
+  for (let i = 0; i < 7; i++) {
+    const cx = Math.round(rand() * W), cy = Math.round(rand() * H), r = 14 + Math.round(rand() * 54), delay = (rand() * 3).toFixed(1);
+    shapes.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(255,255,255,${(0.05 + rand() * 0.12).toFixed(2)})"><animate attributeName="cy" values="${cy};${Math.max(20, cy - 26)};${cy}" dur="4s" begin="${delay}s" repeatCount="indefinite"/></circle>`);
+  }
+  let motif = "";
+  if (article.category === "reels" || article.category === "youtube") {
+    motif = `<rect x="${W * .38}" y="${H * .16}" width="${W * .24}" height="${H * .68}" rx="18" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="5"/><path d="M ${W * .48} ${H * .42} L ${W * .56} ${H * .5} L ${W * .48} ${H * .58} Z" fill="#fff"/>`;
+  } else if (article.category === "branding") {
+    motif = `<circle cx="${W * .5}" cy="${H * .48}" r="${H * .25}" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="6"/><text x="${W * .5}" y="${H * .54}" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="${Math.round(H * .28)}" font-weight="800" fill="#fff">NR</text>`;
+  } else if (article.category === "ai") {
+    motif = `<g stroke="rgba(255,255,255,.75)" stroke-width="3">${[0, 1, 2, 3, 4].map((i) => `<line x1="${W * (.2 + i * .15)}" y1="${H * (.3 + (i % 2) * .35)}" x2="${W * (.35 + i * .13)}" y2="${H * (.62 - (i % 3) * .12)}"/>`).join("")}</g><g fill="#fff">${[0, 1, 2, 3, 4].map((i) => `<circle cx="${W * (.2 + i * .15)}" cy="${H * (.3 + (i % 2) * .35)}" r="10"><animate attributeName="r" values="8;13;8" dur="2.4s" begin="${i * .3}s" repeatCount="indefinite"/></circle>`).join("")}</g>`;
+  } else if (article.category === "seo") {
+    motif = [0.25, 0.45, 0.68, 0.88].map((f, i) => `<rect x="${W * (.22 + i * .16)}" y="${H * (0.78 - f * .45)}" width="${W * .09}" height="${H * f * .45}" rx="8" fill="rgba(255,255,255,.85)"><animate attributeName="height" values="${H * f * .45};${H * f * .55};${H * f * .45}" dur="3s" begin="${i * .4}s" repeatCount="indefinite"/></rect>`).join("");
+  } else if (article.category === "local") {
+    motif = `<path d="M ${W * .5} ${H * .2} C ${W * .38} ${H * .38} ${W * .42} ${H * .58} ${W * .5} ${H * .78} C ${W * .58} ${H * .58} ${W * .62} ${H * .38} ${W * .5} ${H * .2} Z" fill="rgba(255,255,255,.9)"/><circle cx="${W * .5}" cy="${H * .46}" r="${H * .07}" fill="${cat.hue}"/>`;
+  } else if (article.category === "design") {
+    motif = [0, 1, 2, 3, 4, 5].map((i) => `<rect x="${W * (.18 + (i % 3) * .22)}" y="${H * (.24 + Math.floor(i / 3) * .3)}" width="${W * .16}" height="${H * .2}" rx="10" fill="rgba(255,255,255,${i % 2 ? ".28" : ".68"})"><animate attributeName="opacity" values="1;.55;1" dur="2.8s" begin="${i * .25}s" repeatCount="indefinite"/></rect>`).join("");
+  } else {
+    motif = `<rect x="${W * .32}" y="${H * .18}" width="${W * .36}" height="${H * .64}" rx="14" fill="rgba(255,255,255,.92)"/><path d="M ${W * .4} ${H * .38} h ${W * .2} M ${W * .4} ${H * .5} h ${W * .2} M ${W * .4} ${H * .62} h ${W * .13}" stroke="${cat.hue}" stroke-width="7" stroke-linecap="round"/>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(article.short)} visual preview: ${esc(article.topic)}" class="ncw-article-svg">
+    <defs><linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1E78FF"/><stop offset="52%" stop-color="#6C3CE9"/><stop offset="100%" stop-color="#D41EE8"/></linearGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#${gid})"/>
+    ${shapes.join("")}
+    ${motif}
+    <text x="24" y="${H - 24}" font-family="Sora, sans-serif" font-size="15" font-weight="700" fill="rgba(255,255,255,.95)">${esc(article.short.toUpperCase())} • ${esc(article.format.toUpperCase())}</text>
+    <text x="${W - 24}" y="${H - 24}" text-anchor="end" font-family="Sora, sans-serif" font-size="13" fill="rgba(255,255,255,.8)">${esc(article.readMins)} MIN READ</text>
+  </svg>`;
+}
+function filteredArticles() {
+  return NCW_BLOG_ARTICLES.filter((a) => {
+    if (blogState.cat !== "all" && a.category !== blogState.cat) return false;
+    if (!blogState.q) return true;
+    const hay = `${a.title} ${a.excerpt} ${a.categoryLabel} ${a.tags.join(" ")} ${a.audience} ${a.topic} ${a.angle}`.toLowerCase();
+    return blogState.q.split(/\s+/).every((w) => hay.includes(w));
+  });
+}
+function renderBlogFilters() {
+  const wrap = $("#blog-filters"); if (!wrap) return;
+  const counts = { all: NCW_BLOG_ARTICLES.length };
+  NCW_BLOG_ARTICLES.forEach((a) => { counts[a.category] = (counts[a.category] || 0) + 1; });
+  wrap.innerHTML = `<button type="button" class="chip ${blogState.cat === "all" ? "chip--active" : ""}" data-blog-cat="all">All <span class="ncw-count">${counts.all}</span></button>` + Object.entries(BLOG_CATEGORIES).map(([id, cat]) => `<button type="button" class="chip ${blogState.cat === id ? "chip--active" : ""}" data-blog-cat="${id}">${esc(cat.short)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
+  $$("[data-blog-cat]", wrap).forEach((b) => b.addEventListener("click", () => { blogState.cat = b.dataset.blogCat; blogState.page = 1; renderBlogFilters(); renderBlogGrid(); }));
+}
+function ensurePageSizeControl() {
+  const toolbar = $(".blog-toolbar"); if (!toolbar || $("#blog-page-size")) return;
+  const row = document.createElement("div"); row.className = "ncw-blog-size-row";
+  row.innerHTML = `<label for="blog-page-size">Per page</label><select id="blog-page-size" aria-label="Articles per page"><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select><span data-blog-result-count></span>`;
+  toolbar.appendChild(row);
+  $("#blog-page-size").addEventListener("change", (e) => { blogState.pageSize = Number(e.target.value); blogState.page = 1; renderBlogGrid(); });
+}
+function renderBlogGrid() {
+  const grid = $("#blog-grid"); if (!grid) return;
+  const list = filteredArticles(); const pages = Math.max(1, Math.ceil(list.length / blogState.pageSize)); blogState.page = clamp(blogState.page, 1, pages);
+  const start = (blogState.page - 1) * blogState.pageSize; const pageItems = list.slice(start, start + blogState.pageSize);
+  const countEl = $("[data-blog-result-count]"); if (countEl) countEl.textContent = `${list.length} articles`;
+  grid.innerHTML = pageItems.length ? pageItems.map((a) => `<article class="article-card" tabindex="0" role="button" data-article-id="${esc(a.id)}" aria-label="Read: ${esc(a.title)}">
+    <div class="article-media">${articlePreviewSvg(a)}<span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span></div>
+    <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min</span></div><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read article →</span></div>
+  </article>`).join("") : `<div class="ncw-empty">No articles match that search. Try “reels”, “logo”, “SEO” or “pricing”.</div>`;
+  renderBlogPagination(pages);
+}
+function renderBlogPagination(pages) {
+  const wrap = $("#blog-pagination"); if (!wrap) return;
+  if (pages <= 1) { wrap.innerHTML = ""; return; }
+  const nums = new Set([1, pages, blogState.page - 1, blogState.page, blogState.page + 1].filter((n) => n >= 1 && n <= pages));
+  let last = 0; const buttons = [];
+  [...nums].sort((a, b) => a - b).forEach((n) => { if (last && n - last > 1) buttons.push(`<span class="ncw-page-ellipsis">…</span>`); buttons.push(`<button type="button" data-page="${n}" class="${n === blogState.page ? "active" : ""}" aria-label="Page ${n}" ${n === blogState.page ? 'aria-current="page"' : ""}>${n}</button>`); last = n; });
+  wrap.innerHTML = `<button type="button" data-page="${blogState.page - 1}" ${blogState.page === 1 ? "disabled" : ""}>← Prev</button>${buttons.join("")}<button type="button" data-page="${blogState.page + 1}" ${blogState.page === pages ? "disabled" : ""}>Next →</button>`;
+  $$("[data-page]", wrap).forEach((b) => b.addEventListener("click", () => { blogState.page = clamp(Number(b.dataset.page), 1, pages); renderBlogGrid(); $("#blog")?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
+}
+function toolNameById(id) { const t = (window.CWTools?.tools || []).find((x) => x.id === id); return t ? t.name : id; }
+function openArticle(articleOrId) {
+  const article = typeof articleOrId === "object" ? articleOrId : NCW_BLOG_ARTICLES.find((a) => a.id === articleOrId || slugify(a.title) === slugify(String(articleOrId)));
+  const modal = $("#blog-modal"), body = $("#blog-modal-body"); if (!article || !modal || !body) return false;
+  const related = NCW_BLOG_ARTICLES.filter((a) => a.category === article.category && a.id !== article.id).slice(0, 3);
+  body.innerHTML = `
+    <div class="ncw-article-preview">${articlePreviewSvg(article, true)}<button type="button" class="btn btn--primary btn--small" data-preview-toggle>Pause motion preview</button></div>
+    <div class="article-meta"><span>${esc(article.categoryLabel)}</span><span>${esc(article.date)}</span><span>${article.readMins} min read</span></div>
+    <h2>${esc(article.title)}</h2>
+    <p class="ncw-article-excerpt">${esc(article.excerpt)}</p>
+    <div class="blog-takeaways"><h4>Key takeaways</h4><ul>${article.takeaways.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+    ${article.sections.map((s) => `<h3>${esc(s.heading)}</h3><p>${esc(s.body)}</p>`).join("")}
+    <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${article.tools.map((id) => `<button type="button" class="chip" data-open-tool="${esc(id)}">${esc(toolNameById(id))}</button>`).join("")}</div></div>
+    <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn btn--primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${article.title}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp</a></div>
+    ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(r.title)}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
+  modal.hidden = false; document.body.style.overflow = "hidden";
+  const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(article.title + " — Creative World\\n" + location.origin + location.pathname + "#article-" + article.id)}`;
+  document.querySelector("#ncw-blog-schema")?.remove();
+  const script = document.createElement("script"); script.type = "application/ld+json"; script.id = "ncw-blog-schema";
+  script.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: article.title, description: article.excerpt, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "Natwar Rathore Creative World" }, datePublished: article.date, dateModified: article.date, mainEntityOfPage: location.origin + location.pathname + "#article-" + article.id, keywords: article.tags.join(", ") });
+  document.head.appendChild(script);
+  history.replaceState(null, "", "#article-" + article.id);
+  setTimeout(() => $("#blog-modal-close")?.focus({ preventScroll: true }), 30);
+  body.scrollTop = 0;
+  return true;
+}
+function closeArticle() {
+  const modal = $("#blog-modal"); if (modal) modal.hidden = true;
+  document.body.style.overflow = "";
+  document.querySelector("#ncw-blog-schema")?.remove();
+  history.replaceState(null, "", "#blog");
+}
+function findArticle(query) {
+  if (!query) return null; const q = String(query).toLowerCase();
+  return NCW_BLOG_ARTICLES.find((a) => a.id === query || a.title.toLowerCase() === q) || NCW_BLOG_ARTICLES.find((a) => `${a.title} ${a.topic} ${a.audience} ${a.angle} ${a.tags.join(" ")}`.toLowerCase().includes(q)) || null;
+}
+function filterBlogs(cat) {
+  if (cat !== "all" && !BLOG_CATEGORIES[cat]) return;
+  blogState.cat = cat; blogState.page = 1; renderBlogFilters(); renderBlogGrid();
+}
+function initBlogs() {
+  if (blogState.initialized) return; blogState.initialized = true;
+  ensurePageSizeControl(); renderBlogFilters(); renderBlogGrid();
+  const search = $("#blog-search");
+  if (search) { let t; search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { blogState.q = search.value.trim().toLowerCase(); blogState.page = 1; renderBlogGrid(); }, 120); }); }
+  const grid = $("#blog-grid");
+  if (grid) {
+    grid.addEventListener("click", (e) => { const card = e.target.closest("[data-article-id]"); if (card) openArticle(card.dataset.articleId); });
+    grid.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-article-id]")) { e.preventDefault(); openArticle(e.target.dataset.articleId); } });
+  }
+  $("#blog-modal-close")?.addEventListener("click", closeArticle);
+  $(".blog-modal__backdrop")?.addEventListener("click", closeArticle);
+  $("#blog-modal-body")?.addEventListener("click", (e) => {
+    const toggle = e.target.closest("[data-preview-toggle]");
+    if (toggle) { const svg = $(".ncw-article-svg", e.currentTarget.parentElement) || $(".ncw-article-svg", $("#blog-modal-body")); const rootSvg = $("[data-preview-toggle]", $("#blog-modal-body"))?.closest(".ncw-article-preview")?.querySelector("svg") || svg; if (rootSvg?.pauseAnimations) { const paused = rootSvg.animationsPaused?.(); if (paused) { rootSvg.unpauseAnimations(); toggle.textContent = "Pause motion preview"; } else { rootSvg.pauseAnimations(); toggle.textContent = "Play motion preview"; } } return; }
+    const toolBtn = e.target.closest("[data-open-tool]"); if (toolBtn) { closeArticle(); setTimeout(() => window.CWTools?.openTool(toolBtn.dataset.openTool), 60); return; }
+    const rel = e.target.closest("[data-open-article]"); if (rel) openArticle(rel.dataset.openArticle);
+  });
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#blog-modal")?.hidden) closeArticle(); });
+  if (location.hash.startsWith("#article-")) setTimeout(() => openArticle(location.hash.slice(9)), 200);
+}
+window.CWBlogs = { articles: NCW_BLOG_ARTICLES, categories: BLOG_CATEGORIES, openArticle, findArticle, filterBlogs, renderBlogGrid };
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initBlogs, { once: true }); else initBlogs();

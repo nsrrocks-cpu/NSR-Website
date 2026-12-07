@@ -1,0 +1,1497 @@
+/* ==========================================================================
+   Creative World — 100 Tool Data & Engine
+   Every tool runs locally in the browser: canvas, SVG, DOM, regex and math.
+   Registry entries use: name, category, description, keyword list, form
+   fields and a real run/mount implementation.
+   ========================================================================== */
+
+const NCW_CATEGORIES = {
+  ai: "AI & Smart Media",
+  brand: "Brand & Creative Design",
+  creator: "Creator & Video Production",
+  seo: "SEO & Web Developer",
+  business: "Business, GST & Finance",
+  image: "Image & Graphics Utilities",
+  pdf: "PDF & Document Tools",
+  text: "Text, Writing & Hinglish",
+  construction: "Architect & Construction"
+};
+const TOOLS = [];
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt = (n, d = 2) => Number(n).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d });
+const int = (n) => Math.round(Number(n) || 0).toLocaleString("en-IN");
+const slugify = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const pad2 = (n) => String(n).padStart(2, "0");
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+function seededRandom(seed) { let x = Number(seed) || 1; return () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; }; }
+function downloadBlob(name, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); }
+function downloadText(name, text, type = "text/plain;charset=utf-8") { downloadBlob(name, new Blob([text], { type })); }
+async function copyText(text, label = "Copied to clipboard") {
+  try { await navigator.clipboard.writeText(String(text)); }
+  catch {
+    const ta = document.createElement("textarea"); ta.value = String(text); ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  toast(label);
+}
+function toast(message) {
+  const old = $(".ncw-toast"); if (old) old.remove();
+  const t = document.createElement("div"); t.className = "ncw-toast"; t.setAttribute("role", "status"); t.textContent = message; document.body.appendChild(t);
+  requestAnimationFrame(() => t.classList.add("show")); setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 250); }, 2200);
+}
+function loadImageFile(file) { return new Promise((res, rej) => { const img = new Image(); const url = URL.createObjectURL(file); img.onload = () => { res({ img, url }); }; img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Could not read that image file.")); }; img.src = url; }); }
+async function imageCanvas(file, w = 900) {
+  if (file) { const { img, url } = await loadImageFile(file); const c = document.createElement("canvas"); const scale = Math.min(1, w / img.naturalWidth || 1); c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale)); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); setTimeout(() => URL.revokeObjectURL(url), 1000); return c; }
+  const c = document.createElement("canvas"); c.width = w; c.height = Math.round(w * 0.625); const g = c.getContext("2d"); const grad = g.createLinearGradient(0, 0, w, c.height); grad.addColorStop(0, "#1e78ff"); grad.addColorStop(.5, "#6c3ce9"); grad.addColorStop(1, "#d41ee8"); g.fillStyle = grad; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "rgba(255,255,255,.92)"; g.font = `700 ${Math.round(w * .055)}px Sora, sans-serif`; g.textAlign = "center"; g.fillText("Upload an image to process it here", w / 2, c.height / 2 - 10); g.font = `500 ${Math.round(w * .032)}px Sora, sans-serif`; g.fillText("A colorful test canvas is shown until then.", w / 2, c.height / 2 + 34); return c;
+}
+function canvasDownload(canvas, name = "creative-world-output.png") { canvas.toBlob((b) => b && downloadBlob(name, b), "image/png"); }
+function parseColor(value) {
+  const s = String(value || "").trim(); if (!s) return null;
+  const c = document.createElement("canvas").getContext("2d"); const prev = c.fillStyle; c.fillStyle = s;
+  if (c.fillStyle === prev && !/^#|^rgb|^hsl/.test(s)) return null;
+  const m = c.fillStyle.match(/^#([0-9a-f]{6})$/i); if (!m) return null; return hexToRgb("#" + m[1]);
+}
+function hexToRgb(hex) { const h = String(hex).replace("#", ""); const v = h.length === 3 ? h.split("").map((x) => x + x).join("") : h; return { r: parseInt(v.slice(0, 2), 16), g: parseInt(v.slice(2, 4), 16), b: parseInt(v.slice(4, 6), 16) }; }
+const rgbToHex = ({ r, g, b }) => "#" + [r, g, b].map((x) => clamp(Math.round(x), 0, 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+function rgbToHsl({ r, g, b }) { r /= 255; g /= 255; b /= 255; const max = Math.max(r, g, b), min = Math.min(r, g, b); let h = 0; const d = max - min; if (d) { if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60; else if (max === g) h = ((b - r) / d + 2) * 60; else h = ((r - g) / d + 4) * 60; } const l = (max + min) / 2; const s = d ? d / (1 - Math.abs(2 * l - 1) || 1) : 0; return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) }; }
+function hslToRgb({ h, s, l }) { h = ((h % 360) + 360) % 360 / 360; s = clamp(s, 0, 100) / 100; l = clamp(l, 0, 100) / 100; if (!s) { const v = Math.round(l * 255); return { r: v, g: v, b: v }; } const q = l < .5 ? l * (1 + s) : l + s - l * s; const p = 2 * l - q; const f = (t) => { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; }; return { r: Math.round(f(h + 1 / 3) * 255), g: Math.round(f(h) * 255), b: Math.round(f(h - 1 / 3) * 255) }; }
+function luminance({ r, g, b }) { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); }
+function contrastRatio(a, b) { const l1 = luminance(a), l2 = luminance(b); return (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05); }
+function colorInfo(input) { const rgb = typeof input === "object" ? input : parseColor(input); if (!rgb) return null; const hsl = rgbToHsl(rgb); const mx = Math.max(rgb.r, rgb.g, rgb.b) / 255, mn = Math.min(rgb.r, rgb.g, rgb.b) / 255, den = 1 - Math.abs(mx + mn - 1); return { rgb, hex: rgbToHex(rgb), hsl, cmyk: { c: mx === 0 ? 0 : (mx - rgb.r / 255) / (mx || 1), m: mx === 0 ? 0 : (mx - rgb.g / 255) / (mx || 1), y: mx === 0 ? 0 : (mx - rgb.b / 255) / (mx || 1), k: 1 - mx } }; }
+function swatches(colors) { return `<div class="ncw-swatches">${colors.map((x) => `<span class="ncw-swatch" style="background:${esc(x)}" title="${esc(x)}"><b>${esc(x)}</b></span>`).join("")}</div>`; }
+function money(v, cur = "₹") { return `${cur}${fmt(num(v), 2)}`; }
+function slugToolName(name) { return slugify(name); }
+function F(key, label, type = "text", def = "", opts = {}) { return { key, label, type, def, ...opts }; }
+function T(name, cat, desc, fields, run, opts = {}) { const tool = { id: slugToolName(name), name, cat, desc, keywords: opts.keywords || "", fields, run, mount: opts.mount, actions: opts.actions || [], live: opts.live !== false }; TOOLS.push(tool); return tool; }
+const FIELD = {
+  text: (k, l, d = "", o = {}) => F(k, l, "text", d, o),
+  textarea: (k, l, d = "", o = {}) => F(k, l, "textarea", d, o),
+  number: (k, l, d = 0, o = {}) => F(k, l, "number", d, o),
+  range: (k, l, d = 50, o = {}) => F(k, l, "range", d, o),
+  select: (k, l, d, options, o = {}) => F(k, l, "select", d, { ...o, options }),
+  color: (k, l, d = "#1e78ff") => F(k, l, "color", d),
+  file: (k, l, accept = "image/*", o = {}) => F(k, l, "file", "", { ...o, accept }),
+  check: (k, l, d = false) => F(k, l, "checkbox", d),
+  date: (k, l, d = "", o = {}) => F(k, l, "date", d, o)
+};
+
+
+/* ---------- Shared helpers for the 100-tool registry ---------- */
+function makeQrCanvas(text, ec = "M", fg = "#0B1021", bg = "#FFFFFF", size = 768) {
+  if (!window.qrcode) throw new Error("QR library did not load (js/vendor/qrcode.js).");
+  const qr = window.qrcode(0, ec); qr.addData(String(text), "Byte"); qr.make();
+  const count = qr.getModuleCount(), quiet = 4, c = document.createElement("canvas");
+  c.width = c.height = size; const ctx = c.getContext("2d");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, size, size); ctx.fillStyle = fg;
+  const cell = Math.floor(size / (count + quiet * 2)), off = Math.floor((size - cell * (count + quiet * 2)) / 2);
+  const rects = [];
+  for (let r = 0; r < count; r++) for (let col = 0; col < count; col++) if (qr.isDark(r, col)) { ctx.fillRect(off + (col + quiet) * cell, off + (r + quiet) * cell, cell, cell); rects.push(`<rect x="${col + quiet}" y="${r + quiet}" width="1" height="1"/>`); }
+  return { canvas: c, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${count + quiet * 2} ${count + quiet * 2}"><rect width="100%" height="100%" fill="${bg}"/><g fill="${fg}">${rects.join("")}</g></svg>` };
+}
+function sentencesOf(text) { return String(text || "").replace(/\s+/g, " ").split(/(?<=[.!?।])\s+/).map((x) => x.trim()).filter(Boolean); }
+function topWords(text, n = 6) { const freq = {}; (String(text || "").toLowerCase().match(/[\p{L}\p{N}']+/gu) || []).forEach((w) => { if (w.length > 3) freq[w] = (freq[w] || 0) + 1; }); return Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, n).map((x) => x[0]); }
+
+/* ---------- Category 1: AI & Smart Media (Tools 1–12) ---------- */
+T("AI Photo Enhancer", "ai", "Upscale 2x/4x with brightness, contrast, saturation and sharpening — compare with a before/after slider and export PNG.", [
+  FIELD.file("image", "Photo (JPG/PNG/WebP)"), FIELD.select("scale", "Upscale", "2", [["2", "2×"], ["4", "4×"]]), FIELD.range("bright", "Brightness %", 8, { min: -40, max: 60 }), FIELD.range("contrast", "Contrast %", 18, { min: -40, max: 80 }), FIELD.range("saturate", "Saturation %", 12, { min: -60, max: 100 })
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 1100);
+  const mult = num(v.scale, 2); const maxDim = 2200; const scale = Math.min(mult, maxDim / Math.max(src.width, src.height) || mult);
+  const out = document.createElement("canvas"); out.width = Math.max(1, Math.round(src.width * scale)); out.height = Math.max(1, Math.round(src.height * scale));
+  const ctx = out.getContext("2d", { willReadFrequently: true }); ctx.imageSmoothingEnabled = scale > 1; ctx.imageSmoothingQuality = "high";
+  ctx.filter = `brightness(${100 + num(v.bright, 8)}%) contrast(${100 + num(v.contrast, 18)}%) saturate(${100 + num(v.saturate, 12)}%)`;
+  ctx.drawImage(src, 0, 0, out.width, out.height); ctx.filter = "none";
+  // Gentle sharpen convolution (3x3) for a visible crispness gain.
+  const img = ctx.getImageData(0, 0, out.width, out.height), d = img.data, copy = new Uint8ClampedArray(d);
+  const amt = 0.38;
+  for (let y = 1; y < out.height - 1; y++) for (let x = 1; x < out.width - 1; x++) { const i = (y * out.width + x) * 4; for (let k = 0; k < 3; k++) { const c = copy[i + k] * (1 + 4 * amt) - amt * (copy[i - out.width * 4 + k] + copy[i + out.width * 4 + k] + copy[i - 4 + k] + copy[i + 4 + k]); d[i + k] = clamp(c, 0, 255); } }
+  ctx.putImageData(img, 0, 0);
+  const html = `<div class="ncw-ba" data-ba><canvas class="ncw-canvas ncw-ba-before" width="${out.width}" height="${out.height}" data-ba-before></canvas><canvas class="ncw-canvas ncw-ba-after" width="${out.width}" height="${out.height}" data-source-canvas data-ba-after></canvas><div class="ncw-ba-handle" data-ba-handle style="left:54%"></div></div><label class="ncw-ba-label">Drag to compare <input type="range" min="0" max="100" value="54" data-ba-range aria-label="Before after comparison slider"></label>`;
+  return { text: `Enhanced ${out.width} × ${out.height}px (${fmt(scale, 1)}×). Brightness ${v.bright}% · Contrast ${v.contrast}% · Saturation ${v.saturate}%.`, html, canvas: out, actions: [{ label: "Download enhanced PNG", run: () => canvasDownload(out, "enhanced-photo.png") }] };
+}, { mount(root, ctx) {
+  root.addEventListener("input", async (e) => {
+    if (!e.target.matches("[data-ba-range]")) return;
+    const wrap = $("[data-ba]", ctx.outputEl); if (!wrap) return;
+    const vals = ctx.values(); const src = await imageCanvas(vals.image?.[0] || vals.image, 1100);
+    const before = $("[data-ba-before]", wrap), after = $("[data-ba-after]", wrap), handle = $("[data-ba-handle]", wrap);
+    if (before) { before.width = src.width; before.height = src.height; before.getContext("2d").drawImage(src, 0, 0); }
+    const pct = num(e.target.value, 54);
+    if (after) after.style.clipPath = `inset(0 0 0 ${pct}%)`;
+    if (handle) handle.style.left = pct + "%";
+  });
+} });
+
+T("AI Background Remover & Cutout", "ai", "Smart corner-color cutout with tolerance and feather — export transparent, white or gradient background PNG.", [
+  FIELD.file("image", "Photo with a plain background"), FIELD.range("tolerance", "Cutout tolerance", 28, { min: 0, max: 120 }), FIELD.range("feather", "Edge feather px", 4, { min: 0, max: 24 }), FIELD.select("bg", "Export background", "transparent", [["transparent", "Transparent"], ["white", "White"], ["gradient", "Brand gradient"]])
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 1000);
+  const out = document.createElement("canvas"); out.width = src.width; out.height = src.height; const ctx = out.getContext("2d", { willReadFrequently: true });
+  if (v.bg === "white") { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, out.width, out.height); }
+  if (v.bg === "gradient") { const g = ctx.createLinearGradient(0, 0, out.width, out.height); g.addColorStop(0, "#1E78FF"); g.addColorStop(.55, "#6C3CE9"); g.addColorStop(1, "#D41EE8"); ctx.fillStyle = g; ctx.fillRect(0, 0, out.width, out.height); }
+  const tmp = document.createElement("canvas"); tmp.width = src.width; tmp.height = src.height; tmp.getContext("2d").drawImage(src, 0, 0);
+  const data = tmp.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, src.width, src.height); const d = data.data;
+  const px = (x, y) => { const i = (clamp(y, 0, src.height - 1) * src.width + clamp(x, 0, src.width - 1)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  const corners = [px(2, 2), px(src.width - 3, 2), px(2, src.height - 3), px(src.width - 3, src.height - 3)];
+  const bg = [0, 1, 2].map((k) => Math.round(corners.reduce((a, c) => a + c[k], 0) / 4));
+  const tol = num(v.tolerance, 28), feather = Math.max(1, num(v.feather, 4));
+  for (let i = 0; i < d.length; i += 4) { const dist = Math.sqrt((d[i] - bg[0]) ** 2 + (d[i + 1] - bg[1]) ** 2 + (d[i + 2] - bg[2]) ** 2); const a = clamp((dist - tol) / feather, 0, 1); d[i + 3] = Math.round(d[i + 3] * a); }
+  tmp.getContext("2d").putImageData(data, 0, 0); ctx.drawImage(tmp, 0, 0);
+  return { text: `Cutout complete. Sampled background RGB(${bg.join(", ")}), tolerance ${tol}, feather ${feather}px, background: ${v.bg}. Works best on plain/light backgrounds.`, html: `<canvas class="ncw-canvas" width="${out.width}" height="${out.height}" data-source-canvas></canvas>`, canvas: out, actions: [{ label: "Download cutout PNG", run: () => canvasDownload(out, "background-removed.png") }] };
+});
+
+T("AI Caption & Hashtag Generator", "ai", "On-brand Instagram/YouTube captions in English, Hindi or Hinglish with niche hashtags.", [
+  FIELD.text("topic", "Topic / product", "New dental implant clinic in Hisar"), FIELD.select("lang", "Language", "hinglish", [["english", "English"], ["hindi", "Hindi (Roman)"], ["hinglish", "Hinglish"]]), FIELD.select("tone", "Tone", "warm", [["warm", "Warm & helpful"], ["bold", "Bold"], ["funny", "Funny"], ["premium", "Premium"]]), FIELD.text("niche", "Niche tags (comma separated)", "dentist, implants, hisar")
+], (v) => {
+  const t = String(v.topic || "my new offer").trim();
+  const banks = {
+    english: [`${t} — explained simply, without jargon. Save this for when you need it.`, `One honest answer about ${t}. Watch till the end and tell me your question below.`, `From confusion to clarity: ${t}. DM us “PLAN” and we’ll guide you.`],
+    hindi: [`${t} ko aasan bhasha mein samjho. Save karke rakho, kaam aayega.`, `${t} ke baare mein sabse bada sawal — jawab is video mein hai.`, `Confusion khatam. ${t} ke liye sahi next step ye hai.`],
+    hinglish: [`Ruko — ${t} ke liye ye 30 second kaafi hain.`, `${t} ka sach jo sab nahi batate. Poora dekho, phir decide karo.`, `Save kar lo. Jab ${t} chahiye hoga, yehi kaam aayega.`]
+  };
+  const tags = [...new Set(String(v.niche || "").split(",").map((x) => "#" + slugify(x)).filter((x) => x.length > 2))];
+  const extra = ["#reels", "#viral", "#india", "#smallbusiness"].slice(0, v.tone === "premium" ? 2 : 4);
+  const all = [...new Set([...tags, ...extra])];
+  return `CAPTIONS (${v.lang}, ${v.tone}):\n${(banks[v.lang] || banks.hinglish).map((c, i) => `${i + 1}. ${c}`).join("\n")}\n\nHASHTAGS:\n${all.join(" ")}\n\nPost tip: put the CTA in the first comment and reply to early comments within the first hour.`;
+});
+
+T("AI Reel Script & Storyboard Maker", "ai", "Scene-by-scene 30s/60s Reel script with hook, voiceover, B-roll cues and CTA in Hindi/English/Hinglish.", [
+  FIELD.textarea("topic", "Product / topic", "Home-style thali launch at a Hisar café", { rows: 2 }), FIELD.select("dur", "Duration", "30", [["30", "30 seconds"], ["60", "60 seconds"]]), FIELD.select("lang", "Script language", "hinglish", [["english", "English"], ["hindi", "Hindi"], ["hinglish", "Hinglish"]]), FIELD.select("hook", "Hook style", "problem", [["problem", "Problem → fix"], ["result", "Result first"], ["question", "Direct question"]])
+], (v) => {
+  const total = num(v.dur, 30); const beats = total <= 30 ? 4 : 6; const per = Math.round(total / beats);
+  const vo = {
+    english: ["Stop scrolling — this solves it in seconds.", "Here is the result, before the explanation.", "Three quick steps make it simple.", "Notice the detail most people miss.", "That is the whole system — no fluff.", "Save this and try it today."],
+    hindi: ["Ruk jaiye — ye hal seconds mein milega.", "Pehle result dekho, phir samjhoge.", "Teen aasan steps mein pura plan.", "Jo detail sab miss karte hain, wahi important hai.", "Bas, yahi system hai — koi extra jhanjhat nahi.", "Save kar lo aur aaj hi try karo."],
+    hinglish: ["Ruko — ye wala fix seconds mein hoga.", "Pehle result dekho, process baad mein.", "Teen steps, zero confusion.", "Ye chhoti detail game change karti hai.", "Bas itna hi system hai, simple.", "Save karo, DM karo, shuru karo."]
+  }[v.lang] || [];
+  const shots = ["Face to camera, tight framing", "Product/place hero shot", "Close-up of hands/action", "While-you-talk B-roll cutaway", "Before → after match cut", "End card with CTA + handle"];
+  const lines = [`REEL SCRIPT — ${v.topic || "Untitled"} (${total}s, ${v.lang})`, "", `Hook style: ${v.hook}`, ""];
+  for (let i = 0; i < beats; i++) lines.push(`Scene ${i + 1} (${i * per}–${(i + 1) * per}s)\nVO: “${vo[i] || vo[vo.length - 1]}”\nShot: ${shots[i % shots.length]}\nOn-screen text: ${i === 0 ? "HOOK" : i === beats - 1 ? "SAVE + DM" : "key claim"}`);
+  lines.push("", "Captions: burn large Hinglish captions; keep faces/text in the 9:16 safe zone.", "Audio: licensed/trending bed under VO by −14 dB.");
+  return lines.join("\n\n");
+});
+
+T("AI Brand Analyzer", "ai", "Analyze pasted brand copy, a URL and colors to get voice, audience, palette and 10 content ideas.", [
+  FIELD.textarea("copy", "Brand copy / website text / bio", "Aarogya Dental Studio in Hisar offers painless implants, clear pricing and evening appointments for families. Friendly dentists, Hindi explanations, WhatsApp booking.", { rows: 6 }), FIELD.text("colors", "Known brand colors (HEX, comma separated)", "#1E78FF, #6C3CE9, #D41EE8"), FIELD.text("url", "Website / handle (optional)", "https://example.com")
+], (v) => {
+  const text = String(v.copy || ""); const words = topWords(text, 6);
+  const toneHints = [["friendly", ["friendly", "family", "care", "simple", "easy"]], ["premium", ["premium", "luxury", "exclusive", "advanced"]], ["expert", ["expert", "specialist", "advanced", "technology"]], ["value", ["affordable", "offer", "discount", "best price"]]];
+  const tone = toneHints.find(([, kws]) => kws.some((k) => text.toLowerCase().includes(k)))?.[0] || "clear and helpful";
+  const audience = /dental|clinic|doctor|hospital|patient/i.test(text) ? "Patients and families researching treatment calmly, often on WhatsApp first."
+    : /cafe|food|restaurant|menu/i.test(text) ? "Local food lovers deciding where to eat this week."
+    : /course|coach|student|exam/i.test(text) ? "Students/parents comparing outcomes and fees."
+    : "Local buyers who decide quickly and trust recognizable brands.";
+  const extracted = [...new Set((String(v.colors || "").match(/#[0-9a-f]{6}/gi) || []).map((x) => x.toUpperCase()))];
+  const seed = extracted[0] ? parseColor(extracted[0]) : { r: 30, g: 120, b: 255 };
+  const harmony = [seed, hslToRgb({ ...rgbToHsl(seed), h: rgbToHsl(seed).h + 40 }), hslToRgb({ ...rgbToHsl(seed), h: rgbToHsl(seed).h + 120 }), { r: 11, g: 16, b: 33 }, { r: 244, b: 241, g: 234 }];
+  const palette = [...new Set([...extracted, ...harmony.map(rgbToHex)])].slice(0, 5);
+  const topics = words.length ? words : ["your offer", "your process", "your proof"];
+  const ideas = Array.from({ length: 10 }, (_, i) => [`Myth vs fact about ${topics[i % topics.length]}`, `3 mistakes with ${topics[(i + 1) % topics.length]}`, `Before/after: ${topics[(i + 2) % topics.length]}`, `Customer question answered: ${topics[i % topics.length]}`, `1-minute checklist for ${topics[(i + 1) % topics.length]}`][i % 5]);
+  return `BRAND SNAPSHOT\nVoice: ${tone}\nAudience: ${audience}\nStrongest words: ${topics.join(", ") || "—"}\nSource: ${v.url || "pasted copy"}\n\nSUGGESTED PALETTE\n${palette.join("  ")}\n\n10 CONTENT IDEAS\n${ideas.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\nGap to fix first: keep one CTA everywhere (WhatsApp/call) and use the same palette on posts, reels covers and profile.`;
+});
+
+T("AI Auto-Captions & SRT/VTT Formatter", "ai", "Turn raw script lines into timed SRT or WebVTT subtitles with Hinglish-safe formatting.", [
+  FIELD.textarea("script", "Script lines (one cue per line)", "Namaste, aaj hum reels ka hook fix karenge.\nPehle problem dikhao, phir result.\nEnd mein ek clear CTA do.", { rows: 6 }), FIELD.number("start", "Start offset (seconds)", 0, { min: 0, step: .5 }), FIELD.number("perLine", "Seconds per line", 2.5, { min: .5, step: .5 }), FIELD.select("format", "Subtitle format", "srt", [["srt", "SRT (.srt)"], ["vtt", "WebVTT (.vtt)"]])
+], (v) => {
+  const lines = String(v.script || "").split("\n").map((x) => x.trim()).filter(Boolean); const per = Math.max(.5, num(v.perLine, 2.5)); let t = Math.max(0, num(v.start, 0));
+  const ts = (sec, comma) => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return `${pad2(h)}:${pad2(m)}:${pad2(Math.floor(s))}${comma ? "," : "."}${String(Math.round((s % 1) * 1000)).padStart(3, "0")}`; };
+  const comma = v.format === "srt"; const blocks = lines.map((line, i) => { const a = t, b = t + per; t = b; return `${v.format === "srt" ? i + 1 + "\n" : ""}${ts(a, comma)} --> ${ts(b, comma)}\n${line}`; });
+  const out = (v.format === "vtt" ? "WEBVTT\n\n" : "") + blocks.join("\n\n");
+  return { text: out, actions: [{ label: `Download .${v.format}`, run: () => downloadText(`captions.${v.format}`, out) }] };
+});
+
+T("AI Video Prompt & B-Roll Shot List Generator", "ai", "Detailed text-to-video prompt plus a shootable B-roll shot list with camera and audio cues.", [
+  FIELD.text("subject", "Subject", "Dentist demonstrating implant care to a patient"), FIELD.select("ratio", "Aspect ratio", "9:16", [["9:16", "9:16 vertical"], ["16:9", "16:9 landscape"], ["1:1", "1:1 square"]]), FIELD.select("camera", "Camera style", "slow push-in", [["static tripod", "Static tripod"], ["slow push-in", "Slow push-in"], ["tracking", "Tracking"], ["handheld", "Natural handheld"]]), FIELD.select("lighting", "Lighting", "clean clinical", [["clean clinical", "Clean clinical"], ["soft daylight", "Soft daylight"], ["studio", "Studio three-point"], ["golden hour", "Golden hour"]]), FIELD.number("shots", "B-roll shots", 8, { min: 3, max: 20 })
+], (v) => {
+  const prompt = `Create a ${v.ratio} photorealistic video of ${v.subject}. Camera: ${v.camera}. Lighting: ${v.lighting}. Natural skin texture, smooth motion, subject centered with caption-safe margins top and bottom, no text, no watermark.`;
+  const shotTypes = ["Wide establishing", "Subject close-up", "Hands/detail insert", "Over-shoulder action", "Product/place hero", "Reaction close-up", "Before-after match cut", "Signage/logo hero", "Ambient cutaway", "End-card CTA frame"];
+  const lines = [`VIDEO PROMPT\n${prompt}\n\nNEGATIVE\ntext overlays, distorted hands, extra fingers, watermark, shaky camera\n\nSHOT LIST (${v.shots})`];
+  const n = clamp(Math.round(num(v.shots, 8)), 3, 20);
+  for (let i = 0; i < n; i++) lines.push(`${pad2(i + 1)}. ${shotTypes[i % shotTypes.length]} — ${v.camera}, ~3s, audio: ${i === 0 ? "hook VO" : "nat sound/VO"}, text: ${i === n - 1 ? "CTA" : "key claim"}`);
+  return lines.join("\n");
+}, { keywords: "sora text to video b-roll storyboard" });
+
+T("AI YouTube Title, Hook & Thumbnail Text Optimizer", "ai", "Score titles and generate high-CTR variants plus disciplined 3-word thumbnail hooks.", [
+  FIELD.text("title", "Current title", "Video editing tips for beginners"), FIELD.textarea("tags", "Tags (comma separated)", "video editing, reels editing, youtube tips", { rows: 2 }), FIELD.text("keyword", "Target keyword", "reels editing")
+], (v) => {
+  const title = String(v.title || ""); const hasKeyword = title.toLowerCase().includes(String(v.keyword || "").toLowerCase());
+  const hasNumber = /\d/.test(title); const hooks = ["mistake", "secret", "stop", "fix", "beginner", "guide", "before", "watch", "tips", "truth", "dont", "don't"].filter((w) => title.toLowerCase().includes(w)).length;
+  let score = 40; if (title.length >= 35 && title.length <= 70) score += 20; if (hasKeyword) score += 15; if (hasNumber) score += 10; if (hooks) score += Math.min(15, hooks * 5);
+  const variants = [`${v.keyword ? capitalize(v.keyword) + ": " : ""}${title}`, `${title} | Beginner Guide`, `Stop Doing This: ${title}`, `I Tested ${title} for 30 Days`].filter(Boolean);
+  const thumbHooks = ["STOP THE SCROLL", "3 MISTAKES", "FIX IN 30S", "RESULT FIRST", "NO MORE GUESSING"];
+  return `Title score: ${clamp(Math.round(score), 0, 100)}/100 · Length ${title.length} chars · Keyword ${hasKeyword ? "present" : "missing"} · Number hook ${hasNumber ? "yes" : "no"}\n\nTITLE VARIANTS\n${variants.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\nTHUMBNAIL HOOKS (≤3 words)\n${thumbHooks.map((x) => `• ${x}`).join("\n")}\n\nTAGS\n${[...new Set(String(v.tags || "").split(",").map((x) => x.trim()).filter(Boolean))].join(", ")}`;
+});
+
+T("AI Voiceover Script Pacer & Teleprompter", "ai", "Calculate exact speaking duration at slow/normal/fast pace and rehearse with a smooth auto-scrolling teleprompter.", [
+  FIELD.textarea("script", "Voiceover script", "Namaste. Aaj hum wohi hook fix karenge jo pehle do second mein viewer ko rok leta hai. Pehle problem dikhao, phir result, phir ek clear action.", { rows: 6 }), FIELD.select("pace", "Pace", "normal", [["slow", "~105 WPM documentary"], ["normal", "~140 WPM narration"], ["fast", "~175 WPM social"]]), FIELD.range("fontSize", "Prompter font px", 34, { min: 18, max: 72 }), FIELD.check("mirror", "Mirror text", false)
+], (v) => {
+  const words = (String(v.script || "").match(/[\p{L}\p{N}']+/gu) || []).length; const wpm = { slow: 105, normal: 140, fast: 175 }[v.pace] || 140; const sec = words / wpm * 60;
+  const timing = sentencesOf(v.script).map((s) => { const w = (s.match(/[\p{L}\p{N}']+/gu) || []).length; return `${fmt(w / wpm * 60, 1)}s — ${s.slice(0, 70)}`; });
+  return { html: `<div class="ncw-prompter ${v.mirror ? "is-mirror" : ""}" style="font-size:${clamp(num(v.fontSize, 34), 18, 72)}px" data-prompter>${esc(v.script || "Paste your script above.")}</div><div class="ncw-timer-actions"><button type="button" class="btn btn--primary btn--small" data-prompter-toggle>Play / Pause</button><button type="button" class="btn btn--tonal btn--small" data-prompter-reset>Reset</button></div>`, text: `Words: ${int(words)} · Pace: ${wpm} WPM\nEstimated duration: ${fmt(sec, 1)} seconds (${Math.floor(sec / 60)}:${pad2(Math.round(sec % 60))})\n\nSentence timing:\n${timing.join("\n")}` };
+}, { mount(root, ctx) {
+  let raf = null, last = 0, lastTs = 0;
+  const stop = () => { if (raf) cancelAnimationFrame(raf); raf = null; };
+  ctx.cleanup.push(stop);
+  const wpmOf = () => ({ slow: 105, normal: 140, fast: 175 }[ctx.values().pace] || 140);
+  const step = (ts) => { const box = $("[data-prompter]", ctx.outputEl); if (!box) return; const dt = Math.min(50, ts - (lastTs || ts)); lastTs = ts; last += dt * (wpmOf() / 60) * 0.9; box.scrollTop = last; if (box.scrollTop + box.clientHeight < box.scrollHeight - 2) raf = requestAnimationFrame(step); else stop(); };
+  root.addEventListener("click", (e) => { const box = $("[data-prompter]", ctx.outputEl); if (!box) return; if (e.target.closest("[data-prompter-reset]")) { stop(); last = 0; box.scrollTop = 0; return; } if (e.target.closest("[data-prompter-toggle]")) { if (raf) stop(); else { lastTs = 0; raf = requestAnimationFrame(step); } } });
+} });
+
+T("AI Ad Copy & A/B Hook Generator", "ai", "Meta/Google headlines, primary text and CTAs with A/B hook variants for your offer.", [
+  FIELD.text("product", "Product / service", "Dental implants with clear pricing"), FIELD.text("offer", "Offer / proof", "Free consultation this month in Hisar"), FIELD.select("platform", "Platform", "meta", [["meta", "Meta (FB/IG)"], ["google", "Google"], ["whatsapp", "WhatsApp status"]]), FIELD.select("tone", "Tone", "trust", [["trust", "Trustworthy"], ["urgent", "Direct/urgent"], ["friendly", "Friendly"]])
+], (v) => {
+  const p = v.product || "your service", o = v.offer || "limited offer";
+  const hooks = [`${p} without the confusion.`, `Thinking about ${p}? Start here.`, `The honest first step for ${p}.`, `${o} — here is what to do next.`, `See how ${p} actually works.`];
+  const primaries = [`${o}. Simple process, clear pricing, friendly guidance. Tap below to talk.`, `Not sure where to begin with ${p}? Get a clear plan first — no pressure.`, `Made for people comparing options carefully. ${o}.`];
+  const ctas = ["Send WhatsApp", "Book a call", "Get details", "Claim offer"];
+  return `A/B HOOKS\n${hooks.map((h, i) => `${i + 1}. ${h}`).join("\n")}\n\nPRIMARY TEXT (${v.platform}, ${v.tone})\n${primaries.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\nHEADLINES\n• ${p} in Hisar\n• ${o}\n• Clear pricing. Friendly guidance.\n\nCTA BUTTONS\n${ctas.join(" · ")}`;
+});
+
+T("AI Content Repurposer", "ai", "Turn one script/post into a LinkedIn post, X thread, carousel slides and a Reel hook.", [
+  FIELD.textarea("source", "Source text (blog, script or notes)", "Most reels fail in the first two seconds because they start with a logo instead of the problem. Fix the hook, add large captions, show the result early, and end with one clear action. Then measure saves and shares, not only views.", { rows: 7 })
+], (v) => {
+  const sents = sentencesOf(v.source); const hook = sents[0] || "One idea, five formats.";
+  const thread = sents.slice(0, 5).map((s, i) => `${i + 1}/${Math.min(5, sents.length)} ${s}`).join("\n\n");
+  const slides = sents.slice(0, 6).map((s, i) => `Slide ${i + 1}: ${s.length > 110 ? s.slice(0, 110) + "…" : s}`).join("\n");
+  return `REEL HOOK\n${hook}\n\nLINKEDIN POST\n${sents.join(" ")}\n\nShare this with someone who needs it.\n\nX THREAD\n${thread}\n\nCAROUSEL SLIDES\n${slides}\n\nWhatsApp forwarding line: ${hook}`;
+});
+
+T("AI Client Brief & Scope Generator", "ai", "Turn rough notes into a structured production brief with deliverables, timeline and approval steps.", [
+  FIELD.text("brand", "Brand / client", "Aarogya Dental Studio"), FIELD.textarea("goal", "Goal", "More implant enquiries from Hisar families in 30 days", { rows: 2 }), FIELD.text("audience", "Audience", "Adults 35–60, Hisar and nearby towns"), FIELD.textarea("deliverables", "Deliverables (comma or line separated)", "Logo refresh, 12 reels, 20 social posts", { rows: 2 }), FIELD.date("deadline", "Deadline", ""), FIELD.text("cta", "CTA", "WhatsApp booking")
+], (v) => {
+  const md = `# Creative Brief — ${v.brand || "Project"}\n\n## Objective\n${v.goal || "—"}\n\n## Audience\n${v.audience || "—"}\n\n## Deliverables\n${String(v.deliverables || "").split(/\n|,/).map((x) => x.trim()).filter(Boolean).map((x) => "- " + x).join("\n")}\n\n## Deadline\n${v.deadline || "To be agreed"}\n\n## CTA\n${v.cta || "—"}\n\n## Process\n- [ ] Assets received (Drive/WeTransfer)\n- [ ] Concept/first draft shared\n- [ ] Consolidated revision round(s)\n- [ ] Final export manifest delivered`;
+  const htmlDoc = `<!doctype html><meta charset="utf-8"><title>Creative Brief</title><style>body{font-family:Arial,sans-serif;max-width:760px;margin:40px auto;line-height:1.65;color:#111}pre{white-space:pre-wrap}</style><h1>Creative Brief — ${esc(v.brand || "Project")}</h1><pre>${esc(md)}</pre><script>window.print()<\/script>`;
+  return { text: md, actions: [{ label: "Download brief .md", run: () => downloadText("client-brief.md", md) }, { label: "Open print / PDF view", run: () => { const w = window.open(URL.createObjectURL(new Blob([htmlDoc], { type: "text/html" })), "_blank"); if (!w) toast("Allow popups to open the print view."); } }] };
+});
+
+/* ---------- Category 2: Brand & Creative Design (Tools 13–24) ---------- */
+function logoSvg(style, initials, name, color, accent) {
+  const safeName = esc(name || "Brand");
+  if (style === "icon") return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect x="34" y="34" width="172" height="172" rx="42" fill="${color}"/><path d="M82 170V78l52 68V78" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><circle cx="168" cy="170" r="12" fill="${accent}"/></svg>`;
+  if (style === "badge") return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><circle cx="120" cy="120" r="96" fill="none" stroke="${color}" stroke-width="8"/><circle cx="120" cy="120" r="76" fill="${color}"/><text x="120" y="136" text-anchor="middle" font-family="Arial,sans-serif" font-size="52" font-weight="800" fill="#fff">${esc(initials)}</text></svg>`;
+  if (style === "wordmark") return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 140"><text x="16" y="88" font-family="Arial,sans-serif" font-size="64" font-weight="800" fill="${color}">${esc(name || "Brand")}<tspan fill="${accent}">.</tspan></text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><text x="120" y="150" text-anchor="middle" font-family="Georgia,serif" font-size="110" font-weight="700" fill="${color}">${esc(initials)}</text><rect x="72" y="166" width="96" height="7" rx="3.5" fill="${accent}"/></svg>`;
+}
+T("SVG & PNG Logo Maker", "brand", "Generate four distinct logo directions — icon, monogram, badge and wordmark — with SVG/PNG downloads.", [
+  FIELD.text("brand", "Brand name", "Creative World"), FIELD.text("industry", "Industry", "Design studio"), FIELD.color("primary", "Primary color", "#6C3CE9"), FIELD.color("accent", "Accent color", "#D41EE8")
+], (v) => {
+  const name = String(v.brand || "Brand").trim() || "Brand";
+  const initials = name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "B";
+  const styles = ["icon", "monogram", "badge", "wordmark"];
+  const svgs = styles.map((s) => logoSvg(s, initials, name, v.primary, v.accent));
+  const actions = styles.map((s, i) => ({ label: `Download ${s} SVG`, run: () => downloadText(`logo-${s}.svg`, svgs[i], "image/svg+xml;charset=utf-8") }));
+  actions.push({ label: "Download icon PNG", run: async () => { const blob = new Blob([svgs[0]], { type: "image/svg+xml" }); const url = URL.createObjectURL(blob); const img = new Image(); img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 1024; c.getContext("2d").drawImage(img, 0, 0, 1024, 1024); URL.revokeObjectURL(url); canvasDownload(c, "logo-icon.png"); }; img.src = url; } });
+  return { text: `Brand: ${name} (${v.industry || "—"})\nInitials: ${initials}\nStyles generated: icon, monogram, badge, wordmark.\n\nIndustry note: ${v.industry || "your industry"} marks should stay legible as a profile photo, signboard and invoice stamp.`, html: `<div class="ncw-logo-grid">${svgs.map((s) => `<div class="ncw-logo-cell">${s}</div>`).join("")}</div>`, actions };
+});
+
+T("Festival & Offer Poster Maker", "brand", "Diwali, Holi, Eid, Independence Day and sale posters in 1:1, Story 9:16 or A4 print sizes.", [
+  FIELD.select("festival", "Festival / theme", "Diwali", [["Diwali", "Diwali"], ["Holi", "Holi"], ["Eid", "Eid"], ["Independence Day", "Independence Day"], ["Sale", "Sale / Offer"]]), FIELD.text("business", "Business name", "Creative World Café"), FIELD.text("offer", "Offer line", "Flat 20% off • This week only"), FIELD.text("phone", "Phone / WhatsApp", "+91 92411 11191"), FIELD.select("size", "Poster size", "1:1", [["1:1", "Square 1080×1080"], ["9:16", "Story 1080×1920"], ["A4", "A4 print 2480×3508"]])
+], (v) => {
+  const dims = { "1:1": [1080, 1080], "9:16": [1080, 1920], A4: [2480, 3508] }[v.size];
+  const themes = { Diwali: ["#3B0764", "#F59E0B", "#FFF7ED"], Holi: ["#7C2AE8", "#EC4899", "#FFF1F2"], Eid: ["#064E3B", "#D4AF37", "#ECFDF5"], "Independence Day": ["#1E3A8A", "#F97316", "#FFFFFF"], Sale: ["#991B1B", "#F59E0B", "#FEF2F2"] };
+  const [deep, bright, paper] = themes[v.festival] || themes.Diwali;
+  const c = document.createElement("canvas"); c.width = dims[0]; c.height = dims[1]; const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, c.width, c.height); g.addColorStop(0, deep); g.addColorStop(1, bright); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "rgba(255,255,255,.16)"; for (let i = 0; i < 26; i++) { x.beginPath(); x.arc((i * 173) % c.width, (i * 211) % c.height, 8 + (i % 4) * 5, 0, Math.PI * 2); x.fill(); }
+  x.textAlign = "center"; x.fillStyle = paper;
+  x.font = `700 ${Math.round(c.width * .045)}px Sora, sans-serif`; x.fillText(String(v.business || "").toUpperCase(), c.width / 2, c.height * .16);
+  x.font = `800 ${Math.round(c.width * .11)}px Fraunces, Georgia, serif`; x.fillText(v.festival === "Sale" ? "SALE" : v.festival, c.width / 2, c.height * .36);
+  x.font = `700 ${Math.round(c.width * .058)}px Sora, sans-serif`; x.fillText(String(v.offer || ""), c.width / 2, c.height * .52);
+  x.fillStyle = "rgba(255,255,255,.92)"; x.beginPath(); x.roundRect(c.width * .22, c.height * .66, c.width * .56, c.height * .075, 40); x.fill();
+  x.fillStyle = deep; x.font = `800 ${Math.round(c.width * .042)}px Sora, sans-serif`; x.fillText(String(v.phone || ""), c.width / 2, c.height * .715);
+  x.fillStyle = paper; x.font = `500 ${Math.round(c.width * .032)}px Sora, sans-serif`; x.fillText("Limited period • Visit us today", c.width / 2, c.height * .86);
+  return { text: `${v.festival} poster · ${v.size} (${dims[0]}×${dims[1]}px)\nBusiness: ${v.business}\nOffer: ${v.offer}\nContact: ${v.phone}`, html: `<canvas class="ncw-canvas" width="${dims[0]}" height="${dims[1]}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download poster PNG", run: () => canvasDownload(c, `${slugify(v.festival)}-poster.png`) }] };
+});
+
+T("Favicon & App Icon Generator", "brand", "Multi-size PNG favicons and a real .ico from text, emoji or an uploaded logo, plus HTML link tags.", [
+  FIELD.file("image", "Logo image (optional)"), FIELD.text("text", "Letter / emoji", "NR"), FIELD.color("bg", "Background", "#6C3CE9"), FIELD.color("fg", "Foreground", "#FFFFFF"), FIELD.select("size", "Download size", "512", [["16", "16 × 16"], ["32", "32 × 32"], ["48", "48 × 48"], ["180", "180 × 180 Apple touch"], ["512", "512 × 512"]])
+], async (v) => {
+  const size = clamp(Math.round(num(v.size, 512)), 16, 512); const canvas = document.createElement("canvas"); canvas.width = canvas.height = size; const ctx = canvas.getContext("2d");
+  ctx.fillStyle = v.bg; ctx.fillRect(0, 0, size, size);
+  if (v.image instanceof File) { const { img, url } = await loadImageFile(v.image); const s = Math.min(size / img.naturalWidth, size / img.naturalHeight) * .88; ctx.drawImage(img, (size - img.naturalWidth * s) / 2, (size - img.naturalHeight * s) / 2, img.naturalWidth * s, img.naturalHeight * s); setTimeout(() => URL.revokeObjectURL(url), 800); }
+  else { ctx.fillStyle = v.fg; ctx.font = `700 ${Math.round(size * (String(v.text || "N").length > 1 ? .42 : .56))}px Sora, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(v.text || "N").slice(0, 2), size / 2, size / 2 + size * .02); }
+  const links = [16, 32, 48, 180, 512].map((s) => `<link rel="icon" type="image/png" sizes="${s}x${s}" href="/favicon-${s}.png">`).join("\n") + `\n<link rel="apple-touch-icon" sizes="180x180" href="/favicon-180.png">`;
+  return { text: links, html: `<canvas class="ncw-canvas ncw-canvas--small" width="${size}" height="${size}" data-source-canvas></canvas>`, canvas, actions: [
+    { label: "Download PNG", run: () => canvasDownload(canvas, `favicon-${size}.png`) },
+    { label: "Download .ico", run: async () => { const blob = await new Promise((r) => canvas.toBlob(r, "image/png")); const buf = new Uint8Array(await blob.arrayBuffer()); const header = new DataView(new ArrayBuffer(6)); header.setUint16(0, 0, true); header.setUint16(2, 1, true); header.setUint16(4, 1, true); const entry = new DataView(new ArrayBuffer(16)); entry.setUint8(0, size >= 256 ? 0 : size); entry.setUint8(1, size >= 256 ? 0 : size); entry.setUint16(2, 1, true); entry.setUint16(4, 32, true); entry.setUint32(8, buf.length, true); entry.setUint32(12, 22, true); downloadBlob("favicon.ico", new Blob([header.buffer, entry.buffer, buf], { type: "image/x-icon" })); } }
+  ] };
+});
+
+T("Color Palette & Gradient Generator", "brand", "Harmonies (complementary, analogous, triadic) and brand gradients with HEX/RGB export.", [
+  FIELD.color("base", "Base color", "#1E78FF"), FIELD.select("harmony", "Harmony", "analogous", [["analogous", "Analogous"], ["complementary", "Complementary"], ["triadic", "Triadic"], ["brand", "Brand gradient stops"]]), FIELD.check("dark", "Include dark neutral", true)
+], (v) => {
+  const base = parseColor(v.base); const hsl = rgbToHsl(base); const shift = (deg, sat = hsl.s, li = hsl.l) => rgbToHex(hslToRgb({ h: hsl.h + deg, s: clamp(sat, 0, 100), l: clamp(li, 0, 100) }));
+  let colors = [];
+  if (v.harmony === "complementary") colors = [rgbToHex(base), shift(180), shift(0, hsl.s, Math.min(92, hsl.l + 28)), "#0B1021", "#F6F8FF"];
+  else if (v.harmony === "triadic") colors = [rgbToHex(base), shift(120), shift(240), "#0B1021", "#F6F8FF"];
+  else if (v.harmony === "brand") colors = ["#1E78FF", "#6C3CE9", "#D41EE8", "#0B1021", "#F6F8FF"];
+  else colors = [shift(-30), rgbToHex(base), shift(30), shift(60), "#0B1021", "#F6F8FF"];
+  if (!v.dark) colors = colors.slice(0, 4);
+  const gradient = `linear-gradient(135deg, ${colors[0]} 0%, ${colors[1]} 50%, ${colors[2] || colors[1]} 100%)`;
+  return { html: `${swatches(colors)}<div class="ncw-gradient-preview" style="background:${gradient}"></div>`, text: `Palette:\n${colors.join("\n")}\n\nCSS gradient:\nbackground: ${gradient};` };
+});
+
+T("Image Color Picker & WCAG Contrast Checker", "brand", "Upload an image, click any pixel to sample it, and test foreground/background contrast.", [
+  FIELD.file("image", "Image"), FIELD.color("fg", "Text color", "#0B1021"), FIELD.color("bg", "Background color", "#F6F8FF"), FIELD.number("size", "Text size px", 18, { min: 8, max: 120 }), FIELD.check("bold", "Bold text", false)
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 1000); const fg = parseColor(v.fg), bg = parseColor(v.bg); const ratio = contrastRatio(fg, bg); const large = num(v.size) >= 24 || (v.bold && num(v.size) >= 18.66);
+  return { text: `Clicked-pixel readout appears after you click the image.\n\nForeground ${rgbToHex(fg)} on ${rgbToHex(bg)}: ${fmt(ratio)}:1\nWCAG AA (${large ? "large" : "normal"} text): ${ratio >= (large ? 3 : 4.5) ? "PASS" : "FAIL"} · AAA: ${ratio >= (large ? 4.5 : 7) ? "PASS" : "FAIL"}`, html: `<canvas class="ncw-canvas ncw-picker-canvas" width="${src.width}" height="${src.height}" data-source-canvas data-picker></canvas><div class="ncw-picker-readout" data-picker-readout>Click the image to sample a color.</div>`, canvas: src };
+}, { mount(root, ctx) {
+  root.addEventListener("click", (e) => {
+    const cvs = e.target.closest?.("[data-picker]"); if (!cvs) return;
+    const rect = cvs.getBoundingClientRect(); const x = Math.floor((e.clientX - rect.left) / rect.width * cvs.width), y = Math.floor((e.clientY - rect.top) / rect.height * cvs.height);
+    const ctx2 = cvs.getContext("2d", { willReadFrequently: true }); let data; try { data = ctx2.getImageData(clamp(x, 0, cvs.width - 1), clamp(y, 0, cvs.height - 1), 1, 1).data; } catch { return; }
+    const hex = rgbToHex({ r: data[0], g: data[1], b: data[2] }); const out = $("[data-picker-readout]", ctx.outputEl); if (out) out.innerHTML = `<span class="ncw-swatch-inline" style="background:${hex}"></span> Pixel at (${x}, ${y}): <strong>${hex}</strong> · rgb(${data[0]}, ${data[1]}, ${data[2]})`;
+  });
+} });
+
+T("Brand Name & Tagline Generator", "brand", "Hindi/English/Hinglish name and slogan ideas across 12+ industries from your keywords.", [
+  FIELD.text("keywords", "Keywords", "fresh, homemade, healthy"), FIELD.select("industry", "Industry", "food", [["food", "Food / café"], ["clinic", "Clinic / healthcare"], ["realestate", "Real estate"], ["education", "Education"], ["beauty", "Beauty / salon"], ["fitness", "Fitness"], ["retail", "Retail / e-commerce"], ["tech", "Tech / SaaS"]]), FIELD.select("lang", "Language style", "hinglish", [["english", "English"], ["hindi", "Hindi (Roman)"], ["hinglish", "Hinglish"]])
+], (v) => {
+  const kws = String(v.keywords || "fresh").split(",").map((x) => x.trim()).filter(Boolean); const seed = hashSeed(kws.join(" ") + v.industry);
+  const rand = seededRandom(seed);
+  const stems = { food: ["rasoi", "thali", "zaika", "kitchen"], clinic: ["care", "heal", "sehat", "aarogya"], realestate: ["nest", "plots", "homes", "landmark"], education: ["pathshala", "gurukul", "learn", "achieve"], beauty: ["glow", "studio", "radiance", "care"], fitness: ["fit", "power", "strong", "vital"], retail: ["bazaar", "store", "mart", "collection"], tech: ["labs", "sync", "pixel", "stack"] }[v.industry] || ["studio", "works", "labs"];
+  const names = new Set(); let guard = 0;
+  while (names.size < 12 && guard++ < 200) { const a = kws[Math.floor(rand() * kws.length)] || "brand"; const b = stems[Math.floor(rand() * stems.length)]; names.add((a + " " + b).replace(/\s+/g, " ").trim()); }
+  const slogans = { english: ["Made simple. Made for you.", "Quality you can feel every day.", "Start here. Grow faster."], hindi: ["Saaf, saral aur bharosemand.", "Aapke liye, aapki bhasha mein.", "Chhota step, bada result."], hinglish: ["Simple hai, kaam karta hai.", "Tension-free service, full bharosa.", "Aaj shuru karo, kal result dekho."] }[v.lang] || [];
+  return `NAMES (${v.industry})\n${[...names].map((n, i) => `${i + 1}. ${capitalizeWords(n)}`).join("\n")}\n\nTAGLINES\n${slogans.map((s) => `• ${s}`).join("\n")}\n\nCheck before choosing: domain/handle availability, trademark search, and a 5-second pronunciation test.`;
+});
+
+T("Business Card Layout Generator", "brand", "Print-ready visiting card preview (front/back) at 300 DPI with your details and brand color.", [
+  FIELD.text("name", "Person name", "Natwar Rathore"), FIELD.text("title", "Title", "Creative Director"), FIELD.text("business", "Business", "Creative World"), FIELD.text("phone", "Phone", "+91 92411 11191"), FIELD.text("email", "Email", "nsrrocks@gmail.com"), FIELD.color("color", "Brand color", "#6C3CE9"), FIELD.select("side", "Side", "front", [["front", "Front"], ["back", "Back"]])
+], (v) => {
+  const c = document.createElement("canvas"); c.width = 1050; c.height = 600; const x = c.getContext("2d");
+  x.fillStyle = v.side === "back" ? v.color : "#FFFFFF"; x.fillRect(0, 0, c.width, c.height);
+  if (v.side === "back") { x.fillStyle = "#fff"; x.textAlign = "center"; x.font = "800 120px Fraunces, Georgia, serif"; x.fillText(String(v.business || "Brand").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(), c.width / 2, 270); x.font = "600 40px Sora"; x.fillText(v.business || "", c.width / 2, 360); x.font = "400 30px Sora"; x.fillText(v.phone || "", c.width / 2, 430); }
+  else { x.fillStyle = v.color; x.fillRect(0, 0, 26, c.height); x.textAlign = "left"; x.fillStyle = "#0B1021"; x.font = "800 58px Sora"; x.fillText(v.name || "", 78, 170); x.font = "600 34px Sora"; x.fillStyle = v.color; x.fillText(v.title || "", 78, 225); x.fillStyle = "#475569"; x.font = "400 32px Sora"; x.fillText(v.business || "", 78, 300); x.fillText(v.phone || "", 78, 410); x.fillText(v.email || "", 78, 465); x.textAlign = "right"; x.font = "800 44px Fraunces, Georgia, serif"; x.fillStyle = v.color; x.fillText(String(v.business || "B").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(), c.width - 70, 140); }
+  x.strokeStyle = "rgba(0,0,0,.12)"; x.strokeRect(1, 1, c.width - 2, c.height - 2);
+  return { text: `Card: 3.5 × 2 in at 300 DPI (1050 × 600px) · ${v.side}\nPrint tip: add 3mm bleed each side (1118 × 669px with bleed) and export CMYK PDF from your design file.`, html: `<canvas class="ncw-canvas" width="1050" height="600" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download card PNG", run: () => canvasDownload(c, `business-card-${v.side}.png`) }] };
+});
+
+T("Social Media Banner & Cover Resizer", "brand", "Exact YouTube, LinkedIn, X and Facebook cover canvases with a safe-zone layout.", [
+  FIELD.file("image", "Cover photo (optional)"), FIELD.select("platform", "Platform", "youtube", [["youtube", "YouTube banner 2560×1440"], ["linkedin", "LinkedIn cover 1584×396"], ["x", "X header 1500×500"], ["facebook", "Facebook cover 851×315"]]), FIELD.text("headline", "Headline", "Design • Video • AI"), FIELD.text("subhead", "Subhead", "Hisar → Worldwide")
+], async (v) => {
+  const dims = { youtube: [2560, 1440], linkedin: [1584, 396], x: [1500, 500], facebook: [851, 315] }[v.platform];
+  const c = document.createElement("canvas"); c.width = dims[0]; c.height = dims[1]; const x = c.getContext("2d");
+  if (v.image instanceof File) { const src = await imageCanvas(v.image, 1600); const s = Math.max(c.width / src.width, c.height / src.height); x.drawImage(src, (c.width - src.width * s) / 2, (c.height - src.height * s) / 2, src.width * s, src.height * s); }
+  else { const g = x.createLinearGradient(0, 0, c.width, c.height); g.addColorStop(0, "#1E78FF"); g.addColorStop(.55, "#6C3CE9"); g.addColorStop(1, "#D41EE8"); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
+  x.fillStyle = "rgba(7,10,20,.45)"; x.fillRect(0, 0, c.width, c.height);
+  x.strokeStyle = "rgba(255,255,255,.65)"; x.setLineDash([16, 12]); x.strokeRect(c.width * .22, c.height * .18, c.width * .56, c.height * .64); x.setLineDash([]);
+  x.fillStyle = "#fff"; x.textAlign = "center"; x.font = `800 ${Math.round(c.height * .16)}px Sora, sans-serif`; x.fillText(v.headline || "", c.width / 2, c.height * .5); x.font = `500 ${Math.round(c.height * .09)}px Sora`; x.fillText(v.subhead || "", c.width / 2, c.height * .62);
+  return { text: `${v.platform} cover: ${dims[0]} × ${dims[1]}px. Dashed box = safe area across devices.`, html: `<canvas class="ncw-canvas" width="${dims[0]}" height="${dims[1]}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download cover PNG", run: () => canvasDownload(c, `${v.platform}-cover.png`) }] };
+});
+
+T("Typography Pairing & Font Scale Calculator", "brand", "Font pairings plus a modular type scale with preview and CSS variables.", [
+  FIELD.select("pair", "Font pairing", "editorial", [["editorial", "Fraunces + Sora"], ["modern", "Sora + Sora"], ["classic", "Georgia + Arial"], ["mono", "Courier New + Arial"]]), FIELD.number("base", "Base size px", 17, { min: 10, max: 28 }), FIELD.select("ratio", "Modular ratio", "1.25", [["1.125", "1.125 major second"], ["1.25", "1.25 major third"], ["1.333", "1.333 perfect fourth"], ["1.5", "1.5 perfect fifth"]]), FIELD.text("headline", "Headline sample", "Design that pays attention")
+], (v) => {
+  const stacks = { editorial: ["Fraunces, Georgia, serif", "Sora, system-ui, sans-serif"], modern: ["Sora, system-ui, sans-serif", "Sora, system-ui, sans-serif"], classic: ["Georgia, 'Times New Roman', serif", "Arial, Helvetica, sans-serif"], mono: ["'Courier New', monospace", "Arial, Helvetica, sans-serif"] }; const [h, b] = stacks[v.pair] || stacks.editorial;
+  const base = num(v.base, 17), ratio = num(v.ratio, 1.25); const scale = [-1, 0, 1, 2, 3, 4].map((i) => ({ i, px: base * Math.pow(ratio, i) }));
+  const css = `:root{--font-display:${h};--font-body:${b};}\n${scale.map((s) => `--text-${s.i < 0 ? "small" : s.i === 0 ? "base" : "h" + s.i}:${fmt(s.px)}px;`).join("\n")}`;
+  return { text: css, html: `<div class="ncw-type-preview"><h3 style="font-family:${h};font-size:${clamp(base * ratio * ratio, 24, 64)}px">${esc(v.headline || "")}</h3><p style="font-family:${b}">Body text at ${fmt(base)}px. Scale: ${scale.map((s) => fmt(s.px) + "px").join(" · ")}</p></div>` };
+});
+
+T("Glassmorphism & CSS Box-Shadow Generator", "brand", "One workspace for frosted glass and layered elevation shadows with copy-ready CSS.", [
+  FIELD.select("mode", "Generator mode", "glass", [["glass", "Glassmorphism"], ["shadow", "Layered box-shadow"]]), FIELD.color("tint", "Tint / shadow color", "#6C3CE9"), FIELD.range("opacity", "%", 20, { min: 0, max: 85 }), FIELD.range("blur", "Blur / spread px", 22, { min: 0, max: 120 }), FIELD.range("radius", "Radius px", 24, { min: 0, max: 48 }), FIELD.number("layers", "Shadow layers", 5, { min: 1, max: 10 })
+], (v) => {
+  const rgb = parseColor(v.tint);
+  if (v.mode === "shadow") { const parts = []; const layers = clamp(Math.round(num(v.layers, 5)), 1, 10); for (let i = 1; i <= layers; i++) { const f = i / layers; parts.push(`0 ${fmt(num(v.blur) * f * .7, 1)}px ${fmt(num(v.blur) * f * 1.6, 1)}px rgba(${rgb.r},${rgb.g},${rgb.b},${fmt(num(v.opacity, 20) / 100 * (1.2 - f * .6))})`); } const css = `.elevated {\n  border-radius: ${v.radius}px;\n  box-shadow: ${parts.join(",\n    ")};\n}`; return { text: css, html: `<div class="ncw-shadow-stage"><div class="ncw-shadow-box" style="box-shadow:${parts.join(",")};border-radius:${v.radius}px">Elevation preview</div></div>` }; }
+  const css = `.glass {\n  background: rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${fmt(num(v.opacity) / 100)});\n  backdrop-filter: blur(${v.blur}px) saturate(160%);\n  border: 1px solid rgba(255,255,255,.35);\n  border-radius: ${v.radius}px;\n}`;
+  return { text: css, html: `<div class="ncw-glass-stage"><div class="ncw-glass-card" style="background:rgba(${rgb.r},${rgb.g},${rgb.b},${num(v.opacity) / 100});backdrop-filter:blur(${v.blur}px);border-radius:${v.radius}px"><strong>Glass preview</strong><span>Live frosted surface</span></div></div>` };
+});
+
+T("SVG Wave, Blob & Pattern Generator", "brand", "Wave dividers, organic blobs and seamless dot patterns as downloadable SVG.", [
+  FIELD.select("type", "Shape", "wave", [["wave", "Wave divider"], ["blob", "Organic blob"], ["pattern", "Dot pattern tile"]]), FIELD.number("seed", "Seed", 7, { min: 1, max: 9999 }), FIELD.color("fill", "Fill color", "#6C3CE9"), FIELD.number("amp", "Wave amplitude / pattern gap", 36, { min: 6, max: 90 })
+], (v) => {
+  const rand = seededRandom(num(v.seed, 7));
+  if (v.type === "pattern") { const gap = clamp(Math.round(num(v.amp, 36)), 12, 90); const dots = []; for (let y = gap / 2; y < 240; y += gap) for (let x = gap / 2; x < 480; x += gap) dots.push(`<circle cx="${x}" cy="${y}" r="${Math.max(2, gap * .14)}"/>`); const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240"><g fill="${v.fill}">${dots.join("")}</g></svg>`; return { text: svg, html: svg, actions: [{ label: "Download pattern SVG", run: () => downloadText("pattern.svg", svg, "image/svg+xml;charset=utf-8") }] }; }
+  if (v.type === "wave") { const w = 1200, h = 220, amp = clamp(num(v.amp, 36), 6, 80); let d = `M0 ${h * .55}`; for (let x = 0; x <= w; x += 100) d += ` L${x} ${fmt(h * .55 + Math.sin(x / 150 + num(v.seed, 7)) * amp * (.55 + rand() * .45), 1)}`; d += ` L${w} ${h} L0 ${h} Z`; const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="${v.fill}"/></svg>`; return { text: svg, html: svg, actions: [{ label: "Download wave SVG", run: () => downloadText("wave-divider.svg", svg, "image/svg+xml;charset=utf-8") }] }; }
+  const pts = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; const r = 150 + (rand() - .5) * 70; return [300 + Math.cos(a) * r, 210 + Math.sin(a) * r * .72]; });
+  const d = pts.map((p, i) => `${i ? "C" : "M"}${i ? fmt(p[0], 1) + " " + fmt(p[1], 1) + " " : ""}${fmt(p[0], 1)} ${fmt(p[1], 1)}`).join(" ") + " Z";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420"><path d="${d}" fill="${v.fill}"/></svg>`;
+  return { text: svg, html: svg, actions: [{ label: "Download blob SVG", run: () => downloadText("blob.svg", svg, "image/svg+xml;charset=utf-8") }] };
+});
+
+T("Mockup Frame & Device Previewer", "brand", "Screenshot inside phone, browser or card frames on branded backdrops, exported as PNG.", [
+  FIELD.file("image", "Screenshot / image"), FIELD.select("frame", "Frame", "phone", [["phone", "Phone"], ["browser", "Browser window"], ["card", "Floating card"]]), FIELD.select("backdrop", "Backdrop", "brand", [["brand", "Brand gradient"], ["dark", "Dark studio"], ["light", "Light studio"]])
+], async (v) => {
+  const W = 1200, H = 900, canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H; const ctx = canvas.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, W, H);
+  if (v.backdrop === "dark") { grad.addColorStop(0, "#070A14"); grad.addColorStop(1, "#1B2440"); } else if (v.backdrop === "light") { grad.addColorStop(0, "#F6F8FF"); grad.addColorStop(1, "#E2E8F8"); } else { grad.addColorStop(0, "#1E78FF"); grad.addColorStop(.55, "#6C3CE9"); grad.addColorStop(1, "#D41EE8"); }
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(255,255,255,.14)"; for (let i = 0; i < 16; i++) { ctx.beginPath(); ctx.arc((i * 173) % W, (i * 211) % H, 26 + (i % 5) * 10, 0, Math.PI * 2); ctx.fill(); }
+  const src = await imageCanvas(v.image?.[0] || v.image, 900); let x = 330, y = 90, w = 540, h = 720, r = 48;
+  if (v.frame === "browser") { x = 140; y = 170; w = 920; h = 560; r = 24; } else if (v.frame === "card") { x = 220; y = 150; w = 760; h = 600; r = 32; }
+  ctx.save(); ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 60; ctx.shadowOffsetY = 24; ctx.fillStyle = "#0B1021"; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); ctx.restore();
+  ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.roundRect(x + 14, y + 14, w - 28, h - 28, Math.max(8, r - 12)); ctx.clip();
+  const scale = Math.max((w - 28) / src.width, (h - 28) / src.height); const dw = src.width * scale, dh = src.height * scale;
+  ctx.drawImage(src, x + 14 + (w - 28 - dw) / 2, y + 14 + (h - 28 - dh) / 2, dw, dh); ctx.restore();
+  if (v.frame === "browser") { ctx.fillStyle = "#0B1021"; ctx.beginPath(); ctx.roundRect(x, y, w, 52, [24, 24, 0, 0]); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = "600 20px Sora"; ctx.fillText("preview • yoursite.com", x + 84, y + 33); ["#FF5F57", "#FEBC2E", "#28C840"].forEach((col, i) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 24 + i * 22, y + 26, 7, 0, Math.PI * 2); ctx.fill(); }); }
+  if (v.frame === "phone") { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(x + w / 2 - 55, y + 28, 110, 24, 12); ctx.fill(); }
+  return { text: "Mockup rendered at 1200 × 900.", html: `<canvas class="ncw-canvas" width="${W}" height="${H}" data-source-canvas></canvas>`, canvas, actions: [{ label: "Download mockup PNG", run: () => canvasDownload(canvas, "mockup-preview.png") }] };
+});
+
+/* ---------- Shared helpers (timecode, text measure, csv, base64) ---------- */
+function capitalize(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
+function capitalizeWords(s) { return String(s || "").split(/\s+/).map(capitalize).join(" "); }
+function hashSeed(s) { let h = 7; for (let i = 0; i < String(s).length; i++) h = (Math.imul(h, 31) + String(s).charCodeAt(i)) >>> 0; return h || 7; }
+function parseTimecode(tc, fps) { const m = String(tc || "").trim().match(/^(\d+):([0-5]?\d):([0-5]?\d)[:;](\d{1,2})$/); if (!m) throw new Error("Use HH:MM:SS:FF format."); const f = Number(m[4]); if (f >= fps) throw new Error("Frame value must be below FPS."); return (((Number(m[1]) * 3600) + (Number(m[2]) * 60) + Number(m[3])) * fps) + f; }
+function formatTimecode(totalFrames, fps) { totalFrames = Math.max(0, Math.round(totalFrames)); const f = totalFrames % fps, s = Math.floor(totalFrames / fps) % 60, m = Math.floor(totalFrames / (fps * 60)) % 60, h = Math.floor(totalFrames / (fps * 3600)); return `${pad2(h)}:${pad2(m)}:${pad2(s)}:${pad2(f)}`; }
+function formatClock(seconds) { seconds = Math.max(0, Math.round(seconds)); const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60; return h ? `${h}:${pad2(m)}:${pad2(s)}` : `${m}:${pad2(s)}`; }
+function measureTextPx(str, px = 16, bold = false) { let w = 0; for (const ch of String(str || "")) { let cw = 8; if (ch === " ") cw = 4.5; else if ("ilj.,:;'!|".includes(ch)) cw = 4; else if ("mwMW".includes(ch)) cw = 13; else if (ch >= "A" && ch <= "Z") cw = 10.5; else if (ch >= "0" && ch <= "9") cw = 9; else if ("-—·•".includes(ch)) cw = 6; w += cw; } return w * (px / 16) * (bold ? 1.06 : 1); }
+function b64urlDecode(str) { str = String(str).replace(/-/g, "+").replace(/_/g, "/"); while (str.length % 4) str += "="; const bin = atob(str); const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0)); return new TextDecoder().decode(bytes); }
+function b64EncodeText(str) { const bytes = new TextEncoder().encode(String(str)); let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); }); return btoa(bin); }
+function parseCsv(text) {
+  const rows = []; let row = [], cur = "", inQ = false; const s = String(text || "");
+  for (let i = 0; i < s.length; i++) { const ch = s[i]; if (inQ) { if (ch === '"' && s[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') inQ = false; else cur += ch; } else if (ch === '"') inQ = true; else if (ch === ",") { row.push(cur); cur = ""; } else if (ch === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; } else if (ch !== "\r") cur += ch; }
+  row.push(cur); rows.push(row); return rows.filter((r) => r.some((c) => String(c).trim() !== ""));
+}
+function toCsv(rows) { return rows.map((r) => r.map((c) => { const s = String(c ?? ""); return /[",\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s; }).join(",")).join("\n"); }
+
+/* ---------- Category 3: Creator & Video Production (Tools 25–36) ---------- */
+T("Multi-Platform Image & Thumbnail Cropper", "creator", "One-click center crop/export for Instagram, YouTube, LinkedIn and WhatsApp DP sizes.", [
+  FIELD.file("image", "Image"), FIELD.select("target", "Target size", "square", [["square", "Instagram 1:1 — 1080×1080"], ["portrait", "Portrait 4:5 — 1080×1350"], ["story", "Story/Reel 9:16 — 1080×1920"], ["youtube", "YouTube 16:9 — 1920×1080"], ["linkedin", "LinkedIn 1.91:1 — 1200×627"], ["dp", "WhatsApp DP 1:1 — 640×640"]])
+], async (v) => {
+  const dims = { square: [1080, 1080], portrait: [1080, 1350], story: [1080, 1920], youtube: [1920, 1080], linkedin: [1200, 627], dp: [640, 640] }[v.target];
+  const src = await imageCanvas(v.image?.[0] || v.image, 1400);
+  const tr = dims[0] / dims[1], sr = src.width / src.height; let sw, sh, sx, sy;
+  if (sr > tr) { sh = src.height; sw = Math.round(sh * tr); sx = Math.round((src.width - sw) / 2); sy = 0; } else { sw = src.width; sh = Math.round(sw / tr); sx = 0; sy = Math.round((src.height - sh) / 2); }
+  const c = document.createElement("canvas"); c.width = dims[0]; c.height = dims[1]; c.getContext("2d").drawImage(src, sx, sy, sw, sh, 0, 0, dims[0], dims[1]);
+  return { text: `Cropped ${sw}×${sh}px window from source → exported ${dims[0]}×${dims[1]}px.`, html: `<canvas class="ncw-canvas" width="${dims[0]}" height="${dims[1]}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download cropped PNG", run: () => canvasDownload(c, `crop-${v.target}.png`) }] };
+});
+
+T("Video Bitrate & Storage Calculator", "creator", "Exact file sizes from bitrate and duration, plus storage planning for an hour of footage.", [
+  FIELD.number("duration", "Duration (seconds)", 60, { min: 1 }), FIELD.number("bitrate", "Video bitrate (Mbps)", 16, { min: .1, step: .1 }), FIELD.number("audio", "Audio (kbps)", 256, { min: 0 }), FIELD.number("overhead", "Container overhead %", 2, { min: 0, max: 20 })
+], (v) => {
+  const sec = num(v.duration, 60), mbps = num(v.bitrate, 16) + num(v.audio, 256) / 1000, mb = mbps * sec / 8 * (1 + num(v.overhead, 2) / 100);
+  return `Clip size: ${fmt(mb, 2)} MB (${fmt(mb / 1024, 3)} GB)\nOne hour at this rate: ${fmt(mb / sec * 3600 / 1024, 2)} GB\n10 hours: ${fmt(mb / sec * 36000 / 1024, 1)} GB\n\nPlanning rule: keep 20% free space on the export drive; archive camera originals separately from edited masters.`;
+});
+
+T("Aspect Ratio & Resolution Calculator", "creator", "Exact dimensions and crop/pad math for 16:9, 9:16, 4:5, 1:1 and 21:9.", [
+  FIELD.number("sw", "Source width px", 1920, { min: 16 }), FIELD.number("sh", "Source height px", 1080, { min: 16 }), FIELD.select("target", "Target ratio", "9:16", [["9:16", "9:16 vertical"], ["16:9", "16:9 landscape"], ["1:1", "1:1 square"], ["4:5", "4:5 portrait"], ["21:9", "21:9 ultrawide"]])
+], (v) => {
+  const ratios = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350], "21:9": [2560, 1080] }; const [tw, th] = ratios[v.target]; const sw = num(v.sw, 1920), sh = num(v.sh, 1080);
+  const scaleFill = Math.max(tw / sw, th / sh), cropW = Math.round(tw / scaleFill), cropH = Math.round(th / scaleFill);
+  const scaleFit = Math.min(tw / sw, th / sh);
+  return `Source: ${int(sw)}×${int(sh)}px (${fmt(sw / sh, 3)}:1)\nTarget: ${tw}×${th}px (${fmt(tw / th, 3)}:1)\nCenter-crop window: ${int(cropW)}×${int(cropH)}px (scale ${(scaleFill * 100).toFixed(1)}%)\nLetterbox fit: ${int(sw * scaleFit)}×${int(sh * scaleFit)}px inside target\n\nKeep faces and key text inside the center crop window.`;
+});
+
+T("Video Thumbnail Frame Grabber", "creator", "Load a local video, scrub to any moment, and export a crisp PNG/JPG still.", [
+  FIELD.file("video", "Video file", "video/*"), FIELD.number("at", "Jump to (seconds)", 5, { min: 0, step: .5 }), FIELD.select("format", "Export format", "png", [["png", "PNG"], ["jpeg", "JPG"]])
+], (v) => ({ text: "Load a video above, press Play/scrub in the player, then use Grab frame. The still downloads at native video resolution.", html: `<div class="ncw-frame-grab" data-frame-grab></div>` }), { mount(root, ctx) {
+  const host = $("[data-frame-grab]", ctx.outputEl); if (!host) return;
+  const vals = ctx.values(); const file = vals.video?.[0] || vals.video;
+  if (!(file instanceof File)) { host.innerHTML = `<p>Select a local video file above to start grabbing frames. Nothing is uploaded.</p>`; return; }
+  const url = URL.createObjectURL(file);
+  host.innerHTML = `<video controls playsinline preload="metadata" style="max-width:100%;border-radius:12px" data-grab-video src="${url}"></video><div class="ncw-timer-actions"><button type="button" class="btn btn--primary btn--small" data-grab-frame>Grab frame</button><button type="button" class="btn btn--tonal btn--small" data-grab-download disabled>Download grabbed frame</button></div><canvas class="ncw-canvas" data-grab-canvas style="display:none"></canvas>`;
+  const video = $("[data-grab-video]", host); const canvas = $("[data-grab-canvas]", host); const dl = $("[data-grab-download]", host);
+  video.addEventListener("loadedmetadata", () => { const at = clamp(num(ctx.values().at, 5), 0, Math.max(0, video.duration || 0)); video.currentTime = at; });
+  ctx.cleanup.push(() => URL.revokeObjectURL(url));
+  host.addEventListener("click", (e) => {
+    if (e.target.closest("[data-grab-download]")) { const fmt = ctx.values().format === "jpeg" ? "image/jpeg" : "image/png"; canvas.toBlob((b) => b && downloadBlob(`frame-${fmt(final => final)}.${fmt === "image/jpeg" ? "jpg" : "png"}`.replace(/[^a-z0-9.]/gi, ""), b), fmt, .92); return; }
+    if (!e.target.closest("[data-grab-frame]")) return;
+    const doGrab = () => { canvas.width = video.videoWidth || 1280; canvas.height = video.videoHeight || 720; canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height); canvas.style.display = "block"; if (dl) dl.disabled = false; toast(`Frame grabbed at ${fmt(video.currentTime, 1)}s`); };
+    if (video.readyState >= 2) doGrab(); else video.addEventListener("loadeddata", doGrab, { once: true });
+  });
+} });
+
+T("Watermark & Logo Overlay Tool", "creator", "Text or logo watermark with opacity, position, scale and tiled options, exported as PNG.", [
+  FIELD.file("image", "Base image"), FIELD.file("logo", "Logo overlay (optional)"), FIELD.text("text", "Text watermark", "CREATIVE WORLD"), FIELD.range("opacity", "Opacity %", 55, { min: 5, max: 100 }), FIELD.select("position", "Position", "bottom-right", [["bottom-right", "Bottom right"], ["bottom-left", "Bottom left"], ["top-right", "Top right"], ["top-left", "Top left"], ["center", "Center"], ["tile", "Tile"]]), FIELD.range("scale", "Size %", 42, { min: 10, max: 120 })
+], async (v) => {
+  const canvas = await imageCanvas(v.image?.[0] || v.image, 1000); const ctx = canvas.getContext("2d"); const size = Math.round(Math.min(canvas.width, canvas.height) * num(v.scale, 42) / 100);
+  ctx.save(); ctx.globalAlpha = num(v.opacity, 55) / 100;
+  const drawMark = async (x, y) => { if (v.logo instanceof File) { const { img, url } = await loadImageFile(v.logo); const h = size * img.naturalHeight / img.naturalWidth; ctx.drawImage(img, x, y, size, h); setTimeout(() => URL.revokeObjectURL(url), 600); } else { ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 4; ctx.font = `700 ${Math.max(14, Math.round(size * .22))}px Sora, sans-serif`; ctx.textAlign = "center"; const t = String(v.text || "CREATIVE WORLD"); ctx.strokeText(t, x + size / 2, y + size * .28); ctx.fillText(t, x + size / 2, y + size * .28); } };
+  if (v.position === "tile") { for (let y = 30; y < canvas.height; y += size * .8) for (let x = 20; x < canvas.width; x += size * 1.15) await drawMark(x, y); }
+  else { const x = v.position.includes("left") ? 24 : v.position === "center" ? (canvas.width - size) / 2 : canvas.width - size - 24; const y = v.position.startsWith("top") ? 24 : v.position === "center" ? (canvas.height - size * .35) / 2 : canvas.height - size * .35 - 24; await drawMark(x, y); }
+  ctx.restore();
+  return { text: "Watermark applied locally. Download PNG below.", html: `<canvas class="ncw-canvas" width="${canvas.width}" height="${canvas.height}" data-source-canvas></canvas>`, canvas, actions: [{ label: "Download PNG", run: () => canvasDownload(canvas, "watermarked.png") }] };
+});
+
+T("YouTube & Instagram Safe-Zone Overlay Checker", "creator", "1080×1920 Reels/Shorts/TikTok guide with UI danger zones and caption-safe framing.", [
+  FIELD.select("platform", "Platform", "reels", [["reels", "Instagram Reels"], ["shorts", "YouTube Shorts"], ["tiktok", "TikTok"]]), FIELD.number("margin", "Extra margin px", 36, { min: 0, max: 160 })
+], (v) => {
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 1080, 1920); g.addColorStop(0, "#1E78FF"); g.addColorStop(.55, "#6C3CE9"); g.addColorStop(1, "#D41EE8"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  x.fillStyle = "rgba(0,0,0,.38)"; x.fillRect(0, 0, 1080, 250 + num(v.margin, 36)); x.fillRect(0, 1530 - num(v.margin, 36), 1080, 390 + num(v.margin, 36)); x.fillStyle = "rgba(0,0,0,.30)"; x.fillRect(875, 850, 205, 680);
+  x.strokeStyle = "rgba(255,255,255,.9)"; x.lineWidth = 4; x.setLineDash([18, 14]); x.strokeRect(48, 300, 984, 1190); x.beginPath(); x.moveTo(540, 0); x.lineTo(540, 1920); x.moveTo(0, 960); x.lineTo(1080, 960); x.stroke(); x.setLineDash([]);
+  x.fillStyle = "#fff"; x.textAlign = "center"; x.font = "700 40px Sora, sans-serif"; x.fillText("KEEP KEY CONTENT IN SAFE AREA", 540, 970); x.font = "500 28px Sora"; x.fillText(`${v.platform.toUpperCase()} • 1080 × 1920`, 540, 1012); x.font = "700 26px Sora"; x.fillText("PROFILE / UI ZONE", 540, 110); x.fillText("CAPTIONS / CTA ZONE", 540, 1850); x.fillText("BUTTONS", 980, 800);
+  return { text: "Safe-zone overlay at 1080×1920. Place above your edit at 35–50% opacity. Faces, offers and end-frame CTA stay inside the dashed box.", html: `<canvas class="ncw-canvas ncw-canvas--tall" width="1080" height="1920" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download overlay PNG", run: () => canvasDownload(c, `${v.platform}-safe-zone.png`) }] };
+});
+
+T("Video Timecode & Frame Counter Calculator", "creator", "Add/subtract frames and seconds at 24, 25, 30 or 60 fps in HH:MM:SS:FF.", [
+  FIELD.text("start", "Start timecode", "00:01:00:00"), FIELD.select("fps", "Frame rate", "25", [["24", "24 fps"], ["25", "25 fps"], ["30", "30 fps"], ["60", "60 fps"]]), FIELD.number("deltaFrames", "Add/subtract frames", 125, { step: 1 }), FIELD.number("deltaSeconds", "Add/subtract seconds", 0, { step: 1 })
+], (v) => {
+  const fps = Number(v.fps), start = parseTimecode(v.start, fps), total = start + Math.round(num(v.deltaFrames)) + Math.round(num(v.deltaSeconds) * fps);
+  return `Start: ${formatTimecode(start, fps)} (${int(start)} frames)\nResult: ${formatTimecode(total, fps)} (${int(total)} frames)\nElapsed: ${fmt(total / fps, 3)} seconds (${formatClock(total / fps)})`;
+});
+
+T("YouTube Tag, Description & Chapter Formatter", "creator", "Clean chapters, SEO description and tag string ready to paste into YouTube Studio.", [
+  FIELD.text("title", "Video title", "5 Reels Hooks That Stop the Scroll"), FIELD.textarea("chapters", "Timed chapters (seconds - title)", "0 - The hook problem\n12 - Fix #1: result first\n35 - Fix #2: captions\n58 - Free tools + CTA", { rows: 5 }), FIELD.textarea("tags", "Tags (comma separated)", "reels editing, video editor hisar, youtube tips", { rows: 2 }), FIELD.text("link", "Main link", "https://example.com")
+], (v) => {
+  let auto = 0; const chapters = String(v.chapters || "").split("\n").map((x) => x.trim()).filter(Boolean).map((line) => { const m = line.match(/^(?:(\d+(?::\d{2}){0,2})\s*[-–—]\s*)?(.*)$/); let sec; if (m[1]) sec = m[1].split(":").reduce((a, n) => a * 60 + Number(n), 0); else { sec = auto; auto += 30; } return { sec, title: (m[2] || line).trim() }; }).sort((a, b) => a.sec - b.sec);
+  if (chapters.length && chapters[0].sec !== 0) chapters.unshift({ sec: 0, title: "Start" });
+  const tags = String(v.tags || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const desc = `${v.title}\n\nChapters:\n${chapters.map((c) => `${formatClock(c.sec)} ${c.title}`).join("\n")}\n\nTools & links:\n${v.link}\n\nMade by Natwar Rathore Creative World — Hisar → Worldwide.`;
+  return `DESCRIPTION\n${desc}\n\nTAGS (${tags.length})\n${tags.join(", ")}\n\nFirst tag (exact-match boost): ${tags[0] || "—"}`;
+});
+
+T("Audio/Video Production Rate Estimator", "creator", "Estimate edit/design quotes from duration, complexity and rush in INR or USD.", [
+  FIELD.select("currency", "Currency", "INR", [["INR", "INR ₹"], ["USD", "USD $"]]), FIELD.number("hours", "Estimated editing hours", 10, { min: .5, step: .5 }), FIELD.number("rate", "Hourly rate", 900, { min: 0 }), FIELD.select("complexity", "Complexity", "standard", [["simple", "Simple cuts"], ["standard", "Standard + grade/sound"], ["motion", "Motion-heavy"]]), FIELD.range("rush", "Rush premium %", 0, { min: 0, max: 150 })
+], (v) => {
+  const cur = v.currency === "USD" ? "$" : "₹"; const mult = { simple: .8, standard: 1, motion: 1.45 }[v.complexity] || 1;
+  const base = num(v.hours, 10) * num(v.rate, 900) * mult; const total = base * (1 + num(v.rush, 0) / 100);
+  return `Base production: ${money(base, cur)}\nRush adjustment: +${v.rush}%\nQuote range: ${money(total * .9, cur)} – ${money(total * 1.15, cur)}\n\nState deliverables, revision rounds and delivery date in writing before starting.`;
+});
+
+T("Indian Festival & Marketing Calendar", "creator", "Countdowns to major Indian festivals with campaign ideas and .ics calendar export.", [
+  FIELD.date("from", "Count from date", new Date().toISOString().slice(0, 10)), FIELD.check("ideas", "Include campaign ideas", true)
+], (v) => {
+  const from = new Date((v.from || new Date().toISOString().slice(0, 10)) + "T00:00:00");
+  const fixed = [
+    ["Makar Sankranti", 1, 14, "Harvest offers, kite visuals, new-season launches"],
+    ["Independence Day", 8, 15, "Patriotic local pride posts; avoid discount-heavy clichés"],
+    ["Christmas", 12, 25, "Year-end offers, café specials, gift guides"]
+  ];
+  const dated = [
+    ["Holi", "2026-03-04", "Color runs, café specials, skin-care awareness (with care)"],
+    ["Eid al-Fitr", "2026-03-20", "Festive menus, family offers, respectful greetings"],
+    ["Eid al-Adha", "2026-05-27", "Community greetings, family dining"],
+    ["Raksha Bandhan", "2026-08-28", "Sibling gifts, family restaurants, clinic family checkups"],
+    ["Diwali", "2026-11-08", "Lighting, sweets, property possession stories, festive offers"]
+  ];
+  const items = [];
+  fixed.forEach(([name, m, d, idea]) => { let dt = new Date(from.getFullYear(), m - 1, d); if (dt < from) dt = new Date(from.getFullYear() + 1, m - 1, d); items.push({ name, date: dt, idea }); });
+  dated.forEach(([name, iso, idea]) => { const dt = new Date(iso + "T00:00:00"); if (dt >= from) items.push({ name, date: dt, idea }); });
+  items.sort((a, b) => a.date - b.date);
+  const lines = items.map((it) => { const days = Math.ceil((it.date - from) / 86400000); return `${it.date.toISOString().slice(0, 10)} · in ${days} day(s) · ${it.name}${v.ideas ? " — " + it.idea : ""}`; });
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Creative World//Festival Calendar//EN", ...items.map((it) => { const d = it.date.toISOString().slice(0, 10).replaceAll("-", ""); return `BEGIN:VEVENT\nUID:${slugify(it.name)}-${d}@creativeworld\nDTSTART;VALUE=DATE:${d}\nSUMMARY:${it.name} — Creative World campaign\nDESCRIPTION:${it.idea.replaceAll(",", "\\,")}\nEND:VEVENT`; }), "END:VCALENDAR"].join("\n");
+  return { text: lines.join("\n"), actions: [{ label: "Download .ics calendar", run: () => downloadText("indian-festival-calendar.ics", ics, "text/calendar;charset=utf-8") }] };
+});
+
+T("QR Code Generator", "creator", "WhatsApp, UPI, website, Wi-Fi payloads and vCard QR codes with PNG/SVG export.", [
+  FIELD.select("type", "QR type", "website", [["website", "Website / link"], ["whatsapp", "WhatsApp message"], ["upi", "UPI payment"], ["wifi", "Wi-Fi login"], ["vcard", "vCard contact"]]), FIELD.text("content", "Website URL / text", "https://natwar-creative-world.pages.dev"), FIELD.text("phone", "WhatsApp phone (for WhatsApp type)", "919241111191"), FIELD.text("upi", "UPI ID (for UPI type)", "yourname@upi"), FIELD.number("amount", "UPI amount ₹ (optional)", 0, { min: 0 }), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("wifiPass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name (vCard)", "Natwar Rathore"), FIELD.text("vPhone", "vCard phone", "+919241111191"), FIELD.select("ec", "Error correction", "M", [["L", "L 7%"], ["M", "M 15%"], ["Q", "Q 25%"], ["H", "H 30%"]])
+], (v) => {
+  let payload = String(v.content || "").trim();
+  if (v.type === "whatsapp") payload = `https://wa.me/${String(v.phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(payload)}`;
+  else if (v.type === "upi") payload = `upi://pay?pa=${encodeURIComponent(v.upi || "")}&pn=Creative%20World${num(v.amount) ? "&am=" + num(v.amount) + "&cu=INR" : ""}`;
+  else if (v.type === "wifi") payload = `WIFI:T:WPA;S:${v.ssid || ""};P:${v.wifiPass || ""};;`;
+  else if (v.type === "vcard") payload = `BEGIN:VCARD\nVERSION:3.0\nFN:${v.vName || ""}\nTEL:${v.vPhone || ""}\nEND:VCARD`;
+  if (!payload) throw new Error("Enter QR content.");
+  const qr = makeQrCanvas(payload, v.ec || "M");
+  return { text: payload, html: `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>`, canvas: qr.canvas, actions: [{ label: "Download QR PNG", run: () => canvasDownload(qr.canvas, "qr-code.png") }, { label: "Download QR SVG", run: () => downloadText("qr-code.svg", qr.svg, "image/svg+xml;charset=utf-8") }] };
+});
+
+T("WhatsApp Direct Link & Message Generator", "creator", "wa.me link with pre-filled message, character count and QR export.", [
+  FIELD.text("phone", "Phone with country code", "919241111191"), FIELD.textarea("message", "Pre-filled message", "Hi Natwar, I want a free quote for a logo and reels package.", { rows: 3 })
+], (v) => {
+  const digits = String(v.phone || "").replace(/\D/g, ""); if (digits.length < 8) throw new Error("Enter the phone number with country code, digits only.");
+  const msg = String(v.message || ""); const link = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+  let qr = null; try { qr = makeQrCanvas(link); } catch {}
+  return { text: `Link: ${link}\n\nMessage characters: ${msg.length} (URL-encoded length: ${encodeURIComponent(msg).length})`, html: qr ? `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>` : "", canvas: qr?.canvas, actions: qr ? [{ label: "Download QR PNG", run: () => canvasDownload(qr.canvas, "whatsapp-link-qr.png") }] : [] };
+});
+
+/* ---------- Category 4: SEO & Web Developer (Tools 37–48) ---------- */
+T("Meta Tag & Open Graph Generator", "seo", "Complete title/meta/Open Graph/Twitter tags with a Google SERP preview and pixel-width checks.", [
+  FIELD.text("title", "Page title", "Best Video Editor in Hisar | Creative World"), FIELD.textarea("desc", "Meta description", "Logos, Reels, YouTube edits and AI video from Hisar to the world. Fast turnaround, revisions included.", { rows: 3 }), FIELD.text("url", "Canonical URL", "https://example.com/"), FIELD.text("image", "Share image URL", "https://example.com/media/og.jpg"), FIELD.select("type", "OG type", "website", [["website", "Website"], ["article", "Article"]])
+], (v) => {
+  const title = String(v.title || ""), desc = String(v.desc || ""), tw = measureTextPx(title, 20, false), dw = measureTextPx(desc, 14, false);
+  const tags = `<title>${esc(title)}</title>\n<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${esc(v.url)}">\n<meta property="og:type" content="${v.type}">\n<meta property="og:title" content="${esc(title)}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:url" content="${esc(v.url)}">\n<meta property="og:image" content="${esc(v.image)}">\n<meta name="twitter:card" content="summary_large_image">`;
+  const html = `<div class="ncw-serp"><div class="ncw-serp-url">${esc(v.url.replace(/^https?:\/\//, ""))} <span>▾</span></div><div class="ncw-serp-title">${esc(title)}</div><p>${esc(desc)}</p><div class="ncw-serp-meta">Title ≈ ${Math.round(tw)}px ${tw <= 600 ? "✓" : "— may truncate"} · Description ≈ ${Math.round(dw)}px ${dw <= 920 ? "✓" : "— trim it"}</div></div>`;
+  return { html, text: tags, actions: [{ label: "Download meta tags .html", run: () => downloadText("meta-tags.html", tags) }] };
+});
+
+T("On-Page SEO HTML Auditor", "seo", "Paste page HTML and score title, headings, alt text, canonical, OG tags, schema and links.", [
+  FIELD.textarea("html", "Page HTML source", '<html lang="en"><head><title>Example Clinic Hisar | Treatments & Booking</title><meta name="description" content="Clinics in Hisar explaining treatments simply in Hindi and English. Book on WhatsApp."></head><body><h1>Clinic in Hisar</h1><img src="doctor.jpg" alt="Doctor explaining treatment"><a href="/treatments/">Treatments</a></body></html>', { rows: 9 })
+], (v) => {
+  const doc = new DOMParser().parseFromString(String(v.html || ""), "text/html");
+  const title = doc.querySelector("title")?.textContent.trim() || ""; const desc = doc.querySelector('meta[name="description"]')?.getAttribute("content") || "";
+  const h1s = doc.querySelectorAll("h1").length; const imgs = [...doc.querySelectorAll("img")]; const altOk = imgs.filter((i) => (i.getAttribute("alt") || "").trim()).length;
+  const links = [...doc.querySelectorAll("a[href]")]; const internal = links.filter((a) => { try { return new URL(a.getAttribute("href"), "https://example.com").origin === "https://example.com"; } catch { return a.getAttribute("href")?.startsWith("/"); } }).length;
+  const checks = [
+    ["Title present & 30–65 chars", title.length >= 30 && title.length <= 65, title ? `${title.length} chars` : "missing"],
+    ["Meta description 120–160 chars", desc.length >= 120 && desc.length <= 160, desc ? `${desc.length} chars` : "missing"],
+    ["Exactly one H1", h1s === 1, `${h1s} found`],
+    ["Images have alt text", imgs.length === 0 || altOk === imgs.length, `${altOk}/${imgs.length}`],
+    ["Canonical link", Boolean(doc.querySelector('link[rel="canonical"]')), doc.querySelector('link[rel="canonical"]')?.getAttribute("href") || "missing"],
+    ["Open Graph title/image", Boolean(doc.querySelector('meta[property="og:title"]')) && Boolean(doc.querySelector('meta[property="og:image"]')), "check tags"],
+    ["JSON-LD schema present", Boolean(doc.querySelector('script[type="application/ld+json"]')), "structured data"],
+    ["Viewport meta", Boolean(doc.querySelector('meta[name="viewport"]')), "mobile"],
+    ["Internal links ≥3", internal >= 3, `${internal} internal`],
+    ["Document language set", Boolean(doc.documentElement.getAttribute("lang")), doc.documentElement.getAttribute("lang") || "missing"]
+  ];
+  const score = Math.round(checks.filter((c) => c[1]).length / checks.length * 100);
+  return `On-page score: ${score}/100\n\n${checks.map((c) => `${c[1] ? "[PASS]" : "[FIX]"} ${c[0]} — ${c[2]}`).join("\n")}`;
+});
+
+T("XML Sitemap Generator", "seo", "Paste URLs to generate a valid sitemap.xml with lastmod, priorities and deduplication.", [
+  FIELD.textarea("urls", "URLs (one per line)", "https://example.com/\nhttps://example.com/services/\nhttps://example.com/blog/", { rows: 6 }), FIELD.select("freq", "Default changefreq", "weekly", [["weekly", "Weekly"], ["daily", "Daily"], ["monthly", "Monthly"]]), FIELD.number("priority", "Default priority (0–1)", .8, { min: 0, max: 1, step: .1 })
+], (v) => {
+  const urls = [...new Set(String(v.urls || "").split("\n").map((x) => x.trim()).filter(Boolean))].filter((u) => { try { new URL(u); return true; } catch { return false; } });
+  const today = new Date().toISOString().slice(0, 10); const pri = clamp(num(v.priority, .8), 0, 1);
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url>\n    <loc>${esc(u)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${v.freq}</changefreq>\n    <priority>${fmt(pri, 1)}</priority>\n  </url>`).join("\n")}\n</urlset>`;
+  return { text: xml, actions: [{ label: "Download sitemap.xml", run: () => downloadText("sitemap.xml", xml, "application/xml;charset=utf-8") }] };
+});
+
+T("LocalBusiness & FAQ Schema JSON-LD Generator", "seo", "Valid ProfessionalService/LocalBusiness, Article, FAQ or VideoObject JSON-LD for rich results.", [
+  FIELD.select("kind", "Schema type", "LocalBusiness", [["LocalBusiness", "LocalBusiness / ProfessionalService"], ["Article", "BlogPosting"], ["FAQPage", "FAQPage"], ["VideoObject", "VideoObject"]]), FIELD.text("name", "Business / article name", "Natwar Rathore Creative World"), FIELD.textarea("desc", "Description", "Graphic design, video editing and AI content studio in Hisar, serving India and worldwide.", { rows: 3 }), FIELD.text("url", "URL", "https://natwar-creative-world.pages.dev/"), FIELD.text("phone", "Phone", "+91 92411 11191"), FIELD.text("image", "Image URL", "https://natwar-creative-world.pages.dev/media/hero-poster.jpg")
+], (v) => {
+  let schema;
+  if (v.kind === "Article") schema = { "@context": "https://schema.org", "@type": "BlogPosting", headline: v.name, description: v.desc, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "Creative World" }, mainEntityOfPage: v.url, image: [v.image] };
+  else if (v.kind === "FAQPage") schema = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: [{ "@type": "Question", name: v.name, acceptedAnswer: { "@type": "Answer", "text": v.desc } }] };
+  else if (v.kind === "VideoObject") schema = { "@context": "https://schema.org", "@type": "VideoObject", name: v.name, description: v.desc, thumbnailUrl: [v.image], uploadDate: new Date().toISOString(), contentUrl: v.url };
+  else schema = { "@context": "https://schema.org", "@type": "ProfessionalService", name: v.name, description: v.desc, url: v.url, telephone: String(v.phone || "").replace(/\s/g, ""), address: { "@type": "PostalAddress", addressLocality: "Hisar", addressRegion: "Haryana", addressCountry: "IN" }, areaServed: ["Hisar", "India", "Worldwide"], knowsLanguage: ["hi", "en"] };
+  const block = `<script type="application/ld+json">\n${JSON.stringify(schema, null, 2)}\n</scr` + `ipt>`;
+  return { text: block, actions: [{ label: "Download JSON-LD", run: () => downloadText("schema.jsonld.txt", block) }] };
+});
+
+T("Robots.txt Generator", "seo", "Visual crawl rules for search engines and AI crawlers with instant download.", [
+  FIELD.text("disallow", "Disallow paths (comma separated)", "/admin/, /search/"), FIELD.check("aiBots", "Block AI training crawlers", false), FIELD.text("sitemap", "Sitemap URL", "https://example.com/sitemap.xml")
+], (v) => {
+  const dis = String(v.disallow || "").split(",").map((x) => x.trim()).filter(Boolean);
+  let out = `User-agent: *\nAllow: /\n` + dis.map((p) => `Disallow: ${p.startsWith("/") ? p : "/" + p}`).join("\n") + `\nSitemap: ${v.sitemap || "https://example.com/sitemap.xml"}`;
+  if (v.aiBots) out += `\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: CCBot\nDisallow: /`;
+  return { text: out, actions: [{ label: "Download robots.txt", run: () => downloadText("robots.txt", out) }] };
+});
+
+T("UTM Campaign Link Builder", "seo", "Tracked URLs with WhatsApp/Instagram/YouTube/QR presets and QR export.", [
+  FIELD.text("url", "Destination URL", "https://example.com/offer"), FIELD.text("source", "utm_source", "instagram"), FIELD.text("medium", "utm_medium", "social"), FIELD.text("campaign", "utm_campaign", "festival-sale"), FIELD.text("term", "utm_term (optional)", ""), FIELD.text("content", "utm_content (optional)", "")
+], (v) => {
+  const u = new URL(v.url || "https://example.com"); u.searchParams.set("utm_source", v.source || ""); u.searchParams.set("utm_medium", v.medium || ""); u.searchParams.set("utm_campaign", v.campaign || ""); if (v.term) u.searchParams.set("utm_term", v.term); if (v.content) u.searchParams.set("utm_content", v.content);
+  const out = u.toString(); const qr = makeQrCanvas(out);
+  return { text: out, html: `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>`, canvas: qr.canvas, actions: [{ label: "Download QR PNG", run: () => canvasDownload(qr.canvas, "utm-qr.png") }, { label: "Download QR SVG", run: () => downloadText("utm-qr.svg", qr.svg, "image/svg+xml;charset=utf-8") }] };
+});
+
+T("Keyword Density & Readability Analyzer", "seo", "Word frequencies, 1–3 word phrases, reading time and Flesch readability.", [
+  FIELD.textarea("text", "Text to analyze", "Reels editing is not only cutting clips. A strong reel starts with a two-second hook, uses captions people can read on mute, and ends with a reason to watch again. This guide explains hooks, pacing, captions and export settings for Indian creators.", { rows: 9 })
+], (v) => {
+  const text = String(v.text || ""); const words = text.toLowerCase().match(/[\p{L}\p{N}']+/gu) || []; const sentences = Math.max(1, (text.match(/[.!?]+/g) || []).length);
+  const syll = words.reduce((a, w) => a + Math.max(1, (w.match(/[aeiouy]+/gi) || []).length), 0);
+  const freq = {}; words.forEach((w) => { if (w.length > 2) freq[w] = (freq[w] || 0) + 1; }); const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  const phrases = {}; for (let i = 0; i + 2 < words.length; i++) { const p = words.slice(i, i + 3).join(" "); phrases[p] = (phrases[p] || 0) + 1; } const topP = Object.entries(phrases).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const flesch = Math.max(0, Math.min(100, 206.835 - 1.015 * (words.length / sentences) - 84.6 * (syll / Math.max(1, words.length))));
+  return `Words: ${int(words.length)} · Sentences: ${int(sentences)} · Reading: ${Math.max(1, Math.round(words.length / 220))} min · Speaking: ${Math.max(1, Math.round(words.length / 130))} min\nFlesch ≈ ${fmt(flesch, 0)}/100 (${flesch > 70 ? "easy" : flesch > 50 ? "fairly easy" : "dense"})\n\nTop words:\n${top.map(([w, c]) => `${w} — ${c} (${fmt(c / Math.max(1, words.length) * 100, 1)}%)`).join("\n")}\n\nTop 3-word phrases:\n${topP.map(([w, c]) => `${w} — ${c}`).join("\n")}`;
+});
+
+T("URL Slug & Cloudflare _redirects Generator", "seo", "Clean SEO slugs from titles plus Cloudflare Pages redirect rules.", [
+  FIELD.textarea("titles", "Titles (one per line)", "Best Video Editor in Hisar\n10 Reels Tips That Boost Reach", { rows: 4 }), FIELD.textarea("pairs", "Redirect pairs: old-path new-path status", "/old-page /new-page 301\n/blog/old-post /blog/new-post 302", { rows: 4 }), FIELD.text("domain", "Domain", "https://example.com")
+], (v) => {
+  const slugs = String(v.titles || "").split("\n").map((x) => x.trim()).filter(Boolean).map((t) => `/${slugify(t)}`);
+  const domain = String(v.domain || "").replace(/\/+$/, "");
+  const rules = String(v.pairs || "").split("\n").map((x) => x.trim()).filter(Boolean).map((line) => { const [from = "", to = "", code = "301"] = line.split(/\s+/); const clean = (p) => p && p.startsWith("/") ? p : "/" + String(p || ""); return `${clean(from)} ${to.startsWith("http") ? to : domain + clean(to)} ${["301", "302", "307", "308"].includes(code) ? code : "301"}`; });
+  return `SLUGS\n${slugs.join("\n")}\n\n# Cloudflare Pages _redirects\n${rules.join("\n")}`;
+});
+
+T("HTML / CSS / JS Minifier & Beautifier", "seo", "Compress or format code cleanly in-browser with size savings.", [
+  FIELD.select("lang", "Language", "js", [["js", "JavaScript"], ["css", "CSS"], ["html", "HTML"]]), FIELD.select("mode", "Mode", "minify", [["minify", "Minify"], ["pretty", "Beautify"]]), FIELD.textarea("code", "Code input", "const reel = { hook: 2, captions: true };\nfunction exportVideo(formats) { return formats.map(f => `reel_${f}.mp4`); }", { rows: 9 })
+], (v) => {
+  const src = String(v.code || ""); let out = src;
+  if (v.lang === "css") out = v.mode === "minify" ? src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{}:;,>])\s*/g, "$1").trim() : src.replace(/\{/g, " {\n  ").replace(/;/g, ";\n  ").replace(/\}/g, "\n}\n").replace(/\n{3,}/g, "\n\n");
+  else if (v.lang === "html") out = v.mode === "minify" ? src.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").replace(/>\s+</g, "><").trim() : src.replace(/></g, ">\n<").replace(/\n{2,}/g, "\n");
+  else out = v.mode === "minify" ? src.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/;\s+/g, ";").trim() : src.replace(/\{/g, " {\n  ").replace(/\}/g, "\n}").replace(/;\s+/g, ";\n  ");
+  const saved = src.length ? Math.max(0, (1 - out.length / src.length) * 100) : 0;
+  return { text: `${out}\n\n---\nInput: ${src.length} chars · Output: ${out.length} chars · Saved: ${fmt(saved, 1)}%`, actions: [{ label: "Download processed code", run: () => downloadText(`processed.${v.lang === "js" ? "js" : v.lang}`, out) }] };
+});
+
+T("JSON Formatter & JSON ↔ CSV Converter", "seo", "Pretty/minify JSON, convert JSON to CSV, or parse CSV back to JSON with validation.", [
+  FIELD.select("mode", "Mode", "format", [["format", "Format JSON"], ["minify", "Minify JSON"], ["toCsv", "JSON → CSV"], ["fromCsv", "CSV → JSON"]]), FIELD.textarea("input", "JSON or CSV input", '[{"name":"Reel","price":999},{"name":"Logo","price":4999}]', { rows: 8 })
+], (v) => {
+  if (v.mode === "fromCsv") { const rows = parseCsv(v.input); if (!rows.length) throw new Error("Paste CSV with a header row."); const [head, ...body] = rows; const obj = body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""]))); const out = JSON.stringify(obj, null, 2); return { text: out, actions: [{ label: "Download JSON", run: () => downloadText("converted.json", out, "application/json;charset=utf-8") }] }; }
+  const data = JSON.parse(v.input);
+  if (v.mode === "toCsv") { const arr = Array.isArray(data) ? data : [data]; const keys = [...new Set(arr.flatMap((o) => Object.keys(o || {})))]; const csv = toCsv([keys, ...arr.map((o) => keys.map((k) => typeof o[k] === "object" ? JSON.stringify(o[k]) : o[k]))]); return { text: csv, actions: [{ label: "Download CSV", run: () => downloadText("converted.csv", csv, "text/csv;charset=utf-8") }] }; }
+  const out = v.mode === "minify" ? JSON.stringify(data) : JSON.stringify(data, null, 2);
+  return { text: out, actions: [{ label: "Download JSON", run: () => downloadText("formatted.json", out, "application/json;charset=utf-8") }] };
+});
+
+T("Base64 & Image-to-DataURI Converter", "seo", "UTF-8 safe text encode/decode or convert an image file to a data URI.", [
+  FIELD.select("mode", "Mode", "encode", [["encode", "Encode text"], ["decode", "Decode text"], ["image", "Image → Data URI"]]), FIELD.textarea("text", "Text input", "Creative World — Hisar to the world ₹", { rows: 4 }), FIELD.file("image", "Image file")
+], async (v) => {
+  if (v.mode === "image") { const f = v.image?.[0] || v.image; if (!(f instanceof File)) throw new Error("Choose an image file for Data URI mode."); const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); }); return { text: url, actions: [{ label: "Download data-uri .txt", run: () => downloadText("image-data-uri.txt", url) }] }; }
+  if (v.mode === "decode") { const bytes = Uint8Array.from(atob(String(v.text || "").trim()), (c) => c.charCodeAt(0)); return new TextDecoder().decode(bytes); }
+  return b64EncodeText(v.text || "");
+});
+
+T("Regex Tester & Live Highlighter", "seo", "Test regular expressions with live match highlighting and capture groups.", [
+  FIELD.text("pattern", "Pattern (without slashes)", "[A-Z][a-z]+"), FIELD.text("flags", "Flags", "g"), FIELD.textarea("text", "Test text", "Natwar Rathore Creative World — Reels, YouTube and AI Video from Hisar", { rows: 5 })
+], (v) => {
+  const flags = String(v.flags || ""); const re = new RegExp(v.pattern || "", flags.includes("g") ? flags : flags + "g");
+  const text = String(v.text || ""); const matches = [...text.matchAll(re)];
+  let html = "", last = 0;
+  for (const m of matches) { html += esc(text.slice(last, m.index)) + `<mark>${esc(m[0])}</mark>`; last = m.index + Math.max(1, m[0].length); }
+  html += esc(text.slice(last));
+  const lines = matches.slice(0, 12).map((m, i) => `${i + 1}. "${m[0]}" @${m.index}${m.length > 1 ? " groups: " + m.slice(1).map((g) => JSON.stringify(g)).join(", ") : ""}`);
+  return { text: `${matches.length} match(es) for /${v.pattern}/${flags}\n\n${lines.join("\n")}`, html: `<div class="ncw-regex-preview">${html || esc(text)}</div>` };
+});
+
+/* ---------- Category 5: Business, GST & Finance (Tools 49–62) ---------- */
+function numberToIndianWords(n) {
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const two = (x) => x < 20 ? ones[x] : tens[Math.floor(x / 10)] + (x % 10 ? " " + ones[x % 10] : "");
+  const three = (x) => (Math.floor(x / 100) ? ones[Math.floor(x / 100)] + " Hundred" + (x % 100 ? " " : "") : "") + (x % 100 ? two(x % 100) : "");
+  n = Math.round(Math.abs(Number(n) || 0)); if (!n) return "Zero";
+  const crore = Math.floor(n / 10000000); n %= 10000000; const lakh = Math.floor(n / 100000); n %= 100000; const thou = Math.floor(n / 1000); const rest = n % 1000;
+  return [crore ? three(crore) + " Crore" : "", lakh ? two(lakh) + " Lakh" : "", thou ? two(thou) + " Thousand" : "", rest ? three(rest) : ""].filter(Boolean).join(" ");
+}
+function parseItemLines(text) {
+  return String(text || "").split("\n").map((x) => x.trim()).filter(Boolean).map((line) => { const parts = line.split("|").map((s) => s.trim()); return { desc: parts[0] || line, qty: num(parts[1], 1), rate: num(parts[2], 0), hsn: parts[3] || "" }; });
+}
+function printableDoc(title, bodyText) {
+  const html = `<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,sans-serif;max-width:820px;margin:36px auto;line-height:1.6;color:#111;padding:0 20px}pre{white-space:pre-wrap;font-family:Arial,sans-serif}h1{font-size:22px}</style><h1>${esc(title)}</h1><pre>${esc(bodyText)}</pre><script>window.print()<\/script>`;
+  return { label: "Open print / PDF view", run: () => { const w = window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank"); if (!w) toast("Allow popups to open the print view."); } };
+}
+
+T("Indian GST Calculator", "business", "Add or remove GST at 3/5/12/18/28% with CGST+SGST vs IGST split.", [
+  FIELD.number("amount", "Base amount (₹)", 10000, { min: 0 }), FIELD.select("rate", "GST rate", "18", [["3", "3%"], ["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"]]), FIELD.select("mode", "Mode", "add", [["add", "Add GST"], ["remove", "Remove GST (reverse)"]]), FIELD.select("type", "Supply type", "intra", [["intra", "Intra-state CGST+SGST"], ["inter", "Inter-state IGST"]])
+], (v) => {
+  const amt = num(v.amount), rate = num(v.rate, 18); const base = v.mode === "remove" ? amt / (1 + rate / 100) : amt; const tax = v.mode === "remove" ? amt - base : amt * rate / 100; const total = base + tax;
+  const split = v.type === "intra" ? `CGST @ ${rate / 2}%: ${money(tax / 2)}\nSGST @ ${rate / 2}%: ${money(tax / 2)}` : `IGST @ ${rate}%: ${money(tax)}`;
+  return `Base (ex-GST): ${money(base)}\n${split}\nTotal GST: ${money(tax)}\nTotal incl. GST: ${money(total)}`;
+});
+
+T("GST Tax Invoice & Bill Generator", "business", "Seller/buyer/GSTIN invoice with itemized HSN lines, tax split and print/PDF view.", [
+  FIELD.text("seller", "Seller name", "Natwar Rathore Creative World"), FIELD.text("sellerGstin", "Seller GSTIN", ""), FIELD.text("buyer", "Buyer name", "ABC Dental Clinic"), FIELD.text("buyerGstin", "Buyer GSTIN (optional)", ""), FIELD.text("invNo", "Invoice no.", "CW-2026-001"), FIELD.date("invDate", "Invoice date", new Date().toISOString().slice(0, 10)), FIELD.textarea("items", "Items: description | qty | rate | HSN", "Logo design | 1 | 4999 | 9983\nReel editing | 4 | 999 | 9984", { rows: 5 }), FIELD.select("rate", "GST rate", "18", [["0", "0%"], ["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"]]), FIELD.select("type", "Supply type", "intra", [["intra", "Intra-state"], ["inter", "Inter-state"]])
+], (v) => {
+  const items = parseItemLines(v.items); const subtotal = items.reduce((a, it) => a + it.qty * it.rate, 0); const rate = num(v.rate, 18); const tax = subtotal * rate / 100; const total = Math.round(subtotal + tax);
+  const lines = [`GST TAX INVOICE ${v.invNo || ""}`, `Date: ${v.invDate || new Date().toISOString().slice(0, 10)}`, "", `Seller: ${v.seller}${v.sellerGstin ? " · GSTIN " + v.sellerGstin : ""}`, `Buyer: ${v.buyer}${v.buyerGstin ? " · GSTIN " + v.buyerGstin : ""}`, "", "Items (HSN | Qty × Rate = Amount):", ...items.map((it) => `- ${it.desc} (${it.hsn || "—"}) | ${it.qty} × ${money(it.rate)} = ${money(it.qty * it.rate)}`), "", `Taxable value: ${money(subtotal)}`, v.type === "intra" ? `CGST @ ${rate / 2}%: ${money(tax / 2)}\nSGST @ ${rate / 2}%: ${money(tax / 2)}` : `IGST @ ${rate}%: ${money(tax)}`, `Total: ${money(total)}`, `Amount in words: Rupees ${numberToIndianWords(total)} only`, "", "Payment: UPI/bank as mutually agreed. Thank you for your business."];
+  const text = lines.join("\n");
+  return { text, actions: [printableDoc(`Invoice ${v.invNo || ""}`, text), { label: "Download invoice .txt", run: () => downloadText(`invoice-${slugify(v.invNo || "bill")}.txt`, text) }] };
+});
+
+T("Professional Quotation & Estimate Maker", "business", "Itemized quote with discount, GST, validity and terms — print-ready.", [
+  FIELD.text("client", "Client", "ABC Dental Clinic"), FIELD.text("ref", "Quote ref", "CW-Q-2026-01"), FIELD.textarea("items", "Items: description | qty | rate", "Logo & brand kit | 1 | 4999\nReels pack (monthly) | 1 | 9999", { rows: 5 }), FIELD.number("discount", "Discount %", 0, { min: 0, max: 90 }), FIELD.select("gst", "GST %", "18", [["0", "0%"], ["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"]]), FIELD.number("validDays", "Validity (days)", 15, { min: 1, max: 180 }), FIELD.text("terms", "Terms note", "50% advance to start. Revisions as per scope.")
+], (v) => {
+  const items = parseItemLines(v.items); const subtotal = items.reduce((a, it) => a + it.qty * it.rate, 0); const disc = subtotal * num(v.discount) / 100; const taxable = subtotal - disc; const tax = taxable * num(v.gst, 18) / 100; const total = Math.round(taxable + tax);
+  const text = `QUOTATION ${v.ref || ""}\nFor: ${v.client}\nValid for ${v.validDays} days.\n\nItems:\n${items.map((it) => `- ${it.desc} | ${it.qty} × ${money(it.rate)} = ${money(it.qty * it.rate)}`).join("\n")}\n\nSubtotal: ${money(subtotal)}\nDiscount (${v.discount}%): −${money(disc)}\nGST (${v.gst}%): ${money(tax)}\nTotal: ${money(total)}\nAmount in words: Rupees ${numberToIndianWords(total)} only\n\nTerms: ${v.terms}`;
+  return { text, actions: [printableDoc(`Quotation ${v.ref || ""}`, text)] };
+});
+
+T("Payment Receipt & Voucher Generator", "business", "Clean payment receipt with amount in words and signature/print view.", [
+  FIELD.text("from", "Received from", "ABC Dental Clinic"), FIELD.number("amount", "Amount received (₹)", 5000, { min: 0 }), FIELD.select("method", "Payment method", "UPI", [["UPI", "UPI"], ["Bank transfer", "Bank transfer"], ["Cash", "Cash"], ["Card", "Card"]]), FIELD.text("ref", "Reference / txn ID", ""), FIELD.date("date", "Date", new Date().toISOString().slice(0, 10)), FIELD.text("towards", "Towards", "Advance for logo and reels project")
+], (v) => {
+  const amt = num(v.amount); const text = `PAYMENT RECEIPT\n\nReceived from: ${v.from}\nAmount: ${money(amt)} (Rupees ${numberToIndianWords(amt)} only)\nMethod: ${v.method}${v.ref ? " · Ref " + v.ref : ""}\nDate: ${v.date || new Date().toISOString().slice(0, 10)}\nTowards: ${v.towards}\n\nFor Natwar Rathore Creative World\nSignature: ______________________`;
+  return { text, actions: [printableDoc("Payment receipt", text)] };
+});
+
+T("Break-Even & Profit Margin Calculator", "business", "Units needed to cover fixed costs, plus margin/markup at your price.", [
+  FIELD.number("fixed", "Fixed costs (₹/month)", 30000, { min: 0 }), FIELD.number("price", "Selling price per unit (₹)", 999, { min: 0 }), FIELD.number("variable", "Variable cost per unit (₹)", 350, { min: 0 }), FIELD.number("targetUnits", "Planned units/month", 80, { min: 0 })
+], (v) => {
+  const F = num(v.fixed), P = num(v.price), Vc = num(v.variable), contrib = P - Vc; const be = contrib > 0 ? F / contrib : Infinity;
+  return `Contribution per unit: ${money(contrib)}\nBreak-even units: ${Number.isFinite(be) ? fmt(be, 1) : "never at this price (contribution ≤ 0)"}\nBreak-even sales: ${Number.isFinite(be) ? money(be * P) : "—"}\nAt ${int(num(v.targetUnits))} units: profit ${money(contrib * num(v.targetUnits) - F)}\nMargin at price: ${P ? fmt(contrib / P * 100, 1) : 0}% · Markup on variable cost: ${Vc ? fmt(contrib / Vc * 100, 1) : 0}%`;
+});
+
+T("Discount & Reverse Price Calculator", "business", "Stacked discounts, savings, and the pre-discount price from a final price.", [
+  FIELD.select("mode", "Mode", "discount", [["discount", "I know original price"], ["reverse", "I know final price"]]), FIELD.number("price", "Original / final price (₹)", 1999, { min: 0 }), FIELD.text("discounts", "Discounts % (comma separated)", "10, 5"), FIELD.number("gst", "GST % to add after discount (optional)", 0, { min: 0, max: 28 })
+], (v) => {
+  const ds = String(v.discounts || "").split(",").map((x) => clamp(num(x), 0, 95)).filter((x) => x > 0);
+  let price = num(v.price);
+  if (v.mode === "discount") { let cur = price; const steps = ds.map((d) => { const before = cur; cur = cur * (1 - d / 100); return `−${d}%: ${money(before)} → ${money(cur)}`; }); const withGst = cur * (1 + num(v.gst) / 100); return `Original: ${money(price)}\n${steps.join("\n")}\nFinal after discounts: ${money(cur)}\nTotal saved: ${money(price - cur)} (${fmt((price - cur) / Math.max(1, price) * 100, 1)}%)${num(v.gst) ? `\nWith ${v.gst}% GST: ${money(withGst)}` : ""}`; }
+  let original = price; ds.forEach((d) => { original = original / (1 - d / 100); });
+  return `Final price: ${money(price)}\nDiscounts stacked: ${ds.join("%, ")}%\nOriginal price before discounts: ${money(original)}\nImplied saving: ${money(original - price)}`;
+});
+
+T("Indian CTC to In-Hand Salary Calculator", "business", "Estimate monthly take-home from CTC with EPF, professional tax and income-tax regime.", [
+  FIELD.number("ctc", "Annual CTC (₹)", 600000, { min: 0 }), FIELD.number("basicPct", "Basic pay % of CTC", 40, { min: 10, max: 80 }), FIELD.number("epfPct", "Employee EPF % of basic", 12, { min: 0, max: 12, step: .5 }), FIELD.number("pt", "Professional tax (₹/month)", 200, { min: 0 }), FIELD.select("regime", "Tax regime (estimate)", "new", [["new", "New regime"], ["old", "Old regime (no deductions claimed)"]])
+], (v) => {
+  const ctc = num(v.ctc, 600000); const basic = ctc * clamp(num(v.basicPct, 40), 10, 80) / 100; const epfEmp = basic * clamp(num(v.epfPct, 12), 0, 12) / 100; const employerPf = epfEmp;
+  const gross = ctc - employerPf; const monthlyGross = gross / 12;
+  function taxOn(taxable) {
+    let tax = 0;
+    if (v.regime === "new") { const slabs = [[300000, 0], [600000, .05], [900000, .1], [1200000, .15], [1500000, .2], [Infinity, .3]]; let prev = 0; for (const [lim, rate] of slabs) { if (taxable <= prev) break; tax += (Math.min(taxable, lim) - prev) * rate; prev = lim; } if (taxable <= 700000 && tax <= 25000) tax = 0; }
+    else { const slabs = [[250000, 0], [500000, .05], [1000000, .2], [Infinity, .3]]; let prev = 0; for (const [lim, rate] of slabs) { if (taxable <= prev) break; tax += (Math.min(taxable, lim) - prev) * rate; prev = lim; } if (taxable <= 500000) tax = Math.max(0, tax - 12500); }
+    return tax * 1.04;
+  }
+  const taxable = Math.max(0, gross - (v.regime === "new" ? 75000 : 50000)); const incomeTax = taxOn(taxable);
+  const monthlyTax = incomeTax / 12; const inHand = monthlyGross - epfEmp / 12 - monthlyTax - num(v.pt, 200);
+  return `Annual CTC: ${money(ctc)}\nBasic pay (est.): ${money(basic)}/year · Employee EPF: ${money(epfEmp)}/year\nMonthly gross cash: ${money(monthlyGross)}\nIncome tax (est., ${v.regime} regime): ${money(incomeTax)}/year (${money(monthlyTax)}/month)\nProfessional tax: ${money(num(v.pt, 200))}/month\n\nEstimated monthly in-hand: ${money(Math.max(0, inHand))}\n\nEstimate only — actual slabs, deductions (80C/HRA), employer PF wage cap and state PT vary. Verify with payroll.`;
+});
+
+T("SIP & Mutual Fund Wealth Calculator", "business", "Future value of a monthly SIP with optional yearly step-up.", [
+  FIELD.number("monthly", "Monthly SIP (₹)", 5000, { min: 0 }), FIELD.number("years", "Duration (years)", 10, { min: 1, max: 40 }), FIELD.number("ret", "Expected return % p.a.", 12, { min: 1, max: 30, step: .5 }), FIELD.number("stepup", "Yearly step-up %", 0, { min: 0, max: 30 })
+], (v) => {
+  const monthly0 = num(v.monthly, 5000); let corpus = 0, invested = 0; const r = num(v.ret, 12) / 1200; const rows = [];
+  for (let y = 1; y <= Math.round(num(v.years, 10)); y++) { const m = monthly0 * Math.pow(1 + num(v.stepup) / 100, y - 1); for (let mo = 0; mo < 12; mo++) { corpus = (corpus + m) * (1 + r); invested += m; } rows.push(`Year ${y}: invested ${money(invested)} · value ${money(corpus)}`); }
+  return `Total invested: ${money(invested)}\nEstimated value: ${money(corpus)}\nWealth gained: ${money(corpus - invested)} (${invested ? fmt((corpus - invested) / invested * 100, 1) : 0}%)\n\n${rows.join("\n")}\n\nReturns are assumed, not guaranteed.`;
+});
+
+T("Home / Business Loan EMI Calculator", "business", "Monthly EMI, total interest and amortization-style yearly summary.", [
+  FIELD.number("principal", "Loan amount (₹)", 500000, { min: 0 }), FIELD.number("annualRate", "Annual interest %", 9.5, { min: 0, step: .1 }), FIELD.number("years", "Tenure (years)", 5, { min: .5, max: 30, step: .5 })
+], (v) => {
+  const P = num(v.principal), r = num(v.annualRate, 9.5) / 1200, n = Math.max(1, Math.round(num(v.years, 5) * 12));
+  const emi = P && r ? P * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1) : P / n; const total = emi * n;
+  let bal = P; const yearly = []; for (let y = 1; y <= Math.ceil(n / 12); y++) { let principalPaid = 0; for (let m = 0; m < 12 && bal > 0; m++) { const interest = bal * r; const principalPart = Math.min(bal, emi - interest); bal -= principalPart; principalPaid += principalPart; } yearly.push(`Year ${y}: principal repaid ${money(principalPaid)} · balance ${money(Math.max(0, bal))}`); }
+  return `Monthly EMI: ${money(emi)}\nTotal payable: ${money(total)}\nTotal interest: ${money(total - P)}\n\n${yearly.join("\n")}`;
+});
+
+T("FD & RD Maturity Calculator", "business", "Fixed and recurring deposit maturity with compounding estimates.", [
+  FIELD.select("kind", "Deposit type", "FD", [["FD", "Fixed Deposit"], ["RD", "Recurring Deposit"]]), FIELD.number("principal", "FD principal / RD monthly (₹)", 100000, { min: 0 }), FIELD.number("rate", "Annual rate %", 6.5, { min: .5, max: 15, step: .1 }), FIELD.number("years", "Duration (years)", 3, { min: .25, max: 20, step: .25 })
+], (v) => {
+  const r = num(v.rate, 6.5) / 100, t = num(v.years, 3);
+  if (v.kind === "RD") { const quarterly = Math.pow(1 + r / 4, t * 4); const monthly = num(v.principal); const maturity = monthly * ((Math.pow(1 + r / 12, t * 12) - 1) / (r / 12)) * (1 + r / 12); const invested = monthly * t * 12; return `Monthly RD: ${money(monthly)} for ${fmt(t, 2)} years @ ${v.rate}%\nInvested: ${money(invested)}\nEstimated maturity: ${money(maturity)}\nInterest earned: ${money(maturity - invested)}\n\n(Quarterly-compounded bank RDs will differ slightly.)`; }
+  const maturity = num(v.principal) * Math.pow(1 + r / 4, t * 4);
+  return `FD principal: ${money(num(v.principal))} for ${fmt(t, 2)} years @ ${v.rate}% (quarterly compounding)\nEstimated maturity: ${money(maturity)}\nInterest earned: ${money(maturity - num(v.principal))}`;
+});
+
+T("Freelance Hourly & Project Rate Calculator", "business", "Target income to a sustainable hourly, day and project rate.", [
+  FIELD.number("income", "Target monthly income (₹)", 80000, { min: 0 }), FIELD.number("days", "Working days/month", 22, { min: 1, max: 31 }), FIELD.number("billable", "Billable hours/day", 5, { min: .5, max: 16, step: .5 }), FIELD.number("expenses", "Monthly expenses (₹)", 18000, { min: 0 }), FIELD.number("buffer", "Buffer % (tax/leave)", 20, { min: 0, max: 80 })
+], (v) => {
+  const hours = Math.max(1, num(v.days, 22) * num(v.billable, 5)); const need = (num(v.income, 80000) + num(v.expenses, 18000)) * (1 + num(v.buffer, 20) / 100); const hourly = need / hours;
+  return `Billable hours: ${fmt(hours, 0)}h/month\nRequired revenue: ${money(need)}\nSustainable hourly rate: ${money(hourly)}\nDay rate: ${money(hourly * num(v.billable, 5))}\n5h project: ${money(hourly * 5)} · 20h project: ${money(hourly * 20)}`;
+});
+
+T("ROI & ROAS Ad Spend Calculator", "business", "Return on ad spend, cost per lead, CTR and net profit.", [
+  FIELD.number("spend", "Ad spend (₹)", 10000, { min: 0 }), FIELD.number("revenue", "Revenue attributed (₹)", 42000, { min: 0 }), FIELD.number("clicks", "Clicks", 850, { min: 0 }), FIELD.number("impressions", "Impressions", 40000, { min: 0 }), FIELD.number("conversions", "Conversions", 42, { min: 0 }), FIELD.number("margin", "Gross margin %", 45, { min: 0, max: 100 })
+], (v) => {
+  const spend = num(v.spend), rev = num(v.revenue); const roas = spend ? rev / spend : 0; const profit = rev * num(v.margin, 45) / 100 - spend;
+  return `ROAS: ${fmt(roas, 2)}×\nCTR: ${num(v.impressions) ? fmt(num(v.clicks) / num(v.impressions) * 100, 2) : 0}%\nCPC: ${num(v.clicks) ? money(spend / num(v.clicks)) : "—"}\nCost per conversion: ${num(v.conversions) ? money(spend / num(v.conversions)) : "—"}\nGross profit after spend: ${money(profit)}\nBreak-even ROAS at ${v.margin}% margin: ${num(v.margin) ? fmt(100 / num(v.margin), 2) : "—"}×`;
+});
+
+T("Indian Rupee Cash Denomination Counter", "business", "Note/coin counts to a cash total with amount in words for tallies and vouchers.", [
+  FIELD.number("n2000", "₹2000 notes", 0, { min: 0 }), FIELD.number("n500", "₹500 notes", 10, { min: 0 }), FIELD.number("n200", "₹200 notes", 5, { min: 0 }), FIELD.number("n100", "₹100 notes", 8, { min: 0 }), FIELD.number("n50", "₹50 notes", 4, { min: 0 }), FIELD.number("n20", "₹20 notes", 6, { min: 0 }), FIELD.number("n10", "₹10 notes/coins", 12, { min: 0 }), FIELD.number("n5", "₹5 coins", 9, { min: 0 }), FIELD.number("n2", "₹2 coins", 4, { min: 0 }), FIELD.number("n1", "₹1 coins", 7, { min: 0 })
+], (v) => {
+  const denoms = [[2000, v.n2000], [500, v.n500], [200, v.n200], [100, v.n100], [50, v.n50], [20, v.n20], [10, v.n10], [5, v.n5], [2, v.n2], [1, v.n1]];
+  const total = denoms.reduce((a, [d, c]) => a + d * num(c), 0);
+  return `${denoms.map(([d, c]) => `₹${d} × ${int(num(c))} = ${money(d * num(c))}`).join("\n")}\n\nTotal cash: ${money(total)}\nAmount in words: Rupees ${numberToIndianWords(total)} only`;
+});
+
+T("Number to Indian Words Converter", "business", "Rupees in Lakhs/Crores words for invoices, cheques and vouchers.", [
+  FIELD.number("amount", "Amount (₹)", 1250000, { min: 0 })
+], (v) => `Amount: ${money(num(v.amount))}\nIn words: Rupees ${numberToIndianWords(num(v.amount))} only\n\nCheque line:\nRupees ${numberToIndianWords(num(v.amount))} Only`);
+
+/* ---------- Category 6: Image & Graphics Utilities (Tools 63–72) ---------- */
+T("Image Format Converter", "image", "Convert JPG/PNG/WebP in-browser with quality control and flattening color for JPG.", [
+  FIELD.file("image", "Image"), FIELD.select("format", "Output format", "image/webp", [["image/webp", "WebP"], ["image/jpeg", "JPG"], ["image/png", "PNG"]]), FIELD.range("quality", "Quality %", 85, { min: 5, max: 100 }), FIELD.color("bg", "Background for JPG flattening", "#FFFFFF")
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 1400); const c = document.createElement("canvas"); c.width = src.width; c.height = src.height; const ctx = c.getContext("2d");
+  if (v.format === "image/jpeg") { ctx.fillStyle = v.bg; ctx.fillRect(0, 0, c.width, c.height); }
+  ctx.drawImage(src, 0, 0); const blob = await new Promise((r) => c.toBlob(r, v.format, num(v.quality, 85) / 100));
+  const ext = v.format === "image/jpeg" ? "jpg" : v.format.split("/")[1];
+  return { text: `Converted to ${ext.toUpperCase()}: ${fmt(blob.size / 1024, 1)} KB · ${c.width}×${c.height}px`, html: `<canvas class="ncw-canvas" width="${c.width}" height="${c.height}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: `Download ${ext.toUpperCase()}`, run: () => downloadBlob(`image.${ext}`, blob) }] };
+});
+
+T("Image Compressor", "image", "Batch-style single image compression with live KB savings readout.", [
+  FIELD.file("image", "Image"), FIELD.range("quality", "Quality %", 72, { min: 5, max: 100 }), FIELD.number("maxDim", "Max dimension px (0 = original)", 1600, { min: 0, max: 6000 }), FIELD.select("format", "Output", "image/webp", [["image/webp", "WebP (smallest)"], ["image/jpeg", "JPG"], ["image/png", "PNG (lossless)"]])
+], async (v) => {
+  const file = v.image?.[0] || v.image; const src = await imageCanvas(file instanceof File ? file : null, 1400); let c = src; const maxDim = Math.round(num(v.maxDim, 1600));
+  if (maxDim > 0 && Math.max(src.width, src.height) > maxDim) { c = document.createElement("canvas"); const s = maxDim / Math.max(src.width, src.height); c.width = Math.round(src.width * s); c.height = Math.round(src.height * s); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); }
+  const blob = await new Promise((r) => c.toBlob(r, v.format, num(v.quality, 72) / 100)); const original = file instanceof File ? file.size : 0; const saved = original ? Math.max(0, (1 - blob.size / original) * 100) : 0;
+  const ext = v.format === "image/jpeg" ? "jpg" : v.format.split("/")[1];
+  return { text: `Original: ${original ? fmt(original / 1024, 1) + " KB" : "demo canvas"}\nCompressed: ${fmt(blob.size / 1024, 1)} KB (${ext.toUpperCase()})\nSaved: ${original ? fmt(saved, 1) + "%" : "—"} · Dimensions ${c.width}×${c.height}px`, html: `<canvas class="ncw-canvas" width="${c.width}" height="${c.height}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download compressed image", run: () => downloadBlob(`compressed.${ext}`, blob) }] };
+});
+
+T("Image Rotator, Flipper & EXIF Stripper", "image", "Rotate/flip on canvas — exported pixels carry no EXIF/location metadata.", [
+  FIELD.file("image", "Image"), FIELD.select("rotate", "Rotate", "0", [["0", "0°"], ["90", "90°"], ["180", "180°"], ["270", "270°"]]), FIELD.select("flip", "Flip", "none", [["none", "None"], ["h", "Horizontal"], ["v", "Vertical"]])
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 1200); const rot = Number(v.rotate) % 360; const swap = rot === 90 || rot === 270;
+  const c = document.createElement("canvas"); c.width = swap ? src.height : src.width; c.height = swap ? src.width : src.height; const ctx = c.getContext("2d");
+  ctx.translate(c.width / 2, c.height / 2); ctx.rotate(rot * Math.PI / 180); ctx.scale(v.flip === "h" ? -1 : 1, v.flip === "v" ? -1 : 1); ctx.drawImage(src, -src.width / 2, -src.height / 2);
+  return { text: `Rotated ${rot}° · Flip ${v.flip} · Export ${c.width}×${c.height}px. Canvas export strips EXIF/GPS metadata by design.`, html: `<canvas class="ncw-canvas" width="${c.width}" height="${c.height}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download PNG", run: () => canvasDownload(c, "rotated-image.png") }] };
+});
+
+T("Photo Collage & Grid Maker", "image", "Combine 2–6 photos into a clean Instagram/showcase grid with spacing and background.", [
+  FIELD.file("images", "Photos (up to 6)", "image/*", { multiple: true }), FIELD.select("cols", "Columns", "2", [["1", "1 column"], ["2", "2 columns"], ["3", "3 columns"]]), FIELD.number("gap", "Gap px", 12, { min: 0, max: 60 }), FIELD.color("bg", "Background", "#FFFFFF"), FIELD.select("ratio", "Cell ratio", "1:1", [["1:1", "Square"], ["4:3", "4:3"], ["16:9", "16:9"]])
+], async (v) => {
+  const files = (v.images?.length ? v.images : []).slice(0, 6);
+  if (files.length < 2) throw new Error("Choose at least 2 photos for a collage.");
+  const cols = clamp(Math.round(num(v.cols, 2)), 1, 3); const rows = Math.ceil(files.length / cols); const gap = Math.round(num(v.gap, 12)); const cw = 540, ch = v.ratio === "16:9" ? 304 : v.ratio === "4:3" ? 405 : 540;
+  const c = document.createElement("canvas"); c.width = cols * cw + gap * (cols + 1); c.height = rows * ch + gap * (rows + 1); const ctx = c.getContext("2d"); ctx.fillStyle = v.bg; ctx.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < files.length; i++) { const imgCanvas = await imageCanvas(files[i], 700); const col = i % cols, row = Math.floor(i / cols); const x = gap + col * (cw + gap), y = gap + row * (ch + gap); const s = Math.max(cw / imgCanvas.width, ch / imgCanvas.height); ctx.save(); ctx.beginPath(); ctx.rect(x, y, cw, ch); ctx.clip(); ctx.drawImage(imgCanvas, x + (cw - imgCanvas.width * s) / 2, y + (ch - imgCanvas.height * s) / 2, imgCanvas.width * s, imgCanvas.height * s); ctx.restore(); }
+  return { text: `Collage: ${files.length} photos · ${cols}×${rows} grid · ${c.width}×${c.height}px`, html: `<canvas class="ncw-canvas" width="${c.width}" height="${c.height}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download collage PNG", run: () => canvasDownload(c, "photo-collage.png") }] };
+});
+
+T("Image Splitter & Instagram Carousel Slicer", "image", "Split a wide image into 2, 3 or 4 seamless swipeable carousel slides.", [
+  FIELD.file("image", "Wide image"), FIELD.select("parts", "Slides", "3", [["2", "2 slides"], ["3", "3 slides"], ["4", "4 slides"]])
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 1600); const parts = clamp(Math.round(num(v.parts, 3)), 2, 4); const sliceW = Math.floor(src.width / parts); const slices = [];
+  for (let i = 0; i < parts; i++) { const c = document.createElement("canvas"); c.width = sliceW; c.height = src.height; c.getContext("2d").drawImage(src, i * sliceW, 0, sliceW, src.height, 0, 0, sliceW, src.height); slices.push(c); }
+  const actions = slices.map((c, i) => ({ label: `Download slide ${i + 1}`, run: () => canvasDownload(c, `carousel-slide-${i + 1}.png`) }));
+  return { text: `Split ${src.width}×${src.height}px into ${parts} slides of ${sliceW}px wide. Upload in order for a seamless panorama.`, html: `<canvas class="ncw-canvas" width="${slices[0].width}" height="${slices[0].height}" data-source-canvas></canvas>`, canvas: slices[0], actions };
+});
+
+T("Image Filter & Color Grading Studio", "image", "Exposure, contrast, saturation, warmth, vignette and preset grades with PNG export.", [
+  FIELD.file("image", "Image"), FIELD.select("preset", "Preset", "custom", [["custom", "Custom sliders"], ["warm", "Warm film"], ["cool", "Cool clean"], ["mono", "Mono"], ["vivid", "Vivid"]]), FIELD.range("bright", "Brightness %", 0, { min: -50, max: 80 }), FIELD.range("contrast", "Contrast %", 0, { min: -50, max: 80 }), FIELD.range("saturate", "Saturation %", 0, { min: -100, max: 120 }), FIELD.range("warmth", "Warmth %", 0, { min: -60, max: 60 })
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 1200); const c = document.createElement("canvas"); c.width = src.width; c.height = src.height; const ctx = c.getContext("2d", { willReadFrequently: true });
+  const presets = { warm: { b: 106, c: 108, s: 112, w: 26 }, cool: { b: 104, c: 106, s: 96, w: -18 }, mono: { b: 102, c: 112, s: 0, w: 0 }, vivid: { b: 104, c: 114, s: 138, w: 6 } };
+  const p = v.preset === "custom" ? { b: 100 + num(v.bright), c: 100 + num(v.contrast), s: 100 + num(v.saturate), w: num(v.warmth) } : presets[v.preset];
+  ctx.filter = `brightness(${p.b}%) contrast(${p.c}%) saturate(${p.s}%) sepia(${p.w > 0 ? Math.min(70, p.w) : 0}%) hue-rotate(${p.w < 0 ? Math.abs(p.w) : 0}deg)`;
+  ctx.drawImage(src, 0, 0); ctx.filter = "none";
+  const grad = ctx.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * .35, c.width / 2, c.height / 2, Math.max(c.width, c.height) * .72); grad.addColorStop(0, "rgba(0,0,0,0)"); grad.addColorStop(1, "rgba(0,0,0,.28)"); ctx.fillStyle = grad; ctx.fillRect(0, 0, c.width, c.height);
+  return { text: `Grade applied (${v.preset}). Vignette included. Export the PNG below.`, html: `<canvas class="ncw-canvas" width="${c.width}" height="${c.height}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download graded PNG", run: () => canvasDownload(c, "graded-image.png") }] };
+});
+
+T("Meme & Quote Card Maker", "image", "Top/bottom impact text or a styled quote card over your image or a brand gradient.", [
+  FIELD.file("image", "Background image (optional)"), FIELD.text("top", "Top text", "WHEN THE REEL FINALLY"), FIELD.text("bottom", "Bottom text", "HITS 100K VIEWS"), FIELD.select("style", "Style", "meme", [["meme", "Classic meme"], ["quote", "Creator quote card"]])
+], async (v) => {
+  const W = 1080, H = 1080, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+  if (v.image instanceof File) { const src = await imageCanvas(v.image, 1200); const s = Math.max(W / src.width, H / src.height); x.drawImage(src, (W - src.width * s) / 2, (H - src.height * s) / 2, src.width * s, src.height * s); }
+  else { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#1E78FF"); g.addColorStop(.55, "#6C3CE9"); g.addColorStop(1, "#D41EE8"); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  const wrap = (text, size) => { const words = String(text || "").toUpperCase().split(/\s+/); const lines = []; let cur = ""; x.font = `800 ${size}px Sora, sans-serif`; words.forEach((w) => { const test = cur ? cur + " " + w : w; if (x.measureText(test).width > W * .88 && cur) { lines.push(cur); cur = w; } else cur = test; }); if (cur) lines.push(cur); return lines; };
+  x.textAlign = "center";
+  if (v.style === "quote") { x.fillStyle = "rgba(7,10,20,.55)"; x.fillRect(0, 0, W, H); x.fillStyle = "#fff"; x.font = "800 150px Fraunces, Georgia, serif"; x.fillText("“", W / 2, 300); wrap(v.top + " " + v.bottom, 64).forEach((l, i) => { x.font = "600 64px Fraunces, Georgia, serif"; x.fillText(l, W / 2, 430 + i * 84); }); x.font = "500 34px Sora"; x.fillText("— Creative World", W / 2, 900); }
+  else { x.lineWidth = 10; x.strokeStyle = "#000"; x.fillStyle = "#fff"; wrap(v.top, 92).forEach((l, i) => { x.font = "800 92px Sora, sans-serif"; x.strokeText(l, W / 2, 120 + i * 102); x.fillText(l, W / 2, 120 + i * 102); }); const bl = wrap(v.bottom, 92); bl.forEach((l, i) => { x.font = "800 92px Sora, sans-serif"; const y = H - 60 - (bl.length - 1 - i) * 102; x.strokeText(l, W / 2, y); x.fillText(l, W / 2, y); }); }
+  return { text: "Meme/quote card rendered at 1080×1080.", html: `<canvas class="ncw-canvas" width="1080" height="1080" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download card PNG", run: () => canvasDownload(c, "meme-card.png") }] };
+});
+
+T("Passport Size Photo Sheet Maker", "image", "Crop a portrait onto 4×6 or A4 print sheets with cut guides.", [
+  FIELD.file("image", "Portrait photo"), FIELD.select("sheet", "Sheet size", "4x6", [["4x6", "4×6 inch sheet"], ["A4", "A4 sheet"]]), FIELD.select("size", "Photo size", "51x51", [["51x51", "51×51 mm"], ["35x45", "35×45 mm (common IN passport)"]])
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 900);
+  const [pw, ph] = v.size.split("x").map(Number); const isA4 = v.sheet === "A4";
+  const sheetW = Math.round((isA4 ? 210 : 152) / 25.4 * 300), sheetH = Math.round((isA4 ? 297 : 102) / 25.4 * 300); const dpi = 300; const cellW = Math.round(pw / 25.4 * dpi), cellH = Math.round(ph / 25.4 * dpi); const gap = 24;
+  const cols = Math.floor((sheetW - gap) / (cellW + gap)), rows = Math.floor((sheetH - gap) / (cellH + gap));
+  const c = document.createElement("canvas"); c.width = sheetW; c.height = sheetH; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, sheetW, sheetH);
+  const s = Math.max(cellW / src.width, cellH / src.height); const dw = src.width * s, dh = src.height * s;
+  for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) { const px = gap + col * (cellW + gap), py = gap + r * (cellH + gap); x.save(); x.beginPath(); x.rect(px, py, cellW, cellH); x.clip(); x.drawImage(src, px + (cellW - dw) / 2, py + (cellH - dh) / 2, dw, dh); x.restore(); x.strokeStyle = "#cbd5e1"; x.setLineDash([8, 6]); x.strokeRect(px, py, cellW, cellH); x.setLineDash([]); }
+  return { text: `Sheet: ${v.sheet} · Photo ${v.size}mm · ${cols * rows} photos with cut guides. Print at 100% scale, no fit-to-page.`, html: `<canvas class="ncw-canvas" width="${sheetW}" height="${sheetH}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download print sheet PNG", run: () => canvasDownload(c, "passport-photo-sheet.png") }] };
+});
+
+T("Image Pixelate & Privacy Blur Brush Tool", "image", "Drag over faces, numbers or plates to pixelate/blur them before sharing. Then export.", [
+  FIELD.file("image", "Image"), FIELD.range("brush", "Brush size px", 56, { min: 12, max: 180 }), FIELD.select("mode", "Privacy mode", "pixelate", [["pixelate", "Pixelate"], ["blur", "Blur"]])
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 1100);
+  return { text: "Drag directly on the image to redact areas, then download. Works with mouse or touch.", html: `<canvas class="ncw-canvas ncw-brush-canvas" width="${src.width}" height="${src.height}" data-source-canvas data-brush-canvas style="touch-action:none;cursor:crosshair"></canvas>`, canvas: src, actions: [{ label: "Download redacted PNG", run: (vals, ctx) => { const cvs = $("[data-brush-canvas]", ctx.outputEl) || $("[data-source-canvas]", ctx.outputEl); if (cvs) canvasDownload(cvs, "redacted-image.png"); } }] };
+}, { mount(root, ctx) {
+  let drawing = false;
+  const apply = (e) => { const cvs = e.target.closest?.("[data-brush-canvas]"); if (!cvs) return; const rect = cvs.getBoundingClientRect(); const x = (e.clientX - rect.left) / rect.width * cvs.width, y = (e.clientY - rect.top) / rect.height * cvs.height; const size = clamp(num(ctx.values().brush, 56), 12, 220); const mode = ctx.values().mode; const g = cvs.getContext("2d"); g.save(); g.beginPath(); g.arc(x, y, size / 2, 0, Math.PI * 2); g.clip();
+    if (mode === "blur") { g.filter = "blur(14px)"; g.drawImage(cvs, 0, 0); g.filter = "none"; }
+    else { const cell = Math.max(6, Math.round(size / 5)); const tmp = document.createElement("canvas"); tmp.width = Math.max(1, Math.round(size / cell)); tmp.height = tmp.width; tmp.getContext("2d").drawImage(cvs, x - size / 2, y - size / 2, size, size, 0, 0, tmp.width, tmp.height); g.imageSmoothingEnabled = false; g.drawImage(tmp, x - size / 2, y - size / 2, size, size); g.imageSmoothingEnabled = true; }
+    g.restore(); };
+  root.addEventListener("pointerdown", (e) => { if (e.target.closest?.("[data-brush-canvas]")) { drawing = true; e.target.setPointerCapture?.(e.pointerId); apply(e); } });
+  root.addEventListener("pointermove", (e) => { if (drawing) apply(e); });
+  root.addEventListener("pointerup", () => { drawing = false; });
+  root.addEventListener("pointercancel", () => { drawing = false; });
+} });
+
+T("SVG to PNG High-Resolution Exporter", "image", "Render any SVG code or .svg file at 1×–4× (or exact px) and download PNG.", [
+  FIELD.textarea("svg", "SVG code (or upload below)", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160"><rect width="240" height="160" rx="18" fill="#6C3CE9"/><circle cx="120" cy="80" r="42" fill="#fff"/></svg>', { rows: 6 }), FIELD.file("file", "Or upload .svg file", ".svg"), FIELD.number("width", "Output width px", 1024, { min: 16, max: 8000 }), FIELD.color("bg", "Background (optional, for PNG)", "#FFFFFF")
+], async (v) => {
+  let svg = String(v.svg || "").trim();
+  if (v.file instanceof File) svg = (await v.file.text()).trim();
+  if (!svg.startsWith("<svg")) throw new Error("Paste SVG markup or upload an .svg file.");
+  const vb = svg.match(/viewBox="([\d.\s-]+)"/)?.[1].split(/\s+/).map(Number); const ratio = vb && vb[2] && vb[3] ? vb[3] / vb[2] : .66;
+  const W = clamp(Math.round(num(v.width, 1024)), 16, 8000), H = Math.max(1, Math.round(W * ratio));
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+  const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const ctx = c.getContext("2d"); ctx.fillStyle = v.bg; ctx.fillRect(0, 0, W, H); ctx.drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url);
+  return { text: `Rendered SVG at ${W}×${H}px.`, html: `<canvas class="ncw-canvas" width="${W}" height="${H}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download PNG", run: () => canvasDownload(c, "svg-export.png") }] };
+});
+
+/* ---------- Category 7: PDF & Document Tools (Tools 73–80) ---------- */
+function pdfEscapeText(s) { return String(s || "").replace(/[^\x20-\x7E₹]/g, (c) => c === "₹" ? "Rs." : "?").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
+function makeTextPdfBlob(title, lines) {
+  const wrap = (s, n = 92) => { const words = String(s).split(/\s+/); const out = []; let cur = ""; words.forEach((w) => { if ((cur + " " + w).trim().length > n && cur) { out.push(cur); cur = w; } else cur = (cur + " " + w).trim(); }); if (cur) out.push(cur); return out; };
+  const plain = [title, "", ...lines.flatMap((l) => wrap(l))];
+  const enc = new TextEncoder(); const chunks = []; let offset = 0; const objects = [];
+  const push = (txt) => { const b = typeof txt === "string" ? enc.encode(txt) : txt; chunks.push(b); offset += b.length; };
+  const obj = (num, body) => { objects[num] = body; }; // body: string | Uint8Array
+  const header = "%PDF-1.4\n";
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  const pageNums = [];
+  const contentNums = [];
+  const allLines = plain;
+  for (let p = 0; p < Math.ceil(allLines.length / 46); p++) { pageNums.push(5 + p * 2); contentNums.push(6 + p * 2); }
+  obj(2, `<< /Type /Pages /Kids [${pageNums.map((n) => n + " 0 R").join(" ")}] /Count ${pageNums.length} >>`);
+  obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  obj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  pageNums.forEach((pn, i) => {
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pn + 1} 0 R >>`);
+    const pageLines = allLines.slice(i * 46, (i + 1) * 46);
+    const stream = `BT /F2 16 Tf 50 800 Td (${pdfEscapeText(pageLines[0] || "")}) Tj ET\n` + pageLines.slice(1).map((l, li) => `BT /F1 11 Tf 50 ${772 - li * 15} Td (${pdfEscapeText(l)}) Tj ET`).join("\n");
+    obj(pn + 1, { stream });
+  });
+  push(header); const offsets = [0];
+  const maxObj = Math.max(...Object.keys(objects).map(Number));
+  for (let n = 1; n <= maxObj; n++) { offsets[n] = offset; const body = objects[n]; push(`${n} 0 obj\n`); if (typeof body === "string") push(body + "\nendobj\n"); else { const s = enc.encode(body.stream); push(`<< /Length ${s.length} >>\nstream\n`); push(s); push("\nendstream\nendobj\n"); } }
+  const xrefPos = offset; let xref = `xref\n0 ${maxObj + 1}\n0000000000 65535 f \n`; for (let n = 1; n <= maxObj; n++) xref += `${String(offsets[n]).padStart(10, "0")} 00000 n \n`;
+  push(xref + `trailer\n<< /Size ${maxObj + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+  return new Blob(chunks, { type: "application/pdf" });
+}
+function makeImagesPdfBlob(dataUrls, landscape) {
+  const enc = new TextEncoder(); const chunks = []; let offset = 0; const objects = {};
+  const push = (txt) => { const b = typeof txt === "string" ? enc.encode(txt) : txt; chunks.push(b); offset += b.length; };
+  const pageW = landscape ? 842 : 595, pageH = landscape ? 595 : 842, margin = 36;
+  const pageNums = dataUrls.map((_, i) => 3 + i * 3), contentNums = pageNums.map((n) => n + 1), imageNums = pageNums.map((n) => n + 2);
+  objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objects[2] = `<< /Type /Pages /Kids [${pageNums.map((n) => n + " 0 R").join(" ")}] /Count ${pageNums.length} >>`;
+  dataUrls.forEach((url, i) => {
+    const b64 = url.split(",")[1] || ""; const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    // Read JPEG dimensions from SOF marker.
+    let iw = 100, ih = 100; for (let k = 0; k < bytes.length - 9; k++) { if (bytes[k] === 0xff && (bytes[k + 1] === 0xc0 || bytes[k + 1] === 0xc2)) { ih = (bytes[k + 5] << 8) | bytes[k + 6]; iw = (bytes[k + 7] << 8) | bytes[k + 8]; break; } }
+    const availW = pageW - margin * 2, availH = pageH - margin * 2; const s = Math.min(availW / iw, availH / ih); const w = iw * s, h = ih * s; const x = margin + (availW - w) / 2, y = margin + (availH - h) / 2;
+    objects[pageNums[i]] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im${i} ${imageNums[i]} 0 R >> >> /Contents ${contentNums[i]} 0 R >>`;
+    objects[contentNums[i]] = { stream: `q ${fmt(w, 2)} 0 0 ${fmt(h, 2)} ${fmt(x, 2)} ${fmt(y, 2)} cm /Im${i} Do Q` };
+    objects[imageNums[i]] = { dict: `<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>`, bytes };
+  });
+  push("%PDF-1.4\n"); const offsets = [0]; const maxObj = Math.max(...Object.keys(objects).map(Number));
+  for (let n = 1; n <= maxObj; n++) { offsets[n] = offset; const body = objects[n]; push(`${n} 0 obj\n`); if (typeof body === "string") push(body + "\nendobj\n"); else if (body.bytes) { push(body.dict + "\nstream\n"); push(body.bytes); push("\nendstream\nendobj\n"); } else { const s = enc.encode(body.stream); push(`<< /Length ${s.length} >>\nstream\n`); push(s); push("\nendstream\nendobj\n"); } }
+  const xrefPos = offset; let xref = `xref\n0 ${maxObj + 1}\n0000000000 65535 f \n`; for (let n = 1; n <= maxObj; n++) xref += `${String(offsets[n]).padStart(10, "0")} 00000 n \n`;
+  push(xref + `trailer\n<< /Size ${maxObj + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+  return new Blob(chunks, { type: "application/pdf" });
+}
+function beep(freq = 880, ms = 90, vol = 0.08) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const ctx = window.__ncwAudio || (window.__ncwAudio = new AC()); const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = freq; o.type = "sine"; g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + ms / 1000); o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + ms / 1000); }
+
+T("Images to Multi-Page PDF Converter", "pdf", "Combine JPG/PNG images into a clean A4/Letter PDF — generated locally, no upload.", [
+  FIELD.file("images", "Images (JPG/PNG)", "image/*", { multiple: true }), FIELD.select("paper", "Page", "A4P", [["A4P", "A4 portrait"], ["A4L", "A4 landscape"], ["LP", "Letter portrait"]]), FIELD.number("margin", "Margin px (display)", 36, { min: 0, max: 120 })
+], async (v) => {
+  const files = (v.images?.length ? v.images : []).slice(0, 20); if (!files.length) throw new Error("Choose at least one image to build the PDF.");
+  const dataUrls = [];
+  for (const f of files) { const c = await imageCanvas(f, 1600); dataUrls.push(c.toDataURL("image/jpeg", .88)); }
+  const landscape = v.paper === "A4L"; const blob = makeImagesPdfBlob(dataUrls, landscape);
+  return { text: `PDF created: ${files.length} page(s), ${v.paper === "A4L" ? "A4 landscape" : "A4 portrait"}, ${fmt(blob.size / 1024, 1)} KB. Pure client-side generation.`, actions: [{ label: "Download PDF", run: () => downloadBlob(`images-${v.paper.toLowerCase()}.pdf`, blob) }] };
+});
+
+T("Text & Markdown to Clean PDF Exporter", "pdf", "Notes/articles to a styled, downloadable PDF (headings and lists preserved).", [
+  FIELD.textarea("text", "Text or Markdown", "# Weekly Reel Plan\n\n- Hook demos on Monday\n- Client reels on Wednesday\n- Review metrics on Friday\n\nKeep captions large and exports at 1080x1920.", { rows: 9 }), FIELD.text("title", "Document title", "Creative World Notes")
+], (v) => {
+  const lines = String(v.text || "").split("\n").map((l) => l.replace(/^#+\s*/, "").replace(/\*\*/g, "").replace(/^[-*]\s*/, "- ").trim());
+  const blob = makeTextPdfBlob(v.title || "Document", lines.filter((l) => l !== ""));
+  return { text: lines.join("\n"), actions: [{ label: "Download PDF", run: () => downloadBlob(`${slugify(v.title || "document")}.pdf`, blob) }] };
+});
+
+T("Print Booklet & Paper Weight Calculator", "pdf", "Page imposition sheets and paper weight for booklets, brochures and catalogues.", [
+  FIELD.number("pages", "Total pages", 32, { min: 1 }), FIELD.select("paper", "Paper size", "A4", [["A4", "A4"], ["A5", "A5"], ["Letter", "US Letter"]]), FIELD.number("gsm", "Paper GSM", 80, { min: 40, max: 400 }), FIELD.number("copies", "Copies", 100, { min: 1 })
+], (v) => {
+  const areas = { A4: .06237, A5: .03118, Letter: .06032 }; const pages = Math.max(1, Math.round(num(v.pages, 32))); const sheetsPerCopy = Math.ceil(pages / 4);
+  const weightPerSheetKg = (areas[v.paper] || areas.A4) * 2 * num(v.gsm, 80) / 1000; // a physical sheet has 2 pages of the named size? A4 sheet area .06237 m²
+  const totalKg = weightPerSheetKg * sheetsPerCopy * num(v.copies, 100);
+  return `Pages per physical sheet (booklet imposition): 4\nSheets per copy: ${sheetsPerCopy}\nCopies: ${int(num(v.copies, 100))}\nTotal sheets: ${int(sheetsPerCopy * num(v.copies, 100))}\nPaper: ${v.paper} ${v.gsm} GSM\nEstimated paper weight: ${fmt(totalKg, 2)} kg\n\nPrint tip: pad page count to a multiple of 4 and confirm bleed (3mm) with your printer.`;
+});
+
+T("Digital Signature Pad", "pdf", "Draw a smooth signature with mouse/touch and export a transparent PNG.", [
+  FIELD.color("ink", "Ink color", "#0B1021"), FIELD.range("width", "Stroke width", 3, { min: 1, max: 10 })
+], () => ({
+  text: "Draw on the pad, then Download signature PNG (transparent background).",
+  html: `<canvas class="ncw-sig-canvas" width="920" height="320" data-sig-canvas style="touch-action:none;cursor:crosshair;width:100%;height:auto;border:1px dashed var(--border-strong);border-radius:12px;background:transparent"></canvas>`,
+  actions: [
+    { label: "Clear signature", run: (vals, ctx) => { const c = $("[data-sig-canvas]", ctx.outputEl); if (c) c.getContext("2d").clearRect(0, 0, c.width, c.height); } },
+    { label: "Download signature PNG", run: (vals, ctx) => { const c = $("[data-sig-canvas]", ctx.outputEl); if (c) canvasDownload(c, "signature.png"); } }
+  ]
+}), { mount(root, ctx) {
+  let drawing = false, last = null;
+  const pos = (e, cvs) => { const r = cvs.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * cvs.width, y: (e.clientY - r.top) / r.height * cvs.height }; };
+  root.addEventListener("pointerdown", (e) => { const cvs = e.target.closest?.("[data-sig-canvas]"); if (!cvs) return; drawing = true; cvs.setPointerCapture?.(e.pointerId); last = pos(e, cvs); const g = cvs.getContext("2d"); g.strokeStyle = ctx.values().ink || "#0B1021"; g.lineWidth = num(ctx.values().width, 3); g.lineCap = "round"; g.lineJoin = "round"; g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(last.x + .1, last.y + .1); g.stroke(); });
+  root.addEventListener("pointermove", (e) => { if (!drawing) return; const cvs = $("[data-sig-canvas]", ctx.outputEl); if (!cvs || !last) return; const p = pos(e, cvs); const g = cvs.getContext("2d"); g.strokeStyle = ctx.values().ink || "#0B1021"; g.lineWidth = num(ctx.values().width, 3); g.beginPath(); g.moveTo(last.x, last.y); g.quadraticCurveTo(last.x, last.y, (last.x + p.x) / 2, (last.y + p.y) / 2); g.lineTo(p.x, p.y); g.stroke(); last = p; });
+  const end = () => { drawing = false; last = null; }; root.addEventListener("pointerup", end); root.addEventListener("pointercancel", end);
+} });
+
+T("Printable Weekly Content Planner Generator", "pdf", "A customizable Mon–Sun creator/business planner as Markdown and print view.", [
+  FIELD.date("weekStart", "Week starting (Monday)", new Date().toISOString().slice(0, 10)), FIELD.textarea("topics", "Topics (one per day, comma separated)", "Hook demo, Clinic reel, Before-after, Offer post, Behind scenes, Testimonial, Review metrics", { rows: 3 }), FIELD.text("focus", "Week focus", "Dental implant enquiries")
+], (v) => {
+  const start = new Date((v.weekStart || new Date().toISOString().slice(0, 10)) + "T00:00:00"); const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const topics = String(v.topics || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const rows = days.map((d, i) => { const dt = new Date(start); dt.setDate(dt.getDate() + i); return `| ${d} ${dt.toISOString().slice(5, 10)} | ${topics[i] || "—"} | [ ] Script | [ ] Shoot | [ ] Post |`; });
+  const md = `# Weekly Content Plan — ${v.focus || "This week"}\nWeek of ${start.toDateString()}\n\n| Day | Topic | Script | Shoot | Post |\n|---|---|---|---|---|\n${rows.join("\n")}\n\nDaily non-negotiables:\n- Reply to comments/DMs within the first hour\n- Save one raw take + one learning\n- Check loudness/captions before export`;
+  return { text: md, actions: [printableDoc("Weekly content planner", md), { label: "Download planner .md", run: () => downloadText("weekly-planner.md", md) }] };
+});
+
+T("NDA & Freelance Contract Clause Generator", "pdf", "Basic NDA/service-agreement template with parties, purpose, term and payment clauses.", [
+  FIELD.text("partyA", "Party A (you/studio)", "Natwar Rathore Creative World"), FIELD.text("partyB", "Party B (client)", "ABC Dental Clinic"), FIELD.text("purpose", "Purpose / project", "Logo design and monthly reels production"), FIELD.number("termYears", "Confidentiality term (years)", 2, { min: 1, max: 10 }), FIELD.text("city", "Governing city/state", "Hisar, Haryana")
+], (v) => {
+  const out = `MUTUAL NON-DISCLOSURE & SERVICE TERMS (template — get legal review for your situation)\n\nParties\n- ${v.partyA}\n- ${v.partyB}\n\nPurpose: ${v.purpose}\nConfidentiality term: ${v.termYears} year(s) from disclosure. Governing place: ${v.city}.\n\nClauses\n1) Confidential Information means non-public business, creative and pricing information shared for the purpose above.\n2) Each party will use it only for the purpose and protect it with reasonable care.\n3) Exclusions: public domain, prior knowledge, lawful third-party receipt, court/order requirement.\n4) No licence to IP is granted by disclosure. Ownership of final deliverables transfers on full payment, unless otherwise agreed.\n5) Fees, deliverables and revision rounds will be recorded in a written quote/brief before work starts.\n6) Either party may end the engagement in writing; fees for completed work remain payable.\n7) This template is operational guidance, not legal advice. Both parties should review and sign before use.\n\nSignatures:\n${v.partyA}: __________________ Date: _______\n${v.partyB}: __________________ Date: _______`;
+  return { text: out, actions: [printableDoc("NDA & service terms (template)", out), { label: "Download template .txt", run: () => downloadText("nda-template.txt", out) }] };
+});
+
+T("Invoice & Order CSV Batch Report Generator", "pdf", "Turn tabular line items into a cleaned CSV and totals summary report.", [
+  FIELD.select("sep", "Input separator", ",", [["comma", "Comma (CSV)"], ["tab", "Tab / pasted spreadsheet"], ["pipe", "Pipe |"]]), FIELD.textarea("rows", "Rows: name, qty, rate (header optional)", "item,qty,rate\nLogo design,1,4999\nReel editing,4,999\nThumbnail,2,499", { rows: 6 })
+], (v) => {
+  const sep = v.sep === "tab" ? "\t" : v.sep === "pipe" ? "|" : ",";
+  const parsed = String(v.rows || "").split("\n").map((l) => l.split(sep).map((c) => c.trim())).filter((r) => r.length);
+  const hasHeader = parsed[0] && isNaN(Number(parsed[0][parsed[0].length - 1])); const header = hasHeader ? parsed[0] : ["item", "qty", "rate"]; const body = hasHeader ? parsed.slice(1) : parsed;
+  const rows = body.map((r) => { const qty = num(r[1], 1); const rate = num(r[2], 0); return { name: r[0] || "Item", qty, rate, total: qty * rate }; });
+  const grand = rows.reduce((a, r) => a + r.total, 0);
+  const csv = toCsv([[...header, "amount"], ...rows.map((r) => [r.name, r.qty, r.rate, r.total])]);
+  return { text: `Rows: ${rows.length}\nGrand total: ${money(grand)}\n\n${rows.map((r) => `${r.name} — ${r.qty} × ${money(r.rate)} = ${money(r.total)}`).join("\n")}`, actions: [{ label: "Download cleaned CSV", run: () => downloadText("batch-report.csv", csv, "text/csv;charset=utf-8") }] };
+});
+
+T("QR Wi-Fi & vCard Contact Card Generator", "pdf", "Scannable Wi-Fi login QR or downloadable .vcf digital contact card with QR.", [
+  FIELD.select("type", "Card type", "wifi", [["wifi", "Wi-Fi QR"], ["vcard", "vCard + QR"]]), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("pass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name", "Natwar Rathore"), FIELD.text("vPhone", "Phone", "+919241111191"), FIELD.text("vEmail", "Email", "nsrrocks@gmail.com"), FIELD.text("vOrg", "Organization", "Creative World")
+], (v) => {
+  const isWifi = v.type === "wifi"; const payload = isWifi ? `WIFI:T:WPA;S:${v.ssid || ""};P:${v.pass || ""};;` : `BEGIN:VCARD\nVERSION:3.0\nFN:${v.vName || ""}\nORG:${v.vOrg || ""}\nTEL:${v.vPhone || ""}\nEMAIL:${v.vEmail || ""}\nEND:VCARD`;
+  const qr = makeQrCanvas(payload);
+  const actions = [{ label: "Download QR PNG", run: () => canvasDownload(qr.canvas, `${v.type}-qr.png`) }];
+  if (!isWifi) actions.push({ label: "Download .vcf contact", run: () => downloadText("contact.vcf", payload + "\n", "text/vcard;charset=utf-8") });
+  return { text: payload, html: `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>`, canvas: qr.canvas, actions };
+});
+
+/* ---------- Category 8: Text, Writing & Hinglish (Tools 81–90) ---------- */
+T("Word, Character & Sentence Counter", "text", "Live counts with character-limit bars for X, Instagram, YouTube and LinkedIn.", [
+  FIELD.textarea("text", "Text", "Your next reel starts with a hook your viewer can feel in two seconds. Captions carry the message on mute, and one clear CTA turns attention into action.", { rows: 9 })
+], (v) => {
+  const t = String(v.text || ""); const words = (t.match(/[\p{L}\p{N}']+/gu) || []).length; const chars = t.length; const noSpaces = t.replace(/\s/g, "").length;
+  const sentences = (t.match(/[.!?]+/g) || []).length; const paras = t.split(/\n\s*\n/).filter((x) => x.trim()).length;
+  const bar = (label, lim) => { const pct = Math.min(100, chars / lim * 100); return { label, lim, pct }; };
+  const bars = [bar("X post", 280), bar("Instagram bio", 150), bar("Instagram caption", 2200), bar("LinkedIn post", 3000), bar("YouTube description", 5000)];
+  const html = `<div class="ncw-limit-bars">${bars.map((b) => `<div class="ncw-limit-row"><span>${b.label}</span><div class="ncw-limit-track"><i style="width:${b.pct}%"></i></div><b>${int(chars)}/${b.lim}</b></div>`).join("")}</div>`;
+  return { html, text: `Words: ${int(words)}\nCharacters: ${int(chars)} (no spaces: ${int(noSpaces)})\nSentences: ${int(sentences)} · Paragraphs: ${int(paras)}\nReading: ${fmt(words / 220, 1)} min · Speaking: ${fmt(words / 130, 1)} min` };
+});
+
+T("Case Converter & Text Cleaner", "text", "UPPER/lower/Title/Sentence/camelCase/snake_case plus spacing and line cleanup.", [
+  FIELD.textarea("text", "Text", "  hello   creative WORLD from hisar  \n\nthis is a messy line  ", { rows: 6 })
+], (v) => {
+  const raw = String(v.text || ""); const words = raw.toLowerCase().replace(/[^a-z0-9]+/gi, " ").trim().split(/\s+/).filter(Boolean);
+  const title = words.map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+  const cleaned = raw.split("\n").map((x) => x.trim().replace(/\s+/g, " ")).filter(Boolean).join("\n");
+  const sentence = raw.trim().replace(/\s+/g, " "); const sentenceCase = sentence.charAt(0).toUpperCase() + sentence.slice(1).toLowerCase();
+  return `UPPERCASE:\n${raw.toUpperCase()}\n\nlowercase:\n${raw.toLowerCase()}\n\nTitle Case:\n${title}\n\nSentence case:\n${sentenceCase}\n\ncamelCase:\n${words.map((w, i) => i ? w[0].toUpperCase() + w.slice(1) : w).join("")}\n\nsnake_case:\n${words.join("_")}\n\nkebab-case:\n${words.join("-")}\n\nCleaned lines:\n${cleaned}`;
+});
+
+T("Find, Replace & Duplicate Line Remover", "text", "Batch find/replace with line dedupe, sort, trim, prefix and suffix operations.", [
+  FIELD.textarea("text", "Text", "reel hook\nreel hook\ncaption fix\nreel hook\ncta", { rows: 7 }), FIELD.text("find", "Find text", "reel"), FIELD.text("replace", "Replace with", "short"), FIELD.check("dedupe", "Remove duplicate lines", true), FIELD.check("sort", "Sort lines A–Z", false), FIELD.check("trim", "Trim lines & drop blanks", true), FIELD.text("prefix", "Prefix each line", ""), FIELD.text("suffix", "Suffix each line", "")
+], (v) => {
+  let lines = String(v.text || "").split("\n");
+  if (v.find) lines = lines.map((l) => l.split(String(v.find)).join(String(v.replace || "")));
+  if (v.trim) lines = lines.map((l) => l.trim()).filter(Boolean);
+  if (v.dedupe) lines = [...new Set(lines)];
+  if (v.sort) lines = [...lines].sort((a, b) => a.localeCompare(b));
+  if (v.prefix || v.suffix) lines = lines.map((l) => `${v.prefix || ""}${l}${v.suffix || ""}`);
+  return lines.join("\n");
+});
+
+T("Lorem Ipsum & Indian Business Copy Generator", "text", "Paragraphs, lists or realistic Hinglish business dummy copy for mockups.", [
+  FIELD.select("type", "Content type", "hinglish", [["hinglish", "Hinglish business copy"], ["lorem", "Lorem ipsum"], ["list", "Bullet list copy"]]), FIELD.number("count", "Paragraphs / items", 3, { min: 1, max: 20 })
+], (v) => {
+  const count = clamp(Math.round(num(v.count, 3)), 1, 20); const rand = seededRandom(Date.now() % 100000);
+  if (v.type === "list") return Array.from({ length: count * 2 }, (_, i) => `• ${["Hook in first 2 seconds", "Captions in Hindi/English", "Result before process", "One clear CTA", "Clean export settings"][Math.floor(rand() * 5)]} — point ${i + 1}`).join("\n");
+  if (v.type === "hinglish") { const banks = ["Namaste, hum aapke brand ke liye clear design aur video banate hain. Pehle result dikhao, phir process samjhao — audience turant connect karti hai.", "Sirf ad chalana kaafi nahi hota. Sahi hook, saaf captions aur ek strong CTA hi enquiry laata hai.", "Hisar se worldwide: hum Hindi aur English dono mein content banate hain taaki aapka message har customer tak pahunche."]; return Array.from({ length: count }, () => banks[Math.floor(rand() * banks.length)]).join("\n\n"); }
+  const words = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat".split(" ");
+  return Array.from({ length: count }, () => Array.from({ length: 4 }, () => Array.from({ length: 12 + Math.floor(rand() * 10) }, () => words[Math.floor(rand() * words.length)]).join(" ") + ".").join(" ")).join("\n\n");
+});
+
+T("Text Diff & Side-by-Side Comparison Tool", "text", "Line-by-line diff highlighting additions and deletions between two drafts.", [
+  FIELD.textarea("a", "Original text", "Hook in first 2 seconds\nAdd Hindi captions\nEnd with CTA", { rows: 6 }), FIELD.textarea("b", "Revised text", "Hook in first 2 seconds\nAdd Hinglish captions\nShow result before process\nEnd with WhatsApp CTA", { rows: 6 })
+], (v) => {
+  const A = String(v.a || "").split("\n"), B = String(v.b || "").split("\n");
+  if (A.length > 600 || B.length > 600) throw new Error("Compare fewer than 600 lines at a time.");
+  const dp = Array.from({ length: A.length + 1 }, () => new Array(B.length + 1).fill(0));
+  for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const rows = []; let i = 0, j = 0;
+  while (i < A.length || j < B.length) { if (i < A.length && j < B.length && A[i] === B[j]) { rows.push(["same", A[i], B[j]]); i++; j++; } else if (j < B.length && (i >= A.length || dp[i][j + 1] >= dp[i + 1][j])) { rows.push(["add", "", B[j]]); j++; } else { rows.push(["del", A[i], ""]); i++; } }
+  const adds = rows.filter((r) => r[0] === "add").length, dels = rows.filter((r) => r[0] === "del").length;
+  return { text: `${adds} added · ${dels} removed · ${rows.filter((r) => r[0] === "same").length} unchanged`, html: `<table class="ncw-diff"><thead><tr><th>Original</th><th>Revised</th></tr></thead><tbody>${rows.map((r) => `<tr class="is-${r[0]}"><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("")}</tbody></table>` };
+});
+
+T("Fancy Unicode Font & Bio Styler", "text", "Bold, italic, monospace and small-caps Unicode text for Instagram/YouTube bios.", [
+  FIELD.textarea("text", "Text to stylize", "Creative World Hisar", { rows: 2 })
+], (v) => {
+  const bold = (s) => s.replace(/[A-Z]/g, (c) => String.fromCodePoint(0x1d400 + c.charCodeAt(0) - 65)).replace(/[a-z]/g, (c) => String.fromCodePoint(0x1d41a + c.charCodeAt(0) - 97)).replace(/[0-9]/g, (c) => String.fromCodePoint(0x1d7ce + c.charCodeAt(0) - 48));
+  const mono = (s) => s.replace(/[A-Z]/g, (c) => String.fromCodePoint(0x1d670 + c.charCodeAt(0) - 65)).replace(/[a-z]/g, (c) => String.fromCodePoint(0x1d68a + c.charCodeAt(0) - 97)).replace(/[0-9]/g, (c) => String.fromCodePoint(0x1d7f6 + c.charCodeAt(0) - 48));
+  const smallCapsMap = { a: "ᴀ", b: "ʙ", c: "ᴄ", d: "ᴅ", e: "ᴇ", f: "ꜰ", g: "ɢ", h: "ʜ", i: "ɪ", j: "ᴊ", k: "ᴋ", l: "ʟ", m: "ᴍ", n: "ɴ", o: "ᴏ", p: "ᴘ", q: "ǫ", r: "ʀ", s: "ꜱ", t: "ᴛ", u: "ᴜ", v: "ᴠ", w: "ᴡ", x: "x", y: "ʏ", z: "ᴢ" };
+  const small = (s) => s.toLowerCase().split("").map((c) => smallCapsMap[c] || c).join("");
+  const t = String(v.text || "Creative World");
+  return `BOLD\n${bold(t)}\n\nMONOSPACE\n${mono(t)}\n\nSMALL CAPS\n${small(t)}\n\nDECORATED\n✦ ${t} ✦\n\nNote: fancy fonts are Unicode styling — keep your legal brand name in plain text for search and invoices.`;
+});
+
+T("Cryptographic Password & API Key Generator", "text", "Web-Crypto strong passwords, UUIDs and hex API keys with an entropy estimate.", [
+  FIELD.select("kind", "Generate", "password", [["password", "Password"], ["uuid", "UUID v4"], ["apikey", "API key (hex)"]]), FIELD.number("count", "Count", 5, { min: 1, max: 50 }), FIELD.number("length", "Length (chars / bytes for keys)", 20, { min: 8, max: 128 }), FIELD.check("symbols", "Include symbols", true)
+], (v) => {
+  const count = clamp(Math.round(num(v.count, 5)), 1, 50), len = clamp(Math.round(num(v.length, 20)), 8, 128); const out = [];
+  if (v.kind === "uuid") { for (let i = 0; i < count; i++) out.push(crypto.randomUUID()); return out.join("\n"); }
+  if (v.kind === "apikey") { const bytes = new Uint8Array(count * 32); crypto.getRandomValues(bytes); for (let i = 0; i < count; i++) out.push([...bytes.slice(i * 32, i * 32 + 32)].map((b) => b.toString(16).padStart(2, "0")).join("")); return out.join("\n") + `\n\nEach key: 256-bit entropy.`; }
+  const charset = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789" + (v.symbols ? "!@#$%^&*()-_=+[]{}<>?" : "");
+  const arr = new Uint32Array(count * len); crypto.getRandomValues(arr); let k = 0;
+  for (let i = 0; i < count; i++) { let s = ""; for (let j = 0; j < len; j++) s += charset[arr[k++] % charset.length]; out.push(s); }
+  const bits = Math.round(len * Math.log2(charset.length));
+  return out.join("\n") + `\n\nAlphabet ${charset.length} symbols · ≈${bits}-bit entropy per password. Store in a password manager, never in code.`;
+});
+
+T("Markdown Live Previewer & HTML Exporter", "text", "Write Markdown on the left, preview clean HTML on the right, copy or download it.", [
+  FIELD.textarea("md", "Markdown", "# Reel Hook Formula\n\nWrite a **strong hook**, then show the result.\n\n- Problem in 2 seconds\n- Process in 10 seconds\n- Payoff + CTA\n\n> Captions are not decoration. They are the retention layer.", { rows: 10 })
+], (v) => {
+  const inline = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const html = String(v.md || "").split("\n").map((line) => { const t = line.trim(); if (t.startsWith("### ")) return `<h3>${inline(t.slice(4))}</h3>`; if (t.startsWith("## ")) return `<h2>${inline(t.slice(3))}</h2>`; if (t.startsWith("# ")) return `<h1>${inline(t.slice(2))}</h1>`; if (t.startsWith("> ")) return `<blockquote>${inline(t.slice(2))}</blockquote>`; if (/^[-*]\s+/.test(t)) return `<li>${inline(t.replace(/^[-*]\s+/, ""))}</li>`; if (!t) return ""; return `<p>${inline(t)}</p>`; }).join("\n").replace(/(<li>[\s\S]*?<\/li>\n?)+/g, (m) => `<ul>\n${m}</ul>\n`);
+  return { html: `<div class="ncw-md-preview">${html}</div><pre class="ncw-code">${esc(html)}</pre>`, text: html, actions: [{ label: "Download HTML", run: () => downloadText("markdown-preview.html", `<!doctype html><meta charset="utf-8"><title>Markdown preview</title>${html}`) }] };
+});
+
+T("Random Name Picker & Giveaway Winner Selector", "text", "Fair crypto-random shuffle pick from a participant list (duplicates = extra entries).", [
+  FIELD.textarea("names", "Entries (one per line, duplicates allowed)", "Asha\nRohit\nPriya\nAsha\nKaran\nMeena", { rows: 7 }), FIELD.number("winners", "Winners to pick", 1, { min: 1, max: 20 })
+], (v) => {
+  const entries = String(v.names || "").split("\n").map((x) => x.trim()).filter(Boolean); if (!entries.length) throw new Error("Paste at least one entry.");
+  const pool = [...entries]; const winners = []; const n = clamp(Math.round(num(v.winners, 1)), 1, Math.min(20, new Set(pool).size || 1));
+  const randInt = (max) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % max; };
+  const distinct = [...new Set(pool)];
+  for (let i = 0; i < n; i++) { const idx = randInt(distinct.length); winners.push(distinct.splice(idx, 1)[0]); }
+  return `Entries: ${entries.length} line(s) · ${new Set(entries).size} unique\n\nWINNERS\n${winners.map((w, i) => `${i + 1}. ${w}`).join("\n")}`;
+});
+
+T("Pomodoro Focus Timer & Task Sprint Tracker", "text", "Work/break cycles with Web Audio chime and session log.", [
+  FIELD.number("work", "Work minutes", 25, { min: 1, max: 180 }), FIELD.number("breakMins", "Break minutes", 5, { min: 1, max: 60 }), FIELD.number("cycles", "Cycles", 4, { min: 1, max: 12 }), FIELD.text("task", "Focus task", "Edit reel v2")
+], (v) => ({ html: `<div class="ncw-timer-box"><div class="ncw-timer-display" data-pomo-display>${pad2(Math.round(num(v.work, 25)))}:00</div><p data-pomo-label>Ready — ${esc(v.task || "Focus session")}</p><div class="ncw-timer-actions"><button type="button" class="btn btn--primary btn--small" data-pomo-start>Start / Pause</button><button type="button" class="btn btn--tonal btn--small" data-pomo-reset>Reset</button></div><div class="ncw-pomo-log" data-pomo-log></div></div>`, text: `Pomodoro plan\nWork: ${v.work} min × ${v.cycles} cycles\nBreak: ${v.breakMins} min\nTask: ${v.task}` }), { mount(root, ctx) {
+  let interval = null, remaining = 0, phase = "work", cycle = 1;
+  const stop = () => { if (interval) clearInterval(interval); interval = null; };
+  ctx.cleanup.push(stop);
+  const render = () => { const d = $("[data-pomo-display]", ctx.outputEl); if (d) d.textContent = `${pad2(Math.floor(remaining / 60))}:${pad2(remaining % 60)}`; const l = $("[data-pomo-label]", ctx.outputEl); if (l) l.textContent = `${phase === "work" ? "Working" : "Break"} — cycle ${cycle} — ${ctx.values().task || "Focus"}`; };
+  const setPhase = (p) => { phase = p; const vals = ctx.values(); remaining = Math.round((p === "work" ? num(vals.work, 25) : num(vals.breakMins, 5)) * 60); render(); };
+  root.addEventListener("click", (e) => {
+    if (e.target.closest("[data-pomo-reset]")) { stop(); cycle = 1; setPhase("work"); const log = $("[data-pomo-log]", ctx.outputEl); if (log) log.innerHTML = ""; return; }
+    if (!e.target.closest("[data-pomo-start]")) return;
+    if (interval) { stop(); return; }
+    if (!remaining) setPhase("work");
+    interval = setInterval(() => { remaining--; render(); if (remaining <= 0) { beep(phase === "work" ? 880 : 660, 220, .09); const log = $("[data-pomo-log]", ctx.outputEl); if (log) log.innerHTML += `<div>${phase === "work" ? "Work" : "Break"} complete · cycle ${cycle}</div>`; if (phase === "work") setPhase("break"); else { cycle++; if (cycle > Math.max(1, num(ctx.values().cycles, 4))) { stop(); const l = $("[data-pomo-label]", ctx.outputEl); if (l) l.textContent = "Session complete. Great work."; } else setPhase("work"); } } }, 1000);
+  });
+} });
+
+/* ---------- Category 9: Architect & Construction (Tools 91–100) ---------- */
+T("Indian Land Area Unit Converter", "construction", "Bigha, Kanal, Marla, Gaj, Acre, Hectare and Sq Ft with state-wise bigha presets (estimates).", [
+  FIELD.number("value", "Value", 1, { min: 0, step: .01 }), FIELD.select("from", "From unit", "bigha", [["bigha", "Bigha"], ["kanal", "Kanal"], ["marla", "Marla"], ["gaj", "Gaj / Sq Yard"], ["acre", "Acre"], ["hectare", "Hectare"], ["sqft", "Sq Ft"]]), FIELD.select("state", "Bigha preset", "UP", [["UP", "Uttar Pradesh (≈24,502 sq ft)"], ["Haryana", "Haryana (≈43,560 sq ft)"], ["Punjab", "Punjab (≈10,890 sq ft)"], ["Rajasthan", "Rajasthan (≈27,000 sq ft)"]])
+], (v) => {
+  const bighaSqft = { UP: 24502.5, Haryana: 43560, Punjab: 10890, Rajasthan: 27000 }[v.state] || 24502.5;
+  const toSqft = { bigha: bighaSqft, kanal: 5445, marla: 272.25, gaj: 9, acre: 43560, hectare: 107639.104, sqft: 1 };
+  const sqft = num(v.value) * (toSqft[v.from] || 1);
+  const row = (label, val, unit) => `${label}: ${fmt(val, 3)} ${unit}`;
+  return `${fmt(num(v.value), 3)} ${v.from} (${v.state} bigha preset) =\n${row("Square feet", sqft, "sq ft")}\n${row("Gaj / Sq Yard", sqft / 9, "gaj")}\n${row("Marla", sqft / 272.25, "marla")}\n${row("Kanal", sqft / 5445, "kanal")}\n${row("Bigha", sqft / bighaSqft, "bigha")}\n${row("Acre", sqft / 43560, "acre")}\n${row("Hectare", sqft / 107639.104, "hectare")}\n\nNote: bigha varies by tehsil/revenue record — verify with local records before a transaction.`;
+});
+
+T("Brick & Mortar Wall Calculator", "construction", "Bricks, cement bags and sand for 4.5in and 9in walls with openings and wastage.", [
+  FIELD.number("lenFt", "Wall length (ft)", 12, { min: 0, step: .1 }), FIELD.number("hFt", "Wall height (ft)", 10, { min: 0, step: .1 }), FIELD.select("thick", "Wall thickness", "9", [["4.5", "4.5 inch (half brick)"], ["9", "9 inch (full brick)"]]), FIELD.number("openings", "Openings area (sq ft)", 12, { min: 0 }), FIELD.number("wastage", "Wastage %", 5, { min: 0, max: 30 }), FIELD.select("mix", "Mortar mix (cement:sand)", "1:4", [["1:3", "1:3 rich"], ["1:4", "1:4 standard"], ["1:6", "1:6 lean"]])
+], (v) => {
+  const area = Math.max(0, num(v.lenFt) * num(v.hFt) - num(v.openings, 0)); const thickM = num(v.thick, 9) / 39.3701;
+  const wallM3 = area * .092903 * thickM;
+  const brick = { l: .19, h: .057, w: .09 }; const joint = .01; const unitVol = (brick.l + joint) * (brick.h + joint) * (num(v.thick, 9) === 4.5 ? brick.w : thickM === .2286 ? .19 : brick.w * 2);
+  // Simpler standard estimate: ~500 bricks/m3 for 9in, ~250/m3 panel logic scaled by thickness.
+  const perM3 = num(v.thick, 9) === 4.5 ? 500 : 500; // bricks per m3 of wall (modular bricks with mortar) — scaled below by thickness factor for half-brick
+  const bricks = Math.ceil(wallM3 * perM3 * (num(v.thick, 9) === 4.5 ? .55 : 1) * (1 + num(v.wastage, 5) / 100) / (num(v.thick, 9) === 4.5 ? 1 : 1));
+  const brickSolid = bricks * (brick.l * brick.h * (num(v.thick, 9) === 4.5 ? brick.w : .19)) ;
+  const wetMortar = Math.max(0, wallM3 - brickSolid / (1 + num(v.wastage, 5) / 100));
+  const [cPart, sPart] = String(v.mix).split(":").map(Number); const dry = wetMortar * 1.3; const cementVol = dry * cPart / (cPart + sPart); const sandVol = dry * sPart / (cPart + sPart);
+  const bags = cementVol * 1440 / 50;
+  return `Wall area: ${fmt(area, 1)} sq ft · Thickness: ${v.thick} in\nWall volume: ${fmt(wallM3, 3)} m³\nBricks needed (+${v.wastage}% wastage): ${int(bricks)} bricks\nMortar (${v.mix}): wet ${fmt(wetMortar, 3)} m³ · dry ${fmt(dry, 3)} m³\nCement: ${fmt(cementVol, 3)} m³ ≈ ${fmt(bags, 1)} bags (50kg)\nSand: ${fmt(sandVol, 3)} m³ ≈ ${fmt(sandVol * 35.3147, 1)} cft\n\nSite estimate only — confirm brick size, joint and mix with your mason/engineer.`;
+});
+
+T("Concrete Volume & Mix Calculator", "construction", "Cement bags, sand and aggregate for M10–M25 grades.", [
+  FIELD.number("vol", "Wet concrete volume (m³)", 2, { min: 0, step: .1 }), FIELD.select("grade", "Grade", "M20", [["M10", "M10 (1:3:6)"], ["M15", "M15 (1:2:4)"], ["M20", "M20 (1:1.5:3)"], ["M25", "M25 (1:1:2)"]]), FIELD.number("wastage", "Wastage %", 5, { min: 0, max: 30 })
+], (v) => {
+  const ratios = { M10: [1, 3, 6], M15: [1, 2, 4], M20: [1, 1.5, 3], M25: [1, 1, 2] }[v.grade]; const [c, s, a] = ratios; const sum = c + s + a;
+  const wet = num(v.vol, 2) * (1 + num(v.wastage, 5) / 100); const dry = wet * 1.54;
+  const cementVol = dry * c / sum, sandVol = dry * s / sum, aggVol = dry * a / sum;
+  return `${v.grade} concrete · Wet volume ${fmt(wet, 3)} m³ (incl. wastage)\nDry volume: ${fmt(dry, 3)} m³\nCement: ${fmt(cementVol, 3)} m³ ≈ ${fmt(cementVol * 1440 / 50, 1)} bags (50kg) ≈ ${fmt(cementVol * 1440, 0)} kg\nSand: ${fmt(sandVol, 3)} m³ ≈ ${fmt(sandVol * 1600, 0)} kg\nAggregate: ${fmt(aggVol, 3)} m³ ≈ ${fmt(aggVol * 1500, 0)} kg`;
+});
+
+T("Floor & Wall Tile Calculator", "construction", "Tiles and boxes for any room with common Indian tile sizes.", [
+  FIELD.number("lenFt", "Room length (ft)", 12, { min: 0, step: .1 }), FIELD.number("widFt", "Room width (ft)", 10, { min: 0, step: .1 }), FIELD.select("tile", "Tile size", "60x60", [["30x30", "30×30 cm"], ["60x60", "60×60 cm"], ["60x120", "60×120 cm"], ["60x40", "40×60 cm"]]), FIELD.number("wastage", "Wastage %", 7, { min: 0, max: 30 }), FIELD.number("perBox", "Tiles per box", 4, { min: 1 })
+], (v) => {
+  const [tw, th] = String(v.tile).split("x").map(Number); const tileAreaSqft = (tw / 100 * 3.28084) * (th / 100 * 3.28084); const roomArea = num(v.lenFt) * num(v.widFt);
+  const tiles = Math.ceil(roomArea / tileAreaSqft * (1 + num(v.wastage, 7) / 100)); const boxes = Math.ceil(tiles / Math.max(1, num(v.perBox, 4)));
+  return `Room area: ${fmt(roomArea, 1)} sq ft\nTile: ${v.tile} cm (covers ${fmt(tileAreaSqft, 2)} sq ft each)\nTiles needed (+${v.wastage}% wastage): ${int(tiles)}\nBoxes (${v.perBox}/box): ${int(boxes)} boxes`;
+});
+
+T("Wall Paint, Primer & Putty Calculator", "construction", "Litres of paint/primer and putty quantity from room dimensions and coats.", [
+  FIELD.number("lenFt", "Room length (ft)", 12, { min: 0, step: .1 }), FIELD.number("widFt", "Room width (ft)", 10, { min: 0, step: .1 }), FIELD.number("hFt", "Ceiling height (ft)", 10, { min: 0, step: .1 }), FIELD.number("openings", "Doors/windows area (sq ft)", 21, { min: 0 }), FIELD.number("coats", "Paint coats", 2, { min: 1, max: 4 }), FIELD.check("ceiling", "Include ceiling", true)
+], (v) => {
+  const wallArea = Math.max(0, 2 * (num(v.lenFt) + num(v.widFt)) * num(v.hFt) - num(v.openings, 0)); const ceilArea = v.ceiling ? num(v.lenFt) * num(v.widFt) : 0; const total = wallArea + ceilArea;
+  const paint = total * num(v.coats, 2) / 140; const primer = total / 180; const puttyKg = total * 1.4 / 100;
+  return `Paintable area: ${fmt(total, 0)} sq ft (walls ${fmt(wallArea, 0)}${v.ceiling ? " + ceiling " + fmt(ceilArea, 0) : ""})\nPaint (${v.coats} coats @ ~140 sq ft/L/coat): ${fmt(paint, 1)} litres\nPrimer (@ ~180 sq ft/L): ${fmt(primer, 1)} litres\nWall putty (@ ~1.4 kg/100 sq ft): ${fmt(puttyKg, 1)} kg ≈ ${fmt(puttyKg / 20, 1)} × 20kg bags\n\nCoverage varies by paint brand/surface — keep 10% extra.`;
+});
+
+T("TMT Steel Bar Weight Calculator", "construction", "Steel weight per metre, per 12m bar, and total tonnes for 8–32mm bars.", [
+  FIELD.select("dia", "Bar diameter (mm)", "12", [["8", "8mm"], ["10", "10mm"], ["12", "12mm"], ["16", "16mm"], ["20", "20mm"], ["25", "25mm"], ["32", "32mm"]]), FIELD.number("length", "Length per bar (m)", 12, { min: .1, step: .5 }), FIELD.number("qty", "Number of bars", 100, { min: 0 })
+], (v) => {
+  const d = num(v.dia, 12); const perM = d * d / 162; const perBar = perM * num(v.length, 12); const totalKg = perBar * num(v.qty, 100);
+  return `${d}mm TMT: ${fmt(perM, 3)} kg/m\nPer ${v.length}m bar: ${fmt(perBar, 2)} kg\nTotal for ${int(num(v.qty, 100))} bars: ${fmt(totalKg, 1)} kg (${fmt(totalKg / 1000, 3)} tonnes)`;
+});
+
+T("Carpet, Built-Up & Super Built-Up Area Calculator", "construction", "RERA carpet area from rooms, plus loading to built-up and super built-up.", [
+  FIELD.textarea("rooms", "Rooms: name length(ft) x width(ft)", "Living 16x11\nBedroom 12x11\nKitchen 10x8\nBath 7x5", { rows: 5 }), FIELD.number("loading", "Loading % (walls/common)", 25, { min: 0, max: 70 }), FIELD.number("common", "Extra common area %", 10, { min: 0, max: 60 })
+], (v) => {
+  const rooms = String(v.rooms || "").split("\n").map((x) => x.trim()).filter(Boolean).map((line) => { const m = line.match(/^(.*?)\s*([\d.]+)\s*x\s*([\d.]+)/); if (!m) return null; return { name: m[1].trim(), area: num(m[2]) * num(m[3]) }; }).filter(Boolean);
+  const carpet = rooms.reduce((a, r) => a + r.area, 0); const built = carpet / (1 - clamp(num(v.loading, 25), 0, 95) / 100); const superBuilt = built * (1 + num(v.common, 10) / 100);
+  return `${rooms.map((r) => `${r.name}: ${fmt(r.area, 1)} sq ft`).join("\n")}\n\nCarpet area: ${fmt(carpet, 1)} sq ft (${fmt(carpet / 9, 1)} sq yd)\nBuilt-up (+${v.loading}% loading): ${fmt(built, 1)} sq ft\nSuper built-up (+${v.common}% common): ${fmt(superBuilt, 1)} sq ft`;
+});
+
+T("FAR / FSI & Ground Coverage Calculator", "construction", "Maximum floor area, footprint and floors from plot size and FAR.", [
+  FIELD.number("plot", "Plot area (sq ft)", 2400, { min: 0 }), FIELD.number("far", "FAR / FSI (%)", 150, { min: 0 }), FIELD.number("coverage", "Max ground coverage (%)", 60, { min: 0, max: 100 }), FIELD.number("floors", "Proposed floors", 3, { min: 1, max: 60 })
+], (v) => {
+  const plot = num(v.plot); const maxBuilt = plot * num(v.far, 150) / 100; const footprint = plot * clamp(num(v.coverage, 60), 0, 100) / 100; const floorsByFar = footprint ? maxBuilt / footprint : 0;
+  return `Plot: ${fmt(plot, 0)} sq ft\nMaximum built-up at ${v.far}% FAR: ${fmt(maxBuilt, 0)} sq ft\nMax footprint at ${v.coverage}% coverage: ${fmt(footprint, 0)} sq ft\nFloors supportable by FAR at max footprint: ${fmt(floorsByFar, 1)}\nProposed ${v.floors} floors → avg floor plate needed: ${fmt(maxBuilt / Math.max(1, num(v.floors, 3)), 0)} sq ft\n\nCheck local bye-laws for setbacks, height and parking before designing.`;
+});
+
+T("Plastering & Flooring Mortar Calculator", "construction", "Cement and sand for internal/external wall plaster.", [
+  FIELD.number("area", "Plaster area (sq ft)", 500, { min: 0 }), FIELD.number("thick", "Thickness (mm)", 12, { min: 6, max: 25 }), FIELD.select("mix", "Mix (cement:sand)", "1:4", [["1:3", "1:3 rich"], ["1:4", "1:4 standard"], ["1:6", "1:6 external lean"]]), FIELD.number("wastage", "Wastage %", 10, { min: 0, max: 40 })
+], (v) => {
+  const wet = num(v.area) * .092903 * (num(v.thick, 12) / 1000) * (1 + num(v.wastage, 10) / 100); const dry = wet * 1.3; const [c, s] = String(v.mix).split(":").map(Number); const sum = c + s;
+  const cementVol = dry * c / sum, sandVol = dry * s / sum;
+  return `Area: ${fmt(num(v.area), 0)} sq ft · Thickness ${v.thick}mm · Mix ${v.mix}\nWet mortar: ${fmt(wet, 3)} m³\nCement: ${fmt(cementVol * 1440 / 50, 1)} bags (50kg)\nSand: ${fmt(sandVol, 3)} m³ ≈ ${fmt(sandVol * 35.3147, 1)} cft`;
+});
+
+T("Water Tank Capacity & Staircase Step Calculator", "construction", "Tank litres for rectangular/cylindrical tanks, or riser/tread steps for stairs.", [
+  FIELD.select("mode", "Calculator mode", "tank", [["tank", "Water tank capacity"], ["stairs", "Staircase steps"]]), FIELD.select("shape", "Tank shape", "cylinder", [["cylinder", "Cylinder (overhead)"], ["rect", "Rectangular"]]), FIELD.number("diaFt", "Diameter / Length (ft)", 4, { min: 0, step: .1 }), FIELD.number("widFt", "Width (ft, rectangular)", 3, { min: 0, step: .1 }), FIELD.number("hFt", "Height / depth (ft)", 4, { min: 0, step: .1 }), FIELD.number("riseFt", "Total rise (ft, stairs)", 10, { min: 0, step: .1 }), FIELD.number("riserIn", "Target riser (inches)", 7, { min: 4, max: 10, step: .25 }), FIELD.number("treadIn", "Tread going (inches)", 10, { min: 6, max: 14, step: .5 })
+], (v) => {
+  if (v.mode === "stairs") { const steps = Math.max(1, Math.ceil(num(v.riseFt, 10) * 12 / num(v.riserIn, 7))); const actualRiser = num(v.riseFt, 10) * 12 / steps; const goingFt = (steps - 1) * num(v.treadIn, 10) / 12; return `Total rise: ${fmt(num(v.riseFt, 10), 1)} ft (${fmt(num(v.riseFt, 10) * 12, 1)} in)\nRisers/steps: ${steps} (actual riser ${fmt(actualRiser, 2)} in)\nTread going per step: ${v.treadIn} in\nTotal horizontal run: ${fmt(goingFt, 1)} ft\n2×riser + going = ${fmt(2 * actualRiser + num(v.treadIn, 10), 1)} in (comfortable ≈ 24–26 in)`; }
+  const volFt3 = v.shape === "cylinder" ? Math.PI * Math.pow(num(v.diaFt, 4) / 2, 2) * num(v.hFt, 4) : num(v.diaFt, 4) * num(v.widFt, 3) * num(v.hFt, 4);
+  const litres = volFt3 * 28.3168;
+  return `${v.shape === "cylinder" ? "Cylindrical" : "Rectangular"} tank volume: ${fmt(volFt3, 1)} cu ft\nCapacity: ${int(litres)} litres (≈ ${fmt(litres / 1000, 2)} kL)\nApprox ${fmt(litres / 135, 1)} person-days at 135 LPCD`;
+});
+/* ---------- Engine: rendering, search, modal, favorites ---------- */
+const toolState = { cat: "all", q: "", initialized: false };
+let activeTool = null;
+let activeCtx = null;
+let lastOutputText = "";
+let lastResult = null;
+const FAV_KEY = "ncw-tool-favorites";
+const RECENT_KEY = "ncw-tool-recent";
+function readJson(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : fallback; } catch { return fallback; } }
+function writeJson(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} }
+const favorites = () => new Set(readJson(FAV_KEY, []));
+const recents = () => readJson(RECENT_KEY, []);
+function toggleFavorite(id) { const s = favorites(); s.has(id) ? s.delete(id) : s.add(id); writeJson(FAV_KEY, [...s]); renderTools(); if (activeTool?.id === id) renderFooterActions(); toast(s.has(id) ? "Added to favorites" : "Removed from favorites"); }
+function rememberTool(id) { const r = [id, ...recents().filter((x) => x !== id)].slice(0, 12); writeJson(RECENT_KEY, r); }
+function categoryCounts() { const counts = { all: TOOLS.length, favorites: favorites().size, recent: recents().length }; TOOLS.forEach((t) => { counts[t.cat] = (counts[t.cat] || 0) + 1; }); return counts; }
+function toolMatches(tool) {
+  if (toolState.cat === "favorites" && !favorites().has(tool.id)) return false;
+  if (toolState.cat === "recent" && !recents().includes(tool.id)) return false;
+  if (toolState.cat !== "all" && toolState.cat !== "favorites" && toolState.cat !== "recent" && tool.cat !== toolState.cat) return false;
+  if (!toolState.q) return true;
+  const hay = `${tool.name} ${tool.desc} ${NCW_CATEGORIES[tool.cat] || tool.cat} ${tool.keywords || ""}`.toLowerCase();
+  return toolState.q.split(/\s+/).every((w) => hay.includes(w));
+}
+function renderToolFilters() {
+  const wrap = $("#tool-filters"); if (!wrap) return;
+  const counts = categoryCounts();
+  const defs = [["all", "All"], ["favorites", "★ Favorites"], ["recent", "Recent"], ...Object.entries(NCW_CATEGORIES)];
+  wrap.innerHTML = defs.map(([id, label]) => `<button type="button" class="chip ${toolState.cat === id ? "chip--active" : ""}" data-tool-cat="${esc(id)}" aria-pressed="${toolState.cat === id}">${esc(label)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
+  $$("[data-tool-cat]", wrap).forEach((btn) => btn.addEventListener("click", () => { toolState.cat = btn.dataset.toolCat; renderToolFilters(); renderTools(); }));
+}
+function renderTools() {
+  const grid = $("#tools-grid"), count = $("#tools-count"); if (!grid) return;
+  const list = TOOLS.filter(toolMatches); const favs = favorites();
+  count.textContent = `${list.length} of ${TOOLS.length} tools${toolState.q ? ` for “${toolState.q}”` : ""}`;
+  grid.innerHTML = list.length ? list.map((tool) => {
+    const index = TOOLS.indexOf(tool);
+    return `<article class="tool-card" tabindex="0" role="button" data-tool-id="${esc(tool.id)}" aria-label="Open ${esc(tool.name)}">
+      <div class="ncw-tool-top"><span class="tool-tag">${pad2(index + 1)} · ${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span><button type="button" class="ncw-fav ${favs.has(tool.id) ? "is-fav" : ""}" data-fav="${esc(tool.id)}" aria-pressed="${favs.has(tool.id)}" aria-label="Toggle favorite: ${esc(tool.name)}">${favs.has(tool.id) ? "★" : "☆"}</button></div>
+      <h3>${esc(tool.name)}</h3><p>${esc(tool.desc)}</p><span class="ncw-launch">Open tool →</span>
+    </article>`;
+  }).join("") : `<div class="ncw-empty">No tools match your search. Try “contrast”, “GST”, “SRT” or “QR”.</div>`;
+}
+function fieldHtml(f) {
+  const id = `ncw-${f.key}`; const common = `data-field="${esc(f.key)}" data-type="${esc(f.type)}"`;
+  let control = "";
+  if (f.type === "textarea") control = `<textarea id="${id}" ${common} rows="${f.rows || 4}" placeholder="${esc(f.placeholder || "")}">${esc(f.def ?? "")}</textarea>`;
+  else if (f.type === "select") control = `<select id="${id}" ${common}>${(f.options || []).map(([val, label]) => `<option value="${esc(val)}" ${String(val) === String(f.def) ? "selected" : ""}>${esc(label ?? val)}</option>`).join("")}</select>`;
+  else if (f.type === "range") control = `<div class="ncw-range-row"><input id="${id}" type="range" ${common} value="${esc(f.def ?? 50)}" min="${f.min ?? 0}" max="${f.max ?? 100}" step="${f.step ?? 1}"><output data-range-for="${esc(f.key)}">${esc(f.def ?? 50)}</output></div>`;
+  else if (f.type === "color") control = `<span class="ncw-color-row"><input id="${id}" type="color" ${common} value="${esc(f.def || "#1e78ff")}"><input type="text" data-color-text-for="${esc(f.key)}" value="${esc(f.def || "#1e78ff")}" aria-label="${esc(f.label)} hex value"></span>`;
+  else if (f.type === "checkbox") control = `<label class="ncw-check"><input id="${id}" type="checkbox" ${common} ${f.def ? "checked" : ""}> <span>${esc(f.label)}</span></label>`;
+  else if (f.type === "file") control = `<input id="${id}" type="file" ${common} accept="${esc(f.accept || "")}" ${f.multiple ? "multiple" : ""}>`;
+  else if (f.type === "date") control = `<input id="${id}" type="date" ${common} value="${esc(f.def || "")}">`;
+  else if (f.type === "number") control = `<input id="${id}" type="number" ${common} value="${esc(f.def ?? "")}" min="${f.min ?? ""}" max="${f.max ?? ""}" step="${f.step ?? "any"}" placeholder="${esc(f.placeholder || "")}">`;
+  else control = `<input id="${id}" type="text" ${common} value="${esc(f.def ?? "")}" placeholder="${esc(f.placeholder || "")}">`;
+  if (f.type === "checkbox") return `<div class="field ncw-field">${control}</div>`;
+  return `<div class="field ncw-field"><label for="${id}">${esc(f.label)}</label>${control}</div>`;
+}
+function gatherValues(scope) {
+  const vals = {};
+  $$("[data-field]", scope).forEach((input) => {
+    const key = input.dataset.field, type = input.dataset.type;
+    if (type === "file") vals[key] = input.multiple ? [...input.files] : (input.files?.[0] || null);
+    else if (type === "checkbox") vals[key] = input.checked;
+    else if (type === "number" || type === "range") vals[key] = num(input.value, 0);
+    else vals[key] = input.value;
+  });
+  $$("[data-color-text-for]", scope).forEach((input) => { const key = input.dataset.colorTextFor; const colorInput = $(`[data-field="${CSS.escape(key)}"]`, scope); if (colorInput && /^#[0-9a-f]{6}$/i.test(input.value.trim())) { colorInput.value = input.value.trim(); vals[key] = input.value.trim(); } });
+  return vals;
+}
+function normalizeResult(result) {
+  if (result == null) return { text: "", html: "" };
+  if (typeof result === "string") return { text: result, html: "" };
+  return { text: result.text ?? "", html: result.html ?? "", canvas: result.canvas, actions: result.actions || [] };
+}
+async function runActiveTool() {
+  if (!activeTool || !activeCtx) return;
+  const out = activeCtx.outputEl; out.innerHTML = `<div class="ncw-running" role="status">Running…</div>`;
+  try {
+    const vals = gatherValues(activeCtx.root);
+    const result = normalizeResult(await activeTool.run(vals, activeCtx));
+    lastResult = result;
+    const parts = [];
+    if (result.html) parts.push(result.html);
+    if (result.text) parts.push(`<pre class="ncw-output-text">${esc(result.text)}</pre>`);
+    if (!parts.length) parts.push(`<pre class="ncw-output-text"></pre>`);
+    out.innerHTML = parts.join("");
+    if (result.canvas) {
+      let target = $("canvas[data-source-canvas]", out) || $("canvas.ncw-canvas", out) || $("canvas", out);
+      if (!target) { target = document.createElement("canvas"); target.className = "ncw-canvas"; out.prepend(target); }
+      target.width = result.canvas.width; target.height = result.canvas.height;
+      target.getContext("2d").drawImage(result.canvas, 0, 0);
+    }
+    lastOutputText = result.text || out.innerText.trim();
+    renderFooterActions(result.actions || []);
+  } catch (err) {
+    lastOutputText = "";
+    out.innerHTML = `<div class="ncw-error" role="alert">${esc(err?.message || "This tool could not complete that action.")}</div>`;
+    renderFooterActions([]);
+  }
+}
+function renderFooterActions(custom = []) {
+  const wrap = $("#tool-actions"); if (!wrap || !activeTool) return;
+  const isFav = favorites().has(activeTool.id);
+  const btn = (label, action, primary = false) => `<button type="button" class="btn ${primary ? "btn--primary" : "btn--tonal"} btn--small" data-tool-action="${esc(action)}">${esc(label)}</button>`;
+  wrap.innerHTML = [btn("Run", "run", true), btn("Copy output", "copy"), btn("Download .txt", "download"), `<button type="button" class="btn btn--outline btn--small" data-tool-action="favorite" aria-pressed="${isFav}">${isFav ? "★ Favorited" : "☆ Favorite"}</button>`, ...custom.map((a, i) => `<button type="button" class="btn btn--outline btn--small" data-custom-action="${i}">${esc(a.label)}</button>`)].join("");
+  $("[data-tool-action='run']", wrap)?.addEventListener("click", runActiveTool);
+  $("[data-tool-action='copy']", wrap)?.addEventListener("click", () => copyText(lastOutputText || activeCtx.outputEl.innerText.trim(), "Output copied"));
+  $("[data-tool-action='download']", wrap)?.addEventListener("click", () => downloadText(`${activeTool.id}-output.txt`, lastOutputText || activeCtx.outputEl.innerText.trim()));
+  $("[data-tool-action='favorite']", wrap)?.addEventListener("click", () => toggleFavorite(activeTool.id));
+  $$("[data-custom-action]", wrap).forEach((b) => b.addEventListener("click", async () => { try { await custom[Number(b.dataset.customAction)]?.run(gatherValues(activeCtx.root), activeCtx); } catch (e) { toast(e?.message || "Action failed"); } }));
+}
+function openTool(toolOrQuery) {
+  const tool = typeof toolOrQuery === "object" ? toolOrQuery : findTool(toolOrQuery);
+  if (!tool) { toast("Tool not found."); return false; }
+  closeTool(true);
+  activeTool = tool; rememberTool(tool.id);
+  const modal = $("#tool-modal"), body = $("#tool-modal-body"), title = $("#tool-modal-title");
+  if (!modal || !body) return false;
+  title.textContent = `${pad2(TOOLS.indexOf(tool) + 1)}. ${tool.name}`;
+  body.innerHTML = `<p class="ncw-tool-desc">${esc(tool.desc)}</p><form class="ncw-tool-form" id="ncw-tool-form" novalidate>${tool.fields.map(fieldHtml).join("")}</form><section class="ncw-output-wrap" aria-live="polite"><h4>Output</h4><div class="ncw-output" data-output></div></section>`;
+  modal.hidden = false; modal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+  const outputEl = $("[data-output]", body);
+  activeCtx = { root: body, outputEl, values: () => gatherValues(body), cleanup: [], run: runActiveTool };
+  const form = $("#ncw-tool-form", body);
+  form.addEventListener("input", (e) => {
+    const rangeOut = e.target.closest?.("[data-field]") ? $(`[data-range-for="${CSS.escape(e.target.dataset.field)}"]`, body) : null;
+    if (rangeOut) rangeOut.value = e.target.value;
+    if (e.target.matches("[data-color-text-for]")) { const key = e.target.dataset.colorTextFor; const ci = $(`[data-field="${CSS.escape(key)}"]`, body); if (ci && /^#[0-9a-f]{6}$/i.test(e.target.value.trim())) ci.value = e.target.value.trim(); }
+    if (tool.live && e.target.matches("[data-field]")) runActiveTool();
+  });
+  form.addEventListener("change", (e) => { if (e.target.matches("[type='color']")) { const txt = $(`[data-color-text-for="${CSS.escape(e.target.dataset.field)}"]`, body); if (txt) txt.value = e.target.value; } if (tool.live) runActiveTool(); });
+  form.addEventListener("submit", (e) => { e.preventDefault(); runActiveTool(); });
+  if (typeof tool.mount === "function") { try { tool.mount(body, activeCtx); } catch (e) { console.error(e); } }
+  runActiveTool();
+  setTimeout(() => { const first = $("input, textarea, select, button", body) || $("#tool-modal-close"); first?.focus({ preventScroll: true }); }, 30);
+  renderToolFilters();
+  return true;
+}
+function closeTool(silent = false) {
+  if (activeCtx?.cleanup) activeCtx.cleanup.forEach((fn) => { try { fn(); } catch {} });
+  const modal = $("#tool-modal"); if (modal) { modal.hidden = true; modal.setAttribute("aria-hidden", "true"); }
+  document.body.style.overflow = ""; activeTool = null; activeCtx = null; lastResult = null;
+  if (!silent) { const card = $(`[data-tool-id="${CSS.escape(location.hash.slice(1))}"]`); if (card) card.focus?.({ preventScroll: true }); }
+}
+function findTool(query) {
+  if (!query) return null; const q = String(query).toLowerCase().trim(); const slug = slugify(q);
+  return TOOLS.find((t) => t.id === slug) || TOOLS.find((t) => t.name.toLowerCase() === q) || TOOLS.find((t) => t.name.toLowerCase().includes(q) || t.keywords.toLowerCase().includes(q) || (NCW_CATEGORIES[t.cat] || "").toLowerCase().includes(q)) || null;
+}
+function filterTools(cat) {
+  const valid = ["all", "favorites", "recent", ...Object.keys(NCW_CATEGORIES)];
+  if (!valid.includes(cat)) return;
+  toolState.cat = cat; renderToolFilters(); renderTools();
+  document.getElementById("tools")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function initTools() {
+  if (toolState.initialized) return; toolState.initialized = true;
+  const search = $("#tools-search");
+  if (search) { let t; search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { toolState.q = search.value.trim().toLowerCase(); renderTools(); }, 120); }); }
+  const grid = $("#tools-grid");
+  if (grid) {
+    grid.addEventListener("click", (e) => { const fav = e.target.closest("[data-fav]"); if (fav) { e.stopPropagation(); toggleFavorite(fav.dataset.fav); return; } const card = e.target.closest("[data-tool-id]"); if (card) openTool(card.dataset.toolId); });
+    grid.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-tool-id]")) { e.preventDefault(); openTool(e.target.dataset.toolId); } });
+  }
+  $("#tool-modal-close")?.addEventListener("click", () => closeTool());
+  $(".tool-modal__backdrop")?.addEventListener("click", () => closeTool());
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && activeTool) closeTool(); });
+  renderToolFilters(); renderTools();
+  const hashTool = location.hash.startsWith("#tool-") ? location.hash.slice(6) : "";
+  if (hashTool) setTimeout(() => openTool(hashTool), 250);
+}
+window.NCW_TOOLS = TOOLS;
+window.CWTools = { tools: TOOLS, categories: NCW_CATEGORIES, openTool, findTool, filterTools, renderTools };
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTools, { once: true }); else initTools();

@@ -1,0 +1,15 @@
+<svg viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NR">
+  <defs>
+    <linearGradient id="nr-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E78FF"/>
+      <stop offset="50%" stop-color="#6C3CE9"/>
+      <stop offset="100%" stop-color="#D41EE8"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#nr-grad)" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8">
+    <path d="M5 35 V9 L21 31 V9"/>
+    <path d="M30 35 V9 h10 a5.5 5.5 0 0 1 0 11 H30"/>
+    <path d="M39 20 L49 35"/>
+    <path d="M22 14.5 L30 14.5"/>
+  </g>
+</svg>
