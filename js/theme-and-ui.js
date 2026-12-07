@@ -222,3 +222,74 @@ if (quoteForm) {
 window.CWUI = { initTheme, setTheme, getTheme: () => root.getAttribute("data-theme") };
 
 initTheme();
+
+/* ---------- Guaranteed image fallback (no broken images, ever) ---------- */
+function brandFallback(label = "Creative World") {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-label="${label}">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1E78FF"/><stop offset=".52" stop-color="#6C3CE9"/><stop offset="1" stop-color="#D41EE8"/>
+    </linearGradient></defs>
+    <rect width="960" height="600" fill="url(#g)"/>
+    <circle cx="150" cy="110" r="120" fill="rgba(255,255,255,.10)"/>
+    <circle cx="850" cy="520" r="180" fill="rgba(255,255,255,.08)"/>
+    <g fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" transform="translate(360 190) skewX(-9)">
+      <path d="M12 38 V10 L30 38 V10"/><path d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38"/>
+    </g>
+    <text x="480" y="400" text-anchor="middle" fill="#fff" font-family="Sora, Arial, sans-serif" font-size="34" font-weight="700">${label}</text>
+    <text x="480" y="444" text-anchor="middle" fill="rgba(255,255,255,.78)" font-family="Sora, Arial, sans-serif" font-size="18" letter-spacing="4">NATWAR RATHORE CREATIVE WORLD</text>
+  </svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+function applyImageFallback(img) {
+  if (!img || img.tagName !== "IMG" || img.dataset.fallbackApplied === "1") return;
+  img.dataset.fallbackApplied = "1";
+  const label = img.dataset.fallbackLabel || img.alt || "Creative World";
+  img.src = brandFallback(label.slice(0, 64));
+  img.removeAttribute("srcset");
+}
+
+document.addEventListener("error", (event) => applyImageFallback(event.target), true);
+
+function sweepBrokenImages(scope = document) {
+  scope.querySelectorAll("img").forEach((img) => {
+    if (img.complete && img.naturalWidth === 0) applyImageFallback(img);
+  });
+}
+document.addEventListener("DOMContentLoaded", () => sweepBrokenImages(), { once: true });
+window.addEventListener("load", () => sweepBrokenImages(), { once: true });
+setTimeout(() => sweepBrokenImages(), 2500);
+
+/* ---------- Bento stage 3D tilt & parallax ---------- */
+const bentoStage = document.getElementById("bento-stage");
+const heroVisual = bentoStage?.closest(".hero-visual");
+if (bentoStage && heroVisual && window.matchMedia("(hover: hover) and (pointer: fine)").matches && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  let raf = 0;
+  let tx = 0, ty = 0;
+  const apply = () => {
+    raf = 0;
+    const rx = (-ty * 7).toFixed(2);
+    const ry = (tx * 9).toFixed(2);
+    bentoStage.style.setProperty("--rx", rx + "deg");
+    bentoStage.style.setProperty("--ry", ry + "deg");
+    bentoStage.querySelectorAll(".bento-tile").forEach((tile) => {
+      const depth = Number(tile.dataset.depth || 10);
+      tile.style.transform = `translateZ(${depth}px) translate(${tx * 7}px, ${ty * 5}px)`;
+    });
+  };
+  heroVisual.addEventListener("pointermove", (e) => {
+    const r = heroVisual.getBoundingClientRect();
+    tx = (e.clientX - r.left) / r.width - 0.5;
+    ty = (e.clientY - r.top) / r.height - 0.5;
+    if (!raf) raf = requestAnimationFrame(apply);
+  });
+  heroVisual.addEventListener("pointerleave", () => {
+    tx = 0; ty = 0;
+    if (!raf) raf = requestAnimationFrame(apply);
+  });
+}
+
+/* ---------- Case-study deep link ---------- */
+if (location.hash.startsWith("#case-") && window.CWCaseStudies) {
+  setTimeout(() => window.CWCaseStudies.open(location.hash.slice(6)), 300);
+}

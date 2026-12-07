@@ -1,0 +1,346 @@
+#!/usr/bin/env node
+/* ==========================================================================
+   Creative World — automated DOM, asset & runtime audit
+   Run: node scripts/audit.mjs [--offline]
+   ========================================================================== */
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const OFFLINE = process.argv.includes("--offline");
+const results = [];
+let failed = 0;
+function check(name, ok, detail = "") {
+  results.push({ name, ok: Boolean(ok), detail });
+  if (!ok) failed++;
+}
+function read(rel) { return fs.readFileSync(path.join(ROOT, rel), "utf8"); }
+function exists(rel) { return fs.existsSync(path.join(ROOT, rel)); }
+
+/* ---------- 1. Syntax ---------- */
+const jsFiles = fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js")).map((f) => "js/" + f);
+jsFiles.push("js/vendor/qrcode.js");
+for (const file of jsFiles) {
+  try { execFileSync(process.execPath, ["--check", path.join(ROOT, file)], { stdio: "pipe" }); check(`syntax ${file}`, true); }
+  catch (e) { check(`syntax ${file}`, false, String(e.stderr || e.message).slice(0, 300)); }
+}
+
+/* ---------- 2. Static HTML / CSS / SEO ---------- */
+const html = read("index.html");
+const css = read("css/styles.css");
+
+check("index.html has exact NR monogram group", html.includes('class="logo-glyphs"') && html.includes("M12 38 V10 L30 38 V10"));
+check("light gradient stops #1E78FF/#6C3CE9/#D41EE8", /#1E78FF/i.test(html) && /#6C3CE9/i.test(html) && /#D41EE8/i.test(html));
+check("dark logo inversion CSS rule", css.includes('[data-theme="dark"] .logo-mark .logo-glyphs path') && css.includes("stroke: #ffffff"));
+check("dark neon aura CSS", css.includes("drop-shadow(0 0 12px rgba(30, 120, 255, .65))") && css.includes("drop-shadow(0 0 22px rgba(212, 30, 232, .45))"));
+check("dark obsidian background token", css.includes("--bg: #060913"));
+check("glass card token", css.includes("rgba(15, 22, 42, 0.78)"));
+check("bento hero stage present", html.includes('id="bento-stage"') && html.includes("bento-reel") && html.includes("bento-youtube") && html.includes("bento-brand") && html.includes("bento-ai"));
+check("bento floating badges", html.includes("4K · 60fps") && html.includes("24–48h Delivery") && html.includes("100+ Brands"));
+check("header/footer/mini logos share exact NR geometry", (html.match(/M12 38 V10 L30 38 V10/g) || []).length >= 3 && html.includes("brandGradientFooter") && html.includes("brandGradientMini"));
+check("dark-mode glass card styling", css.includes("backdrop-filter: blur(16px)") && css.includes('data-theme="dark"') && css.includes("--glass: rgba(15, 22, 42, 0.78)"));
+check("tool category icon badges", read("js/tools-data-and-engine.js").includes("NCW_CAT_ICONS") && read("js/tools-data-and-engine.js").includes("tool-cat-badge"));
+check("tool popular & AI tags", read("js/tools-data-and-engine.js").includes("Most Popular") && read("js/tools-data-and-engine.js").includes("AI Powered"));
+check("case study WhatsApp CTA", read("js/site-content.js").includes("Order Similar Project on WhatsApp"));
+check("case studies section + modal", html.includes('id="case-grid"') && html.includes('id="case-modal"'));
+check("tools split workspace markup hook", read("js/tools-data-and-engine.js").includes("ncw-tool-split"));
+check("blog editorial cover hook", read("js/blogs-500-engine.js").includes("articleCover"));
+check("page size 12/24/48 options", /value="12" selected/.test(read("js/blogs-500-engine.js")) && /value="24"/.test(read("js/blogs-500-engine.js")) && /value="48"/.test(read("js/blogs-500-engine.js")));
+check("WhatsApp number wired", (html + read("js/ai-assistant.js")).includes("919241111191"));
+
+const cssOpen = (css.match(/{/g) || []).length;
+const cssClose = (css.match(/}/g) || []).length;
+check("CSS braces balanced", cssOpen === cssClose, `${cssOpen}/${cssClose}`);
+
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+const dupIds = ids.filter((id, i) => ids.indexOf(id) !== i);
+check("no duplicate element IDs", dupIds.length === 0, dupIds.join(", "));
+const idSet = new Set(ids);
+const anchors = [...html.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]).filter(Boolean);
+const missingAnchors = [...new Set(anchors.filter((a) => !idSet.has(a)))];
+check("all in-page anchors resolve", missingAnchors.length === 0, missingAnchors.join(", "));
+
+const localRefs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1])
+  .filter((r) => !r.startsWith("http") && !r.startsWith("mailto:") && !r.startsWith("tel:") && !r.startsWith("#") && !r.startsWith("data:"));
+const missingFiles = [...new Set(localRefs.map((r) => r.replace(/^\//, "").split("#")[0].split("?")[0]))].filter((r) => r && !exists(r));
+check("no missing local asset references", missingFiles.length === 0, missingFiles.join(", "));
+check("no empty src/href", !/(?:src|href)=""/.test(html));
+
+const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+let ldOk = ld.length > 0;
+for (const block of ld) { try { JSON.parse(block); } catch { ldOk = false; } }
+check("JSON-LD parses", ldOk, `${ld.length} block(s)`);
+check("Open Graph + Twitter meta", html.includes('property="og:title"') && html.includes('name="twitter:card"'));
+check("sitemap.xml valid", exists("sitemap.xml") && read("sitemap.xml").includes("<urlset") && read("sitemap.xml").includes("</urlset>"));
+check("robots.txt present", exists("robots.txt") && /sitemap:/i.test(read("robots.txt")));
+check("_headers present", exists("_headers") && read("_headers").length > 50);
+check("manifest + favicons", exists("manifest.webmanifest") && exists("favicon.svg") && exists("apple-touch-icon.svg"));
+check("favicon uses exact NR geometry", read("favicon.svg").includes("M12 38 V10 L30 38 V10"));
+
+/* ---------- 3. Fake DOM runtime ---------- */
+let ctxProxy = null;
+function makeCtx(canvas) {
+  const base = {
+    canvas,
+    measureText: (t) => ({ width: String(t ?? "").length * 8 }),
+    getImageData: (x, y, w = 8, h = 8) => ({ data: new Uint8ClampedArray(Math.max(4, w * h * 4)), width: w, height: h }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+    createConicGradient: () => ({ addColorStop() {} }),
+    createPattern: () => ({}),
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    isPointInPath: () => false,
+    putImageData() {}
+  };
+  return new Proxy(base, {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      if (prop === "fillStyle" || prop === "strokeStyle" || prop === "font" || prop === "textAlign" || prop === "textBaseline") return target[prop] || "";
+      if (typeof prop === "string") return () => {};
+      return undefined;
+    },
+    set(target, prop, value) { target[prop] = value; return true; }
+  });
+}
+class El {
+  constructor(tag = "div") {
+    this.tagName = String(tag).toUpperCase(); this.children = []; this.style = {}; this.dataset = {};
+    this.classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
+    this.attrs = {}; this.value = ""; this.checked = false; this.files = []; this.hidden = false;
+    this.textContent = ""; this.innerHTML = ""; this.width = 1200; this.height = 800;
+    this.clientWidth = 1200; this.clientHeight = 800; this.offsetWidth = 1200; this.offsetLeft = 0;
+  }
+  addEventListener() {} removeEventListener() {} appendChild(c) { this.children.push(c); return c; }
+  insertBefore(c) { this.children.unshift(c); return c; } prepend(c) { this.children.unshift(c); return c; }
+  remove() {} focus() {} click() {} select() {} setAttribute(k, v) { this.attrs[k] = v; } getAttribute(k) { return this.attrs[k] ?? null; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  querySelector() { return new El(); } querySelectorAll() { return []; } closest() { return null; }
+  matches(sel) { return String(sel).includes(this.tagName.toLowerCase()); }
+  scrollIntoView() {} scrollTo() {} scrollBy() {}
+  getBoundingClientRect() { return { left: 0, top: 0, width: 1200, height: 800, right: 1200, bottom: 800 }; }
+  getContext() { if (!this._ctx) this._ctx = makeCtx(this); return this._ctx; }
+  toBlob(cb, type = "image/png") { if (cb) setTimeout(() => cb(new Blob(["canvas-bytes"], { type })), 0); }
+  toDataURL() { return "data:image/png;base64,Y2FudmFz"; }
+}
+globalThis.window = globalThis;
+globalThis.document = {
+  readyState: "complete", body: new El("body"), head: new El("head"), documentElement: new El("html"),
+  createElement: (t) => new El(t),
+  createElementNS: (ns, t) => new El(t),
+  querySelector: () => new El(), querySelectorAll: () => [],
+  getElementById: (id) => new El(`#${id}`),
+  addEventListener() {}, removeEventListener() {}, execCommand: () => true
+};
+globalThis.localStorage = { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, v); }, removeItem(k) { this._m.delete(k); } };
+globalThis.location = { hash: "", origin: "https://example.com", pathname: "/", href: "https://example.com/" };
+globalThis.history = { replaceState() {} };
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+globalThis.scrollTo = () => {};
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
+globalThis.open = () => null;
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
+globalThis.CSS = { escape: (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, "\\$&") };
+
+/* Minimal DOMParser used by the On-Page SEO tool during the audit. */
+globalThis.DOMParser = class {
+  parseFromString(html) {
+    const src = String(html || "");
+    const parseAttrs = (s) => {
+      const o = {};
+      s.replace(/([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/g, (m, k, dq, _a, sq, un) => {
+        o[String(k).toLowerCase()] = dq ? dq.slice(1, -1) : sq ? sq.slice(1, -1) : un ?? "";
+        return m;
+      });
+      return o;
+    };
+    const findAll = (tag, needAttr) => {
+      if (!tag) return [];
+      const out = [];
+      const re = new RegExp(`<${tag}\\b([^>]*)>`, "gi");
+      let m;
+      while ((m = re.exec(src))) {
+        const attrs = parseAttrs(m[1] || "");
+        if (needAttr && !(needAttr in attrs)) continue;
+        out.push({ tagName: tag.toUpperCase(), attrs, getAttribute: (k) => attrs[String(k).toLowerCase()] ?? null, textContent: "" });
+      }
+      return out;
+    };
+    const doc = {
+      documentElement: (() => {
+        const m = /<html\b([^>]*)>/i.exec(src);
+        const attrs = parseAttrs(m ? m[1] : "");
+        return { tagName: "HTML", attrs, getAttribute: (k) => attrs[String(k).toLowerCase()] ?? null };
+      })(),
+      querySelector(selector) {
+        const s = String(selector).trim();
+        if (s === "title") {
+          const m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(src);
+          return m ? { textContent: m[1].replace(/<[^>]*>/g, "").trim(), getAttribute: () => null } : null;
+        }
+        const attrSel = /^([a-z0-9]+)\[([a-z-]+)=["']?([^"'\]]+)["']?\]$/i.exec(s);
+        if (attrSel) {
+          return findAll(attrSel[1], attrSel[2].toLowerCase()).find((n) => n.attrs[attrSel[2].toLowerCase()] === attrSel[3]) || null;
+        }
+        return findAll(s.replace(/[^\w-]/g, ""), null)[0] || null;
+      },
+      querySelectorAll(selector) {
+        const s = String(selector).trim();
+        const attrSel = /^([a-z0-9]+)\[([a-z-]+)\]$/i.exec(s);
+        if (attrSel) return findAll(attrSel[1], attrSel[2].toLowerCase());
+        return findAll(s.replace(/[^\w-]/g, ""), null);
+      }
+    };
+    return doc;
+  }
+};
+if (!globalThis.File) globalThis.File = class File extends Blob { constructor(parts, name, opts) { super(parts, opts); this.name = name; } };
+class FakeImage {
+  constructor() { this.width = 1200; this.height = 800; this.naturalWidth = 1200; this.naturalHeight = 800; this.onload = null; this.onerror = null; }
+  set src(v) { this._src = v; setTimeout(() => this.onload && this.onload(), 0); }
+  get src() { return this._src || ""; }
+}
+globalThis.Image = FakeImage;
+globalThis.FileReader = class {
+  readAsDataURL() { setTimeout(() => { this.result = "data:image/png;base64,Y2FudmFz"; this.onload && this.onload(); }, 0); }
+  readAsArrayBuffer() { setTimeout(() => { this.result = new ArrayBuffer(8); this.onload && this.onload(); }, 0); }
+};
+if (!globalThis.navigator) {
+  Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true, writable: true });
+}
+try {
+  if (!globalThis.navigator.clipboard) {
+    Object.defineProperty(globalThis.navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true, writable: true });
+  }
+} catch {
+  Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: async () => {} } }, configurable: true, writable: true });
+}
+globalThis.URL.createObjectURL = () => "blob:test";
+globalThis.URL.revokeObjectURL = () => {};
+
+/* Load QR vendor as a classic script (top-level var becomes global). */
+try { vm.runInThisContext(read("js/vendor/qrcode.js"), { filename: "qrcode.js" }); check("QR vendor loads", Boolean(globalThis.qrcode)); }
+catch (e) { check("QR vendor loads", false, e.message); }
+
+const base = path.join(ROOT, "js");
+await import("file://" + path.join(base, "theme-and-ui.js"));
+await import("file://" + path.join(base, "site-content.js"));
+await import("file://" + path.join(base, "tools-data-and-engine.js"));
+await import("file://" + path.join(base, "blogs-500-engine.js"));
+await import("file://" + path.join(base, "ai-assistant.js"));
+
+/* ---------- 4. Tools audit ---------- */
+const tools = globalThis.NCW_TOOLS || globalThis.CWTools?.tools;
+check("NCW_TOOLS is 100", Array.isArray(tools) && tools.length === 100, String(tools?.length));
+check("tool IDs unique", new Set(tools.map((t) => t.id)).size === 100);
+const catExpected = { ai: 12, brand: 12, creator: 12, seo: 12, business: 14, image: 10, pdf: 8, text: 10, construction: 10 };
+const catCounts = {};
+tools.forEach((t) => { catCounts[t.cat] = (catCounts[t.cat] || 0) + 1; });
+check("tool category split matches spec", Object.entries(catExpected).every(([k, v]) => catCounts[k] === v), JSON.stringify(catCounts));
+check("every tool has runnable shape", tools.every((t) => t.id && t.name && typeof t.run === "function" && Array.isArray(t.fields)));
+
+function defaultValues(tool) {
+  const v = {};
+  for (const f of tool.fields || []) {
+    if (f.type === "checkbox") v[f.key] = Boolean(f.def);
+    else if (f.type === "number" || f.type === "range") v[f.key] = Number(f.def ?? 0);
+    else if (f.type === "file") v[f.key] = null;
+    else if (f.type === "select") v[f.key] = String(f.def ?? f.options?.[0]?.[0] ?? "");
+    else v[f.key] = String(f.def ?? "");
+  }
+  return v;
+}
+const validation = /upload|choose|select|provide|enter |required|add at least|no (image|file|text|data|input)|not loaded|invalid|please|could not read|need (an|a)/i;
+const toolFailures = [];
+for (const tool of tools) {
+  const ctx = { root: document.body, outputEl: new El("div"), values: () => defaultValues(tool), cleanup: [], run: () => {} };
+  try {
+    const out = await Promise.race([
+      Promise.resolve(tool.run(defaultValues(tool), ctx)),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout (5s)")), 5000))
+    ]);
+    const ok = out == null || typeof out === "string" || typeof out === "object";
+    if (!ok) toolFailures.push(`${tool.id}: bad return`);
+  } catch (e) {
+    const msg = String(e?.message || e);
+    if (!validation.test(msg)) toolFailures.push(`${tool.id}: ${msg.slice(0, 120)}`);
+  }
+}
+check("all 100 tools execute without unexpected runtime errors", toolFailures.length === 0, toolFailures.slice(0, 8).join(" | "));
+
+/* ---------- 4b. Services & case studies ---------- */
+const services = globalThis.CWServices?.services;
+check("10 service cards defined", Array.isArray(services) && services.length === 10, String(services?.length));
+check("service cards have photo, turnaround, deliverables", Boolean(services) && services.every((s) => /^https:\/\/images\.unsplash\.com\/photo-/.test(s.img) && s.turnaround && s.deliverables && s.badge && s.points?.length >= 3));
+const cases = globalThis.CWCaseStudies?.items;
+check("8 case studies defined", Array.isArray(cases) && cases.length === 8, String(cases?.length));
+check("case studies complete (img, before/after, deliverables, metrics)", Boolean(cases) && cases.every((c) => /^https:\/\/images\.unsplash\.com\/photo-/.test(c.img) && c.before && c.after && c.summary && c.deliverables?.length >= 3 && c.metrics?.length === 3));
+check("case study IDs unique", Boolean(cases) && new Set(cases.map((c) => c.id)).size === 8);
+if (globalThis.CWCaseStudies && Array.isArray(cases)) {
+  let openOk = true;
+  for (const c of cases) {
+    try { globalThis.CWCaseStudies.open(c.id); globalThis.CWCaseStudies.close(); } catch { openOk = false; }
+  }
+  check("all 8 case study modals open & close without errors", openOk);
+}
+
+/* ---------- 5. Blog audit ---------- */
+const articles = globalThis.NCW_BLOG_ARTICLES;
+check("blog has 500 articles", Array.isArray(articles) && articles.length === 500, String(articles?.length));
+check("blog IDs unique", new Set(articles.map((a) => a.id)).size === 500);
+check("blog titles unique", new Set(articles.map((a) => a.title)).size === 500);
+check("every article has rich body", articles.every((a) => a.sections?.length >= 3 && a.checklist?.length >= 2 && a.takeaways?.length >= 2 && a.tools?.length >= 1));
+const badCovers = articles.filter((a) => {
+  let c = "";
+  try { c = globalThis.CWBlogs?.cover ? globalThis.CWBlogs.cover(a) : ""; } catch { c = ""; }
+  return !c || !c.includes("<img") || !c.includes("article-cat-pill") || !c.includes("article-format-pill") || !c.includes("article-cover__angle") || !c.includes("images.unsplash.com");
+});
+check("all 500 articles have editorial photo covers", badCovers.length === 0, `${badCovers.length} bad — ${badCovers.slice(0, 3).map((a) => a.id).join(", ")}`);
+const catCount = {};
+articles.forEach((a) => { catCount[a.category] = (catCount[a.category] || 0) + 1; });
+check("blog categories populated", Object.keys(catCount).length === 8, JSON.stringify(catCount));
+
+/* ---------- 6. AI assistant ---------- */
+check("AI assistant API loaded", Boolean(globalThis.CWAIAssistant && typeof globalThis.CWAIAssistant.ask === "function"));
+if (globalThis.CWAIAssistant) {
+  let askOk = true;
+  try { await globalThis.CWAIAssistant.ask("I need reels for my clinic"); } catch (e) { askOk = false; }
+  check("AI assistant handles a typed query", askOk);
+  check("AI assistant recommends tools", Array.isArray(globalThis.CWAIAssistant.recommendTools("gst")));
+  check("AI assistant recommends articles", Array.isArray(globalThis.CWAIAssistant.recommendArticles("reels")));
+}
+
+/* ---------- 7. Remote photography availability (optional) ---------- */
+if (!OFFLINE) {
+  const sources = html + css + read("js/site-content.js") + read("js/blogs-500-engine.js");
+  const photoIds = [...new Set([...sources.matchAll(/photo-[0-9a-f]+-[0-9a-zA-Z]+/g)].map((m) => m[0]))];
+  const urls = photoIds.map((id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=120&q=40`);
+  const bad = [];
+  let cursor = 0;
+  async function worker() {
+    while (cursor < urls.length) {
+      const i = cursor++;
+      try {
+        const res = await fetch(urls[i], { method: "HEAD", signal: AbortSignal.timeout(12000) });
+        if (!res.ok) bad.push(`${photoIds[i]} (${res.status})`);
+      } catch (e) { bad.push(`${photoIds[i]} (network)`); }
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, worker));
+  check("all curated Unsplash photos resolve", bad.length === 0, bad.slice(0, 6).join(", ") + ` — ${photoIds.length} checked`);
+}
+
+/* ---------- Report ---------- */
+const line = "─".repeat(72);
+console.log(`\n${line}\n  CREATIVE WORLD AUTOMATED AUDIT\n${line}`);
+for (const r of results) console.log(`${r.ok ? "✓" : "✗"} ${r.name}${r.detail ? `  — ${r.detail}` : ""}`);
+console.log(line);
+console.log(failed ? `FAILED: ${failed} check(s)` : "ALL CHECKS PASSED");
+console.log(line);
+if (failed) process.exitCode = 1;

@@ -255,8 +255,42 @@ function buildArticles() {
 const NCW_BLOG_ARTICLES = buildArticles();
 window.NCW_BLOG_ARTICLES = NCW_BLOG_ARTICLES;
 
+/* ---------- Editorial photography pools (verified Unsplash assets) ---------- */
+const BLOG_PHOTOS = {
+  reels: ["photo-1611162617213-7d7a39e9b1d7", "photo-1516280440614-37939bbacd81", "photo-1492684223066-81342ee5ff30", "photo-1524504388940-b1c1722653e1"],
+  youtube: ["photo-1611162616475-46b635cb6868", "photo-1598488035139-bdbb2231ce04", "photo-1492691527719-9d1e07e534b4", "photo-1574717024653-61fd2cf4d44d"],
+  branding: ["photo-1561070791-2526d30994b5", "photo-1558655146-9f40138edfeb", "photo-1522542550221-31fd19575a2d", "photo-1626785774573-4b799315345d"],
+  ai: ["photo-1620641788421-7a1c342ea42e", "photo-1618005182384-a83a8bd57fbe", "photo-1634017839464-5c339ebe3cb4", "photo-1550745165-9bc0b252726f"],
+  local: ["photo-1441986300917-64674bd600d8", "photo-1555396273-367ea4eb4db5", "photo-1524758631624-e2822e304c36", "photo-1504674900247-0877df9cc836"],
+  design: ["photo-1558655146-9f40138edfeb", "photo-1541462608143-67571c6738dd", "photo-1497366216548-37526070297c", "photo-1531297484001-80022131f5a1"],
+  seo: ["photo-1460925895917-afdab827c52f", "photo-1551288049-bebda4e38f71", "photo-1504868584819-f8e8b4b6d7e3", "photo-1533750349088-cd871a92f312"],
+  freelance: ["photo-1521737604893-d14cc237f11d", "photo-1522071820081-009f0129c71c", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d"]
+};
+const BLOG_FORMATS = { reels: "REEL", youtube: "VIDEO", branding: "BRAND", ai: "AI FILM", local: "LOCAL", design: "DESIGN", seo: "SEO", freelance: "GUIDE" };
+function blogPhoto(article, w = 900) {
+  const pool = BLOG_PHOTOS[article.category] || BLOG_PHOTOS.design;
+  const id = pool[hashStr(article.id) % pool.length];
+  return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=78`;
+}
+function articleCover(article, large = false) {
+  const cat = BLOG_CATEGORIES[article.category] || BLOG_CATEGORIES.reels;
+  const fmt = BLOG_FORMATS[article.category] || "GUIDE";
+  const playable = article.category === "reels" || article.category === "youtube" || article.category === "ai";
+  return `<div class="article-cover${large ? " article-cover--lg" : ""}">
+    <img src="${blogPhoto(article, large ? 1600 : 900)}" alt="${esc(article.topic)} for ${esc(article.audience)}" loading="${large ? "eager" : "lazy"}" width="${large ? 1600 : 900}" height="${large ? 900 : 520}" data-fallback-label="${esc(article.short)}" />
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:${cat.hue}">${esc(cat.short)}</span>
+    <span class="article-format-pill">${fmt}</span>
+    <span class="article-cover__angle">${esc(article.angle)}</span>
+    <span class="article-cover__read">${article.readMins} MIN READ</span>
+    <span class="article-play${playable ? " article-play--on" : ""}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>
+  </div>`;
+}
+
 /* ---------- Blog UI: previews, filters, pagination, reader ---------- */
-const blogState = { cat: "all", q: "", page: 1, pageSize: 10, initialized: false };
+const blogState = { cat: "all", q: "", page: 1, pageSize: 12, initialized: false };
 function articlePreviewSvg(article, large = false) {
   const rand = seeded(article.id);
   const gid = "g-" + article.id.replace(/[^a-z0-9-]/gi, "");
@@ -310,7 +344,7 @@ function renderBlogFilters() {
 function ensurePageSizeControl() {
   const toolbar = $(".blog-toolbar"); if (!toolbar || $("#blog-page-size")) return;
   const row = document.createElement("div"); row.className = "ncw-blog-size-row";
-  row.innerHTML = `<label for="blog-page-size">Per page</label><select id="blog-page-size" aria-label="Articles per page"><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select><span data-blog-result-count></span>`;
+  row.innerHTML = `<label for="blog-page-size">Per page</label><select id="blog-page-size" aria-label="Articles per page"><option value="12" selected>12</option><option value="24">24</option><option value="48">48</option><option value="10">10</option><option value="20">20</option><option value="50">50</option></select><span data-blog-result-count></span>`;
   toolbar.appendChild(row);
   $("#blog-page-size").addEventListener("change", (e) => { blogState.pageSize = Number(e.target.value); blogState.page = 1; renderBlogGrid(); });
 }
@@ -320,7 +354,7 @@ function renderBlogGrid() {
   const start = (blogState.page - 1) * blogState.pageSize; const pageItems = list.slice(start, start + blogState.pageSize);
   const countEl = $("[data-blog-result-count]"); if (countEl) countEl.textContent = `${list.length} articles`;
   grid.innerHTML = pageItems.length ? pageItems.map((a) => `<article class="article-card" tabindex="0" role="button" data-article-id="${esc(a.id)}" aria-label="Read: ${esc(a.title)}">
-    <div class="article-media">${articlePreviewSvg(a)}<span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span></div>
+    ${articleCover(a)}
     <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min</span></div><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read article →</span></div>
   </article>`).join("") : `<div class="ncw-empty">No articles match that search. Try “reels”, “logo”, “SEO” or “pricing”.</div>`;
   renderBlogPagination(pages);
@@ -340,7 +374,7 @@ function openArticle(articleOrId) {
   const modal = $("#blog-modal"), body = $("#blog-modal-body"); if (!article || !modal || !body) return false;
   const related = NCW_BLOG_ARTICLES.filter((a) => a.category === article.category && a.id !== article.id).slice(0, 3);
   body.innerHTML = `
-    <div class="ncw-article-preview">${articlePreviewSvg(article, true)}<button type="button" class="btn btn--primary btn--small" data-preview-toggle>Pause motion preview</button></div>
+    <div class="ncw-article-preview">${articleCover(article, true)}</div>
     <div class="article-meta"><span>${esc(article.categoryLabel)}</span><span>${esc(article.date)}</span><span>${article.readMins} min read</span></div>
     <h2>${esc(article.title)}</h2>
     <p class="ncw-article-excerpt">${esc(article.excerpt)}</p>
@@ -396,5 +430,5 @@ function initBlogs() {
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#blog-modal")?.hidden) closeArticle(); });
   if (location.hash.startsWith("#article-")) setTimeout(() => openArticle(location.hash.slice(9)), 200);
 }
-window.CWBlogs = { articles: NCW_BLOG_ARTICLES, categories: BLOG_CATEGORIES, openArticle, findArticle, filterBlogs, renderBlogGrid };
+window.CWBlogs = { articles: NCW_BLOG_ARTICLES, categories: BLOG_CATEGORIES, openArticle, findArticle, filterBlogs, renderBlogGrid, cover: articleCover, photo: blogPhoto };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initBlogs, { once: true }); else initBlogs();

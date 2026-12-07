@@ -16,6 +16,17 @@ const NCW_CATEGORIES = {
   text: "Text, Writing & Hinglish",
   construction: "Architect & Construction"
 };
+
+/* Visual identity for the flagship tools hub */
+const NCW_CAT_ICONS = {
+  ai: "🤖", brand: "🎨", creator: "🎬", seo: "📈", business: "💼",
+  image: "🖼️", pdf: "📄", text: "✍️", construction: "🏗️"
+};
+const NCW_POPULAR = new Set([
+  "ai-photo-enhancer", "ai-caption-hashtag-generator", "ai-background-remover-cutout",
+  "svg-png-logo-maker", "color-palette-gradient-generator", "image-color-picker-wcag-contrast-checker",
+  "qr-code-generator", "image-compressor", "indian-gst-calculator", "video-timecode-frame-counter-calculator"
+]);
 const TOOLS = [];
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1348,7 +1359,7 @@ function renderToolFilters() {
   const wrap = $("#tool-filters"); if (!wrap) return;
   const counts = categoryCounts();
   const defs = [["all", "All"], ["favorites", "★ Favorites"], ["recent", "Recent"], ...Object.entries(NCW_CATEGORIES)];
-  wrap.innerHTML = defs.map(([id, label]) => `<button type="button" class="chip ${toolState.cat === id ? "chip--active" : ""}" data-tool-cat="${esc(id)}" aria-pressed="${toolState.cat === id}">${esc(label)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
+  wrap.innerHTML = defs.map(([id, label]) => `<button type="button" class="chip ${toolState.cat === id ? "chip--active" : ""}" data-tool-cat="${esc(id)}" aria-pressed="${toolState.cat === id}">${NCW_CAT_ICONS[id] ? `<span class="chip-ico">${NCW_CAT_ICONS[id]}</span>` : ""}${esc(label)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
   $$("[data-tool-cat]", wrap).forEach((btn) => btn.addEventListener("click", () => { toolState.cat = btn.dataset.toolCat; renderToolFilters(); renderTools(); }));
 }
 function renderTools() {
@@ -1357,9 +1368,22 @@ function renderTools() {
   count.textContent = `${list.length} of ${TOOLS.length} tools${toolState.q ? ` for “${toolState.q}”` : ""}`;
   grid.innerHTML = list.length ? list.map((tool) => {
     const index = TOOLS.indexOf(tool);
-    return `<article class="tool-card" tabindex="0" role="button" data-tool-id="${esc(tool.id)}" aria-label="Open ${esc(tool.name)}">
-      <div class="ncw-tool-top"><span class="tool-tag">${pad2(index + 1)} · ${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span><button type="button" class="ncw-fav ${favs.has(tool.id) ? "is-fav" : ""}" data-fav="${esc(tool.id)}" aria-pressed="${favs.has(tool.id)}" aria-label="Toggle favorite: ${esc(tool.name)}">${favs.has(tool.id) ? "★" : "☆"}</button></div>
-      <h3>${esc(tool.name)}</h3><p>${esc(tool.desc)}</p><span class="ncw-launch">Open tool →</span>
+    const isPopular = NCW_POPULAR.has(tool.id);
+    const isAI = tool.cat === "ai";
+    const flags = [
+      isPopular ? `<span class="tool-flag tool-flag--hot">🔥 Most Popular</span>` : "",
+      isAI ? `<span class="tool-flag tool-flag--ai">✦ AI Powered</span>` : "",
+      !isPopular && !isAI && tool.cat === "brand" ? `<span class="tool-flag tool-flag--new">New</span>` : ""
+    ].filter(Boolean).join("");
+    return `<article class="tool-card tool-card--${esc(tool.cat)}" tabindex="0" role="button" data-tool-id="${esc(tool.id)}" aria-label="Open ${esc(tool.name)}">
+      <div class="ncw-tool-top">
+        <span class="tool-cat-badge tool-cat-badge--${esc(tool.cat)}"><span class="tool-cat-badge__ico">${NCW_CAT_ICONS[tool.cat] || "✦"}</span><span>${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span></span>
+        <button type="button" class="ncw-fav ${favs.has(tool.id) ? "is-fav" : ""}" data-fav="${esc(tool.id)}" aria-pressed="${favs.has(tool.id)}" aria-label="Toggle favorite: ${esc(tool.name)}">${favs.has(tool.id) ? "★" : "☆"}</button>
+      </div>
+      <span class="tool-index">${pad2(index + 1)}</span>
+      <h3>${esc(tool.name)}</h3><p>${esc(tool.desc)}</p>
+      <div class="tool-flags">${flags}</div>
+      <span class="ncw-launch">Open workspace →</span>
     </article>`;
   }).join("") : `<div class="ncw-empty">No tools match your search. Try “contrast”, “GST”, “SRT” or “QR”.</div>`;
 }
@@ -1440,7 +1464,12 @@ function openTool(toolOrQuery) {
   const modal = $("#tool-modal"), body = $("#tool-modal-body"), title = $("#tool-modal-title");
   if (!modal || !body) return false;
   title.textContent = `${pad2(TOOLS.indexOf(tool) + 1)}. ${tool.name}`;
-  body.innerHTML = `<p class="ncw-tool-desc">${esc(tool.desc)}</p><form class="ncw-tool-form" id="ncw-tool-form" novalidate>${tool.fields.map(fieldHtml).join("")}</form><section class="ncw-output-wrap" aria-live="polite"><h4>Output</h4><div class="ncw-output" data-output></div></section>`;
+  const tag = tool.cat === "ai" ? `<span class="tool-flag tool-flag--ai">✦ AI Powered</span>` : (NCW_POPULAR.has(tool.id) ? `<span class="tool-flag tool-flag--hot">🔥 Most Popular</span>` : "");
+  body.innerHTML = `<div class="ncw-tool-identity"><span class="tool-cat-badge tool-cat-badge--${esc(tool.cat)}"><span class="tool-cat-badge__ico">${NCW_CAT_ICONS[tool.cat] || "✦"}</span><span>${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span></span>${tag}<p class="ncw-tool-desc">${esc(tool.desc)}</p></div>
+    <div class="ncw-tool-split">
+      <form class="ncw-tool-form" id="ncw-tool-form" novalidate><h4 class="ncw-split-title">Inputs</h4>${tool.fields.map(fieldHtml).join("")}</form>
+      <section class="ncw-output-wrap" aria-live="polite"><h4 class="ncw-split-title">Live output</h4><div class="ncw-output" data-output></div></section>
+    </div>`;
   modal.hidden = false; modal.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
   const outputEl = $("[data-output]", body);

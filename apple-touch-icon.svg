@@ -1,16 +1,25 @@
-<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NR">
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NR — Natwar Rathore Creative World">
   <defs>
-    <linearGradient id="nr-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="nr-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141C36"/>
+      <stop offset="100%" stop-color="#060913"/>
+    </linearGradient>
+    <linearGradient id="nr-grad" x1="6%" y1="8%" x2="94%" y2="92%">
       <stop offset="0%" stop-color="#1E78FF"/>
       <stop offset="50%" stop-color="#6C3CE9"/>
       <stop offset="100%" stop-color="#D41EE8"/>
     </linearGradient>
+    <filter id="nr-glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#6C3CE9" flood-opacity="0.5"/>
+    </filter>
   </defs>
-  <rect width="512" height="512" rx="112" fill="#070A14"/>
-  <g transform="translate(48 132) scale(6.2)" fill="none" stroke="url(#nr-grad)" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8">
-    <path d="M5 35 V9 L21 31 V9"/>
-    <path d="M30 35 V9 h10 a5.5 5.5 0 0 1 0 11 H30"/>
-    <path d="M39 20 L49 35"/>
-    <path d="M22 14.5 L30 14.5"/>
+  <rect width="512" height="512" rx="112" fill="url(#nr-bg)"/>
+  <circle cx="96" cy="96" r="130" fill="rgba(30,120,255,.14)"/>
+  <circle cx="430" cy="430" r="160" fill="rgba(212,30,232,.12)"/>
+  <g transform="translate(135 134) scale(5.1)" filter="url(#nr-glow)" fill="none" stroke="url(#nr-grad)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="skewX(-9)">
+      <path d="M12 38 V10 L30 38 V10"/>
+      <path d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38"/>
+    </g>
   </g>
 </svg>

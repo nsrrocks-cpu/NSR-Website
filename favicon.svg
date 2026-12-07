@@ -1,15 +1,16 @@
-<svg viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NR">
+<svg viewBox="0 0 64 52" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NR — Natwar Rathore Creative World">
   <defs>
-    <linearGradient id="nr-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="nr-grad" x1="6%" y1="8%" x2="94%" y2="92%">
       <stop offset="0%" stop-color="#1E78FF"/>
       <stop offset="50%" stop-color="#6C3CE9"/>
       <stop offset="100%" stop-color="#D41EE8"/>
     </linearGradient>
+    <filter id="nr-shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="1.6" stdDeviation="1.4" flood-color="#0B1021" flood-opacity="0.22"/>
+    </filter>
   </defs>
-  <g fill="none" stroke="url(#nr-grad)" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="8">
-    <path d="M5 35 V9 L21 31 V9"/>
-    <path d="M30 35 V9 h10 a5.5 5.5 0 0 1 0 11 H30"/>
-    <path d="M39 20 L49 35"/>
-    <path d="M22 14.5 L30 14.5"/>
+  <g class="logo-glyphs" filter="url(#nr-shadow)" fill="none" stroke="url(#nr-grad)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(2 2) skewX(-9)">
+    <path d="M12 38 V10 L30 38 V10"/>
+    <path d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38"/>
   </g>
 </svg>

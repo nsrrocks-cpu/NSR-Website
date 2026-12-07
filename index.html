@@ -90,29 +90,21 @@
   <header class="site-header" id="site-header">
     <div class="header-inner wrap">
       <a class="brand" href="/" aria-label="Natwar Rathore Creative World home">
-        <svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true" role="img">
+        <svg class="logo-mark" viewBox="0 0 60 48" aria-hidden="true" role="img">
           <defs>
-            <linearGradient id="brandGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#1e78ff" />
-              <stop offset="50%" stop-color="#6c3ce9" />
-              <stop offset="100%" stop-color="#d41ee8" />
+            <linearGradient id="brandGradient" x1="6%" y1="8%" x2="94%" y2="92%">
+              <stop offset="0%" stop-color="#1E78FF" />
+              <stop offset="50%" stop-color="#6C3CE9" />
+              <stop offset="100%" stop-color="#D41EE8" />
             </linearGradient>
-            <linearGradient id="brandGradientDark" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#ffffff" />
-              <stop offset="50%" stop-color="#e2e8f0" />
-              <stop offset="100%" stop-color="#cbd5e1" />
-            </linearGradient>
-            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="3" result="blur" />
-              <feComposite in="SourceGraphic" in2="blur" operator="over" />
+            <filter id="brandShadow" x="-35%" y="-35%" width="170%" height="170%">
+              <feDropShadow dx="0" dy="2.2" stdDeviation="2" flood-color="#0B1021" flood-opacity="0.22" />
             </filter>
           </defs>
-          <!-- N -->
-          <path class="logo-n" d="M8 6 L8 32 L16 24 L24 6 L24 32" fill="none" stroke="url(#brandGradient)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-          <!-- R -->
-          <path class="logo-r" d="M30 6 L30 18 A4 4 0 1 1 26 18 L26 6 M30 18 L36 32 L30 32" fill="none" stroke="url(#brandGradient)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-          <!-- Connector bridge -->
-          <path class="logo-bridge" d="M24 18 Q28 18 30 18" fill="none" stroke="url(#brandGradient)" stroke-width="5" stroke-linecap="round" />
+          <g class="logo-glyphs" filter="url(#brandShadow)" fill="none" stroke="url(#brandGradient)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" transform="skewX(-9)">
+            <path class="logo-n" d="M12 38 V10 L30 38 V10" />
+            <path class="logo-r" d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38" />
+          </g>
         </svg>
         <span class="logo-text">Natwar Rathore<span class="logo-sub">Creative World</span></span>
       </a>
@@ -200,14 +192,42 @@
           </div>
         </div>
         <div class="hero-visual reveal">
-          <div class="hero-media-wrap">
-            <img class="hero-media" src="/media/hero-poster.jpg" alt="Natwar Rathore Creative World studio editing suite" loading="lazy" />
-            <div class="hero-overlay">
-              <div class="live-pill">
-                <span class="live-dot"></span>
-                <span>Taking new briefs &bull; Hindi &amp; English</span>
+          <div class="bento-stage" id="bento-stage" aria-label="Live creative showcase: reel edit, YouTube timeline, brand identity board and AI commercial frame">
+            <article class="bento-tile bento-reel" data-depth="22">
+              <img src="/media/cw_reels.jpg" alt="Vertical Instagram Reel edit preview" loading="eager" width="720" height="1280" />
+              <span class="bento-live"><i></i>LIVE REEL</span>
+              <span class="bento-chip">9:16 · 1080×1920</span>
+              <span class="bento-tag">Reel edit</span>
+              <span class="bento-progress"><i></i></span>
+            </article>
+
+            <article class="bento-tile bento-youtube" data-depth="12">
+              <img src="/media/yt-jAaJJNJX4sQ.jpg" alt="YouTube studio timeline preview" loading="lazy" width="960" height="540" />
+              <span class="bento-chip">16:9 · 4K</span>
+              <span class="bento-tag">YouTube timeline</span>
+              <div class="bento-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </article>
+
+            <article class="bento-tile bento-brand" data-depth="30">
+              <img src="/media/cw_logo.jpg" alt="Logo and brand identity presentation board" loading="lazy" width="800" height="600" />
+              <div class="bento-board" aria-hidden="true">
+                <span class="bento-monogram">NR</span>
+                <span class="bento-board-meta">IDENTITY SYSTEM<br />#1E78FF · #6C3CE9 · #D41EE8</span>
               </div>
-            </div>
+              <span class="bento-tag">Brand board</span>
+            </article>
+
+            <article class="bento-tile bento-ai" data-depth="16">
+              <img src="/media/pf-health-content.jpg" alt="AI commercial and health content frame" loading="lazy" width="960" height="540" />
+              <span class="bento-scanline" aria-hidden="true"></span>
+              <span class="bento-ai-badge">✦ AI GENERATED</span>
+              <span class="bento-tag">AI commercial frame</span>
+              <span class="bento-float-r">Render 4.2s</span>
+            </article>
+
+            <span class="float-badge float-badge--a">4K · 60fps</span>
+            <span class="float-badge float-badge--b">24–48h Delivery</span>
+            <span class="float-badge float-badge--c">100+ Brands</span>
           </div>
         </div>
       </div>
@@ -279,6 +299,31 @@
         </div>
       </div>
     </section>
+
+    <!-- ============ CASE STUDIES ============ -->
+    <section class="section" id="case-studies" aria-labelledby="case-heading">
+      <div class="wrap">
+        <div class="section-head section-head--split">
+          <div>
+            <p class="eyebrow">SELECTED WORK · 8 CASE STUDIES</p>
+            <h2 id="case-heading" class="section-title">Real brands. Real motion. Real results.</h2>
+          </div>
+          <p class="section-lead">Open any case study for a raw-to-final comparison, deliverables breakdown and a one-click WhatsApp brief.</p>
+        </div>
+        <div class="case-grid" id="case-grid">
+          <!-- Populated by site-content.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Case study modal -->
+    <div class="case-modal" id="case-modal" hidden aria-modal="true" role="dialog" aria-label="Case study preview">
+      <div class="case-modal__backdrop" data-case-close></div>
+      <div class="case-modal__panel">
+        <button type="button" class="icon-btn case-modal__close" id="case-modal-close" aria-label="Close case study">&#215;</button>
+        <div class="case-modal__body" id="case-modal-body"></div>
+      </div>
+    </div>
 
     <!-- ============ HOW IT WORKS ============ -->
     <section class="section band--surface" id="workflow" aria-labelledby="workflow-heading">
@@ -575,17 +620,18 @@
     <button type="button" class="ai-close" id="ai-close" aria-label="Close assistant">&#215;</button>
     <div class="ai-header">
       <div class="ai-brand">
-        <svg class="logo-mark-mini" viewBox="0 0 48 48" aria-hidden="true">
+        <svg class="logo-mark-mini" viewBox="0 0 60 48" aria-hidden="true" role="img">
           <defs>
-            <linearGradient id="brandGradientMini" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#1e78ff" />
-              <stop offset="50%" stop-color="#6c3ce9" />
-              <stop offset="100%" stop-color="#d41ee8" />
+            <linearGradient id="brandGradientMini" x1="6%" y1="8%" x2="94%" y2="92%">
+              <stop offset="0%" stop-color="#1E78FF" />
+              <stop offset="50%" stop-color="#6C3CE9" />
+              <stop offset="100%" stop-color="#D41EE8" />
             </linearGradient>
           </defs>
-          <path d="M8 6 L8 32 L16 24 L24 6 L24 32" fill="none" stroke="url(#brandGradientMini)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-          <path d="M30 6 L30 18 A4 4 0 1 1 26 18 L26 6 M30 18 L36 32 L30 32" fill="none" stroke="url(#brandGradientMini)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-          <path d="M24 18 Q28 18 30 18" fill="none" stroke="url(#brandGradientMini)" stroke-width="5" stroke-linecap="round" />
+          <g class="logo-glyphs" fill="none" stroke="url(#brandGradientMini)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" transform="skewX(-9)">
+            <path class="logo-n" d="M12 38 V10 L30 38 V10" />
+            <path class="logo-r" d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38" />
+          </g>
         </svg>
         <div>
           <div class="ai-title">Creative World AI</div>
@@ -614,17 +660,18 @@
       <div class="footer-grid">
         <div class="footer-brand">
           <a href="/" class="brand-link">
-            <svg class="logo-mark-footer" viewBox="0 0 48 48" aria-hidden="true">
+            <svg class="logo-mark-footer" viewBox="0 0 60 48" aria-hidden="true" role="img">
               <defs>
-                <linearGradient id="brandGradientFooter" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#1e78ff" />
-                  <stop offset="50%" stop-color="#6c3ce9" />
-                  <stop offset="100%" stop-color="#d41ee8" />
+                <linearGradient id="brandGradientFooter" x1="6%" y1="8%" x2="94%" y2="92%">
+                  <stop offset="0%" stop-color="#1E78FF" />
+                  <stop offset="50%" stop-color="#6C3CE9" />
+                  <stop offset="100%" stop-color="#D41EE8" />
                 </linearGradient>
               </defs>
-              <path d="M8 6 L8 32 L16 24 L24 6 L24 32" fill="none" stroke="url(#brandGradientFooter)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M30 6 L30 18 A4 4 0 1 1 26 18 L26 6 M30 18 L36 32 L30 32" fill="none" stroke="url(#brandGradientFooter)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M24 18 Q28 18 30 18" fill="none" stroke="url(#brandGradientFooter)" stroke-width="5" stroke-linecap="round" />
+              <g class="logo-glyphs" fill="none" stroke="url(#brandGradientFooter)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" transform="skewX(-9)">
+                <path class="logo-n" d="M12 38 V10 L30 38 V10" />
+                <path class="logo-r" d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38" />
+              </g>
             </svg>
             <span class="brand-text-footer">Natwar Rathore Creative World</span>
           </a>
