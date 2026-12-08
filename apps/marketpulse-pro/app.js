@@ -18,6 +18,11 @@ function storage(k, def) { try { var v = localStorage.getItem(k); return v == nu
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
 /* ---------- formatting ---------- */
+function fmtPriceInr(v, cur) { return fmtPrice(v, cur) + inrTag(v, cur); }
+function inrText(price, cur) {
+  if (!S.usdInr || cur === '₹' || !isFinite(price)) return '';
+  return ' (≈ ₹' + (price * S.usdInr).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ')';
+}
 function fmtPrice(v, cur) {
   if (v == null || isNaN(v)) return '—';
   var a = Math.abs(v), s;
@@ -574,10 +579,10 @@ function makeSuggestions(candles, ind, scores, chances) {
   var stopDist = atr ? 2 * atr : price * 0.03;
   if (scores.overall >= 25) {
     add('buy', '🟢', 'Bias: consider LONG setups only', 'Overall score is positive' + (adx != null ? ' and ADX ' + adx.toFixed(0) + ' shows ' + (adx >= 25 ? 'a strong trend — ride it' : 'a developing trend') : '') + '. Prefer buying dips near support rather than chasing highs.',
-      { 'Entry idea': fmtPrice(price, cur), 'Stop (2×ATR)': fmtPrice(price - stopDist, cur), 'Target 1 (1.5R)': fmtPrice(price + 1.5 * stopDist, cur), 'Target 2 (2R)': fmtPrice(price + 2 * stopDist, cur) });
+      { 'Entry idea': fmtPriceInr(price, cur), 'Stop (2×ATR)': fmtPriceInr(price - stopDist, cur), 'Target 1 (1.5R)': fmtPriceInr(price + 1.5 * stopDist, cur), 'Target 2 (2R)': fmtPriceInr(price + 2 * stopDist, cur) });
   } else if (scores.overall <= -25) {
     add('sell', '🔴', 'Bias: avoid buying / consider SHORT setups', 'Overall score is negative' + (adx != null ? ' (ADX ' + adx.toFixed(0) + ')' : '') + '. Prefer selling rallies near resistance, or stay out until the trend flips.',
-      { 'Entry idea': fmtPrice(price, cur), 'Stop (2×ATR)': fmtPrice(price + stopDist, cur), 'Target 1 (1.5R)': fmtPrice(price - 1.5 * stopDist, cur), 'Target 2 (2R)': fmtPrice(price - 2 * stopDist, cur) });
+      { 'Entry idea': fmtPriceInr(price, cur), 'Stop (2×ATR)': fmtPriceInr(price + stopDist, cur), 'Target 1 (1.5R)': fmtPriceInr(price - 1.5 * stopDist, cur), 'Target 2 (2R)': fmtPriceInr(price - 2 * stopDist, cur) });
   } else {
     add('info', '🟡', 'Bias: NEUTRAL — wait for a trigger', 'Score is close to zero, so direction is unclear. The best trade right now may be no trade. Watch these triggers:',
       triggersList(price, res, sup, ind));
@@ -588,8 +593,8 @@ function makeSuggestions(candles, ind, scores, chances) {
   }
   if (rsi != null && rsi >= 70) add('warn', '⚠️', 'Overbought (RSI ' + rsi.toFixed(0) + ')', 'Momentum is stretched — chasing here has poor risk:reward. Wait for a dip or a bullish consolidation.');
   if (rsi != null && rsi <= 30) add('warn', '⚠️', 'Oversold (RSI ' + rsi.toFixed(0) + ')', 'Downside momentum is stretched — a bounce is possible, but only trust it if price reclaims SMA20 or forms a bullish pattern.');
-  if (res && (res.price - price) / price * 100 < 1.5) add('warn', '🧱', 'Resistance just above at ' + fmtPrice(res.price, cur), 'Price is within 1.5% of a swing resistance (×' + res.touches + ' touches). Buying right here risks hitting the ceiling — wait for a breakout close above it.');
-  if (sup && (price - sup.price) / price * 100 < 1.5) add('info', '🛟', 'Support just below at ' + fmtPrice(sup.price, cur), 'Price is within 1.5% of a swing support (×' + sup.touches + ' touches) — a bounce zone if buyers defend it.');
+  if (res && (res.price - price) / price * 100 < 1.5) add('warn', '🧱', 'Resistance just above at ' + fmtPriceInr(res.price, cur), 'Price is within 1.5% of a swing resistance (×' + res.touches + ' touches). Buying right here risks hitting the ceiling — wait for a breakout close above it.');
+  if (sup && (price - sup.price) / price * 100 < 1.5) add('info', '🛟', 'Support just below at ' + fmtPriceInr(sup.price, cur), 'Price is within 1.5% of a swing support (×' + sup.touches + ' touches) — a bounce zone if buyers defend it.');
   var pats = detectPatterns(candles.slice(Math.max(0, candles.length - 6)), 3);
   pats.forEach(function (p) {
     if (p.dir === 'bullish') add('buy', '🕯️', 'Pattern: ' + p.name, p.desc + '.');
@@ -614,10 +619,10 @@ function makeSuggestions(candles, ind, scores, chances) {
 }
 function triggersList(price, res, sup, ind) {
   var cur = (S.meta && S.meta.currency) || '', o = {};
-  if (res) o['Bullish trigger — close above resistance'] = fmtPrice(res.price, cur);
-  if (sup) o['Bearish trigger — close below support'] = fmtPrice(sup.price, cur);
-  if (last(ind.sma20) != null && price < last(ind.sma20)) o['Trend repair — close above SMA20'] = fmtPrice(last(ind.sma20), cur);
-  if (last(ind.sma200) != null && price < last(ind.sma200)) o['Long-term repair — close above SMA200'] = fmtPrice(last(ind.sma200), cur);
+  if (res) o['Bullish trigger — close above resistance'] = fmtPriceInr(res.price, cur);
+  if (sup) o['Bearish trigger — close below support'] = fmtPriceInr(sup.price, cur);
+  if (last(ind.sma20) != null && price < last(ind.sma20)) o['Trend repair — close above SMA20'] = fmtPriceInr(last(ind.sma20), cur);
+  if (last(ind.sma200) != null && price < last(ind.sma200)) o['Long-term repair — close above SMA200'] = fmtPriceInr(last(ind.sma200), cur);
   return Object.keys(o).length ? o : null;
 }
 
@@ -1280,13 +1285,13 @@ function renderQuote() {
   $('symChange').innerHTML = chg == null ? '' : '<span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + (chg >= 0 ? '▲' : '▼') + ' ' + fmtPct(chg, true) + '</span>';
   var items = [];
   if (S.usdInr && cur !== '₹') items.push(['USD/INR', '₹' + S.usdInr.toFixed(2)]);
-  if (m.high52 != null && S.mode === 'stock') items.push(['52W High', fmtPrice(m.high52, cur)], ['52W Low', fmtPrice(m.low52, cur)]);
+  if (m.high52 != null && S.mode === 'stock') items.push(['52W High', fmtPriceInr(m.high52, cur)], ['52W Low', fmtPriceInr(m.low52, cur)]);
   if (m.vol != null) items.push(['24h Vol (USDT)', fmtNum(m.vol)]);
   items.push(['Last candle vol', fmtNum(c.v)]);
   if (S.mode === 'stock' && m.high52 != null && m.low52 != null && m.high52 > m.low52) {
     items.push(['In 52W range', ((price - m.low52) / (m.high52 - m.low52) * 100).toFixed(0) + '%']);
   }
-  $('symMeta').innerHTML = items.map(function (x) { return '<span class="mi">' + esc(x[0]) + '<b>' + esc(x[1]) + '</b></span>'; }).join('');
+  $('symMeta').innerHTML = items.map(function (x) { return '<span class="mi">' + esc(x[0]) + '<b>' + x[1] + '</b></span>'; }).join('');
   checkAlerts(price);
 }
 function renderScores() {
@@ -1322,11 +1327,11 @@ function renderIndicators() {
   if (rsi != null) cells.push(['RSI (14)', rsi.toFixed(1), rsi > 70 ? '<span class="dn">Overbought</span>' : rsi < 30 ? '<span class="up">Oversold</span>' : rsi > 50 ? '<span class="up">Bullish momentum</span>' : '<span class="dn">Bearish momentum</span>', meter(rsi)]);
   if (macdV != null) cells.push(['MACD', macdV.toFixed(4), (macdV > sigV ? '<span class="up">Above signal</span>' : '<span class="dn">Below signal</span>') + ' · hist ' + histV.toFixed(4), '']);
   if (k != null) cells.push(['Stochastic %K', k.toFixed(1), '%D ' + (d != null ? d.toFixed(1) : '—'), meter(k)]);
-  if (atr != null) cells.push(['ATR (14)', fmtPrice(atr, cur), (close ? (atr / close * 100).toFixed(2) + '% of price' : ''), '']);
+  if (atr != null) cells.push(['ATR (14)', fmtPriceInr(atr, cur), (close ? (atr / close * 100).toFixed(2) + '% of price' : ''), '']);
   if (pct != null) cells.push(['Bollinger %B', pct.toFixed(2), 'Width ' + bw.toFixed(1) + '%', meter(pct * 100)]);
   if (adx != null) cells.push(['ADX (14)', adx.toFixed(1), adx >= 25 ? '<span class="up">Strong trend</span>' : '<span class="muted">Weak / choppy</span>', meter(adx * 2)]);
-  if (last(ind.sma50) != null) cells.push(['SMA 50', fmtPrice(last(ind.sma50), cur), close > last(ind.sma50) ? '<span class="up">Price above</span>' : '<span class="dn">Price below</span>', '']);
-  if (last(ind.sma200) != null) cells.push(['SMA 200', fmtPrice(last(ind.sma200), cur), close > last(ind.sma200) ? '<span class="up">Price above</span>' : '<span class="dn">Price below</span>', '']);
+  if (last(ind.sma50) != null) cells.push(['SMA 50', fmtPriceInr(last(ind.sma50), cur), close > last(ind.sma50) ? '<span class="up">Price above</span>' : '<span class="dn">Price below</span>', '']);
+  if (last(ind.sma200) != null) cells.push(['SMA 200', fmtPriceInr(last(ind.sma200), cur), close > last(ind.sma200) ? '<span class="up">Price above</span>' : '<span class="dn">Price below</span>', '']);
   $('indicatorGrid').innerHTML = cells.map(function (c) { return '<div class="ind"><small>' + c[0] + '</small><b>' + c[1] + '</b><span>' + c[2] + '</span>' + c[3] + '</div>'; }).join('') || '<span class="muted">—</span>';
   var closes = ind.closes, rets = [];
   for (var i = 1; i < closes.length; i++) if (closes[i - 1] > 0) rets.push(Math.log(closes[i] / closes[i - 1]));
@@ -1358,11 +1363,11 @@ function renderLevels() {
   if (pv) {
     $('pivotBox').innerHTML = ['R3', 'R2', 'R1', 'P', 'S1', 'S2', 'S3'].map(function (k) {
       var dist = (pv[k] - price) / price * 100;
-      return '<div class="kv"><span>' + (k === 'P' ? 'Pivot' : k) + '</span><b>' + fmtPrice(pv[k], cur) + ' <small class="' + (dist >= 0 ? 'up' : 'dn') + '">' + (dist >= 0 ? '+' : '') + dist.toFixed(2) + '%</small></b></div>';
+      return '<div class="kv"><span>' + (k === 'P' ? 'Pivot' : k) + '</span><b>' + fmtPriceInr(pv[k], cur) + ' <small class="' + (dist >= 0 ? 'up' : 'dn') + '">' + (dist >= 0 ? '+' : '') + dist.toFixed(2) + '%</small></b></div>';
     }).join('');
   }
   var sw = swingLevels(S.candles, price);
-  function row(l) { var dist = (l.price - price) / price * 100; return '<div class="kv"><span>' + fmtPrice(l.price, cur) + ' <small class="muted">×' + l.touches + '</small></span><b class="' + (dist >= 0 ? 'up' : 'dn') + '">' + (dist >= 0 ? '+' : '') + dist.toFixed(2) + '%</b></div>'; }
+  function row(l) { var dist = (l.price - price) / price * 100; return '<div class="kv"><span>' + fmtPriceInr(l.price, cur) + ' <small class="muted">×' + l.touches + '</small></span><b class="' + (dist >= 0 ? 'up' : 'dn') + '">' + (dist >= 0 ? '+' : '') + dist.toFixed(2) + '%</b></div>'; }
   $('swingBox').innerHTML =
     '<div class="small muted" style="margin-bottom:4px">Resistance above</div>' + (sw.above.map(row).join('') || '<div class="muted small">—</div>') +
     '<div class="small muted" style="margin:8px 0 4px">Support below</div>' + (sw.below.map(row).join('') || '<div class="muted small">—</div>');
@@ -1371,10 +1376,10 @@ function renderLevels() {
     var dirn = S.scores && S.scores.overall >= 0 ? 1 : -1;
     var stop = price - dirn * 2 * atr;
     $('atrBox').innerHTML =
-      '<div class="kv"><span>ATR</span><b>' + fmtPrice(atr, cur) + '</b></div>' +
-      '<div class="kv"><span>Suggested stop (2×ATR, ' + (dirn > 0 ? 'long' : 'short') + ')</span><b class="dn">' + fmtPrice(stop, cur) + '</b></div>' +
-      '<div class="kv"><span>Target 1 (1.5R)</span><b class="up">' + fmtPrice(price + dirn * 3 * atr, cur) + '</b></div>' +
-      '<div class="kv"><span>Target 2 (2.25R)</span><b class="up">' + fmtPrice(price + dirn * 4.5 * atr, cur) + '</b></div>' +
+      '<div class="kv"><span>ATR</span><b>' + fmtPriceInr(atr, cur) + '</b></div>' +
+      '<div class="kv"><span>Suggested stop (2×ATR, ' + (dirn > 0 ? 'long' : 'short') + ')</span><b class="dn">' + fmtPriceInr(stop, cur) + '</b></div>' +
+      '<div class="kv"><span>Target 1 (1.5R)</span><b class="up">' + fmtPriceInr(price + dirn * 3 * atr, cur) + '</b></div>' +
+      '<div class="kv"><span>Target 2 (2.25R)</span><b class="up">' + fmtPriceInr(price + dirn * 4.5 * atr, cur) + '</b></div>' +
       '<p class="muted small">Auto-filled into the Risk Calculator. Check nearby swing levels before placing stops exactly on round ATR distances.</p>';
     $('rkEntry').value = price.toFixed(price >= 1 ? 2 : 6);
     $('rkStop').value = stop.toFixed(stop >= 1 ? 2 : 6);
@@ -1385,7 +1390,7 @@ function renderLevels() {
 function calcRisk() {
   var acc = parseFloat($('rkAcc').value) || 0, riskPct = parseFloat($('rkRisk').value) || 0;
   var entry = parseFloat($('rkEntry').value), stop = parseFloat($('rkStop').value);
-  var cur = $('rkCur').value, dirn = $('rkDir').value === 'long' ? 1 : -1;
+  var cur = $('rkCur').value, pcur = (S.meta && S.meta.currency) || cur, dirn = $('rkDir').value === 'long' ? 1 : -1;
   var out = $('rkOut'); if (!out) return;
   if (!entry || !stop || entry === stop) { out.innerHTML = '<span class="muted">Enter entry &amp; stop prices to size the position.</span>'; return; }
   var dist = Math.abs(entry - stop), riskAmt = acc * riskPct / 100;
@@ -1395,10 +1400,10 @@ function calcRisk() {
     cell('Risk amount', cur + fmtNum(riskAmt)) +
     cell('Quantity', qty >= 1 ? qty.toFixed(2) : qty.toFixed(6)) +
     cell('Position value', cur + fmtNum(posVal)) +
-    cell('Risk distance', fmtPrice(dist, cur)) +
-    cell('Target 1.5R', fmtPrice(entry + dirn * 1.5 * dist, cur), 'up') +
-    cell('Target 2R', fmtPrice(entry + dirn * 2 * dist, cur), 'up') +
-    cell('Target 3R', fmtPrice(entry + dirn * 3 * dist, cur), 'up') +
+    cell('Risk distance', fmtPriceInr(dist, pcur)) +
+    cell('Target 1.5R', fmtPriceInr(entry + dirn * 1.5 * dist, pcur), 'up') +
+    cell('Target 2R', fmtPriceInr(entry + dirn * 2 * dist, pcur), 'up') +
+    cell('Target 3R', fmtPriceInr(entry + dirn * 3 * dist, pcur), 'up') +
     cell('Reward : Risk', '1 : 3 max');
 }
 function renderBacktest() {
@@ -1471,7 +1476,7 @@ function rangeBar(cur, st) {
   if (!st) return '';
   var lo = st.p10, hi = st.p90, span = (hi - lo) || 0.0001;
   function pos(r) { return clamp((r - lo) / span * 100, 0, 100); }
-  function px(r) { return fmtPrice(cur * (1 + r), (S.meta && S.meta.currency) || ''); }
+  function px(r) { return fmtPriceInr(cur * (1 + r), (S.meta && S.meta.currency) || ''); }
   return '<div class="rangebar">' +
     '<span class="lbl" style="left:0">' + px(lo) + '</span>' +
     '<span class="lbl m" style="left:' + pos(st.med) + '%">' + px(st.med) + '</span>' +
@@ -1491,7 +1496,7 @@ function renderForecast() {
   function row(lab, st) {
     if (!st) return '';
     return '<div style="margin:10px 0 16px"><div class="small"><b>' + lab + '</b> · <span class="' + (st.up >= 50 ? 'up' : 'dn') + '">' + st.up.toFixed(0) + '% up</span> · typical ' + (st.med >= 0 ? '+' : '') + (st.med * 100).toFixed(2) + '%</div>' + rangeBar(price, st) +
-      '<div class="muted small">80% of cases landed between ' + fmtPrice(price * (1 + st.p10), (S.meta && S.meta.currency) || '') + ' and ' + fmtPrice(price * (1 + st.p90), (S.meta && S.meta.currency) || '') + ' (n=' + st.n + ')</div></div>';
+      '<div class="muted small">80% of cases landed between ' + fmtPriceInr(price * (1 + st.p10), (S.meta && S.meta.currency) || '') + ' and ' + fmtPriceInr(price * (1 + st.p90), (S.meta && S.meta.currency) || '') + ' (n=' + st.n + ')</div></div>';
   }
   box.innerHTML = row('Next ' + unit + ' (tomorrow)', s1) + row('Next 2 ' + unit + 's (day after)', s2) + row('Next 5 ' + unit + 's', s5) +
     '<p class="muted small">These are historical frequency ranges — the middle bar is where half of past outcomes landed. A single day can easily land outside the 80% band (it happens 1 in 5 times).</p>';
@@ -1522,13 +1527,13 @@ function recalcPlan() {
   var entry = parseFloat($('plEntry').value), stop = parseFloat($('plStop').value), target = parseFloat($('plTarget').value);
   var dir = $('plDir').value === 'long' ? 1 : -1;
   function cell(lab, val, cls) { return '<div class="btstat"><small>' + lab + '</small><b class="' + (cls || '') + '">' + val + '</b></div>'; }
-  var html = cell('Live price', fmtPrice(price, cur), '') + cell('Direction', dir > 0 ? 'LONG' : 'SHORT', dir > 0 ? 'up' : 'dn');
+  var html = cell('Live price', fmtPriceInr(price, cur), '') + cell('Direction', dir > 0 ? 'LONG' : 'SHORT', dir > 0 ? 'up' : 'dn');
   if (entry && stop && target) {
     var risk = Math.abs(entry - stop), rew = Math.abs(target - entry);
     var rr = risk > 0 ? rew / risk : 0;
-    html += cell('Entry', fmtPrice(entry, cur)) +
-      cell('Stop-loss', fmtPrice(stop, cur), 'dn') +
-      cell('Target', fmtPrice(target, cur), 'up') +
+    html += cell('Entry', fmtPriceInr(entry, cur)) +
+      cell('Stop-loss', fmtPriceInr(stop, cur), 'dn') +
+      cell('Target', fmtPriceInr(target, cur), 'up') +
       cell('Reward : Risk', '1 : ' + rr.toFixed(1), rr >= 2 ? 'up' : rr >= 1 ? '' : 'dn') +
       cell('Distance to stop', ((Math.abs(price - stop) / price) * 100).toFixed(2) + '%');
     var sim = simulateHold(S.candles, risk, rew, dir, 150);
@@ -1904,7 +1909,7 @@ function bindChart() {
     var c = S.candles[idx]; if (!c) return;
     var cur = S.meta.currency || '';
     var chg = c.o ? (c.c - c.o) / c.o * 100 : 0;
-    $('ohlcReadout').innerHTML = '<b>' + fmtTime(c.t, S.tf) + '</b> · O ' + fmtPrice(c.o, cur) + ' · H ' + fmtPrice(c.h, cur) + ' · L ' + fmtPrice(c.l, cur) + ' · C <b>' + fmtPrice(c.c, cur) + '</b> · <span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg, true) + '</span> · Vol ' + fmtNum(c.v);
+    $('ohlcReadout').innerHTML = '<b>' + fmtTime(c.t, S.tf) + '</b> · O ' + fmtPriceInr(c.o, cur) + ' · H ' + fmtPriceInr(c.h, cur) + ' · L ' + fmtPriceInr(c.l, cur) + ' · C <b>' + fmtPriceInr(c.c, cur) + '</b> · <span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg, true) + '</span> · Vol ' + fmtNum(c.v);
   }
   cv.addEventListener('pointerdown', function (ev) { dragging = true; dragX = ev.clientX; dragEnd = S.viewEnd === -1 ? S.candles.length : S.viewEnd; cv.setPointerCapture(ev.pointerId); });
   cv.addEventListener('pointermove', function (ev) {
@@ -1941,7 +1946,7 @@ function renderWatch() {
   if (!S.watch.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No symbols yet — click “+ Watch” above.</td></tr>'; $('pfSummary').textContent = 'Star a symbol to track it here. Add qty + buy price to see live P&L (saved in your browser).'; return; }
   var totCost = 0, totVal = 0, totPnl = 0, hasPnl = false;
   body.innerHTML = S.watch.map(function (w, i) {
-    var p = watchPrices[w.symbol], cur = w.mode === 'crypto' ? '$' : '';
+    var p = watchPrices[w.symbol], cur = w.mode === 'crypto' ? '$' : (/\.(NS|BO)$/i.test(w.symbol) ? '₹' : '$');
     var pnlHtml = '<span class="muted">—</span>';
     if (p && p.price != null && w.qty > 0 && w.buyPrice > 0) {
       var pnl = (p.price - w.buyPrice) * w.qty, pct = (p.price - w.buyPrice) / w.buyPrice * 100;
@@ -1949,7 +1954,7 @@ function renderWatch() {
       pnlHtml = '<span class="' + (pnl >= 0 ? 'up' : 'dn') + '">' + (pnl >= 0 ? '+' : '') + fmtNum(pnl) + ' (' + fmtPct(pct, true) + ')</span>';
     }
     var chgHtml = p && p.chg != null ? '<span class="' + (p.chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(p.chg, true) + '</span>' : '…';
-    return '<tr data-i="' + i + '"><td><b>' + esc(w.symbol.replace(/USDT$/, '')) + '</b></td><td>' + (p ? fmtPrice(p.price, cur) : '…') + '</td><td>' + chgHtml + '</td><td>' + pnlHtml + '</td><td><button class="rm" data-rm="' + i + '" title="Remove">✕</button></td></tr>';
+    return '<tr data-i="' + i + '"><td><b>' + esc(w.symbol.replace(/USDT$/, '')) + '</b></td><td>' + (p ? fmtPriceInr(p.price, cur) : '…') + '</td><td>' + chgHtml + '</td><td>' + pnlHtml + '</td><td><button class="rm" data-rm="' + i + '" title="Remove">✕</button></td></tr>';
   }).join('');
   $$('#watchBody tr').forEach(function (tr) {
     tr.addEventListener('click', function (ev) {
@@ -1987,7 +1992,7 @@ function saveAlerts() { save('mp_alerts2', S.alerts); }
 function renderAlerts() {
   var mine = S.alerts.filter(function (a) { return a.mode === S.mode && a.symbol === S.symbol; });
   $('alList').innerHTML = mine.length ? mine.map(function (a, i) {
-    return '🔔 ' + esc(a.symbol) + ' ' + a.side + ' <b>' + fmtPrice(a.price, S.meta.currency || '') + '</b> ';
+    return '🔔 ' + esc(a.symbol) + ' ' + a.side + ' <b>' + fmtPriceInr(a.price, S.meta.currency || '') + '</b> ';
   }).join('<br>') + (mine.length ? '<br><button class="ghost" id="alClear" style="margin-top:6px">Clear alerts for this symbol</button>' : '')
     : 'No alerts for this symbol yet.';
   var b = $('alClear');
@@ -2004,7 +2009,7 @@ function checkAlerts(price) {
   });
   if (fired.length) {
     saveAlerts(); renderAlerts();
-    var msg = '🔔 ' + S.symbol + ' hit ' + fmtPrice(price, S.meta.currency || '') + ' (' + fired[0].side + ' alert)';
+    var msg = '🔔 ' + S.symbol + ' hit ' + fmtPrice(price, S.meta.currency || '') + inrText(price, S.meta.currency || '') + ' (' + fired[0].side + ' alert)';
     toast(msg);
     if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('MarketPulse Pro', { body: msg }); } catch (e) {} }
   }
@@ -2028,7 +2033,7 @@ function renderCompare() {
   if (series.length) {
     drawMultiLine($('cmpCanvas'), series, { fmt: function (v) { return v.toFixed(1); } });
     $('cmpTable').innerHTML = '<table class="tbl"><thead><tr><th>Symbol</th><th>Price</th><th>Change over window</th><th></th></tr></thead><tbody>' +
-      rows.map(function (r) { return '<tr><td><span style="color:' + r.color + '">●</span> <b>' + esc(r.sym) + '</b></td><td>' + fmtPrice(r.price, r.meta.currency || '') + '</td><td class="' + (r.chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(r.chg, true) + '</td><td>' + badgeHTML(r.score || 0) + '</td></tr>'; }).join('') + '</tbody></table>';
+      rows.map(function (r) { return '<tr><td><span style="color:' + r.color + '">●</span> <b>' + esc(r.sym) + '</b></td><td>' + fmtPriceInr(r.price, r.meta.currency || '') + '</td><td class="' + (r.chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(r.chg, true) + '</td><td>' + badgeHTML(r.score || 0) + '</td></tr>'; }).join('') + '</tbody></table>';
   } else { $('cmpTable').innerHTML = ''; }
 }
 
@@ -2043,7 +2048,7 @@ function renderCryptoBoard(mode) {
   $('boardTitle').textContent = mode === 'gainers' ? 'Crypto — Top Gainers (24h)' : mode === 'losers' ? 'Crypto — Top Losers (24h)' : 'Crypto — Highest Volume (24h)';
   $('boardBody').innerHTML = sorted.map(function (t, i) {
     var chg = +t.priceChangePercent;
-    return '<tr data-sym="' + t.symbol + '" data-mode="crypto"><td>' + (i + 1) + '</td><td><b>' + t.symbol.replace('USDT', '') + '</b> <small class="muted">/USDT</small></td><td>' + fmtPrice(+t.lastPrice, '$') + '</td><td class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg, true) + '</td><td>' + fmtNum(+t.quoteVolume) + '</td><td>' + badgeHTML(chg > 5 ? 70 : chg > 0 ? 40 : chg < -5 ? -70 : chg < 0 ? -40 : 0) + '</td></tr>';
+    return '<tr data-sym="' + t.symbol + '" data-mode="crypto"><td>' + (i + 1) + '</td><td><b>' + t.symbol.replace('USDT', '') + '</b> <small class="muted">/USDT</small></td><td>' + fmtPriceInr(+t.lastPrice, '$') + '</td><td class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg, true) + '</td><td>' + fmtNum(+t.quoteVolume) + '</td><td>' + badgeHTML(chg > 5 ? 70 : chg > 0 ? 40 : chg < -5 ? -70 : chg < 0 ? -40 : 0) + '</td></tr>';
   }).join('');
   bindBoardRows();
 }
@@ -2060,7 +2065,7 @@ function renderStockBoard() {
   Promise.all(jobs).then(function (res) {
     var ok = res.filter(Boolean);
     $('boardBody').innerHTML = ok.map(function (r, i) {
-      return '<tr data-sym="' + esc(r.sym) + '" data-mode="stock"><td>' + (i + 1) + '</td><td><b>' + esc(r.sym) + '</b> <small class="muted">' + esc(r.name || '') + '</small> ' + sparkSVG(r.closes, r.chg >= 0) + '</td><td>' + fmtPrice(r.price, r.cur || '') + '</td><td class="' + (r.chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(r.chg, true) + '</td><td>' + fmtNum(r.vol) + '</td><td>' + badgeHTML(r.chg > 2 ? 70 : r.chg > 0 ? 40 : r.chg < -2 ? -70 : r.chg < 0 ? -40 : 0) + '</td></tr>';
+      return '<tr data-sym="' + esc(r.sym) + '" data-mode="stock"><td>' + (i + 1) + '</td><td><b>' + esc(r.sym) + '</b> <small class="muted">' + esc(r.name || '') + '</small> ' + sparkSVG(r.closes, r.chg >= 0) + '</td><td>' + fmtPriceInr(r.price, r.cur || '') + '</td><td class="' + (r.chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(r.chg, true) + '</td><td>' + fmtNum(r.vol) + '</td><td>' + badgeHTML(r.chg > 2 ? 70 : r.chg > 0 ? 40 : r.chg < -2 ? -70 : r.chg < 0 ? -40 : 0) + '</td></tr>';
     }).join('') || '<tr><td colspan="6" class="muted">Stock board unavailable right now (proxy busy). Switch to a crypto board or retry in a minute.</td></tr>';
     bindBoardRows();
   });
@@ -2089,7 +2094,7 @@ function buildTape() {
   var map = {}; S.allTickers.forEach(function (t) { map[t.symbol] = t; });
   var html = wanted.filter(function (s) { return map[s]; }).map(function (s) {
     var t = map[s], chg = +t.priceChangePercent;
-    return '<span class="sym">' + s.replace('USDT', '') + '</span><b>' + fmtPrice(+t.lastPrice, '$') + '</b><span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg, true) + '</span>';
+    return '<span class="sym">' + s.replace('USDT', '') + '</span><b>' + fmtPriceInr(+t.lastPrice, '$') + '</b><span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg, true) + '</span>';
   }).join('<span style="margin:0 10px;opacity:.4">◆</span>');
   $('tapeTrack').innerHTML = html + '<span style="margin:0 10px;opacity:.4">◆</span>' + html;
 }
