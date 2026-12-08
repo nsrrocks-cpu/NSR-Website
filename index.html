@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700;9..144,800&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261208c" />
+  <link rel="stylesheet" href="css/styles.css?v=20261208d" />
   <title>Natwar Rathore Creative World | Logos, Reels, AI Videos &amp; Free Tools</title>
   <script type="application/ld+json">
   {
@@ -140,7 +140,7 @@
 
     <!-- Mobile drawer -->
     <div class="mobile-drawer" id="mobile-drawer" hidden>
-      <div class="mobile-drawer__inner">
+      <div class="mobile-drawer__inner" data-lenis-prevent>
         <button type="button" class="icon-btn mobile-close" id="mobile-close" aria-label="Close menu">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
@@ -365,7 +365,7 @@
     <!-- Case study modal -->
     <div class="case-modal" id="case-modal" hidden aria-modal="true" role="dialog" aria-label="Case study preview">
       <div class="case-modal__backdrop" data-case-close></div>
-      <div class="case-modal__panel">
+      <div class="case-modal__panel" data-lenis-prevent>
         <button type="button" class="icon-btn case-modal__close" id="case-modal-close" aria-label="Close case study">&#215;</button>
         <div class="case-modal__body" id="case-modal-body"></div>
       </div>
@@ -494,7 +494,7 @@
               <h3 class="tool-modal__title" id="tool-modal-title">Tool</h3>
               <button type="button" class="icon-btn tool-modal__close" id="tool-modal-close" aria-label="Close tool">&#215;</button>
             </div>
-            <div class="tool-modal__body" id="tool-modal-body">
+            <div class="tool-modal__body" id="tool-modal-body" data-lenis-prevent>
               <!-- Tool UI injected here -->
             </div>
             <div class="tool-modal__footer">
@@ -536,7 +536,7 @@
               <button type="button" class="icon-btn blog-modal__close" id="blog-modal-close" aria-label="Close article">&#215;</button>
               <a href="#" class="blog-modal__share" id="blog-modal-share" target="_blank" rel="noopener">Share on WhatsApp <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13.5a9 9 0 0 0-8.1-9.8 9 9 0 0 0-1.1 1.8 8.8 8.8 0 0 0 0 8 9 9 0 0 0 8 2.7a9 9 0 0 0 4.3-0.9 9 9 0 0 0 3.2-1.1Z" /><path d="M9.7 20.1c-2.6 0-5.1-1-7-2.8 2-1.2 3.7-3.3 3.8-6.1 0 .2 0 .4 0 .6 0 3 2.4 5.4 5.4 5.4Z" /><path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-9-9 9 9 0 0 1 9-9 9 9 0 0 1 9 9Z" /></svg></a>
             </div>
-            <div class="blog-modal__body" id="blog-modal-body">
+            <div class="blog-modal__body" id="blog-modal-body" data-lenis-prevent>
               <!-- Article content injected here -->
             </div>
           </div>
@@ -763,7 +763,7 @@
       </div>
       <button type="button" class="ai-mini" id="ai-mini" aria-label="Minimize">&#9633;</button>
     </div>
-    <div class="ai-messages" id="ai-messages" aria-live="polite">
+    <div class="ai-messages" id="ai-messages" aria-live="polite" data-lenis-prevent>
       <div class="ai-msg ai-msg-assistant">
         <p>Hi! I'm your Creative World assistant. Ask about services, turnaround, the 101 free tools, blog guides, or start a WhatsApp brief.</p>
       </div>
@@ -843,19 +843,19 @@
   <!-- Back to top -->
   <button type="button" class="back-to-top" id="back-to-top" aria-label="Back to top">&#8593;</button>
 
-  <script src="js/vendor/gsap.min.js?v=20261208c"></script>
-  <script src="js/vendor/ScrollTrigger.min.js?v=20261208c"></script>
-  <script src="js/vendor/lenis.min.js?v=20261208c"></script>
-  <script src="js/vendor/lucide.min.js?v=20261208c"></script>
-  <script src="js/vendor/fuse.min.js?v=20261208c"></script>
-  <script src="js/vendor/canvas-confetti.min.js?v=20261208c"></script>
-  <script src="js/vendor/qrcode.js?v=20261208c"></script>
-  <script type="module" src="js/theme-and-ui.js?v=20261208c"></script>
-  <script type="module" src="js/site-content.js?v=20261208c"></script>
-  <script type="module" src="js/tools-data-and-engine.js?v=20261208c"></script>
-  <script type="module" src="js/blogs-500-engine.js?v=20261208c"></script>
-  <script type="module" src="js/ai-assistant.js?v=20261208c"></script>
-  <script type="module" src="js/experience.js?v=20261208c"></script>
-  <script type="module" src="js/hero-3d.js?v=20261208c"></script>
+  <script src="js/vendor/gsap.min.js?v=20261208d"></script>
+  <script src="js/vendor/ScrollTrigger.min.js?v=20261208d"></script>
+  <script src="js/vendor/lenis.min.js?v=20261208d"></script>
+  <script src="js/vendor/lucide.min.js?v=20261208d"></script>
+  <script src="js/vendor/fuse.min.js?v=20261208d"></script>
+  <script src="js/vendor/canvas-confetti.min.js?v=20261208d"></script>
+  <script src="js/vendor/qrcode.js?v=20261208d"></script>
+  <script type="module" src="js/theme-and-ui.js?v=20261208d"></script>
+  <script type="module" src="js/site-content.js?v=20261208d"></script>
+  <script type="module" src="js/tools-data-and-engine.js?v=20261208d"></script>
+  <script type="module" src="js/blogs-500-engine.js?v=20261208d"></script>
+  <script type="module" src="js/ai-assistant.js?v=20261208d"></script>
+  <script type="module" src="js/experience.js?v=20261208d"></script>
+  <script type="module" src="js/hero-3d.js?v=20261208d"></script>
 </body>
 </html>

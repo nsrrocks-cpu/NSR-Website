@@ -114,7 +114,7 @@ window.CWFuzzy = {
 let lenis = null;
 if (hasLenis && !reducedMotion) {
   try {
-    lenis = new window.Lenis({ duration: 1.05, smoothWheel: true, wheelMultiplier: 0.92, touchMultiplier: 1.1, syncTouch: false });
+    lenis = new window.Lenis({ lerp: 0.12, smoothWheel: true, wheelMultiplier: 1, touchMultiplier: 1.2, syncTouch: false });
     if (hasGSAP) {
       lenis.on("scroll", window.ScrollTrigger.update);
       window.gsap.ticker.add((time) => lenis.raf(time * 1000));
@@ -137,7 +137,13 @@ if (hasLenis && !reducedMotion) {
 
     const overlays = ["#tool-modal", "#blog-modal", "#case-modal", "#ai-panel", "#command-palette", "#mobile-drawer"];
     const syncScrollLock = () => {
-      const open = overlays.some((sel) => { const el = document.querySelector(sel); return el && !el.hidden; });
+      const open = overlays.some((sel) => {
+        const el = document.querySelector(sel);
+        if (!el || el.hidden) return false;
+        /* A minimized AI drawer must not keep the page locked. */
+        if (sel === "#ai-panel" && el.classList.contains("is-minimized")) return false;
+        return true;
+      });
       if (open) lenis.stop(); else lenis.start();
     };
     if (typeof MutationObserver !== "undefined") {
@@ -193,26 +199,16 @@ if (hasGSAP && !reducedMotion) {
       gsap.from(head, { y: 26, opacity: 0, duration: 0.7, ease: "power3.out", scrollTrigger: { trigger: head, start: "top 92%", once: true } });
     });
 
-    /* Pinned, scroll-scrubbed showreel (desktop only; native drag stays usable) */
+    /* Showreel entrance (no scroll hijacking: native drag & buttons stay in charge) */
     const mm = gsap.matchMedia();
     mm.add("(min-width: 1024px)", () => {
-      const wrap = $(".showreel-wrap");
-      const track = $("#showreel-track");
-      if (!wrap || !track) return;
-      const maxScroll = () => Math.max(0, track.scrollWidth - track.clientWidth);
-      if (!maxScroll()) return;
-      track.style.scrollSnapType = "none";
-      const trigger = ScrollTrigger.create({
-        trigger: wrap,
-        start: "top 100px",
-        end: () => `+=${Math.max(420, maxScroll())}`,
-        pin: true,
-        anticipatePin: 1,
-        scrub: 1,
-        invalidateOnRefresh: true,
-        onUpdate: (self) => { track.scrollLeft = self.progress * maxScroll(); }
+      const panels = gsap.utils.toArray(".showreel-panel");
+      if (!panels.length) return;
+      const tween = gsap.from(panels, {
+        y: 30, opacity: 0, stagger: 0.06, duration: 0.6, ease: "power3.out",
+        scrollTrigger: { trigger: ".showreel-wrap", start: "top 85%", once: true }
       });
-      return () => { trigger.kill(); track.style.scrollSnapType = ""; };
+      return () => tween.kill();
     });
 
     /* Layout settles after images/fonts: refresh once everything is in */
@@ -350,7 +346,7 @@ function buildCommandBar() {
         <input id="cmd-input" type="text" placeholder="Search 101 tools, 500 guides, services…" autocomplete="off" aria-label="Search everything" role="combobox" aria-expanded="true" aria-controls="cmd-list" />
         <kbd>ESC</kbd>
       </div>
-      <div class="cmd__list" id="cmd-list" role="listbox" aria-label="Command results"></div>
+      <div class="cmd__list" id="cmd-list" role="listbox" aria-label="Command results" data-lenis-prevent></div>
       <div class="cmd__foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> open</span><span><kbd>⌘</kbd><kbd>K</kbd> anywhere</span></div>
     </div>`;
   document.body.appendChild(wrap);
