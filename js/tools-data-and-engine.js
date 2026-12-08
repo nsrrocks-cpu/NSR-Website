@@ -1387,6 +1387,34 @@ function renderToolFilters() {
   wrap.innerHTML = defs.map(([id, label]) => `<button type="button" class="chip ${toolState.cat === id ? "chip--active" : ""}" data-tool-cat="${esc(id)}" aria-pressed="${toolState.cat === id}">${NCW_CAT_ICONS[id] ? `<span class="chip-ico">${NCW_CAT_ICONS[id]}</span>` : ""}${esc(label)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
   $$("[data-tool-cat]", wrap).forEach((btn) => btn.addEventListener("click", () => { toolState.cat = btn.dataset.toolCat; renderToolFilters(); renderTools(); }));
 }
+function toolIconHash(str) { let h = 2166136261; const s = String(str || ""); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+let toolIconSeq = 0;
+function toolIconSvg(tool, cls = "") {
+  if (!tool) return "";
+  const seed = toolIconHash(tool.id);
+  const idx = TOOLS.indexOf(tool);
+  const hue = idx >= 0 ? (idx * 137.508) % 360 : seed % 360;
+  const c1 = `hsl(${hue.toFixed(2)} 92% 60%)`;
+  const c2 = `hsl(${((hue + 64) % 360).toFixed(2)} 92% 58%)`;
+  const uid = `tg${++toolIconSeq}`;
+  const delay = `-${((seed % 40) / 10).toFixed(1)}s`;
+  const motifs = {
+    ai: `<path class="tg-spark" d="M24 7 L27.4 20.6 L41 24 L27.4 27.4 L24 41 L20.6 27.4 L7 24 L20.6 20.6 Z"/><circle class="tg-orbit" cx="38" cy="11" r="2.7"/><circle class="tg-pulse" cx="11" cy="37" r="2.3"/>`,
+    brand: `<path class="tg-float" d="M14 30 C8 20 16 9 26 10.5 C36 12 41 23 33.5 30 C29.5 33.7 22.5 33.5 20 37.5 C17.6 41.3 12.4 37.4 14 30 Z"/><circle class="tg-pulse" cx="27" cy="19" r="3"/><circle class="tg-pulse" cx="19" cy="24" r="2.2"/><circle class="tg-orbit" cx="24" cy="24" r="13"/>`,
+    creator: `<rect class="tg-pulse" x="8" y="13" width="32" height="23" rx="4.5"/><path class="tg-float" d="M20.5 18.5 L31 24.5 L20.5 30.5 Z"/><path class="tg-dash" d="M8 20 H40 M8 29 H40"/>`,
+    seo: `<path class="tg-grow" d="M11 37 V29 M19 37 V23 M27 37 V27 M35 37 V16"/><circle class="tg-orbit" cx="35" cy="16" r="5.2"/><path class="tg-dash" d="M39 20 L43 24"/>`,
+    business: `<circle class="tg-pulse" cx="23" cy="25" r="12"/><path class="tg-dash" d="M12 32 L20 25 L27 29 L37 17"/><path class="tg-float" d="M33 17 H37 V21"/>`,
+    image: `<rect class="tg-pulse" x="8" y="11" width="32" height="26" rx="4.5"/><path class="tg-dash" d="M11 33 L20 22 L27 30 L32 24 L37 33"/><circle class="tg-orbit" cx="32" cy="18" r="3"/>`,
+    pdf: `<path class="tg-pulse" d="M14 7 H29 L36 14 V41 H14 Z"/><path d="M29 7 V14 H36"/><path class="tg-dash" d="M19 22 H31 M19 28 H31 M19 34 H26"/>`,
+    text: `<path class="tg-float" d="M12 36 L13.5 28 L31 9.5 L38 16.5 L20 35 Z"/><path class="tg-dash" d="M20 35 L31 24"/><path class="tg-pulse" d="M10 41 H30"/>`,
+    construction: `<path class="tg-pulse" d="M9 33 L31 9 L39 17 L17 41 Z"/><path class="tg-dash" d="M15 31 L19 35 M20 26 L24 30 M25 21 L29 25"/><rect class="tg-float" x="8" y="8" width="12" height="7" rx="1.2"/>`
+  };
+  const inner = motifs[tool.cat] || motifs.brand;
+  return `<svg class="tool-icon ${cls}" viewBox="0 0 48 48" width="32" height="32" aria-hidden="true" focusable="false" style="--tg-delay:${delay}">
+    <defs><linearGradient id="${uid}" x1="5" y1="5" x2="43" y2="43" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+    <g fill="none" stroke="url(#${uid})" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${inner}</g>
+  </svg>`;
+}
 function renderTools() {
   const grid = $("#tools-grid"), count = $("#tools-count"); if (!grid) return;
   const list = TOOLS.filter(toolMatches); const favs = favorites();
@@ -1407,7 +1435,7 @@ function renderTools() {
         <button type="button" class="ncw-fav ${favs.has(tool.id) ? "is-fav" : ""}" data-fav="${esc(tool.id)}" aria-pressed="${favs.has(tool.id)}" aria-label="Toggle favorite: ${esc(tool.name)}">${favs.has(tool.id) ? "★" : "☆"}</button>
       </div>
       <span class="tool-index">${pad2(index + 1)}</span>
-      <h3>${esc(tool.name)}</h3><p>${esc(tool.desc)}</p>
+      <div class="tool-headline"><span class="tool-glyph" aria-hidden="true">${toolIconSvg(tool)}</span><h3>${esc(tool.name)}</h3></div><p>${esc(tool.desc)}</p>
       <div class="tool-flags">${flags}</div>
       <span class="ncw-launch">Open workspace →</span>
     </article>`;
@@ -1514,7 +1542,7 @@ function openTool(toolOrQuery) {
       <form class="ncw-tool-form" id="ncw-tool-form" novalidate><div class="ncw-form-head"><h4 class="ncw-split-title">Inputs</h4><button type="button" class="btn btn--tonal btn--small" data-load-sample>Load sample data</button></div>${tool.fields.map(fieldHtml).join("")}</form>
       <section class="ncw-output-wrap" aria-live="polite"><h4 class="ncw-split-title">Live output</h4><div class="ncw-output" data-output></div></section>
     </div>`;
-  body.innerHTML = `<div class="ncw-tool-identity"><span class="tool-cat-badge tool-cat-badge--${esc(tool.cat)}"><span class="tool-cat-badge__ico">${NCW_CAT_ICONS[tool.cat] || "✦"}</span><span>${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span></span>${tag}<p class="ncw-tool-desc">${esc(tool.desc)}</p></div>${workspace}`;
+  body.innerHTML = `<div class="ncw-tool-identity"><span class="tool-workspace-glyph" aria-hidden="true">${toolIconSvg(tool)}</span><span class="tool-cat-badge tool-cat-badge--${esc(tool.cat)}"><span class="tool-cat-badge__ico">${NCW_CAT_ICONS[tool.cat] || "✦"}</span><span>${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span></span>${tag}<p class="ncw-tool-desc">${esc(tool.desc)}</p></div>${workspace}`;
   modal.hidden = false; modal.setAttribute("aria-hidden", "false");
   try {
     const url = new URL(location.href);
@@ -1603,5 +1631,5 @@ function initTools() {
   if (hashTool) setTimeout(() => openTool(hashTool), 250);
 }
 window.NCW_TOOLS = TOOLS;
-window.CWTools = { tools: TOOLS, categories: NCW_CATEGORIES, openTool, closeTool, findTool, filterTools, renderTools, popular: [...NCW_POPULAR] };
+window.CWTools = { tools: TOOLS, categories: NCW_CATEGORIES, openTool, closeTool, findTool, filterTools, renderTools, popular: [...NCW_POPULAR], iconSvg: toolIconSvg };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTools, { once: true }); else initTools();

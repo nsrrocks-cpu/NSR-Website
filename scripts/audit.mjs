@@ -89,6 +89,7 @@ check("confetti micro-celebrations", experience.includes("window.confetti") && e
 check("reader progress bar", blogsSrc.includes("reader-progress") && css.includes(".reader-progress"));
 check("BlogPosting JSON-LD on article open", blogsSrc.includes('"@type": "BlogPosting"'));
 check("Lucide icon hydration", experience.includes("lucide.createIcons") && toolsSrc.includes("data-lucide"));
+check("animated tool icon system", css.includes(".tool-icon .tg-orbit") && css.includes("@keyframes tgOrbit") && css.includes("@keyframes tgDash") && css.includes("prefers-reduced-motion") && toolsSrc.includes("toolIconSvg"));
 check("sitemap lists tool deep links", read("sitemap.xml").includes("?tool="));
 check("MarketPulse Pro app files hosted", exists("apps/marketpulse-pro/index.html") && exists("apps/marketpulse-pro/app.js") && exists("apps/marketpulse-pro/style.css"));
 check("MarketPulse Pro embedded as a tool", toolsSrc.includes("/apps/marketpulse-pro/index.html?embed=1") && toolsSrc.includes("app: true"));
@@ -325,6 +326,11 @@ for (const tool of tools) {
 check("all 101 tools execute without unexpected runtime errors", toolFailures.length === 0, toolFailures.slice(0, 8).join(" | "));
 
 check("all 101 tools resolve by deep-link id", tools.every((t) => globalThis.CWTools?.findTool(t.id)?.id === t.id));
+const toolIcons = tools.map((t) => globalThis.CWTools.iconSvg(t));
+check("every tool has an animated SVG icon", toolIcons.every((svg) => svg.includes("<svg") && svg.includes("linearGradient") && /class="tg-/.test(svg)), String(toolIcons.filter((x) => !x).length));
+const normalizedIcons = toolIcons.map((svg) => svg.replace(/tg\d+/g, "tg"));
+check("tool icons are visually distinct", new Set(normalizedIcons).size >= 95, `${new Set(normalizedIcons).size} unique`);
+check("tool icon gradient ids are unique", new Set(toolIcons.map((svg) => (svg.match(/id="(tg\d+)"/) || [])[1])).size === tools.length);
 const marketPulse = tools.find((t) => t.id === "marketpulse-pro");
 const mpOut = marketPulse?.run?.({}, { root: document.body, outputEl: new El("div"), values: () => ({}), cleanup: [], run: () => {} });
 check("MarketPulse Pro is the 101st tool (embedded app)", Boolean(marketPulse) && marketPulse.app === true && String(mpOut?.html || "").includes("<iframe"));

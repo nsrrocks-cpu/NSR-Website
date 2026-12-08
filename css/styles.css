@@ -3472,3 +3472,52 @@ html, body { overflow-x: clip; }
 .ncw-app-frame { display: block; width: 100%; height: min(72vh, 860px); min-height: 560px; border: 0; background: #070b14; }
 @media (max-width: 640px) { .ncw-app-frame { height: 68vh; min-height: 460px; } }
 .tool-modal__panel:has(.ncw-app-frame) { width: min(1240px, 96vw); }
+
+/* ---------- Animated tool icons (per-tool SVG glyphs) ---------- */
+.tool-headline { display: flex; align-items: flex-start; gap: 10px; }
+.tool-headline h3 { margin: 1px 0 0; }
+.tool-glyph {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: radial-gradient(120% 120% at 20% 10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), var(--bg);
+  transition: transform .3s cubic-bezier(.2, 0, 0, 1), border-color .3s ease, box-shadow .3s ease;
+}
+.tool-card:hover .tool-glyph {
+  transform: translateY(-2px) rotate(-4deg);
+  border-color: var(--accent);
+  box-shadow: 0 8px 18px -10px rgba(30, 120, 255, .55);
+}
+.tool-glyph .tool-icon { width: 30px; height: 30px; }
+.tool-workspace-glyph {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.tool-workspace-glyph .tool-icon { width: 28px; height: 28px; }
+.tool-icon { overflow: visible; }
+.tool-icon .tg-spark { animation: tgSpark 3.4s ease-in-out var(--tg-delay, 0s) infinite; transform-box: fill-box; transform-origin: center; }
+.tool-icon .tg-orbit { animation: tgOrbit 7s linear var(--tg-delay, 0s) infinite; transform-origin: 24px 24px; }
+.tool-icon .tg-pulse { animation: tgPulse 2.8s ease-in-out var(--tg-delay, 0s) infinite; transform-box: fill-box; transform-origin: center; }
+.tool-icon .tg-dash { stroke-dasharray: 46 90; animation: tgDash 3.6s ease-in-out var(--tg-delay, 0s) infinite; }
+.tool-icon .tg-float { animation: tgFloat 4.2s ease-in-out var(--tg-delay, 0s) infinite; }
+.tool-icon .tg-grow { animation: tgGrow 3s ease-in-out var(--tg-delay, 0s) infinite; transform-box: fill-box; transform-origin: bottom; }
+.tool-icon > g > *:nth-child(2) { animation-delay: calc(var(--tg-delay, 0s) - .8s); }
+.tool-icon > g > *:nth-child(3) { animation-delay: calc(var(--tg-delay, 0s) - 1.6s); }
+.tool-icon > g > *:nth-child(4) { animation-delay: calc(var(--tg-delay, 0s) - 2.4s); }
+@keyframes tgSpark { 0%, 100% { transform: scale(.86) rotate(0deg); opacity: .78; } 50% { transform: scale(1.12) rotate(16deg); opacity: 1; } }
+@keyframes tgOrbit { to { transform: rotate(360deg); } }
+@keyframes tgPulse { 0%, 100% { transform: scale(.9); opacity: .72; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes tgDash { 0% { stroke-dashoffset: 0; } 50% { stroke-dashoffset: -68; } 100% { stroke-dashoffset: -136; } }
+@keyframes tgFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.6px); } }
+@keyframes tgGrow { 0%, 100% { transform: scaleY(.82); } 50% { transform: scaleY(1.08); } }
+@media (prefers-reduced-motion: reduce) { .tool-icon > g > * { animation: none !important; } }
