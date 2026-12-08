@@ -1,0 +1,797 @@
+/* ==========================================================================
+   NR Visual Studio — app.js
+   Digital Cinema Atelier controller (Vanilla ES6+, zero build step)
+   ========================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* ==========================================================================
+   0. Boot & reduced motion preference
+   ========================================================================== */
+const prefersReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+let rafId = null;
+const rAF = (fn) => (prefersReduce ? 0 : requestAnimationFrame(fn));
+const cAF = (id) => cancelAnimationFrame(id);
+
+/* ==========================================================================
+   1. Film-leader opening shutter (session-cached, skippable)
+   ========================================================================== */
+const preloader = $("#preloader");
+const preloaderPct = $("#preloader-pct");
+const preloaderSkip = $("#preloader-skip");
+const entered = sessionStorage.getItem("ncw_entered") === "1";
+
+function endPreloader() {
+  if (!preloader) return;
+  preloader.classList.add("is-gone");
+  const top = $(".preloader__curtain--top");
+  const bottom = $(".preloader__curtain--bottom");
+  if (top) top.style.transform = "translateY(-100%)";
+  if (bottom) bottom.style.transform = "translateY(100%)";
+  setTimeout(() => { preloader.hidden = true; }, 700);
+  $("html").classList.add("lenis-smooth");
+  triggerHeroReveals();
+}
+
+if (entered || prefersReduce) {
+  if (preloader) { preloader.hidden = true; $("html").classList.add("lenis-smooth"); triggerHeroReveals(); }
+} else {
+  let pct = 0;
+  const tick = () => {
+    pct += Math.random() * 18;
+    if (pct > 100) pct = 100;
+    preloaderPct.textContent = Math.floor(pct).toString().padStart(2, "0");
+    if (pct < 100) rafId = rAF(tick);
+    else {
+      setTimeout(endPreloader, 320);
+    }
+  };
+  rafId = rAF(tick);
+  preloaderSkip?.addEventListener("click", () => { cAF(rafId); endPreloader(); });
+}
+
+/* ==========================================================================
+   2. Hero ambient anamorphic canvas
+   ========================================================================== */
+const heroCanvas = $("#hero-canvas");
+let ctx = null;
+let canvasW = 0, canvasH = 0;
+let pointerX = 0.5, pointerY = 0.5;
+let targetX = 0.5, targetY = 0.5;
+let orbs = [];
+
+function orb() {
+  return {
+    x: Math.random(), y: Math.random(),
+    vx: (Math.random() - 0.5) * 0.0008, vy: (Math.random() - 0.5) * 0.0008,
+    radius: 220 + Math.random() * 340,
+    hue: 280 + Math.random() * 120, // crimson-amber-indigo spread
+    alpha: 0.05 + Math.random() * 0.07,
+    drift: 0.002 + Math.random() * 0.006
+  };
+}
+
+function resizeCanvas() {
+  if (!heroCanvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvasW = heroCanvas.parentElement.clientWidth || window.innerWidth;
+  canvasH = heroCanvas.parentElement.clientHeight || window.innerHeight;
+  heroCanvas.width = canvasW * dpr;
+  heroCanvas.height = canvasH * dpr;
+  heroCanvas.style.width = canvasW + "px";
+  heroCanvas.style.height = canvasH + "px";
+  ctx = heroCanvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  orbs = Array.from({ length: 3 }, orb);
+}
+
+function drawCanvas(now) {
+  if (!ctx || !heroCanvas) return;
+  const w = canvasW, h = canvasH;
+  ctx.clearRect(0, 0, w, h);
+  targetX += (pointerX - targetX) * 0.045;
+  targetY += (pointerY - targetY) * 0.045;
+  orbs.forEach((o) => {
+    o.x += o.vx; o.y += o.vy;
+    if (o.x < -0.2 || o.x > 1.2 || o.y < -0.2 || o.y > 1.2) {
+      o.x = Math.random(); o.y = Math.random(); o.vx = (Math.random() - 0.5) * 0.0008; o.vy = (Math.random() - 0.5) * 0.0008;
+    }
+    const dx = (o.x - targetX) * w;
+    const dy = (o.y - targetY) * h;
+    const grad = ctx.createRadialGradient(dx, dy, 0, dx, dy, o.radius);
+    grad.addColorStop(0, `hsla(${o.hue}, 70%, 55%, ${o.alpha})`);
+    grad.addColorStop(1, "hsla(0, 0%, 0%, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(dx, dy, o.radius, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  rafId = rAF(drawCanvas);
+}
+
+function startHeroCanvas() {
+  if (!heroCanvas || prefersReduce) { if (heroCanvas) heroCanvas.style.opacity = "0.12"; return; }
+  window.addEventListener("resize", resizeCanvas, { passive: true });
+  window.addEventListener("pointermove", (e) => {
+    pointerX = e.clientX / Math.max(1, window.innerWidth);
+    pointerY = e.clientY / Math.max(1, window.innerHeight);
+  }, { passive: true });
+  resizeCanvas();
+  const vis = () => {
+    if (document.hidden) { cAF(rafId); rafId = 0; }
+    else if (!rafId) { rafId = rAF(drawCanvas); }
+  };
+  document.addEventListener("visibilitychange", vis);
+  const io = new IntersectionObserver((entries) => {
+    const ent = entries[0];
+    if (!ent) return;
+    if (ent.isIntersecting) { if (!rafId) rafId = rAF(drawCanvas); }
+    else { cAF(rafId); rafId = 0; }
+  }, { threshold: 0.02 });
+  io.observe(heroCanvas.closest(".hero") || document.body);
+  rafId = rAF(drawCanvas);
+}
+
+/* ==========================================================================
+   3. Context-aware magnetic cinema cursor
+   ========================================================================== */
+const cursor = $("#custom-cursor");
+const cursorDot = $(".cc__dot", cursor);
+const cursorRing = $(".cc__ring", cursor);
+const cursorLabel = $(".cc__label", cursor);
+let cursorX = window.innerWidth / 2, cursorY = window.innerHeight / 2;
+let ringX = window.innerWidth / 2, ringY = window.innerHeight / 2;
+let magnetTarget = null;
+
+function initCursor() {
+  if (!cursor || !finePointer || prefersReduce) return;
+  window.addEventListener("pointermove", (e) => {
+    cursorX = e.clientX; cursorY = e.clientY;
+    cursorDot.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`;
+  }, { passive: true });
+  const loop = () => {
+    ringX += (cursorX - ringX) * 0.14;
+    ringY += (cursorY - ringY) * 0.14;
+    if (magnetTarget) {
+      const r = magnetTarget.getBoundingClientRect();
+      ringX += (r.left + r.width / 2 - ringX) * 0.18;
+      ringY += (r.top + r.height / 2 - ringY) * 0.18;
+    }
+    cursorRing.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
+    rafId = rAF(loop);
+  };
+  rafId = rAF(loop);
+
+  const morph = (el) => {
+    if (!el) { cursor.classList.remove("is-active"); cursorLabel.textContent = ""; magnetTarget = null; return; }
+    const kind = el.dataset.cursor || "";
+    const label = el.dataset.cursorLabel || "";
+    cursor.classList.add("is-active");
+    cursorLabel.textContent = label;
+    magnetTarget = kind === "magnet" ? el : null;
+  };
+  const clear = () => { cursor.classList.remove("is-active"); cursorLabel.textContent = ""; magnetTarget = null; };
+  document.addEventListener("pointerover", (e) => {
+    const el = e.target.closest("[data-cursor]");
+    morph(el);
+  }, true);
+  document.addEventListener("pointerout", (e) => {
+    if (!e.target.closest("[data-cursor]")) clear();
+  }, true);
+}
+
+/* ==========================================================================
+   4. Web Audio API micro-SFX (opt-in, synthesized, no files)
+   ========================================================================== */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx && window.AudioContext) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  return audioCtx;
+}
+function playTone(type) {
+  const ctx = ensureAudio();
+  if (!ctx || !$("#sound-toggle").classList.contains("sound-on")) return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const filt = ctx.createBiquadFilter();
+  osc.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+  if (type === "tick") {
+    osc.type = "square"; osc.frequency.setValueAtTime(3200, t);
+    filt.type = "highpass"; filt.frequency.setValueAtTime(4000, t);
+    gain.gain.setValueAtTime(0.06, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    osc.start(t); osc.stop(t + 0.06);
+  } else if (type === "shutter") {
+    osc.type = "sawtooth"; osc.frequency.setValueAtTime(110, t); osc.frequency.exponentialRampToValueAtTime(260, t + 0.09);
+    filt.type = "lowpass"; filt.frequency.setValueAtTime(2200, t);
+    gain.gain.setValueAtTime(0.1, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    osc.start(t); osc.stop(t + 0.14);
+  } else if (type === "success") {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.5);
+    });
+  }
+}
+
+/* ==========================================================================
+   5. Right-edge cinema timecode rail (scroll-synced timecode + chapters)
+   ========================================================================== */
+const rail = $("#timecode-rail");
+const railTime = $("#rail-time");
+const railChaps = $$(".rail__chap");
+const chapterMap = {
+  hero: "#hero", clients: "#clients", work: "#work", craft: "#craft",
+  studio: "#studio", lab: "#lab", faq: "#faq"
+};
+function frameCode(scrollY, maxScroll) {
+  const totalFrames = 60 * 24;
+  const frame = Math.floor(clamp(scrollY / Math.max(1, maxScroll), 0, 1) * totalFrames);
+  const h = Math.floor(frame / (60 * 24));
+  const m = Math.floor((frame % (60 * 24)) / 24);
+  const s = Math.floor((frame % 1440) / 24);
+  const f = frame % 24;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}:${String(f).padStart(2, "0")}`;
+}
+function updateRail() {
+  if (!rail) return;
+  const maxScroll = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+  const scrollY = window.scrollY || document.documentElement.scrollTop;
+  if (railTime) railTime.textContent = frameCode(scrollY, maxScroll);
+  let active = "hero";
+  const now = scrollY + document.documentElement.clientHeight / 3;
+  for (const [id, sel] of Object.entries(chapterMap)) {
+    const el = document.querySelector(sel);
+    if (el && el.offsetTop <= now) active = id;
+  }
+  railChaps.forEach((c) => c.classList.toggle("rail__chap--active", c.dataset.chap === active));
+}
+function initRail() {
+  if (!rail || prefersReduce) { if (rail) rail.style.opacity = "0.35"; return; }
+  window.addEventListener("scroll", updateRail, { passive: true });
+  railChaps.forEach((chap) => {
+    chap.addEventListener("click", () => {
+      const el = document.querySelector(chap.dataset.chap);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+  updateRail();
+}
+
+/* ==========================================================================
+   6. Scroll reveals (IntersectionObserver)
+   ========================================================================== */
+function triggerHeroReveals() {
+  $$(".hero .reveal").forEach((el, i) => {
+    el.style.transitionDelay = i * 70 + "ms";
+    el.classList.add("is-visible");
+  });
+}
+function initReveals() {
+  if (!("IntersectionObserver" in window) || prefersReduce) {
+    $$(".reveal").forEach((el) => el.classList.add("is-visible"));
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((ent) => {
+      if (ent.isIntersecting) {
+        ent.target.classList.add("is-visible");
+        io.unobserve(ent.target);
+      }
+    });
+  }, { threshold: 0.09, rootMargin: "0px 0px -80px 0px" });
+  $$(".reveal").forEach((el) => io.observe(el));
+}
+
+/* ==========================================================================
+   7. Sound toggle (opt-in Web Audio)
+   ========================================================================== */
+const soundToggle = $("#sound-toggle");
+function initSound() {
+  if (!soundToggle) return;
+  soundToggle.addEventListener("click", () => {
+    const on = soundToggle.classList.toggle("sound-on");
+    soundToggle.setAttribute("aria-pressed", String(on));
+    soundToggle.querySelector(".eq-label").textContent = on ? "SOUND: ON" : "SOUND: OFF";
+    if (on) {
+      ensureAudio();
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      playTone("tick");
+    }
+  });
+  $$(".filter-pill, .discipline-item, .tab-btn, .chip, .nav-links a, .ctl").forEach((el) => {
+    el.addEventListener("mouseenter", () => playTone("tick"), { passive: true });
+  });
+}
+
+/* ==========================================================================
+   8. Work bento category filters
+   ========================================================================== */
+function initWorkFilters() {
+  const grid = $("#bento-grid");
+  const empty = $("#bento-empty");
+  if (!grid) return;
+  $$(".filter-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const cat = pill.dataset.filter;
+      $$(".filter-pill").forEach((p) => p.classList.toggle("filter-pill--active", p === pill));
+      const cards = $$(".bento-card", grid);
+      let show = 0;
+      cards.forEach((card) => {
+        const match = cat === "all" || card.dataset.category === cat;
+        card.style.display = match ? "" : "none";
+        if (match) show++;
+      });
+      empty.hidden = show > 0;
+      playTone("tick");
+    });
+  });
+}
+
+/* ==========================================================================
+   9. Raw -> Mastered drag scrubber (mouse + touch + keyboard)
+   ========================================================================== */
+function initScrubber() {
+  const stage = $("#scrub-stage");
+  const slider = $("#scrub-slider");
+  const divider = $("#scrub-divider");
+  const raw = $(".scrub-pane--raw", stage);
+  const mastered = $(".scrub-pane--mastered", stage);
+  if (!stage || !slider || !divider || !raw || !mastered) return;
+  function apply(v) {
+    v = clamp(v, 0, 100);
+    slider.value = v;
+    raw.style.clipPath = `inset(0 ${100 - v}% 0 0)`;
+    divider.style.left = `${v}%`;
+    slider.setAttribute("aria-valuenow", String(v));
+  }
+  let active = false;
+  const start = (x) => {
+    active = true;
+    const r = stage.getBoundingClientRect();
+    apply(((x - r.left) / r.width) * 100);
+  };
+  const move = (x) => { if (!active) return; const r = stage.getBoundingClientRect(); apply(((x - r.left) / r.width) * 100); };
+  const end = () => { active = false; };
+  stage.addEventListener("mousedown", (e) => start(e.clientX), { passive: true });
+  window.addEventListener("mousemove", (e) => move(e.clientX), { passive: true });
+  window.addEventListener("mouseup", end);
+  stage.addEventListener("touchstart", (e) => start(e.touches[0].clientX), { passive: true });
+  window.addEventListener("touchmove", (e) => move(e.touches[0].clientX), { passive: true });
+  window.addEventListener("touchend", end);
+  slider.addEventListener("input", (e) => apply(Number(e.target.value)));
+  slider.addEventListener("keydown", (e) => {
+    const step = e.key === "ArrowRight" ? 2 : e.key === "ArrowLeft" ? -2 : e.key === "Home" ? -100 : e.key === "End" ? 100 : 0;
+    if (step) { e.preventDefault(); apply(Number(slider.value) + step); playTone("tick"); }
+  });
+  apply(50);
+}
+
+/* ==========================================================================
+   10. Discipline capability switcher
+   ========================================================================== */
+const DISC_DATA = {
+  brand: {
+    name: "Brand &amp; Graphic Systems",
+    turnaround: "3&ndash;5 days",
+    formats: "SVG, AI, PNG, CMYK PDF",
+    deliverables: "Logo kit, brand guide, social kit"
+  },
+  commercial: {
+    name: "Commercial &amp; YouTube Editing",
+    turnaround: "3&ndash;7 days",
+    formats: "MP4 4K/1080p, 16:9 &amp; 9:16",
+    deliverables: "Graded edit, sound mix, thumbnail"
+  },
+  reels: {
+    name: "Viral Reels &amp; Shorts Engine",
+    turnaround: "24&ndash;48h",
+    formats: "MP4 9:16, captions burned",
+    deliverables: "Hook-edited reels, cover set"
+  },
+  ai: {
+    name: "AI Video &amp; Motion Graphics",
+    turnaround: "4&ndash;7 days",
+    formats: "MP4, image sequences",
+    deliverables: "AI concepts, upscaled masters"
+  }
+};
+function initDisciplines() {
+  $$(".discipline-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$(".discipline-item").forEach((b) => {
+        b.classList.remove("discipline-item--active");
+        b.setAttribute("aria-pressed", "false");
+      });
+      btn.classList.add("discipline-item--active");
+      btn.setAttribute("aria-pressed", "true");
+      const data = DISC_DATA[btn.dataset.disc] || DISC_DATA.brand;
+      $("#spec-name").innerHTML = data.name;
+      const tr = $(".spec__turnaround .spec__value");
+      const dl = $(".spec__deliverables .spec__value");
+      if (tr) tr.textContent = data.turnaround;
+      if (fr) fr.textContent = data.formats;
+      if (dl) dl.textContent = data.deliverables;
+      playTone("tick");
+    });
+  });
+}
+
+/* ==========================================================================
+   11. Live timezone clocks (Hisar, Dubai, London, New York)
+   ========================================================================== */
+const zoneMap = {
+  "zone-ist": "Asia/Kolkata",
+  "zone-gst": "Asia/Dubai",
+  "zone-gmt": "Europe/London",
+  "zone-est": "America/New_York"
+};
+function tickClocks() {
+  const now = new Date();
+  Object.entries(zoneMap).forEach(([id, tz]) => {
+    const el = $(`#${id}`);
+    if (el) el.textContent = now.toLocaleTimeString("en-IN", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false });
+  });
+  const istEl = $("#drawer-ist");
+  if (istEl) istEl.textContent = now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }) + " IST";
+}
+function initClocks() {
+  tickClocks();
+  setInterval(tickClocks, 1000);
+}
+
+/* ==========================================================================
+   11. Project data model (case study cinema modal)
+   ========================================================================== */
+const PROJECTS = [
+  {
+    id: "fastfeed", title: "Fast Feed", client: "Fast Feed", year: "2025",
+    category: "COMMERCIAL FILM", aspectRatio: "16:9",
+    poster: "/media/pf-video-editing.jpg",
+    frames: [
+      "/media/pf-video-editing.jpg", "/media/hero-poster.jpg", "/media/cw_design.jpg"
+    ],
+    challenge: "A seed-stage D2C brand needed a launch film that sold, not just looked good&mdash;cutting through social scroll fatigue in under three seconds.",
+    direction: "Hook-first editorial: result in frame one, kinetic captions for mute viewing, warm-teal grade, and a loopable end frame engineered for shares.",
+    deliverables: ["60s commercial film", "3 social cutdowns (9:16)", "Thumbnail &amp; cover system", "Broadcast master"],
+    impact: ["3&times; engagement lift", "Top rank on Google Maps", "14 assets delivered"]
+  },
+  {
+    id: "zuflo", title: "Zuflo Coin", client: "Zuflo Coin", year: "2025",
+    category: "FINTECH &amp; MOTION", aspectRatio: "16:9",
+    poster: "/media/yt-jAaJJNJX4sQ.jpg",
+    frames: [
+      "/media/yt-jAaJJNJX4sQ.jpg", "/media/pf-video-editing.jpg", "/media/cw_logo.jpg"
+    ],
+    challenge: "An ICO launch needed broadcast authority overnight&mdash;including a &ldquo;Featured on CNBC&rdquo; promo that had to pass compliance and convert.",
+    direction: "Anamorphic motion graphics, fintech-trust palette, and a CNBC-style lower-third system that positioned the brand as established from day one.",
+    deliverables: ["ICO launch film", "CNBC-style promo cut", "Broadcast-safe master", "Social cutdowns"],
+    impact: ["CNBC feature placement", "Convertible promo assets", "Investor-facing credibility"]
+  },
+  {
+    id: "fabricare", title: "Fabricare", client: "Fabricare", year: "2024",
+    category: "BRAND IDENTITY", aspectRatio: "1:1",
+    poster: "/media/cw_logo.jpg",
+    frames: [
+      "/media/cw_logo.jpg", "/media/cw_design.jpg", "/media/fabricare.jpg"
+    ],
+    challenge: "A laundry &amp; garment-care chain needed a single visual system that worked from storefront signage to Instagram thumbnails.",
+    direction: "Aperture-based monogram (the NR DNA), warm hospitality palette, and a modular kit of parts&mdash;print-ready CMYK through to motion stinger.",
+    deliverables: ["Logo &amp; identity guide", "Packaging system", "Social kit", "Storefront signage"],
+    impact: ["Unified multi-store presence", "Print-ready asset library", "12 months of social assets"]
+  },
+  {
+    id: "healthcare", title: "Healthcare &amp; Doctors Engine", client: "Clinic Network", year: "2025",
+    category: "RETENTION EDITING", aspectRatio: "9:16",
+    poster: "/media/pf-health-content.jpg",
+    frames: [
+      "/media/pf-health-content.jpg", "/media/social-reels.jpg", "/media/cw_reels.jpg"
+    ],
+    challenge: "Doctors needed high-retention Hindi/English Reels that educated without looking like a textbook&mdash;and passed medical compliance.",
+    direction: "3-second hook engineering, bilingual burned-in captions, retention audio cuts, and disclaimer-safe lower-thirds built for a weekly batch system.",
+    deliverables: ["12 reels (Hindi + English)", "Custom thumbnails", "Caption templates", "Compliance disclaimer kit"],
+    impact: ["3&times; profile visits", "Booked-out clinic in 3 weeks", "Weekly batch system"]
+  },
+  {
+    id: "realestate", title: "Real Estate &amp; Architecture", client: "Singla Property", year: "2024",
+    category: "AI &amp; SPATIAL", aspectRatio: "16:9",
+    poster: "/media/cw_grading.jpg",
+    frames: [
+      "/media/cw_grading.jpg", "/media/phoenix-aeronova.jpg", "/media/pf-video-editing.jpg"
+    ],
+    challenge: "A pre-launch residential project needed to sell before construction finished&mdash;buyers had no physical space to walk.",
+    direction: "AI-enhanced interiors, cinematic walkthrough pacing, and warm golden-hour grading that sold the lifestyle before the first brick was laid.",
+    deliverables: ["3D walkthrough film", "AI-enhanced interior stills", "Meta ad cutdowns", "Landing-page hero"],
+    impact: ["186 qualified leads", "Pre-launch sellout", "5-day delivery"]
+  },
+  {
+    id: "studio", title: "Studio Concept Series", client: "Self-initiated", year: "2024",
+    category: "ART DIRECTION", aspectRatio: "1:1",
+    poster: "/media/cw_design.jpg",
+    frames: [
+      "/media/cw_design.jpg", "/media/fabricare.jpg", "/media/phoenix-aeronova.jpg"
+    ],
+    challenge: "Pure craft with no client brief&mdash;an experiment in typography, key visuals, and motion systems for the studio&rsquo;s own identity.",
+    direction: "Editorial typography in Instrument Serif, anamorphic gold accents, and a kinetic grid system that became the visual DNA behind this website.",
+    deliverables: ["Key visual series", "Typography system", "Motion stinger", "Website design system"],
+    impact: ["Inbound from 3 continents", "Awwwards-style direction", "Studio rebrand foundation"]
+  }
+];
+
+/* ==========================================================================
+   12. Showreel cinema modal
+   ========================================================================== */
+const srModal = $("#showreel-modal");
+const srVideo = $("#sr-video");
+const srFallback = $("#sr-fallback");
+const srPlay = $("#sr-play");
+const srMute = $("#sr-mute");
+const srScrub = $("#sr-scrub");
+const srTime = $("#sr-time");
+const srFull = $("#sr-full");
+
+function openShowreel() {
+  playTone("shutter");
+  srModal.hidden = false;
+  srModal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+  srVideo.play().catch(() => {});
+  srPlay.querySelector(".ctl-icon").textContent = "&#9632;";
+}
+function closeShowreel() {
+  srModal.hidden = true;
+  srModal.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+  srVideo.pause();
+}
+$("#btn-showreel")?.addEventListener("click", openShowreel);
+$(".hero__play")?.addEventListener("click", openShowreel);
+$("#modal-sr-close")?.addEventListener("click", closeShowreel);
+srModal?.addEventListener("click", (e) => { if (e.target === srModal) closeShowreel(); });
+srPlay?.addEventListener("click", () => {
+  if (srVideo.paused) srVideo.play(); else srVideo.pause();
+});
+srVideo?.addEventListener("play", () => { srPlay.querySelector(".ctl-icon").textContent = "&#9632;"; });
+srVideo?.addEventListener("pause", () => { srPlay.querySelector(".ctl-icon").textContent = "&#9654;"; });
+srVideo?.addEventListener("timeupdate", () => {
+  if (srScrub) {
+    const p = srVideo.duration ? (srVideo.currentTime / srVideo.duration) * 100 : 0;
+    srScrub.value = p;
+  }
+  const t = srVideo.currentTime;
+  srTime.textContent = `${Math.floor(t / 60).toString().padStart(2, "0")}:${Math.floor(t % 60).toString().padStart(2, "0")}`;
+});
+srScrub?.addEventListener("input", (e) => {
+  if (srVideo.duration) srVideo.currentTime = (Number(e.target.value) / 100) * srVideo.duration;
+});
+srMute?.addEventListener("click", () => {
+  srVideo.muted = !srVideo.muted;
+  srMute.querySelector(".ctl-icon").textContent = srVideo.muted ? "&#128264;" : "&#128263;";
+});
+srFull?.addEventListener("click", () => {
+  if (srVideo.requestFullscreen) srVideo.requestFullscreen();
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !srModal.hidden) closeShowreel();
+});
+
+/* ==========================================================================
+   13. Case study cinema modal
+   ========================================================================== */
+const caseModal = $("#case-modal");
+const caseFrame = $("#case-frame");
+const caseCounter = $("#case-counter");
+const caseChip = $("#case-chip");
+const caseTitle = $("#case-title");
+const caseClient = $("#case-client");
+const caseChallenge = $("#case-challenge");
+const caseDirection = $("#case-direction");
+const casePills = $("#case-pills");
+const caseImpact = $("#case-impact");
+const caseCta = $("#case-cta");
+let caseIndex = 0;
+let caseProject = null;
+
+function openCase(id) {
+  const proj = PROJECTS.find((p) => p.id === id);
+  if (!proj) return;
+  playTone("shutter");
+  caseProject = proj;
+  caseIndex = 0;
+  renderCase();
+  caseModal.hidden = false;
+  caseModal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+}
+function renderCase() {
+  const p = caseProject;
+  caseFrame.src = p.frames[caseIndex] || p.poster;
+  caseCounter.textContent = `${String(caseIndex + 1).padStart(2, "0")} / ${String(p.frames.length).padStart(2, "0")}`;
+  caseChip.textContent = p.category;
+  caseTitle.textContent = p.title;
+  caseClient.innerHTML = `${esc(p.client)} &middot; ${p.year}`;
+  caseChallenge.innerHTML = p.challenge;
+  caseDirection.innerHTML = p.direction;
+  casePills.innerHTML = p.deliverables.map((d) => `<span>${esc(d)}</span>`).join("");
+  caseImpact.innerHTML = p.impact.map((m) => `<span>${esc(m)}</span>`).join("");
+  const waText = `Hi Natwar, I loved the ${p.title} case study (${p.category}) and want to commission a similar project for my brand.`;
+  caseCta.dataset.waUrl = `https://wa.me/919241111191?text=${encodeURIComponent(waText)}`;
+}
+caseCta?.addEventListener("click", () => {
+  if (caseCta.dataset.waUrl) window.open(caseCta.dataset.waUrl, "_blank", "noopener");
+  playTone("success");
+});
+$("#modal-case-close")?.addEventListener("click", () => {
+  caseModal.hidden = true;
+  caseModal.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+});
+caseModal?.addEventListener("click", (e) => { if (e.target === caseModal) { caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; } });
+$("#case-prev")?.addEventListener("click", () => {
+  caseIndex = (caseIndex - 1 + caseProject.frames.length) % caseProject.frames.length;
+  renderCase();
+});
+$("#case-next")?.addEventListener("click", () => {
+  caseIndex = (caseIndex + 1) % caseProject.frames.length;
+  renderCase();
+});
+$$(".bento-card[data-cursor]").forEach((card) => {
+  card.addEventListener("click", () => openCase(card.dataset.id || card.dataset.category.toLowerCase()));
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !caseModal.hidden) { caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+  if (!caseModal.hidden) {
+    if (e.key === "ArrowLeft") { caseIndex = (caseIndex - 1 + caseProject.frames.length) % caseProject.frames.length; renderCase(); }
+    if (e.key === "ArrowRight") { caseIndex = (caseIndex + 1) % caseProject.frames.length; renderCase(); }
+  }
+});
+
+/* ==========================================================================
+   14. Dual-track quote drawer
+   ========================================================================== */
+const qaModal = $("#quote-drawer");
+const qaOverlay = $("#drawer-overlay");
+function openDrawer() {
+  playTone("tick");
+  qaModal.hidden = false;
+  qaModal.setAttribute("aria-hidden", "false");
+  qaOverlay.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeDrawer() {
+  qaModal.hidden = true;
+  qaModal.setAttribute("aria-hidden", "true");
+  qaOverlay.hidden = true;
+  document.body.style.overflow = "";
+}
+$$("[href='#quote-drawer'], #header-cta").forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); openDrawer(); }));
+$("#drawer-close-btn")?.addEventListener("click", closeDrawer);
+qaOverlay?.addEventListener("click", closeDrawer);
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !qaModal.hidden) closeDrawer(); });
+
+/* WhatsApp tab */
+const qaName = $("#qa-name"), qaService = $("#qa-service"), qaCurrency = $("#qa-currency"), qaBudget = $("#qa-budget");
+const qaDeadline = $("#qa-deadline"), qaCity = $("#qa-city"), qaBrief = $("#qa-brief");
+const qaPreview = $("#qa-preview"), qaSend = $("#qa-send");
+function renderWA() {
+  const name = esc(qaName.value || "Friend");
+  const service = esc(qaService.value);
+  const budget = esc(qaBudget.value);
+  const deadline = esc(qaDeadline.value);
+  const city = esc(qaCity.value || "Not specified");
+  const brief = esc(qaBrief.value || "No brief added.");
+  const text = `Hi Natwar, I&rsquo;m ${name}. I&rsquo;m interested in ${service}.\n\nBudget: ${budget}\nTimeline: ${deadline}\nLocation: ${city}\n\nBrief:\n${brief}`;
+  qaPreview.innerHTML = text;
+  qaSend.dataset.waUrl = `https://wa.me/919241111191?text=${encodeURIComponent(text)}`;
+}
+$$("#qa-name, #qa-service, #qa-deadline, #qa-city, #qa-brief").forEach((el) => el.addEventListener("input", renderWA));
+qaSend?.addEventListener("click", () => {
+  if (qaSend.dataset.waUrl) window.open(qaSend.dataset.waUrl, "_blank", "noopener");
+  playTone("success");
+});
+$$("#qa-currency-chips .chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    $$("#qa-currency-chips .chip").forEach((c) => c.classList.remove("chip--active"));
+    chip.classList.add("chip--active");
+    qaCurrency.value = chip.dataset.curr;
+    qaBudget.value = chip.dataset.budget;
+    renderWA();
+  });
+});
+qaSend?.addEventListener("click", () => { playTone("success"); });
+
+/* Global inquiry tab */
+const gqName = $("#gq-name"), gqEmail = $("#gq-email"), gqCompany = $("#gq-company");
+const gqService = $("#gq-service"), gqBudget = $("#gq-budget"), gqBrief = $("#gq-brief");
+const gqPreview = $("#gq-preview"), gqCopy = $("#gq-copy"), gqSend = $("#gq-send");
+const gqWindowChips = $$("#tab-global .chip");
+const gqWindowInput = $("#gq-window");
+function renderGlobal() {
+  const text = `New studio inquiry via nrvisualstudio.com\n\nName: ${esc(gqName.value)}\nEmail: ${esc(gqEmail.value)}\nCompany: ${esc(gqCompany.value || "—")}\nService: ${esc(gqService.value)}\nBudget (USD): ${esc(gqBudget.value)}\nCall window: ${esc(gqWindowInput.value)}\n\nBrief:\n${esc(gqBrief.value || "—")}`;
+  gqPreview.innerHTML = text;
+}
+$$("#gq-name, #gq-email, #gq-company, #gq-service, #gq-budget, #gq-brief").forEach((el) => el.addEventListener("input", renderGlobal));
+gqWindowChips.forEach((chip) => {
+  chip.addEventListener("click", () => {
+    gqWindowChips.forEach((c) => c.classList.remove("chip--active"));
+    chip.classList.add("chip--active");
+    gqWindowInput.value = chip.dataset.window;
+    renderGlobal();
+  });
+});
+gqCopy?.addEventListener("click", async () => {
+  await navigator.clipboard.writeText(gqPreview.textContent || "");
+  playTone("success");
+  const old = gqCopy.textContent;
+  gqCopy.textContent = "Copied!";
+  setTimeout(() => { gqCopy.textContent = old; }, 1400);
+});
+gqSend?.addEventListener("click", () => { playTone("success"); });
+
+/* ==========================================================================
+   15. Smooth scroll (lightweight momentum)
+   ========================================================================== */
+let scrollY = window.scrollY || 0;
+let targetScrollY = scrollY;
+let isScrolling = false;
+function smoothScroll() {
+  const ease = 0.08;
+  const diff = targetScrollY - scrollY;
+  if (Math.abs(diff) > 0.5) {
+    scrollY += diff * ease;
+    window.scrollTo(0, scrollY);
+    rafId = rAF(smoothScroll);
+  } else {
+    isScrolling = false;
+    cAF(rafId);
+  }
+}
+window.addEventListener("scroll", () => {
+  targetScrollY = window.scrollY || document.documentElement.scrollTop;
+  if (!isScrolling) { isScrolling = true; rafId = rAF(smoothScroll); }
+}, { passive: true });
+document.querySelectorAll('a[href^="#"]').forEach((a) => {
+  a.addEventListener("click", (e) => {
+    const id = a.getAttribute("href").slice(1);
+    const el = document.getElementById(id);
+    if (el) {
+      e.preventDefault();
+      targetScrollY = el.offsetTop - 72;
+      if (!isScrolling) { isScrolling = true; rafId = rAF(smoothScroll); }
+    }
+  });
+});
+
+/* ==========================================================================
+   16. DOM ready wiring
+   ========================================================================== */
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initAll);
+} else {
+  initAll();
+}
+function initAll() {
+  startHeroCanvas();
+  initCursor();
+  initSound();
+  initRail();
+  initReveals();
+  initWorkFilters();
+  initScrubber();
+  initDisciplines();
+  initClocks();
+  updateRail();
+  triggerHeroReveals();
+  tickClocks();
+}
+
+
+
