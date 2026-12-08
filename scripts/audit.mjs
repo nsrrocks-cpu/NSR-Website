@@ -360,6 +360,11 @@ const badCovers = articles.filter((a) => {
   return !c || !c.includes("<img") || !c.includes("article-cat-pill") || !c.includes("article-format-pill") || !c.includes("article-cover__angle") || !c.includes("images.unsplash.com");
 });
 check("all 500 articles have editorial photo covers", badCovers.length === 0, `${badCovers.length} bad — ${badCovers.slice(0, 3).map((a) => a.id).join(", ")}`);
+const reelSample = articles.filter((a) => a.category === "reels").slice(0, 12);
+const reelCovers = reelSample.map((a) => globalThis.CWBlogs?.cover?.(a) || "");
+const coverPhotos = reelCovers.map((c) => (c.match(/<img src="([^"]+)"/) || [])[1]);
+check("blog covers vary photography and headline", new Set(coverPhotos).size >= 10 && new Set(reelCovers).size === reelSample.length, `${new Set(coverPhotos).size} unique photos`);
+check("blog card excerpts vary", new Set(reelSample.map((a) => a.excerpt)).size >= 8, `${new Set(reelSample.map((a) => a.excerpt)).size} unique`);
 const catCount = {};
 articles.forEach((a) => { catCount[a.category] = (catCount[a.category] || 0) + 1; });
 check("blog categories populated", Object.keys(catCount).length === 8, JSON.stringify(catCount));
@@ -399,17 +404,25 @@ if (!OFFLINE) {
   const urls = photoIds.map((id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=120&q=40`);
   const bad = [];
   let cursor = 0;
+  async function probe(url) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+        if (res.ok) return true;
+        if (res.status === 404 || res.status === 410) return false;
+      } catch (e) { /* transient: retry */ }
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    }
+    return false;
+  }
   async function worker() {
     while (cursor < urls.length) {
       const i = cursor++;
-      try {
-        const res = await fetch(urls[i], { method: "HEAD", signal: AbortSignal.timeout(12000) });
-        if (!res.ok) bad.push(`${photoIds[i]} (${res.status})`);
-      } catch (e) { bad.push(`${photoIds[i]} (network)`); }
+      if (!(await probe(urls[i]))) bad.push(`${photoIds[i]} (unreachable)`);
     }
   }
-  await Promise.all(Array.from({ length: 6 }, worker));
-  check("all curated Unsplash photos resolve", bad.length === 0, bad.slice(0, 6).join(", ") + ` — ${photoIds.length} checked`);
+  await Promise.all(Array.from({ length: 4 }, worker));
+  check("all curated Unsplash photos resolve", bad.length === 0, (bad.length ? bad.slice(0, 6).join(", ") + " — " : "") + `${photoIds.length} checked`);
 }
 
 /* ---------- Report ---------- */

@@ -3433,3 +3433,32 @@ html, body { overflow-x: clip; }
 [data-theme="dark"] .btn--primary:focus-visible {
   filter: brightness(1.12);
 }
+
+/* ---------- Blog covers: unique headline, clamped to 3 lines ---------- */
+.article-cover__angle {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Header breakpoints: desktop nav only when it actually fits ---------- */
+.brand { flex-shrink: 0; }
+.logo-text { white-space: nowrap; }
+@media (min-width: 900px) and (max-width: 1179px) {
+  .nav-menu { display: none; }
+  .nav-menu-btn { display: inline-flex; }
+  .mobile-drawer:not([hidden]) { display: block !important; }
+}
+@media (min-width: 1180px) and (max-width: 1340px) {
+  .nav-links { gap: 16px; }
+  .nav-links a { font-size: .86rem; }
+  .nav-actions { gap: 8px; }
+}
+@media (max-width: 380px) {
+  .logo-text { font-size: .92rem; }
+  .logo-sub { display: none; }
+}
+
+/* Breathing room between chip labels and their counts */
+.ncw-count { margin-left: 4px; }
