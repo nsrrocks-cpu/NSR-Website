@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Creative World — Experience layer
+   NR Visual Studio — Experience layer
    Progressive enhancement on top of the core site:
    · Lenis momentum scroll (paused whenever an overlay is open)
    · GSAP + ScrollTrigger choreography (hero entrance, counters, parallax,

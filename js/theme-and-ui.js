@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Creative World — Theme & UI layer
+   NR Visual Studio — Theme & UI layer
    Day/Night toggle, localStorage persistence, mobile nav, scroll reveals,
    swipeable showreel, bottom dock, back-to-top, scroll progress.
    ========================================================================== */
@@ -11,7 +11,7 @@ const themeToggle = document.getElementById("theme-toggle");
 const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
 /* Dynamic document title / description for deep-linked tools and articles */
-const BASE_TITLE = document.title || "Natwar Rathore Creative World";
+const BASE_TITLE = document.title || "NR Visual Studio";
 const BASE_DESC = document.querySelector('meta[name="description"]')?.getAttribute("content") || "";
 window.CWMeta = {
   set(title, desc) {
@@ -224,7 +224,7 @@ if (quoteForm) {
       "Brief:",
       data.get("brief") || "—",
       "",
-      "— Sent from natwar-creative-world website (nothing is stored)",
+      "— Sent from nrvisualstudio.com (nothing is stored)",
     ].join("\n");
 
     const url =
@@ -239,7 +239,7 @@ window.CWUI = { initTheme, setTheme, getTheme: () => root.getAttribute("data-the
 initTheme();
 
 /* ---------- Guaranteed image fallback (no broken images, ever) ---------- */
-function brandFallback(label = "Creative World") {
+function brandFallback(label = "NR Visual Studio") {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-label="${label}">
     <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#1E78FF"/><stop offset=".52" stop-color="#6C3CE9"/><stop offset="1" stop-color="#D41EE8"/>
@@ -251,7 +251,7 @@ function brandFallback(label = "Creative World") {
       <path d="M12 38 V10 L30 38 V10"/><path d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38"/>
     </g>
     <text x="480" y="400" text-anchor="middle" fill="#fff" font-family="Sora, Arial, sans-serif" font-size="34" font-weight="700">${label}</text>
-    <text x="480" y="444" text-anchor="middle" fill="rgba(255,255,255,.78)" font-family="Sora, Arial, sans-serif" font-size="18" letter-spacing="4">NATWAR RATHORE CREATIVE WORLD</text>
+    <text x="480" y="444" text-anchor="middle" fill="rgba(255,255,255,.78)" font-family="Sora, Arial, sans-serif" font-size="18" letter-spacing="4">HISAR · INDIA → WORLDWIDE</text>
   </svg>`;
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
@@ -259,7 +259,7 @@ function brandFallback(label = "Creative World") {
 function applyImageFallback(img) {
   if (!img || img.tagName !== "IMG" || img.dataset.fallbackApplied === "1") return;
   img.dataset.fallbackApplied = "1";
-  const label = img.dataset.fallbackLabel || img.alt || "Creative World";
+  const label = img.dataset.fallbackLabel || img.alt || "NR Visual Studio";
   img.src = brandFallback(label.slice(0, 64));
   img.removeAttribute("srcset");
 }

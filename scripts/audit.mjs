@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* ==========================================================================
-   Creative World — automated DOM, asset & runtime audit
+   NR Visual Studio — automated DOM, asset & runtime audit
    Run: node scripts/audit.mjs [--offline]
    ========================================================================== */
 import fs from "node:fs";
@@ -134,6 +134,9 @@ check("robots.txt present", exists("robots.txt") && /sitemap:/i.test(read("robot
 check("_headers present", exists("_headers") && read("_headers").length > 50);
 check("manifest + favicons", exists("manifest.webmanifest") && exists("favicon.svg") && exists("apple-touch-icon.svg"));
 check("favicon uses exact NR geometry", read("favicon.svg").includes("M12 38 V10 L30 38 V10"));
+check("NR Visual Studio brand applied", html.includes("<title>NR Visual Studio") && html.includes('class="logo-text">NR Visual Studio') && read("manifest.webmanifest").includes('"name": "NR Visual Studio"'));
+check("canonical domain nrvisualstudio.com", html.includes('rel="canonical" href="https://nrvisualstudio.com/"') && read("sitemap.xml").includes("https://nrvisualstudio.com/") && read("robots.txt").includes("nrvisualstudio.com"));
+check("no legacy brand or domain left", !/natwar-creative-world\.pages\.dev|Natwar Rathore Creative World/.test(html + read("manifest.webmanifest") + read("sitemap.xml") + read("robots.txt")));
 
 /* ---------- 3. Fake DOM runtime ---------- */
 let ctxProxy = null;

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Creative World — 101 Tool Data & Engine
+   NR Visual Studio — 101 Tool Data & Engine
    Every tool runs locally in the browser: canvas, SVG, DOM, regex and math.
    Registry entries use: name, category, description, keyword list, form
    fields and a real run/mount implementation.
@@ -294,7 +294,7 @@ function logoSvg(style, initials, name, color, accent) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><text x="120" y="150" text-anchor="middle" font-family="Georgia,serif" font-size="110" font-weight="700" fill="${color}">${esc(initials)}</text><rect x="72" y="166" width="96" height="7" rx="3.5" fill="${accent}"/></svg>`;
 }
 T("SVG & PNG Logo Maker", "brand", "Generate four distinct logo directions — icon, monogram, badge and wordmark — with SVG/PNG downloads.", [
-  FIELD.text("brand", "Brand name", "Creative World"), FIELD.text("industry", "Industry", "Design studio"), FIELD.color("primary", "Primary color", "#6C3CE9"), FIELD.color("accent", "Accent color", "#D41EE8")
+  FIELD.text("brand", "Brand name", "NR Visual Studio"), FIELD.text("industry", "Industry", "Design studio"), FIELD.color("primary", "Primary color", "#6C3CE9"), FIELD.color("accent", "Accent color", "#D41EE8")
 ], (v) => {
   const name = String(v.brand || "Brand").trim() || "Brand";
   const initials = name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "B";
@@ -306,7 +306,7 @@ T("SVG & PNG Logo Maker", "brand", "Generate four distinct logo directions — i
 });
 
 T("Festival & Offer Poster Maker", "brand", "Diwali, Holi, Eid, Independence Day and sale posters in 1:1, Story 9:16 or A4 print sizes.", [
-  FIELD.select("festival", "Festival / theme", "Diwali", [["Diwali", "Diwali"], ["Holi", "Holi"], ["Eid", "Eid"], ["Independence Day", "Independence Day"], ["Sale", "Sale / Offer"]]), FIELD.text("business", "Business name", "Creative World Café"), FIELD.text("offer", "Offer line", "Flat 20% off • This week only"), FIELD.text("phone", "Phone / WhatsApp", "+91 92411 11191"), FIELD.select("size", "Poster size", "1:1", [["1:1", "Square 1080×1080"], ["9:16", "Story 1080×1920"], ["A4", "A4 print 2480×3508"]])
+  FIELD.select("festival", "Festival / theme", "Diwali", [["Diwali", "Diwali"], ["Holi", "Holi"], ["Eid", "Eid"], ["Independence Day", "Independence Day"], ["Sale", "Sale / Offer"]]), FIELD.text("business", "Business name", "NR Visual Studio Café"), FIELD.text("offer", "Offer line", "Flat 20% off • This week only"), FIELD.text("phone", "Phone / WhatsApp", "+91 92411 11191"), FIELD.select("size", "Poster size", "1:1", [["1:1", "Square 1080×1080"], ["9:16", "Story 1080×1920"], ["A4", "A4 print 2480×3508"]])
 ], (v) => {
   const dims = { "1:1": [1080, 1080], "9:16": [1080, 1920], A4: [2480, 3508] }[v.size];
   const themes = { Diwali: ["#3B0764", "#F59E0B", "#FFF7ED"], Holi: ["#7C2AE8", "#EC4899", "#FFF1F2"], Eid: ["#064E3B", "#D4AF37", "#ECFDF5"], "Independence Day": ["#1E3A8A", "#F97316", "#FFFFFF"], Sale: ["#991B1B", "#F59E0B", "#FEF2F2"] };
@@ -379,7 +379,7 @@ T("Brand Name & Tagline Generator", "brand", "Hindi/English/Hinglish name and sl
 });
 
 T("Business Card Layout Generator", "brand", "Print-ready visiting card preview (front/back) at 300 DPI with your details and brand color.", [
-  FIELD.text("name", "Person name", "Natwar Rathore"), FIELD.text("title", "Title", "Creative Director"), FIELD.text("business", "Business", "Creative World"), FIELD.text("phone", "Phone", "+91 92411 11191"), FIELD.text("email", "Email", "nsrrocks@gmail.com"), FIELD.color("color", "Brand color", "#6C3CE9"), FIELD.select("side", "Side", "front", [["front", "Front"], ["back", "Back"]])
+  FIELD.text("name", "Person name", "Natwar Rathore"), FIELD.text("title", "Title", "Creative Director"), FIELD.text("business", "Business", "NR Visual Studio"), FIELD.text("phone", "Phone", "+91 92411 11191"), FIELD.text("email", "Email", "nsrrocks@gmail.com"), FIELD.color("color", "Brand color", "#6C3CE9"), FIELD.select("side", "Side", "front", [["front", "Front"], ["back", "Back"]])
 ], (v) => {
   const c = document.createElement("canvas"); c.width = 1050; c.height = 600; const x = c.getContext("2d");
   x.fillStyle = v.side === "back" ? v.color : "#FFFFFF"; x.fillRect(0, 0, c.width, c.height);
@@ -551,7 +551,7 @@ T("YouTube Tag, Description & Chapter Formatter", "creator", "Clean chapters, SE
   let auto = 0; const chapters = String(v.chapters || "").split("\n").map((x) => x.trim()).filter(Boolean).map((line) => { const m = line.match(/^(?:(\d+(?::\d{2}){0,2})\s*[-–—]\s*)?(.*)$/); let sec; if (m[1]) sec = m[1].split(":").reduce((a, n) => a * 60 + Number(n), 0); else { sec = auto; auto += 30; } return { sec, title: (m[2] || line).trim() }; }).sort((a, b) => a.sec - b.sec);
   if (chapters.length && chapters[0].sec !== 0) chapters.unshift({ sec: 0, title: "Start" });
   const tags = String(v.tags || "").split(",").map((x) => x.trim()).filter(Boolean);
-  const desc = `${v.title}\n\nChapters:\n${chapters.map((c) => `${formatClock(c.sec)} ${c.title}`).join("\n")}\n\nTools & links:\n${v.link}\n\nMade by Natwar Rathore Creative World — Hisar → Worldwide.`;
+  const desc = `${v.title}\n\nChapters:\n${chapters.map((c) => `${formatClock(c.sec)} ${c.title}`).join("\n")}\n\nTools & links:\n${v.link}\n\nMade by NR Visual Studio — Hisar → Worldwide.`;
   return `DESCRIPTION\n${desc}\n\nTAGS (${tags.length})\n${tags.join(", ")}\n\nFirst tag (exact-match boost): ${tags[0] || "—"}`;
 });
 
@@ -584,12 +584,12 @@ T("Indian Festival & Marketing Calendar", "creator", "Countdowns to major Indian
   dated.forEach(([name, iso, idea]) => { const dt = new Date(iso + "T00:00:00"); if (dt >= from) items.push({ name, date: dt, idea }); });
   items.sort((a, b) => a.date - b.date);
   const lines = items.map((it) => { const days = Math.ceil((it.date - from) / 86400000); return `${it.date.toISOString().slice(0, 10)} · in ${days} day(s) · ${it.name}${v.ideas ? " — " + it.idea : ""}`; });
-  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Creative World//Festival Calendar//EN", ...items.map((it) => { const d = it.date.toISOString().slice(0, 10).replaceAll("-", ""); return `BEGIN:VEVENT\nUID:${slugify(it.name)}-${d}@creativeworld\nDTSTART;VALUE=DATE:${d}\nSUMMARY:${it.name} — Creative World campaign\nDESCRIPTION:${it.idea.replaceAll(",", "\\,")}\nEND:VEVENT`; }), "END:VCALENDAR"].join("\n");
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NR Visual Studio//Festival Calendar//EN", ...items.map((it) => { const d = it.date.toISOString().slice(0, 10).replaceAll("-", ""); return `BEGIN:VEVENT\nUID:${slugify(it.name)}-${d}@creativeworld\nDTSTART;VALUE=DATE:${d}\nSUMMARY:${it.name} — NR Visual Studio campaign\nDESCRIPTION:${it.idea.replaceAll(",", "\\,")}\nEND:VEVENT`; }), "END:VCALENDAR"].join("\n");
   return { text: lines.join("\n"), actions: [{ label: "Download .ics calendar", run: () => downloadText("indian-festival-calendar.ics", ics, "text/calendar;charset=utf-8") }] };
 });
 
 T("QR Code Generator", "creator", "WhatsApp, UPI, website, Wi-Fi payloads and vCard QR codes with PNG/SVG export.", [
-  FIELD.select("type", "QR type", "website", [["website", "Website / link"], ["whatsapp", "WhatsApp message"], ["upi", "UPI payment"], ["wifi", "Wi-Fi login"], ["vcard", "vCard contact"]]), FIELD.text("content", "Website URL / text", "https://natwar-creative-world.pages.dev"), FIELD.text("phone", "WhatsApp phone (for WhatsApp type)", "919241111191"), FIELD.text("upi", "UPI ID (for UPI type)", "yourname@upi"), FIELD.number("amount", "UPI amount ₹ (optional)", 0, { min: 0 }), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("wifiPass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name (vCard)", "Natwar Rathore"), FIELD.text("vPhone", "vCard phone", "+919241111191"), FIELD.select("ec", "Error correction", "M", [["L", "L 7%"], ["M", "M 15%"], ["Q", "Q 25%"], ["H", "H 30%"]])
+  FIELD.select("type", "QR type", "website", [["website", "Website / link"], ["whatsapp", "WhatsApp message"], ["upi", "UPI payment"], ["wifi", "Wi-Fi login"], ["vcard", "vCard contact"]]), FIELD.text("content", "Website URL / text", "https://nrvisualstudio.com"), FIELD.text("phone", "WhatsApp phone (for WhatsApp type)", "919241111191"), FIELD.text("upi", "UPI ID (for UPI type)", "yourname@upi"), FIELD.number("amount", "UPI amount ₹ (optional)", 0, { min: 0 }), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("wifiPass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name (vCard)", "Natwar Rathore"), FIELD.text("vPhone", "vCard phone", "+919241111191"), FIELD.select("ec", "Error correction", "M", [["L", "L 7%"], ["M", "M 15%"], ["Q", "Q 25%"], ["H", "H 30%"]])
 ], (v) => {
   let payload = String(v.content || "").trim();
   if (v.type === "whatsapp") payload = `https://wa.me/${String(v.phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(payload)}`;
@@ -612,7 +612,7 @@ T("WhatsApp Direct Link & Message Generator", "creator", "wa.me link with pre-fi
 
 /* ---------- Category 4: SEO & Web Developer (Tools 37–48) ---------- */
 T("Meta Tag & Open Graph Generator", "seo", "Complete title/meta/Open Graph/Twitter tags with a Google SERP preview and pixel-width checks.", [
-  FIELD.text("title", "Page title", "Best Video Editor in Hisar | Creative World"), FIELD.textarea("desc", "Meta description", "Logos, Reels, YouTube edits and AI video from Hisar to the world. Fast turnaround, revisions included.", { rows: 3 }), FIELD.text("url", "Canonical URL", "https://example.com/"), FIELD.text("image", "Share image URL", "https://example.com/media/og.jpg"), FIELD.select("type", "OG type", "website", [["website", "Website"], ["article", "Article"]])
+  FIELD.text("title", "Page title", "Best Video Editor in Hisar | NR Visual Studio"), FIELD.textarea("desc", "Meta description", "Logos, Reels, YouTube edits and AI video from Hisar to the world. Fast turnaround, revisions included.", { rows: 3 }), FIELD.text("url", "Canonical URL", "https://example.com/"), FIELD.text("image", "Share image URL", "https://example.com/media/og.jpg"), FIELD.select("type", "OG type", "website", [["website", "Website"], ["article", "Article"]])
 ], (v) => {
   const title = String(v.title || ""), desc = String(v.desc || ""), tw = measureTextPx(title, 20, false), dw = measureTextPx(desc, 14, false);
   const tags = `<title>${esc(title)}</title>\n<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${esc(v.url)}">\n<meta property="og:type" content="${v.type}">\n<meta property="og:title" content="${esc(title)}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:url" content="${esc(v.url)}">\n<meta property="og:image" content="${esc(v.image)}">\n<meta name="twitter:card" content="summary_large_image">`;
@@ -653,10 +653,10 @@ T("XML Sitemap Generator", "seo", "Paste URLs to generate a valid sitemap.xml wi
 });
 
 T("LocalBusiness & FAQ Schema JSON-LD Generator", "seo", "Valid ProfessionalService/LocalBusiness, Article, FAQ or VideoObject JSON-LD for rich results.", [
-  FIELD.select("kind", "Schema type", "LocalBusiness", [["LocalBusiness", "LocalBusiness / ProfessionalService"], ["Article", "BlogPosting"], ["FAQPage", "FAQPage"], ["VideoObject", "VideoObject"]]), FIELD.text("name", "Business / article name", "Natwar Rathore Creative World"), FIELD.textarea("desc", "Description", "Graphic design, video editing and AI content studio in Hisar, serving India and worldwide.", { rows: 3 }), FIELD.text("url", "URL", "https://natwar-creative-world.pages.dev/"), FIELD.text("phone", "Phone", "+91 92411 11191"), FIELD.text("image", "Image URL", "https://natwar-creative-world.pages.dev/media/hero-poster.jpg")
+  FIELD.select("kind", "Schema type", "LocalBusiness", [["LocalBusiness", "LocalBusiness / ProfessionalService"], ["Article", "BlogPosting"], ["FAQPage", "FAQPage"], ["VideoObject", "VideoObject"]]), FIELD.text("name", "Business / article name", "NR Visual Studio"), FIELD.textarea("desc", "Description", "Graphic design, video editing and AI content studio in Hisar, serving India and worldwide.", { rows: 3 }), FIELD.text("url", "URL", "https://nrvisualstudio.com/"), FIELD.text("phone", "Phone", "+91 92411 11191"), FIELD.text("image", "Image URL", "https://nrvisualstudio.com/media/hero-poster.jpg")
 ], (v) => {
   let schema;
-  if (v.kind === "Article") schema = { "@context": "https://schema.org", "@type": "BlogPosting", headline: v.name, description: v.desc, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "Creative World" }, mainEntityOfPage: v.url, image: [v.image] };
+  if (v.kind === "Article") schema = { "@context": "https://schema.org", "@type": "BlogPosting", headline: v.name, description: v.desc, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "NR Visual Studio" }, mainEntityOfPage: v.url, image: [v.image] };
   else if (v.kind === "FAQPage") schema = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: [{ "@type": "Question", name: v.name, acceptedAnswer: { "@type": "Answer", "text": v.desc } }] };
   else if (v.kind === "VideoObject") schema = { "@context": "https://schema.org", "@type": "VideoObject", name: v.name, description: v.desc, thumbnailUrl: [v.image], uploadDate: new Date().toISOString(), contentUrl: v.url };
   else schema = { "@context": "https://schema.org", "@type": "ProfessionalService", name: v.name, description: v.desc, url: v.url, telephone: String(v.phone || "").replace(/\s/g, ""), address: { "@type": "PostalAddress", addressLocality: "Hisar", addressRegion: "Haryana", addressCountry: "IN" }, areaServed: ["Hisar", "India", "Worldwide"], knowsLanguage: ["hi", "en"] };
@@ -723,7 +723,7 @@ T("JSON Formatter & JSON ↔ CSV Converter", "seo", "Pretty/minify JSON, convert
 });
 
 T("Base64 & Image-to-DataURI Converter", "seo", "UTF-8 safe text encode/decode or convert an image file to a data URI.", [
-  FIELD.select("mode", "Mode", "encode", [["encode", "Encode text"], ["decode", "Decode text"], ["image", "Image → Data URI"]]), FIELD.textarea("text", "Text input", "Creative World — Hisar to the world ₹", { rows: 4 }), FIELD.file("image", "Image file")
+  FIELD.select("mode", "Mode", "encode", [["encode", "Encode text"], ["decode", "Decode text"], ["image", "Image → Data URI"]]), FIELD.textarea("text", "Text input", "NR Visual Studio — Hisar to the world ₹", { rows: 4 }), FIELD.file("image", "Image file")
 ], async (v) => {
   if (v.mode === "image") { const f = v.image?.[0] || v.image; if (!(f instanceof File)) throw new Error("Choose an image file for Data URI mode."); const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); }); return { text: url, actions: [{ label: "Download data-uri .txt", run: () => downloadText("image-data-uri.txt", url) }] }; }
   if (v.mode === "decode") { const bytes = Uint8Array.from(atob(String(v.text || "").trim()), (c) => c.charCodeAt(0)); return new TextDecoder().decode(bytes); }
@@ -731,7 +731,7 @@ T("Base64 & Image-to-DataURI Converter", "seo", "UTF-8 safe text encode/decode o
 });
 
 T("Regex Tester & Live Highlighter", "seo", "Test regular expressions with live match highlighting and capture groups.", [
-  FIELD.text("pattern", "Pattern (without slashes)", "[A-Z][a-z]+"), FIELD.text("flags", "Flags", "g"), FIELD.textarea("text", "Test text", "Natwar Rathore Creative World — Reels, YouTube and AI Video from Hisar", { rows: 5 })
+  FIELD.text("pattern", "Pattern (without slashes)", "[A-Z][a-z]+"), FIELD.text("flags", "Flags", "g"), FIELD.textarea("text", "Test text", "NR Visual Studio — Reels, YouTube and AI Video from Hisar", { rows: 5 })
 ], (v) => {
   const flags = String(v.flags || ""); const re = new RegExp(v.pattern || "", flags.includes("g") ? flags : flags + "g");
   const text = String(v.text || ""); const matches = [...text.matchAll(re)];
@@ -769,7 +769,7 @@ T("Indian GST Calculator", "business", "Add or remove GST at 3/5/12/18/28% with 
 });
 
 T("GST Tax Invoice & Bill Generator", "business", "Seller/buyer/GSTIN invoice with itemized HSN lines, tax split and print/PDF view.", [
-  FIELD.text("seller", "Seller name", "Natwar Rathore Creative World"), FIELD.text("sellerGstin", "Seller GSTIN", ""), FIELD.text("buyer", "Buyer name", "ABC Dental Clinic"), FIELD.text("buyerGstin", "Buyer GSTIN (optional)", ""), FIELD.text("invNo", "Invoice no.", "CW-2026-001"), FIELD.date("invDate", "Invoice date", new Date().toISOString().slice(0, 10)), FIELD.textarea("items", "Items: description | qty | rate | HSN", "Logo design | 1 | 4999 | 9983\nReel editing | 4 | 999 | 9984", { rows: 5 }), FIELD.select("rate", "GST rate", "18", [["0", "0%"], ["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"]]), FIELD.select("type", "Supply type", "intra", [["intra", "Intra-state"], ["inter", "Inter-state"]])
+  FIELD.text("seller", "Seller name", "NR Visual Studio"), FIELD.text("sellerGstin", "Seller GSTIN", ""), FIELD.text("buyer", "Buyer name", "ABC Dental Clinic"), FIELD.text("buyerGstin", "Buyer GSTIN (optional)", ""), FIELD.text("invNo", "Invoice no.", "CW-2026-001"), FIELD.date("invDate", "Invoice date", new Date().toISOString().slice(0, 10)), FIELD.textarea("items", "Items: description | qty | rate | HSN", "Logo design | 1 | 4999 | 9983\nReel editing | 4 | 999 | 9984", { rows: 5 }), FIELD.select("rate", "GST rate", "18", [["0", "0%"], ["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"]]), FIELD.select("type", "Supply type", "intra", [["intra", "Intra-state"], ["inter", "Inter-state"]])
 ], (v) => {
   const items = parseItemLines(v.items); const subtotal = items.reduce((a, it) => a + it.qty * it.rate, 0); const rate = num(v.rate, 18); const tax = subtotal * rate / 100; const total = Math.round(subtotal + tax);
   const lines = [`GST TAX INVOICE ${v.invNo || ""}`, `Date: ${v.invDate || new Date().toISOString().slice(0, 10)}`, "", `Seller: ${v.seller}${v.sellerGstin ? " · GSTIN " + v.sellerGstin : ""}`, `Buyer: ${v.buyer}${v.buyerGstin ? " · GSTIN " + v.buyerGstin : ""}`, "", "Items (HSN | Qty × Rate = Amount):", ...items.map((it) => `- ${it.desc} (${it.hsn || "—"}) | ${it.qty} × ${money(it.rate)} = ${money(it.qty * it.rate)}`), "", `Taxable value: ${money(subtotal)}`, v.type === "intra" ? `CGST @ ${rate / 2}%: ${money(tax / 2)}\nSGST @ ${rate / 2}%: ${money(tax / 2)}` : `IGST @ ${rate}%: ${money(tax)}`, `Total: ${money(total)}`, `Amount in words: Rupees ${numberToIndianWords(total)} only`, "", "Payment: UPI/bank as mutually agreed. Thank you for your business."];
@@ -788,7 +788,7 @@ T("Professional Quotation & Estimate Maker", "business", "Itemized quote with di
 T("Payment Receipt & Voucher Generator", "business", "Clean payment receipt with amount in words and signature/print view.", [
   FIELD.text("from", "Received from", "ABC Dental Clinic"), FIELD.number("amount", "Amount received (₹)", 5000, { min: 0 }), FIELD.select("method", "Payment method", "UPI", [["UPI", "UPI"], ["Bank transfer", "Bank transfer"], ["Cash", "Cash"], ["Card", "Card"]]), FIELD.text("ref", "Reference / txn ID", ""), FIELD.date("date", "Date", new Date().toISOString().slice(0, 10)), FIELD.text("towards", "Towards", "Advance for logo and reels project")
 ], (v) => {
-  const amt = num(v.amount); const text = `PAYMENT RECEIPT\n\nReceived from: ${v.from}\nAmount: ${money(amt)} (Rupees ${numberToIndianWords(amt)} only)\nMethod: ${v.method}${v.ref ? " · Ref " + v.ref : ""}\nDate: ${v.date || new Date().toISOString().slice(0, 10)}\nTowards: ${v.towards}\n\nFor Natwar Rathore Creative World\nSignature: ______________________`;
+  const amt = num(v.amount); const text = `PAYMENT RECEIPT\n\nReceived from: ${v.from}\nAmount: ${money(amt)} (Rupees ${numberToIndianWords(amt)} only)\nMethod: ${v.method}${v.ref ? " · Ref " + v.ref : ""}\nDate: ${v.date || new Date().toISOString().slice(0, 10)}\nTowards: ${v.towards}\n\nFor NR Visual Studio\nSignature: ______________________`;
   return { text, actions: [printableDoc("Payment receipt", text)] };
 });
 
@@ -952,7 +952,7 @@ T("Meme & Quote Card Maker", "image", "Top/bottom impact text or a styled quote 
   else { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#1E78FF"); g.addColorStop(.55, "#6C3CE9"); g.addColorStop(1, "#D41EE8"); x.fillStyle = g; x.fillRect(0, 0, W, H); }
   const wrap = (text, size) => { const words = String(text || "").toUpperCase().split(/\s+/); const lines = []; let cur = ""; x.font = `800 ${size}px Sora, sans-serif`; words.forEach((w) => { const test = cur ? cur + " " + w : w; if (x.measureText(test).width > W * .88 && cur) { lines.push(cur); cur = w; } else cur = test; }); if (cur) lines.push(cur); return lines; };
   x.textAlign = "center";
-  if (v.style === "quote") { x.fillStyle = "rgba(7,10,20,.55)"; x.fillRect(0, 0, W, H); x.fillStyle = "#fff"; x.font = "800 150px Fraunces, Georgia, serif"; x.fillText("“", W / 2, 300); wrap(v.top + " " + v.bottom, 64).forEach((l, i) => { x.font = "600 64px Fraunces, Georgia, serif"; x.fillText(l, W / 2, 430 + i * 84); }); x.font = "500 34px Sora"; x.fillText("— Creative World", W / 2, 900); }
+  if (v.style === "quote") { x.fillStyle = "rgba(7,10,20,.55)"; x.fillRect(0, 0, W, H); x.fillStyle = "#fff"; x.font = "800 150px Fraunces, Georgia, serif"; x.fillText("“", W / 2, 300); wrap(v.top + " " + v.bottom, 64).forEach((l, i) => { x.font = "600 64px Fraunces, Georgia, serif"; x.fillText(l, W / 2, 430 + i * 84); }); x.font = "500 34px Sora"; x.fillText("— NR Visual Studio", W / 2, 900); }
   else { x.lineWidth = 10; x.strokeStyle = "#000"; x.fillStyle = "#fff"; wrap(v.top, 92).forEach((l, i) => { x.font = "800 92px Sora, sans-serif"; x.strokeText(l, W / 2, 120 + i * 102); x.fillText(l, W / 2, 120 + i * 102); }); const bl = wrap(v.bottom, 92); bl.forEach((l, i) => { x.font = "800 92px Sora, sans-serif"; const y = H - 60 - (bl.length - 1 - i) * 102; x.strokeText(l, W / 2, y); x.fillText(l, W / 2, y); }); }
   return { text: "Meme/quote card rendered at 1080×1080.", html: `<canvas class="ncw-canvas" width="1080" height="1080" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download card PNG", run: () => canvasDownload(c, "meme-card.png") }] };
 });
@@ -1066,7 +1066,7 @@ T("Images to Multi-Page PDF Converter", "pdf", "Combine JPG/PNG images into a cl
 });
 
 T("Text & Markdown to Clean PDF Exporter", "pdf", "Notes/articles to a styled, downloadable PDF (headings and lists preserved).", [
-  FIELD.textarea("text", "Text or Markdown", "# Weekly Reel Plan\n\n- Hook demos on Monday\n- Client reels on Wednesday\n- Review metrics on Friday\n\nKeep captions large and exports at 1080x1920.", { rows: 9 }), FIELD.text("title", "Document title", "Creative World Notes")
+  FIELD.textarea("text", "Text or Markdown", "# Weekly Reel Plan\n\n- Hook demos on Monday\n- Client reels on Wednesday\n- Review metrics on Friday\n\nKeep captions large and exports at 1080x1920.", { rows: 9 }), FIELD.text("title", "Document title", "NR Visual Studio Notes")
 ], (v) => {
   const lines = String(v.text || "").split("\n").map((l) => l.replace(/^#+\s*/, "").replace(/\*\*/g, "").replace(/^[-*]\s*/, "- ").trim());
   const blob = makeTextPdfBlob(v.title || "Document", lines.filter((l) => l !== ""));
@@ -1110,7 +1110,7 @@ T("Printable Weekly Content Planner Generator", "pdf", "A customizable Mon–Sun
 });
 
 T("NDA & Freelance Contract Clause Generator", "pdf", "Basic NDA/service-agreement template with parties, purpose, term and payment clauses.", [
-  FIELD.text("partyA", "Party A (you/studio)", "Natwar Rathore Creative World"), FIELD.text("partyB", "Party B (client)", "ABC Dental Clinic"), FIELD.text("purpose", "Purpose / project", "Logo design and monthly reels production"), FIELD.number("termYears", "Confidentiality term (years)", 2, { min: 1, max: 10 }), FIELD.text("city", "Governing city/state", "Hisar, Haryana")
+  FIELD.text("partyA", "Party A (you/studio)", "NR Visual Studio"), FIELD.text("partyB", "Party B (client)", "ABC Dental Clinic"), FIELD.text("purpose", "Purpose / project", "Logo design and monthly reels production"), FIELD.number("termYears", "Confidentiality term (years)", 2, { min: 1, max: 10 }), FIELD.text("city", "Governing city/state", "Hisar, Haryana")
 ], (v) => {
   const out = `MUTUAL NON-DISCLOSURE & SERVICE TERMS (template — get legal review for your situation)\n\nParties\n- ${v.partyA}\n- ${v.partyB}\n\nPurpose: ${v.purpose}\nConfidentiality term: ${v.termYears} year(s) from disclosure. Governing place: ${v.city}.\n\nClauses\n1) Confidential Information means non-public business, creative and pricing information shared for the purpose above.\n2) Each party will use it only for the purpose and protect it with reasonable care.\n3) Exclusions: public domain, prior knowledge, lawful third-party receipt, court/order requirement.\n4) No licence to IP is granted by disclosure. Ownership of final deliverables transfers on full payment, unless otherwise agreed.\n5) Fees, deliverables and revision rounds will be recorded in a written quote/brief before work starts.\n6) Either party may end the engagement in writing; fees for completed work remain payable.\n7) This template is operational guidance, not legal advice. Both parties should review and sign before use.\n\nSignatures:\n${v.partyA}: __________________ Date: _______\n${v.partyB}: __________________ Date: _______`;
   return { text: out, actions: [printableDoc("NDA & service terms (template)", out), { label: "Download template .txt", run: () => downloadText("nda-template.txt", out) }] };
@@ -1129,7 +1129,7 @@ T("Invoice & Order CSV Batch Report Generator", "pdf", "Turn tabular line items 
 });
 
 T("QR Wi-Fi & vCard Contact Card Generator", "pdf", "Scannable Wi-Fi login QR or downloadable .vcf digital contact card with QR.", [
-  FIELD.select("type", "Card type", "wifi", [["wifi", "Wi-Fi QR"], ["vcard", "vCard + QR"]]), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("pass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name", "Natwar Rathore"), FIELD.text("vPhone", "Phone", "+919241111191"), FIELD.text("vEmail", "Email", "nsrrocks@gmail.com"), FIELD.text("vOrg", "Organization", "Creative World")
+  FIELD.select("type", "Card type", "wifi", [["wifi", "Wi-Fi QR"], ["vcard", "vCard + QR"]]), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("pass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name", "Natwar Rathore"), FIELD.text("vPhone", "Phone", "+919241111191"), FIELD.text("vEmail", "Email", "nsrrocks@gmail.com"), FIELD.text("vOrg", "Organization", "NR Visual Studio")
 ], (v) => {
   const isWifi = v.type === "wifi"; const payload = isWifi ? `WIFI:T:WPA;S:${v.ssid || ""};P:${v.pass || ""};;` : `BEGIN:VCARD\nVERSION:3.0\nFN:${v.vName || ""}\nORG:${v.vOrg || ""}\nTEL:${v.vPhone || ""}\nEMAIL:${v.vEmail || ""}\nEND:VCARD`;
   const qr = makeQrCanvas(payload);
@@ -1196,13 +1196,13 @@ T("Text Diff & Side-by-Side Comparison Tool", "text", "Line-by-line diff highlig
 });
 
 T("Fancy Unicode Font & Bio Styler", "text", "Bold, italic, monospace and small-caps Unicode text for Instagram/YouTube bios.", [
-  FIELD.textarea("text", "Text to stylize", "Creative World Hisar", { rows: 2 })
+  FIELD.textarea("text", "Text to stylize", "NR Visual Studio Hisar", { rows: 2 })
 ], (v) => {
   const bold = (s) => s.replace(/[A-Z]/g, (c) => String.fromCodePoint(0x1d400 + c.charCodeAt(0) - 65)).replace(/[a-z]/g, (c) => String.fromCodePoint(0x1d41a + c.charCodeAt(0) - 97)).replace(/[0-9]/g, (c) => String.fromCodePoint(0x1d7ce + c.charCodeAt(0) - 48));
   const mono = (s) => s.replace(/[A-Z]/g, (c) => String.fromCodePoint(0x1d670 + c.charCodeAt(0) - 65)).replace(/[a-z]/g, (c) => String.fromCodePoint(0x1d68a + c.charCodeAt(0) - 97)).replace(/[0-9]/g, (c) => String.fromCodePoint(0x1d7f6 + c.charCodeAt(0) - 48));
   const smallCapsMap = { a: "ᴀ", b: "ʙ", c: "ᴄ", d: "ᴅ", e: "ᴇ", f: "ꜰ", g: "ɢ", h: "ʜ", i: "ɪ", j: "ᴊ", k: "ᴋ", l: "ʟ", m: "ᴍ", n: "ɴ", o: "ᴏ", p: "ᴘ", q: "ǫ", r: "ʀ", s: "ꜱ", t: "ᴛ", u: "ᴜ", v: "ᴠ", w: "ᴡ", x: "x", y: "ʏ", z: "ᴢ" };
   const small = (s) => s.toLowerCase().split("").map((c) => smallCapsMap[c] || c).join("");
-  const t = String(v.text || "Creative World");
+  const t = String(v.text || "NR Visual Studio");
   return `BOLD\n${bold(t)}\n\nMONOSPACE\n${mono(t)}\n\nSMALL CAPS\n${small(t)}\n\nDECORATED\n✦ ${t} ✦\n\nNote: fancy fonts are Unicode styling — keep your legal brand name in plain text for search and invoices.`;
 });
 
@@ -1550,7 +1550,7 @@ function openTool(toolOrQuery) {
     url.searchParams.delete("article");
     history.replaceState(null, "", url.pathname + url.search);
   } catch (e) { /* URL updates are a progressive enhancement */ }
-  window.CWMeta?.set(`${tool.name} — Free Tool | Natwar Rathore Creative World`, `${tool.name}: ${tool.desc}`);
+  window.CWMeta?.set(`${tool.name} — Free Tool | NR Visual Studio`, `${tool.name}: ${tool.desc}`);
   document.body.style.overflow = "hidden";
   const outputEl = $("[data-output]", body);
   activeCtx = { root: body, outputEl, values: () => gatherValues(body), cleanup: [], run: runActiveTool };

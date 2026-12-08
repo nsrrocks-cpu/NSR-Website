@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Creative World — 500-Article Content Hub Engine
+   NR Visual Studio — 500-Article Content Hub Engine
    Deterministic, categorized article dataset (8 niches, 500 entries) with
    generated SVG/video-style previews, search, filters, pagination and a
    full reader modal. No external media dependencies.
@@ -404,13 +404,13 @@ function openArticle(articleOrId) {
     <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn btn--primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${article.title}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp</a></div>
     ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(r.title)}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";
-  const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — Creative World\n${articleUrl}`)}`;
+  const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — NR Visual Studio\n${articleUrl}`)}`;
   document.querySelector("#ncw-blog-schema")?.remove();
   const script = document.createElement("script"); script.type = "application/ld+json"; script.id = "ncw-blog-schema";
-  script.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: article.title, description: article.excerpt, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "Natwar Rathore Creative World" }, datePublished: article.date, dateModified: article.date, mainEntityOfPage: articleUrl, keywords: article.tags.join(", ") });
+  script.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: article.title, description: article.excerpt, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "NR Visual Studio" }, datePublished: article.date, dateModified: article.date, mainEntityOfPage: articleUrl, keywords: article.tags.join(", ") });
   document.head.appendChild(script);
   history.replaceState(null, "", "?article=" + article.id);
-  window.CWMeta?.set(`${article.title} | Natwar Rathore Creative World`, article.excerpt);
+  window.CWMeta?.set(`${article.title} | NR Visual Studio`, article.excerpt);
   setTimeout(() => $("#blog-modal-close")?.focus({ preventScroll: true }), 30);
   body.scrollTop = 0;
   return true;

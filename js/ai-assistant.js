@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Creative World — AI Assistant
+   NR Visual Studio — AI Assistant
    Offline-first intent engine (answers services, turnaround, tools and
    guides, opens tools/articles, builds a WhatsApp handoff summary) with
    optional user-configured OpenAI-compatible / OpenRouter endpoint support.
@@ -88,7 +88,7 @@ function toolActions(tools) { return tools.map((t) => ({ label: `Open: ${t.name}
 function articleActions(arts) { return arts.map((a) => ({ label: `Read: ${a.title.length > 42 ? a.title.slice(0, 42) + "…" : a.title}`, onClick: () => { closePanel(); window.CWBlogs?.openArticle(a.id); } })); }
 function whatsappSummary() {
   const userLines = historyLog.filter((h) => h.role === "user").slice(-5).map((h) => `- ${h.text}`).join("\n");
-  return `Hi Natwar, I used the Creative World AI assistant.\n\nMy questions:\n${userLines || "- General enquiry"}\n\nPlease help me with the next step.`;
+  return `Hi Natwar, I used the NR Visual Studio AI assistant.\n\nMy questions:\n${userLines || "- General enquiry"}\n\nPlease help me with the next step.`;
 }
 function handoffAction(primary = true) { return { label: "Continue on WhatsApp", primary, onClick: () => window.open("https://wa.me/919241111191?text=" + encodeURIComponent(whatsappSummary()), "_blank", "noopener") }; }
 
@@ -194,7 +194,7 @@ async function remoteAnswer(raw) {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: "You are the Creative World assistant for Natwar Rathore Creative World (Hisar, India → worldwide). Answer accurately about services, turnaround (Reels 24–48h, YouTube 2–4 days, Logo 3–5 days), revisions included, Hindi/English, WhatsApp +91 92411 11191. Keep answers concise. Never invent prices; offer a WhatsApp brief for exact quotes." },
+          { role: "system", content: "You are the AI assistant for NR Visual Studio (Hisar, India → worldwide). Answer accurately about services, turnaround (Reels 24–48h, YouTube 2–4 days, Logo 3–5 days), revisions included, Hindi/English, WhatsApp +91 92411 11191. Keep answers concise. Never invent prices; offer a WhatsApp brief for exact quotes." },
           ...historyLog.slice(-8).map((h) => ({ role: h.role === "user" ? "user" : "assistant", content: h.text })),
           { role: "user", content: raw }
         ]

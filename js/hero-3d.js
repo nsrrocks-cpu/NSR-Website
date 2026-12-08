@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Creative World — Three.js hero sculpture
+   NR Visual Studio — Three.js hero sculpture
    A glass & neon ribbon (torus-knot prism) with a particle field, responding
    to pointer, device tilt and scroll depth. Day view: iridescent crystal on
    ice. Night view: electric blue → violet → magenta holographic energy on
