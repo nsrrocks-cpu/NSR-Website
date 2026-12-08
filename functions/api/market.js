@@ -1,0 +1,39 @@
+/* Same-origin market-data relay for MarketPulse Pro.
+   Yahoo Finance does not send CORS headers to browsers, so the embedded app
+   calls /api/market?url=<yahoo-url> and this Cloudflare Pages Function fetches
+   it server-side. Only query1/query2.finance.yahoo.com may be proxied. */
+
+const YAHOO_HOSTS = /^(query1|query2)\.finance\.yahoo\.com$/;
+
+export async function onRequestGet({ request }) {
+  const target = new URL(request.url).searchParams.get("url");
+  if (!target) return new Response("Missing url", { status: 400 });
+
+  let parsed;
+  try { parsed = new URL(target); } catch { return new Response("Invalid url", { status: 400 }); }
+  if (parsed.protocol !== "https:" || !YAHOO_HOSTS.test(parsed.hostname)) {
+    return new Response("Only Yahoo Finance hosts are allowed", { status: 403 });
+  }
+
+  let upstream;
+  try {
+    upstream = await fetch(parsed.toString(), {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+        "Accept": "application/json,text/plain,*/*"
+      },
+      cf: { cacheTtl: 300, cacheEverything: true }
+    });
+  } catch (err) {
+    return new Response("Upstream fetch failed: " + (err?.message || "unknown"), { status: 502 });
+  }
+
+  return new Response(await upstream.arrayBuffer(), {
+    status: upstream.status,
+    headers: {
+      "content-type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+      "cache-control": "public, max-age=300",
+      "access-control-allow-origin": "*"
+    }
+  });
+}

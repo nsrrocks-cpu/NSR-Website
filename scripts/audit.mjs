@@ -94,6 +94,8 @@ check("sitemap lists tool deep links", read("sitemap.xml").includes("?tool="));
 check("MarketPulse Pro app files hosted", exists("apps/marketpulse-pro/index.html") && exists("apps/marketpulse-pro/app.js") && exists("apps/marketpulse-pro/style.css"));
 check("MarketPulse Pro embedded as a tool", toolsSrc.includes("/apps/marketpulse-pro/index.html?embed=1") && toolsSrc.includes("app: true"));
 check("_headers allows same-origin app framing", read("_headers").includes("X-Frame-Options: SAMEORIGIN"));
+check("Yahoo market relay function", exists("functions/api/market.js") && read("functions/api/market.js").includes("onRequestGet") && read("functions/api/market.js").includes("finance.yahoo.com"));
+check("app uses same-origin relay + chart cache", read("apps/marketpulse-pro/app.js").includes("/api/market?url=") && read("apps/marketpulse-pro/app.js").includes("mp_chart_"));
 
 const cssOpen = (css.match(/{/g) || []).length;
 const cssClose = (css.match(/}/g) || []).length;

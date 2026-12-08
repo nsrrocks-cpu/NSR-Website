@@ -855,10 +855,14 @@ function yahooParams(tf) {
 function proxyURLs(rawUrl) {
   var urls = [];
   if (S.settings.proxy) urls.push(S.settings.proxy.replace('{url}', encodeURIComponent(rawUrl)));
+  if (rawUrl.indexOf('finance.yahoo.com/') >= 0) urls.push('/api/market?url=' + encodeURIComponent(rawUrl));
   urls.push(rawUrl);
   urls.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(rawUrl));
   urls.push('https://api.cors.lol/?url=' + encodeURIComponent(rawUrl));
   urls.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(rawUrl));
+  urls.push('https://corsproxy.io/?url=' + encodeURIComponent(rawUrl));
+  urls.push('https://proxy.corsfix.com/?' + rawUrl);
+  urls.push('https://cors.eu.org/' + rawUrl);
   return urls;
 }
 /* race every proxy route in parallel — fastest working route wins */
@@ -877,10 +881,28 @@ function fetchFirstJSON(rawUrl, validate, msPer) {
   });
 }
 function yahooChart(symbol, interval, range) {
+  var key = 'mp_chart_' + symbol + '_' + interval + '_' + range;
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { cached = null; }
+  if (cached && cached.result && Date.now() - cached.at < 5 * 60 * 1000) return Promise.resolve(cached.result);
   var base = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?events=div%2Csplit&interval=' + interval + '&range=' + range + '&includePrePost=false';
-  return fetchFirstJSON(base, function (j) { return j && j.chart && j.chart.result && j.chart.result[0]; }, 10000)
-    .then(function (j) { return j.chart.result[0]; })
-    .catch(function (e) { var x = new Error('All stock data routes failed'); x.cause = e; throw x; });
+  return fetchFirstJSON(base, function (j) { return j && j.chart && j.chart.result && j.chart.result[0]; }, 8000)
+    .then(function (j) {
+      var result = j.chart.result[0];
+      try {
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), result: result }));
+        var keys = [];
+        for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('mp_chart_') === 0) keys.push(k); }
+        while (keys.length > 24) localStorage.removeItem(keys.shift());
+      } catch (e) { /* cache is optional */ }
+      return result;
+    })
+    .catch(function (e) {
+      if (cached && cached.result) return cached.result;
+      var x = new Error('All stock data routes failed');
+      x.cause = e;
+      throw x;
+    });
 }
 function parseYahoo(result) {
   var ts = result.timestamp || [];
