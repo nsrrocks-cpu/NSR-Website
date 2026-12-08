@@ -21,8 +21,10 @@ function read(rel) { return fs.readFileSync(path.join(ROOT, rel), "utf8"); }
 function exists(rel) { return fs.existsSync(path.join(ROOT, rel)); }
 
 /* ---------- 1. Syntax ---------- */
-const jsFiles = fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js")).map((f) => "js/" + f);
-jsFiles.push("js/vendor/qrcode.js");
+const jsFiles = [
+  ...fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js")).map((f) => "js/" + f),
+  ...fs.readdirSync(path.join(ROOT, "js/vendor")).filter((f) => f.endsWith(".js")).map((f) => "js/vendor/" + f)
+];
 for (const file of jsFiles) {
   try { execFileSync(process.execPath, ["--check", path.join(ROOT, file)], { stdio: "pipe" }); check(`syntax ${file}`, true); }
   catch (e) { check(`syntax ${file}`, false, String(e.stderr || e.message).slice(0, 300)); }
@@ -88,6 +90,9 @@ check("reader progress bar", blogsSrc.includes("reader-progress") && css.include
 check("BlogPosting JSON-LD on article open", blogsSrc.includes('"@type": "BlogPosting"'));
 check("Lucide icon hydration", experience.includes("lucide.createIcons") && toolsSrc.includes("data-lucide"));
 check("sitemap lists tool deep links", read("sitemap.xml").includes("?tool="));
+check("MarketPulse Pro app files hosted", exists("apps/marketpulse-pro/index.html") && exists("apps/marketpulse-pro/app.js") && exists("apps/marketpulse-pro/style.css"));
+check("MarketPulse Pro embedded as a tool", toolsSrc.includes("/apps/marketpulse-pro/index.html?embed=1") && toolsSrc.includes("app: true"));
+check("_headers allows same-origin app framing", read("_headers").includes("X-Frame-Options: SAMEORIGIN"));
 
 const cssOpen = (css.match(/{/g) || []).length;
 const cssClose = (css.match(/}/g) || []).length;
@@ -282,9 +287,9 @@ await import("file://" + path.join(base, "hero-3d.js"));
 
 /* ---------- 4. Tools audit ---------- */
 const tools = globalThis.NCW_TOOLS || globalThis.CWTools?.tools;
-check("NCW_TOOLS is 100", Array.isArray(tools) && tools.length === 100, String(tools?.length));
-check("tool IDs unique", new Set(tools.map((t) => t.id)).size === 100);
-const catExpected = { ai: 12, brand: 12, creator: 12, seo: 12, business: 14, image: 10, pdf: 8, text: 10, construction: 10 };
+check("NCW_TOOLS is 101", Array.isArray(tools) && tools.length === 101, String(tools?.length));
+check("tool IDs unique", new Set(tools.map((t) => t.id)).size === 101);
+const catExpected = { ai: 12, brand: 12, creator: 12, seo: 12, business: 15, image: 10, pdf: 8, text: 10, construction: 10 };
 const catCounts = {};
 tools.forEach((t) => { catCounts[t.cat] = (catCounts[t.cat] || 0) + 1; });
 check("tool category split matches spec", Object.entries(catExpected).every(([k, v]) => catCounts[k] === v), JSON.stringify(catCounts));
@@ -317,9 +322,12 @@ for (const tool of tools) {
     if (!validation.test(msg)) toolFailures.push(`${tool.id}: ${msg.slice(0, 120)}`);
   }
 }
-check("all 100 tools execute without unexpected runtime errors", toolFailures.length === 0, toolFailures.slice(0, 8).join(" | "));
+check("all 101 tools execute without unexpected runtime errors", toolFailures.length === 0, toolFailures.slice(0, 8).join(" | "));
 
-check("all 100 tools resolve by deep-link id", tools.every((t) => globalThis.CWTools?.findTool(t.id)?.id === t.id));
+check("all 101 tools resolve by deep-link id", tools.every((t) => globalThis.CWTools?.findTool(t.id)?.id === t.id));
+const marketPulse = tools.find((t) => t.id === "marketpulse-pro");
+const mpOut = marketPulse?.run?.({}, { root: document.body, outputEl: new El("div"), values: () => ({}), cleanup: [], run: () => {} });
+check("MarketPulse Pro is the 101st tool (embedded app)", Boolean(marketPulse) && marketPulse.app === true && String(mpOut?.html || "").includes("<iframe"));
 check("popular tool ids all exist", (globalThis.CWTools?.popular || []).every((id) => tools.some((t) => t.id === id)));
 let toolOpenOk = true;
 for (const id of [tools[0].id, "qr-code-generator", "indian-gst-calculator"]) {

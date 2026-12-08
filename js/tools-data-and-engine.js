@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Creative World — 100 Tool Data & Engine
+   Creative World — 101 Tool Data & Engine
    Every tool runs locally in the browser: canvas, SVG, DOM, regex and math.
    Registry entries use: name, category, description, keyword list, form
    fields and a real run/mount implementation.
@@ -84,7 +84,7 @@ function swatches(colors) { return `<div class="ncw-swatches">${colors.map((x) =
 function money(v, cur = "₹") { return `${cur}${fmt(num(v), 2)}`; }
 function slugToolName(name) { return slugify(name); }
 function F(key, label, type = "text", def = "", opts = {}) { return { key, label, type, def, ...opts }; }
-function T(name, cat, desc, fields, run, opts = {}) { const tool = { id: slugToolName(name), name, cat, desc, keywords: opts.keywords || "", fields, run, mount: opts.mount, actions: opts.actions || [], live: opts.live !== false }; TOOLS.push(tool); return tool; }
+function T(name, cat, desc, fields, run, opts = {}) { const tool = { id: slugToolName(name), name, cat, desc, keywords: opts.keywords || "", fields, run, mount: opts.mount, actions: opts.actions || [], live: opts.live !== false, app: opts.app || false }; TOOLS.push(tool); return tool; }
 const FIELD = {
   text: (k, l, d = "", o = {}) => F(k, l, "text", d, o),
   textarea: (k, l, d = "", o = {}) => F(k, l, "textarea", d, o),
@@ -98,7 +98,7 @@ const FIELD = {
 };
 
 
-/* ---------- Shared helpers for the 100-tool registry ---------- */
+/* ---------- Shared helpers for the 101-tool registry ---------- */
 function makeQrCanvas(text, ec = "M", fg = "#0B1021", bg = "#FFFFFF", size = 768) {
   if (!window.qrcode) throw new Error("QR library did not load (js/vendor/qrcode.js).");
   const qr = window.qrcode(0, ec); qr.addData(String(text), "Byte"); qr.make();
@@ -742,7 +742,7 @@ T("Regex Tester & Live Highlighter", "seo", "Test regular expressions with live 
   return { text: `${matches.length} match(es) for /${v.pattern}/${flags}\n\n${lines.join("\n")}`, html: `<div class="ncw-regex-preview">${html || esc(text)}</div>` };
 });
 
-/* ---------- Category 5: Business, GST & Finance (Tools 49–62) ---------- */
+/* ---------- Category 5: Business, GST & Finance (Tools 49–63) ---------- */
 function numberToIndianWords(n) {
   const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
   const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
@@ -877,7 +877,12 @@ T("Number to Indian Words Converter", "business", "Rupees in Lakhs/Crores words 
   FIELD.number("amount", "Amount (₹)", 1250000, { min: 0 })
 ], (v) => `Amount: ${money(num(v.amount))}\nIn words: Rupees ${numberToIndianWords(num(v.amount))} only\n\nCheque line:\nRupees ${numberToIndianWords(num(v.amount))} Only`);
 
-/* ---------- Category 6: Image & Graphics Utilities (Tools 63–72) ---------- */
+/* Embedded full app (hosted under /apps/) */
+T("MarketPulse Pro", "business", "Live stock & crypto analyzer: candlestick charts, RSI/MACD/Bollinger signals, signal score, up/down probability, backtest, risk calculator, watchlist and news sentiment. Runs in your browser on public market data.", [], () => ({
+  html: `<iframe class="ncw-app-frame" src="/apps/marketpulse-pro/index.html?embed=1" title="MarketPulse Pro — live stock and crypto analyzer" loading="lazy" allow="clipboard-write"></iframe>`
+}), { app: true, keywords: "stock market crypto bitcoin trading chart RSI MACD bollinger signal backtest risk calculator watchlist nifty sensex binance" });
+
+/* ---------- Category 6: Image & Graphics Utilities (Tools 64–73) ---------- */
 T("Image Format Converter", "image", "Convert JPG/PNG/WebP in-browser with quality control and flattening color for JPG.", [
   FIELD.file("image", "Image"), FIELD.select("format", "Output format", "image/webp", [["image/webp", "WebP"], ["image/jpeg", "JPG"], ["image/png", "PNG"]]), FIELD.range("quality", "Quality %", 85, { min: 5, max: 100 }), FIELD.color("bg", "Background for JPG flattening", "#FFFFFF")
 ], async (v) => {
@@ -996,7 +1001,7 @@ T("SVG to PNG High-Resolution Exporter", "image", "Render any SVG code or .svg f
   return { text: `Rendered SVG at ${W}×${H}px.`, html: `<canvas class="ncw-canvas" width="${W}" height="${H}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download PNG", run: () => canvasDownload(c, "svg-export.png") }] };
 });
 
-/* ---------- Category 7: PDF & Document Tools (Tools 73–80) ---------- */
+/* ---------- Category 7: PDF & Document Tools (Tools 74–81) ---------- */
 function pdfEscapeText(s) { return String(s || "").replace(/[^\x20-\x7E₹]/g, (c) => c === "₹" ? "Rs." : "?").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
 function makeTextPdfBlob(title, lines) {
   const wrap = (s, n = 92) => { const words = String(s).split(/\s+/); const out = []; let cur = ""; words.forEach((w) => { if ((cur + " " + w).trim().length > n && cur) { out.push(cur); cur = w; } else cur = (cur + " " + w).trim(); }); if (cur) out.push(cur); return out; };
@@ -1133,7 +1138,7 @@ T("QR Wi-Fi & vCard Contact Card Generator", "pdf", "Scannable Wi-Fi login QR or
   return { text: payload, html: `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>`, canvas: qr.canvas, actions };
 });
 
-/* ---------- Category 8: Text, Writing & Hinglish (Tools 81–90) ---------- */
+/* ---------- Category 8: Text, Writing & Hinglish (Tools 82–91) ---------- */
 T("Word, Character & Sentence Counter", "text", "Live counts with character-limit bars for X, Instagram, YouTube and LinkedIn.", [
   FIELD.textarea("text", "Text", "Your next reel starts with a hook your viewer can feel in two seconds. Captions carry the message on mute, and one clear CTA turns attention into action.", { rows: 9 })
 ], (v) => {
@@ -1250,7 +1255,7 @@ T("Pomodoro Focus Timer & Task Sprint Tracker", "text", "Work/break cycles with 
   });
 } });
 
-/* ---------- Category 9: Architect & Construction (Tools 91–100) ---------- */
+/* ---------- Category 9: Architect & Construction (Tools 92–101) ---------- */
 T("Indian Land Area Unit Converter", "construction", "Bigha, Kanal, Marla, Gaj, Acre, Hectare and Sq Ft with state-wise bigha presets (estimates).", [
   FIELD.number("value", "Value", 1, { min: 0, step: .01 }), FIELD.select("from", "From unit", "bigha", [["bigha", "Bigha"], ["kanal", "Kanal"], ["marla", "Marla"], ["gaj", "Gaj / Sq Yard"], ["acre", "Acre"], ["hectare", "Hectare"], ["sqft", "Sq Ft"]]), FIELD.select("state", "Bigha preset", "UP", [["UP", "Uttar Pradesh (≈24,502 sq ft)"], ["Haryana", "Haryana (≈43,560 sq ft)"], ["Punjab", "Punjab (≈10,890 sq ft)"], ["Rajasthan", "Rajasthan (≈27,000 sq ft)"]])
 ], (v) => {
@@ -1393,6 +1398,7 @@ function renderTools() {
     const flags = [
       isPopular ? `<span class="tool-flag tool-flag--hot">🔥 Most Popular</span>` : "",
       isAI ? `<span class="tool-flag tool-flag--ai">✦ AI Powered</span>` : "",
+      tool.app ? `<span class="tool-flag tool-flag--app">⚡ Live app</span>` : "",
       !isPopular && !isAI && tool.cat === "brand" ? `<span class="tool-flag tool-flag--new">New</span>` : ""
     ].filter(Boolean).join("");
     return `<article class="tool-card tool-card--${esc(tool.cat)}" tabindex="0" role="button" data-tool-id="${esc(tool.id)}" aria-label="Open ${esc(tool.name)}">
@@ -1471,10 +1477,11 @@ function renderFooterActions(custom = []) {
   const btn = (label, action, primary = false) => `<button type="button" class="btn ${primary ? "btn--primary" : "btn--tonal"} btn--small" data-tool-action="${esc(action)}">${esc(label)}</button>`;
   const wa = `https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I'm using the ${activeTool.name} tool and need a custom design.`)}`;
   const shareWa = `https://wa.me/?text=${encodeURIComponent(`Free tool: ${activeTool.name} → ${location.origin}${location.pathname}?tool=${activeTool.id}`)}`;
+  const lead = activeTool.app
+    ? `<a class="btn btn--primary btn--small" href="/apps/marketpulse-pro/index.html" target="_blank" rel="noopener">Open full screen</a>`
+    : [btn("Run", "run", true), btn("Copy output", "copy"), btn("Download .txt", "download")].join("");
   wrap.innerHTML = [
-    btn("Run", "run", true),
-    btn("Copy output", "copy"),
-    btn("Download .txt", "download"),
+    lead,
     btn("Share link", "share"),
     `<button type="button" class="btn btn--outline btn--small" data-tool-action="favorite" aria-pressed="${isFav}">${isFav ? "★ Favorited" : "☆ Favorite"}</button>`,
     `<a class="btn btn--outline btn--small" href="${shareWa}" target="_blank" rel="noopener">Share on WhatsApp</a>`,
@@ -1496,12 +1503,18 @@ function openTool(toolOrQuery) {
   const modal = $("#tool-modal"), body = $("#tool-modal-body"), title = $("#tool-modal-title");
   if (!modal || !body) return false;
   title.textContent = `${pad2(TOOLS.indexOf(tool) + 1)}. ${tool.name}`;
-  const tag = tool.cat === "ai" ? `<span class="tool-flag tool-flag--ai">✦ AI Powered</span>` : (NCW_POPULAR.has(tool.id) ? `<span class="tool-flag tool-flag--hot">🔥 Most Popular</span>` : "");
-  body.innerHTML = `<div class="ncw-tool-identity"><span class="tool-cat-badge tool-cat-badge--${esc(tool.cat)}"><span class="tool-cat-badge__ico">${NCW_CAT_ICONS[tool.cat] || "✦"}</span><span>${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span></span>${tag}<p class="ncw-tool-desc">${esc(tool.desc)}</p></div>
-    <div class="ncw-tool-split">
+  const tag = [
+    tool.cat === "ai" ? `<span class="tool-flag tool-flag--ai">✦ AI Powered</span>` : "",
+    NCW_POPULAR.has(tool.id) ? `<span class="tool-flag tool-flag--hot">🔥 Most Popular</span>` : "",
+    tool.app ? `<span class="tool-flag tool-flag--app">⚡ Live app</span>` : ""
+  ].filter(Boolean).join("");
+  const workspace = tool.app
+    ? `<section class="ncw-output-wrap ncw-output-wrap--app" aria-live="polite"><h4 class="ncw-split-title">Live workspace</h4><div class="ncw-output ncw-output--app" data-output></div></section>`
+    : `<div class="ncw-tool-split">
       <form class="ncw-tool-form" id="ncw-tool-form" novalidate><div class="ncw-form-head"><h4 class="ncw-split-title">Inputs</h4><button type="button" class="btn btn--tonal btn--small" data-load-sample>Load sample data</button></div>${tool.fields.map(fieldHtml).join("")}</form>
       <section class="ncw-output-wrap" aria-live="polite"><h4 class="ncw-split-title">Live output</h4><div class="ncw-output" data-output></div></section>
     </div>`;
+  body.innerHTML = `<div class="ncw-tool-identity"><span class="tool-cat-badge tool-cat-badge--${esc(tool.cat)}"><span class="tool-cat-badge__ico">${NCW_CAT_ICONS[tool.cat] || "✦"}</span><span>${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span></span>${tag}<p class="ncw-tool-desc">${esc(tool.desc)}</p></div>${workspace}`;
   modal.hidden = false; modal.setAttribute("aria-hidden", "false");
   try {
     const url = new URL(location.href);
@@ -1524,14 +1537,16 @@ function openTool(toolOrQuery) {
     runActiveTool();
     toast("Sample data loaded");
   });
-  form.addEventListener("input", (e) => {
-    const rangeOut = e.target.closest?.("[data-field]") ? $(`[data-range-for="${CSS.escape(e.target.dataset.field)}"]`, body) : null;
-    if (rangeOut) rangeOut.value = e.target.value;
-    if (e.target.matches("[data-color-text-for]")) { const key = e.target.dataset.colorTextFor; const ci = $(`[data-field="${CSS.escape(key)}"]`, body); if (ci && /^#[0-9a-f]{6}$/i.test(e.target.value.trim())) ci.value = e.target.value.trim(); }
-    if (tool.live && e.target.matches("[data-field]")) runActiveTool();
-  });
-  form.addEventListener("change", (e) => { if (e.target.matches("[type='color']")) { const txt = $(`[data-color-text-for="${CSS.escape(e.target.dataset.field)}"]`, body); if (txt) txt.value = e.target.value; } if (tool.live) runActiveTool(); });
-  form.addEventListener("submit", (e) => { e.preventDefault(); runActiveTool(); });
+  if (form) {
+    form.addEventListener("input", (e) => {
+      const rangeOut = e.target.closest?.("[data-field]") ? $(`[data-range-for="${CSS.escape(e.target.dataset.field)}"]`, body) : null;
+      if (rangeOut) rangeOut.value = e.target.value;
+      if (e.target.matches("[data-color-text-for]")) { const key = e.target.dataset.colorTextFor; const ci = $(`[data-field="${CSS.escape(key)}"]`, body); if (ci && /^#[0-9a-f]{6}$/i.test(e.target.value.trim())) ci.value = e.target.value.trim(); }
+      if (tool.live && e.target.matches("[data-field]")) runActiveTool();
+    });
+    form.addEventListener("change", (e) => { if (e.target.matches("[type='color']")) { const txt = $(`[data-color-text-for="${CSS.escape(e.target.dataset.field)}"]`, body); if (txt) txt.value = e.target.value; } if (tool.live) runActiveTool(); });
+    form.addEventListener("submit", (e) => { e.preventDefault(); runActiveTool(); });
+  }
   if (typeof tool.mount === "function") { try { tool.mount(body, activeCtx); } catch (e) { console.error(e); } }
   runActiveTool();
   setTimeout(() => window.CWExperience?.refreshIcons?.(), 0);

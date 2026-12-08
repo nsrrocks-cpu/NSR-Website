@@ -24,7 +24,7 @@ let typingEl = null;
 
 const QUICK_CHIPS = [
   { label: "Services & Turnaround", prompt: "What services do you offer and how fast is turnaround?" },
-  { label: "100 Free Tools", prompt: "Show me the most useful free tools for a creator." },
+  { label: "101 Free Tools", prompt: "Show me the most useful free tools for a creator." },
   { label: "AI Photo & Video Tools", prompt: "Which AI tools help with photos, video prompts and captions?" },
   { label: "GST & Business Calculators", prompt: "Open or recommend a GST calculator." },
   { label: "Construction Calculators", prompt: "Do you have construction or area calculators?" },
@@ -101,7 +101,7 @@ function offlineAnswer(raw) {
   }
   if (has("construct", "brick", "concrete", "cement", "tile calcul", "paint calcul", "steel", "carpet area", "bigha", "kanal", "marla")) {
     const tools = recommendTools("unit converter print px cm mm", 2);
-    return { text: "This 100-tool set focuses on design, video, marketing, AI and agency calculators. For measurement work, the Unit Converter (px/pt/in/cm/mm at 72/150/300 DPI) is the closest match and works instantly. If you need a site estimate, describe the room/plot on WhatsApp and Natwar will scope it.", actions: [...toolActions(tools), handoffAction(false)] };
+    return { text: "This 101-tool set focuses on design, video, marketing, AI and agency calculators. For measurement work, the Unit Converter (px/pt/in/cm/mm at 72/150/300 DPI) is the closest match and works instantly. If you need a site estimate, describe the room/plot on WhatsApp and Natwar will scope it.", actions: [...toolActions(tools), handoffAction(false)] };
   }
   if (has("gst", "tax invoice", "invoice calcul")) {
     const tools = recommendTools("GST tax split invoice", 3);
@@ -127,7 +127,7 @@ function offlineAnswer(raw) {
   if (has("youtube", "video edit", "long form", "thumbnail")) {
     const tools = recommendTools("youtube title thumbnail bitrate timecode", 3);
     const arts = recommendArticles("youtube growth retention thumbnail", 2);
-    return { text: "For YouTube work, the strongest sequence is: thumbnail/title optimizer → B-roll shot list → retention pacing → chapters → loudness check. All of those tools are in the 100-tool hub.", actions: [...toolActions(tools), ...articleActions(arts)] };
+    return { text: "For YouTube work, the strongest sequence is: thumbnail/title optimizer → B-roll shot list → retention pacing → chapters → loudness check. All of those tools are in the 101-tool hub.", actions: [...toolActions(tools), ...articleActions(arts)] };
   }
   if (has("reel", "shorts", "tiktok", "instagram video")) {
     const tools = recommendTools("reel hook captions safe zone teleprompter", 3);
@@ -150,7 +150,7 @@ function offlineAnswer(raw) {
   }
   if (has("tool", "calculator", "free tool")) {
     const tools = recommendTools(q, 4);
-    return { text: tools.length ? `Here are strong matches from the 100 free tools. Tap any to run it instantly — everything works locally in your browser.` : "The hub has 100 tools across Design, Video, Marketing/SEO, AI/Web and Agency calculators. Try searching “contrast”, “SRT”, “GST” or “QR” in the Tools section.", actions: toolActions(tools.length ? tools : recommendTools("creator", 4)) };
+    return { text: tools.length ? `Here are strong matches from the 101 free tools. Tap any to run it instantly — everything works locally in your browser.` : "The hub has 101 tools across Design, Video, Marketing/SEO, AI/Web and Agency calculators. Try searching “contrast”, “SRT”, “GST” or “QR” in the Tools section.", actions: toolActions(tools.length ? tools : recommendTools("creator", 4)) };
   }
   if (has("blog", "article", "guide", "read", "learn")) {
     const arts = recommendArticles(q, 3);
@@ -176,7 +176,7 @@ function offlineAnswer(raw) {
   if (tools.length || arts.length) {
     return { text: "Here’s the closest match I found:", actions: [...toolActions(tools), ...articleActions(arts), handoffAction(false)] };
   }
-  return { text: "I can help with services and turnaround, recommend/open any of the 100 free tools, find a guide in the 500-article hub, or prepare a WhatsApp brief. Try: “logo for my clinic”, “GST calculator”, or “reels turnaround”.", actions: [handoffAction(false)] };
+  return { text: "I can help with services and turnaround, recommend/open any of the 101 free tools, find a guide in the 500-article hub, or prepare a WhatsApp brief. Try: “logo for my clinic”, “GST calculator”, or “reels turnaround”.", actions: [handoffAction(false)] };
 }
 
 async function remoteAnswer(raw) {

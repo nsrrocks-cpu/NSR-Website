@@ -6,7 +6,7 @@
      scroll-scrubbed showreel)
    · Magnetic cursor + 3D tilt-glare physics (fine pointers only)
    · Fuse.js fuzzy search for tools, guides and the command palette
-   · ⌘K / Ctrl+K command bar with deep links to all 100 tools & 500 guides
+   · ⌘K / Ctrl+K command bar with deep links to all 101 tools & 500 guides
    · Daily viral hook / audio pacing / festival drop
    · Live project price & turnaround estimator
    · Canvas-confetti micro-celebrations on exports and brief submissions
@@ -329,7 +329,7 @@ function cmdItems() {
     { type: "action", id: "ai", label: "Ask the AI assistant", meta: "24/7 studio assistant", icon: "bot" },
     { type: "action", id: "daily", label: "Open today's hook drop", meta: "Daily creative prompt", icon: "flame" },
     { type: "action", id: "estimate", label: "Price & turnaround estimator", meta: "Instant estimate", icon: "calculator" },
-    { type: "action", id: "tools-hub", label: "Browse 100 free tools", meta: "Tools hub", icon: "grid" },
+    { type: "action", id: "tools-hub", label: "Browse 101 free tools", meta: "Tools hub", icon: "grid" },
     { type: "action", id: "blog-hub", label: "Browse 500 guides", meta: "Content hub", icon: "library" }
   ];
   return [...actions, ...tools, ...articles, ...services, ...cases];
@@ -347,7 +347,7 @@ function buildCommandBar() {
     <div class="cmd__panel" role="dialog" aria-modal="true" aria-label="Command bar">
       <div class="cmd__search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="cmd-input" type="text" placeholder="Search 100 tools, 500 guides, services…" autocomplete="off" aria-label="Search everything" role="combobox" aria-expanded="true" aria-controls="cmd-list" />
+        <input id="cmd-input" type="text" placeholder="Search 101 tools, 500 guides, services…" autocomplete="off" aria-label="Search everything" role="combobox" aria-expanded="true" aria-controls="cmd-list" />
         <kbd>ESC</kbd>
       </div>
       <div class="cmd__list" id="cmd-list" role="listbox" aria-label="Command results"></div>

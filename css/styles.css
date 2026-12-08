@@ -3462,3 +3462,13 @@ html, body { overflow-x: clip; }
 
 /* Breathing room between chip labels and their counts */
 .ncw-count { margin-left: 4px; }
+
+/* ---------- Embedded app tools (MarketPulse Pro) ---------- */
+.tool-flag--app { color: #06121f; background: #a5f3fc; border-color: #67e8f9; }
+[data-theme="dark"] .tool-flag--app { color: #a5f3fc; background: rgba(6, 182, 212, .14); border-color: rgba(6, 182, 212, .4); }
+.ncw-output-wrap--app { margin-top: 0; padding: 0; border: 0; background: transparent; }
+.ncw-output-wrap--app .ncw-split-title { margin-bottom: 10px; }
+.ncw-output--app { padding: 0; overflow: hidden; border-radius: 14px; border: 1px solid var(--border); background: #070b14; }
+.ncw-app-frame { display: block; width: 100%; height: min(72vh, 860px); min-height: 560px; border: 0; background: #070b14; }
+@media (max-width: 640px) { .ncw-app-frame { height: 68vh; min-height: 460px; } }
+.tool-modal__panel:has(.ncw-app-frame) { width: min(1240px, 96vw); }

@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MarketPulse Pro — Stock & Crypto Analyzer</title>
+<meta name="description" content="Advanced free stock and cryptocurrency analysis: live charts, RSI, MACD, Bollinger, candlestick patterns, support/resistance, backtesting, risk calculator, watchlist and news sentiment.">
+<meta name="theme-color" content="#070b14">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📈</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="fx-prog"></div>
+
+<header class="top">
+  <div class="brandrow">
+    <div class="brand"><span class="logo">◈</span> <span id="brandName">MarketPulse</span> <em>PRO</em></div>
+    <div class="clocks">
+      <span>India <b id="clockIn">--:--:--</b></span>
+      <span>UTC <b id="clockUtc">--:--:--</b></span>
+      <span>New York <b id="clockNy">--:--:--</b></span>
+    </div>
+    <div class="topbtns">
+      <button id="fgChip" class="fgchip" title="Crypto Fear & Greed Index">Fear &amp; Greed: …</button>
+      <button id="themeBtn" class="iconbtn" title="Light / dark">☀️</button>
+      <button id="settingsBtn" class="iconbtn" title="Settings">⚙️</button>
+    </div>
+  </div>
+  <div class="tape" aria-hidden="true"><div class="tape-track" id="tapeTrack">Loading live prices…</div></div>
+</header>
+
+<main class="wrap">
+  <!-- SEARCH -->
+  <section class="panel searchpanel">
+    <div class="modebar" role="tablist">
+      <button id="tabStock" data-mode="stock">📈 Stocks</button>
+      <button id="tabCrypto" data-mode="crypto" class="on">🪙 Crypto</button>
+      <span class="livewrap"><i id="liveDot"></i><span id="liveTxt">LIVE</span></span>
+    </div>
+    <div class="searchrow">
+      <div class="searchbox">
+        <input id="searchInput" type="text" autocomplete="off" spellcheck="false"
+          placeholder="Search crypto… e.g. BTC, ETH, SOLANA" aria-label="Search symbol">
+        <div id="suggestBox" class="suggest" hidden></div>
+      </div>
+      <button id="searchBtn" class="primary">Analyze →</button>
+    </div>
+    <div id="popChips" class="chips"></div>
+    <div class="tfrow">
+      <span class="tblabel">Timeframe</span>
+      <div class="tfbar" id="tfBar">
+        <button data-tf="1m">1m</button><button data-tf="5m">5m</button><button data-tf="15m">15m</button>
+        <button data-tf="1h">1H</button><button data-tf="4h">4H</button>
+        <button data-tf="1d" class="on">1D</button><button data-tf="1w">1W</button><button data-tf="1M">1M</button>
+      </div>
+      <span class="spacer"></span>
+      <span id="updatedAt" class="muted small"></span>
+      <button id="pauseBtn" class="ghost">⏸ Pause</button>
+      <button id="refreshBtn" class="ghost">↻ Refresh</button>
+    </div>
+  </section>
+
+  <div class="maingrid">
+    <!-- CHART COLUMN -->
+    <section class="panel chartpanel">
+      <div class="symhead">
+        <div>
+          <h1 id="symTitle">BTC / USDT</h1>
+          <div id="symName" class="muted">Bitcoin · Binance</div>
+        </div>
+        <div class="priceright">
+          <div id="symPrice">—</div>
+          <div id="symChange">—</div>
+        </div>
+      </div>
+      <div id="symMeta" class="metagrid"></div>
+
+      <div class="charttools">
+        <div class="seg" id="ctSeg">
+          <button data-ct="candle" class="on">Candles</button><button data-ct="line">Line</button><button data-ct="area">Area</button>
+        </div>
+        <label class="tgl"><input type="checkbox" id="tgSMA" checked> MA 20·50·200</label>
+        <label class="tgl"><input type="checkbox" id="tgEMA"> EMA</label>
+        <label class="tgl"><input type="checkbox" id="tgBB"> Bollinger</label>
+        <label class="tgl"><input type="checkbox" id="tgVWAP"> VWAP</label>
+        <span class="spacer"></span>
+        <div class="seg" id="viewSeg">
+          <button data-view="50">50</button><button data-view="100">100</button><button data-view="200" class="on">200</button><button data-view="0">All</button>
+        </div>
+      </div>
+
+      <div id="ohlcReadout" class="ohlc">Hover / drag the chart for OHLC · Scroll to zoom · Drag to pan</div>
+      <div class="chartwrap" id="chartWrap">
+        <canvas id="chartCanvas"></canvas>
+        <div id="chartMsg" class="chartmsg" hidden></div>
+      </div>
+      <div class="chartlegend">
+        <span class="lg sma20">— SMA20</span><span class="lg sma50">— SMA50</span><span class="lg sma200">— SMA200</span>
+        <span class="lg ema">— EMA20</span><span class="lg vwap">— VWAP</span><span class="lg bb">— Bollinger</span>
+        <span class="muted">Volume at bottom · Last price dashed</span>
+      </div>
+
+      <!-- sub tabs -->
+      <div class="subtabs" id="subTabs">
+        <button data-pane="patterns" class="on">🕯️ Patterns</button>
+        <button data-pane="levels">🎯 Levels &amp; Pivots</button>
+        <button data-pane="backtest">🧪 Backtest</button>
+        <button data-pane="risk">🛡️ Risk Calculator</button>
+        <button data-pane="compare">⚖️ Compare</button>
+        <button data-pane="news">📰 News &amp; Sentiment</button>
+        <button data-pane="plan">🎯 Entry &amp; Exit</button>
+        <button data-pane="tm">🎲 Time Machine</button>
+      </div>
+
+      <div class="subpane" id="pane-patterns"><div id="patternList" class="patternlist muted">Load a symbol to detect candlestick patterns.</div></div>
+
+      <div class="subpane" id="pane-levels" hidden>
+        <div class="lvlgrid">
+          <div><h3>Floor pivots (previous candle)</h3><div id="pivotBox"></div></div>
+          <div><h3>Nearest swing support / resistance</h3><div id="swingBox"></div></div>
+          <div><h3>ATR trade plan (suggestion only)</h3><div id="atrBox"></div></div>
+        </div>
+      </div>
+
+      <div class="subpane" id="pane-backtest" hidden>
+        <div class="btrow">
+          <label>Strategy
+            <select id="btStrategy">
+              <option value="ma">MA Crossover (20 / 50)</option>
+              <option value="rsi">RSI Mean-Reversion (30 → 55)</option>
+              <option value="macd">MACD Cross (12·26·9)</option>
+              <option value="bb">Bollinger Bounce (lower → mid)</option>
+            </select></label>
+          <button id="btRun" class="primary">▶ Run backtest</button>
+          <span class="muted small">Long-only · 0.1% fee/side · signal at candle close, filled next candle. Past performance ≠ future results.</span>
+        </div>
+        <div id="btStats" class="btstats muted">Pick a symbol &amp; timeframe, then run the test on the loaded candles.</div>
+        <canvas id="btChart" height="180"></canvas>
+        <div id="btTrades" class="muted small"></div>
+      </div>
+
+      <div class="subpane" id="pane-risk" hidden>
+        <div class="rkgrid">
+          <label>Account size<input id="rkAcc" type="number" value="100000" min="0"></label>
+          <label>Currency<select id="rkCur"><option value="₹">₹ INR</option><option value="$" selected>$ USD</option><option value="£">£ GBP</option><option value="€">€ EUR</option></select></label>
+          <label>Risk per trade %<input id="rkRisk" type="number" value="1" step="0.25" min="0.1" max="10"></label>
+          <label>Entry price<input id="rkEntry" type="number" step="any"></label>
+          <label>Stop-loss price<input id="rkStop" type="number" step="any"></label>
+          <label>Direction<select id="rkDir"><option value="long">Long</option><option value="short">Short</option></select></label>
+        </div>
+        <div id="rkOut" class="rkout"></div>
+        <p class="muted small">Quantity = risk amount ÷ distance to stop. Targets are reward:risk multiples of that distance. Set entry/stop from the chart or the ATR plan in Levels.</p>
+      </div>
+
+      <div class="subpane" id="pane-compare" hidden>
+        <div class="btrow">
+          <input id="cmpInput" type="text" placeholder="Add symbol to compare… e.g. ETHUSDT or AAPL or RELIANCE.NS" style="flex:1;min-width:180px">
+          <button id="cmpAdd" class="primary">+ Compare</button>
+          <button id="cmpClear" class="ghost">Clear</button>
+        </div>
+        <div id="cmpList" class="chips"></div>
+        <canvas id="cmpCanvas" height="220"></canvas>
+        <div id="cmpTable"></div>
+      </div>
+
+      <div class="subpane" id="pane-plan" hidden>
+        <div class="btrow">
+          <label>Direction <select id="plDir"><option value="long">Long (buy)</option><option value="short">Short (sell)</option></select></label>
+          <label>Entry <input id="plEntry" type="number" step="any" style="width:110px"></label>
+          <label>Stop <input id="plStop" type="number" step="any" style="width:110px"></label>
+          <label>Target <input id="plTarget" type="number" step="any" style="width:110px"></label>
+          <button id="plAuto" class="primary">🎯 Auto plan from analysis</button>
+        </div>
+        <div id="planGrid" class="rkout"><span class="muted">Load a symbol, then press “Auto plan”.</span></div>
+        <div class="lvlgrid" style="margin-top:14px">
+          <div><h3>🔮 Next 1–2 candles (statistical range, not a promise)</h3><div id="forecastBox"><span class="muted">—</span></div></div>
+          <div><h3>⏳ How long to hold (from history)</h3><div id="holdBox"><span class="muted">—</span></div></div>
+        </div>
+        <div class="truthbox" id="planTruth">
+          <b>Honest limits:</b> nobody — no trader, book or AI — can know tomorrow's price with 100% accuracy, and “all knowledge of all investors” can't be collected: markets price it in collectively every second, and that's why prices move. This panel gives you <b>probabilities from real history</b>, exact invalidation levels, and position sizing. Treat every number as odds, never as certainty, and never risk money you can't afford to lose.
+        </div>
+      </div>
+
+      <div class="subpane" id="pane-tm" hidden>
+        <p class="muted small" style="margin-top:0">Replays the rest of the session thousands of times from this instrument's own recent bars, plus every past time a similar setup fired. Inspired by the <a href="https://github.com/Jakeschincariol/day-trader-skill" target="_blank" rel="noopener">day-trader-skill</a> Time Machine. Odds, not predictions.</p>
+        <div class="btrow">
+          <label>Entry <input id="tmEntry" type="number" step="any" style="width:105px"></label>
+          <label>Stop <input id="tmStop" type="number" step="any" style="width:105px"></label>
+          <label>Target <input id="tmTarget" type="number" step="any" style="width:105px"></label>
+          <label>Side <select id="tmDir"><option value="long">Long</option><option value="short">Short</option></select></label>
+          <label>Horizon <select id="tmHorizon"><option value="20">20 candles</option><option value="50">50 candles</option><option value="78" selected>Rest of session (78)</option><option value="120">120 candles</option></select></label>
+          <label>Replays <select id="tmReplays"><option value="2000">2,000</option><option value="10000" selected>10,000</option></select></label>
+          <button id="tmFromPlan" class="ghost">Use Entry &amp; Exit plan</button>
+          <button id="tmRun" class="primary">🎲 Run replays</button>
+        </div>
+        <div id="tmStats" class="btstats muted">Set a plan (or press “Use Entry &amp; Exit plan”), then run.</div>
+        <div class="lvlgrid">
+          <div><h3>Outcome distribution (R)</h3><canvas id="tmHist" height="170"></canvas></div>
+          <div><h3>Fan chart · where price could go</h3><canvas id="tmFan" height="170"></canvas></div>
+        </div>
+        <div id="tmHistory" class="muted small"></div>
+      </div>
+
+      <div class="subpane" id="pane-news" hidden>
+        <div id="newsSent"></div>
+        <div id="newsList" class="newslist muted">News loads for the current symbol.</div>
+      </div>
+    </section>
+
+    <!-- SCORE COLUMN -->
+    <aside class="sidecol">
+      <section class="panel scorepanel">
+        <h2>Signal Score <span class="muted small">(-100 … +100)</span></h2>
+        <div class="gauge">
+          <svg viewBox="0 0 200 110" aria-hidden="true">
+            <path d="M10,100 A90,90 0 0 1 190,100" fill="none" stroke="#26304a" stroke-width="14" stroke-linecap="round"/>
+            <path id="gaugeArc" d="M10,100 A90,90 0 0 1 190,100" fill="none" stroke="#8b90a0" stroke-width="14" stroke-linecap="round" stroke-dasharray="283" stroke-dashoffset="283"/>
+          </svg>
+          <div class="gaugenum"><b id="gaugeScore">—</b><span id="gaugeVerdict">load a symbol</span></div>
+        </div>
+        <div class="hzgrid">
+          <div class="hz"><small>Intraday</small><b id="hzIntra">—</b><em id="hzIntraWhy"></em></div>
+          <div class="hz"><small>Swing · days–weeks</small><b id="hzSwing">—</b><em id="hzSwingWhy"></em></div>
+          <div class="hz"><small>Long-term</small><b id="hzLong">—</b><em id="hzLongWhy"></em></div>
+        </div>
+        <h3>Why this score?</h3>
+        <ul id="reasonsList" class="reasons"><li class="muted">Every rule that moved the score will be listed here with its points.</li></ul>
+      </section>
+
+      <section class="panel" id="probPanel">
+        <h2>📊 Up / Down Chances</h2>
+        <div id="probMain"><span class="muted">Load a symbol to estimate the chance of the next move up vs down, based on how similar setups behaved in the loaded history.</span></div>
+        <div id="probEvidence"></div>
+        <h3>💡 Suggestions</h3>
+        <div id="adviceBox"><span class="muted">Trade suggestions (entry idea, stop, targets, warnings) will appear here.</span></div>
+      </section>
+
+      <section class="panel">
+        <h2>Indicators</h2>
+        <div id="indicatorGrid" class="indgrid"><span class="muted">—</span></div>
+        <h3>Risk stats</h3>
+        <div id="statGrid" class="indgrid"><span class="muted">—</span></div>
+      </section>
+
+      <section class="panel">
+        <h2>⭐ Watchlist &amp; Portfolio</h2>
+        <div class="wladd">
+          <input id="wlQty" type="number" placeholder="Qty" step="any" min="0" style="width:80px">
+          <input id="wlBuy" type="number" placeholder="Buy price" step="any" min="0" style="flex:1;min-width:90px">
+          <button id="wlAdd" class="primary">+ Watch</button>
+        </div>
+        <div id="pfSummary" class="muted small">Star a symbol to track it here. Add qty + buy price to see live P&amp;L (saved in your browser).</div>
+        <div class="tablewrap"><table class="tbl" id="watchTable">
+          <thead><tr><th>Symbol</th><th>Price</th><th>24h%</th><th>P&amp;L</th><th></th></tr></thead>
+          <tbody id="watchBody"></tbody></table></div>
+        <h3>🔔 Price alert (this symbol)</h3>
+        <div class="wladd">
+          <select id="alSide"><option value="above">Above</option><option value="below">Below</option></select>
+          <input id="alPrice" type="number" step="any" placeholder="Alert price" style="flex:1;min-width:90px">
+          <button id="alAdd" class="ghost">Set alert</button>
+        </div>
+        <div id="alList" class="muted small"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- MARKET BOARD -->
+  <section class="panel boardpanel">
+    <div class="boardhead">
+      <h2 id="boardTitle">Crypto — Top Gainers (24h)</h2>
+      <div class="seg" id="boardSeg">
+        <button data-board="gainers" class="on">🔥 Gainers</button>
+        <button data-board="losers">📉 Losers</button>
+        <button data-board="volume">🔊 Volume</button>
+        <button data-board="stocks">🇮🇳🇺🇸 Stocks &amp; Indices</button>
+      </div>
+    </div>
+    <div class="tablewrap"><table class="tbl" id="boardTable">
+      <thead><tr><th>#</th><th>Symbol</th><th>Price</th><th>24h %</th><th>24h Volume</th><th>Signal</th></tr></thead>
+      <tbody id="boardBody"><tr><td colspan="6" class="muted">Loading market board…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <p class="disc">⚠️ Educational tool only — rule-based scores from public delayed/spot data, <b>not financial advice</b>. Crypto and equity prices move fast; verify on your broker/exchange before trading. Data: Binance (crypto), Yahoo Finance via public proxy (stocks), Fear &amp; Greed by Alternative.me, news via Google News RSS.</p>
+</main>
+
+<footer>
+  <span id="footBrand">MarketPulse Pro</span> · Free stock &amp; crypto analyzer — host this folder on any website.
+  <span class="muted">Made to embed: add <code>?embed=1</code> to the URL inside an iframe.</span>
+</footer>
+
+<!-- Settings -->
+<div id="settingsModal" class="modal" hidden>
+  <div class="modalbox">
+    <h3>Settings <button id="closeSettings" class="iconbtn" style="float:right">✕</button></h3>
+    <label>Brand name (shown in header)
+      <input id="brandInput" type="text" placeholder="MarketPulse"></label>
+    <label>Custom data proxy URL template <span class="muted">(optional — use <code>{url}</code> placeholder; leave empty for built-in fallbacks)</span>
+      <input id="proxyInput" type="text" placeholder="https://your-proxy.workers.dev/?url={url}"></label>
+    <label>Auto-refresh
+      <select id="refreshSel"><option value="0">Off</option><option value="10">Every 10s</option><option value="15" selected>Every 15s</option><option value="30">Every 30s</option><option value="60">Every 60s</option></select></label>
+    <button id="saveSettings" class="primary">Save settings</button>
+    <p class="muted small">Stocks load through public CORS proxies by default. If they are slow, host a tiny proxy (e.g. a Cloudflare Worker) and paste it here — stock lookups then use it first.</p>
+  </div>
+</div>
+
+<div id="toastBox"></div>
+<script src="app.js"></script>
+</body>
+</html>
