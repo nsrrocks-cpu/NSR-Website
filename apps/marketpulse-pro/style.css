@@ -214,3 +214,6 @@ footer code{background:var(--panel2);padding:1px 6px;border-radius:6px}
 @keyframes up{from{opacity:0;transform:translateY(10px)}}
 @media(max-width:640px){.hzgrid{grid-template-columns:1fr 1fr 1fr}.symhead h1{font-size:21px}#symPrice{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.tape-track{animation:none}.livewrap i{animation:none}}
+
+/* INR conversion beside USD prices (India-first) */
+.inr-note{font-size:.5em;font-weight:600;color:var(--mu);letter-spacing:0;vertical-align:middle;white-space:nowrap;margin-left:4px}

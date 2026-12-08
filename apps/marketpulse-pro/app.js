@@ -27,6 +27,12 @@ function fmtPrice(v, cur) {
   else s = Number(v.toPrecision(4)).toString();
   return (cur || '') + s;
 }
+function inrTag(price, cur) {
+  if (!S.usdInr || cur === '₹' || !isFinite(price)) return '';
+  var inr = price * S.usdInr;
+  var s = inr >= 1000 ? inr.toLocaleString('en-IN', { maximumFractionDigits: 0 }) : inr >= 1 ? inr.toFixed(2) : inr.toFixed(4);
+  return ' <small class="inr-note" title="USD → INR at live rate">≈ ₹' + s + '</small>';
+}
 function fmtNum(v) {
   if (v == null || isNaN(v)) return '—';
   var a = Math.abs(v);
@@ -780,12 +786,24 @@ function fetchTimeout(url, ms) {
 function fetchJSON(url, ms) { return fetchTimeout(url, ms).then(function (r) { return r.json(); }); }
 
 function binanceKlines(symbol, interval, limit) {
+  var key = 'mp_kl_' + symbol + '_' + interval;
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { cached = null; }
+  if (cached && cached.rows && cached.rows.length && Date.now() - cached.at < 60000) return Promise.resolve(cached.rows);
   return fetchJSON('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(symbol) + '&interval=' + interval + '&limit=' + (limit || 500))
     .then(function (rows) {
       if (!Array.isArray(rows)) throw new Error('Unexpected response for ' + symbol);
-      return rows.map(function (k) { return { t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }; });
+      var out = rows.map(function (k) { return { t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }; });
+      try {
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), rows: out }));
+        var keys = [];
+        for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('mp_kl_') === 0) keys.push(k); }
+        while (keys.length > 20) localStorage.removeItem(keys.shift());
+      } catch (e) { /* cache is optional */ }
+      return out;
     })
     .catch(function (e) {
+      if (cached && cached.rows) return cached.rows;
       var x = new Error(e.message || 'Load failed');
       x.notFound = /invalid symbol/i.test(e.message || '');
       throw x;
@@ -800,9 +818,15 @@ function binanceAllTickers() {
 function loadExchangeSymbols() {
   if (S.exchangeSymbols) return Promise.resolve(S.exchangeSymbols);
   if (S._exchPromise) return S._exchPromise;
+  var cached = storage('mp_exch', null);
+  if (cached && cached.list && cached.list.length && Date.now() - cached.at < 86400000) {
+    S.exchangeSymbols = cached.list;
+    return Promise.resolve(cached.list);
+  }
   S._exchPromise = fetchJSON('https://api.binance.com/api/v3/exchangeInfo').then(function (j) {
     S.exchangeSymbols = (j.symbols || []).filter(function (s) { return s.status === 'TRADING' && s.isSpotTradingAllowed; })
       .map(function (s) { return s.symbol; });
+    save('mp_exch', { at: Date.now(), list: S.exchangeSymbols });
     return S.exchangeSymbols;
   }).catch(function () { S._exchPromise = null; return []; });
   return S._exchPromise;
@@ -1252,9 +1276,10 @@ function renderQuote() {
   var chg = prevClose ? (price - prevClose) / prevClose * 100 : null;
   $('symTitle').textContent = S.mode === 'crypto' ? S.symbol.replace('USDT', '') + ' / USDT' : S.symbol;
   $('symName').textContent = (m.name || S.symbol) + (m.exchange ? ' · ' + m.exchange : '') + ' · ' + S.tf.toUpperCase();
-  $('symPrice').textContent = fmtPrice(price, cur);
+  $('symPrice').innerHTML = esc(fmtPrice(price, cur)) + inrTag(price, cur);
   $('symChange').innerHTML = chg == null ? '' : '<span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + (chg >= 0 ? '▲' : '▼') + ' ' + fmtPct(chg, true) + '</span>';
   var items = [];
+  if (S.usdInr && cur !== '₹') items.push(['USD/INR', '₹' + S.usdInr.toFixed(2)]);
   if (m.high52 != null && S.mode === 'stock') items.push(['52W High', fmtPrice(m.high52, cur)], ['52W Low', fmtPrice(m.low52, cur)]);
   if (m.vol != null) items.push(['24h Vol (USDT)', fmtNum(m.vol)]);
   items.push(['Last candle vol', fmtNum(c.v)]);
@@ -2083,6 +2108,18 @@ function loadFG() {
     $('fgChip').style.borderColor = v < 25 ? '#ea3943' : v > 75 ? '#16c784' : '#f0b90b';
   }).catch(function () { $('fgChip').textContent = 'Fear & Greed: —'; });
 }
+function loadUsdInr() {
+  var cached = storage('mp_usdinr', null);
+  if (cached && cached.rate) S.usdInr = cached.rate;
+  if (cached && cached.rate && Date.now() - cached.at < 6 * 3600 * 1000) return;
+  fetchJSON('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json', 9000).then(function (j) {
+    var rate = j && j.usd && +j.usd.inr;
+    if (!rate) return;
+    S.usdInr = rate;
+    save('mp_usdinr', { at: Date.now(), rate: rate });
+    renderQuote();
+  }).catch(function () { /* keep the last cached rate */ });
+}
 function applyTheme(t) {
   S.settings.theme = t; save('mp_theme', t);
   if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
@@ -2127,7 +2164,8 @@ function init() {
   });
   document.addEventListener('click', function (ev) { if (!$('suggestBox').contains(ev.target) && ev.target !== $('searchInput')) hideSuggest(); });
   $('searchBtn').addEventListener('click', function () { doSearch($('searchInput').value); });
-  loadExchangeSymbols();
+  /* Exchange metadata is ~MBs: fetch on first search focus, not at startup */
+  $('searchInput').addEventListener('focus', function () { loadExchangeSymbols(); }, { once: true });
 
   // suggestion chips inside the chart error/loading overlay
   $('chartMsg').addEventListener('click', function (ev) {
@@ -2266,9 +2304,11 @@ function init() {
   // clocks + initial loads
   tickClocks(); setInterval(tickClocks, 1000);
   loadFG(); setInterval(loadFG, 60000);
+  loadUsdInr();
   setModeUI();
   loadSymbol(S.mode, S.symbol, S.tf);
-  loadBoard('gainers');
+  var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1600); };
+  idle(function () { loadBoard('gainers'); });
   setInterval(buildTape, 60000);
   setTimeout(refreshWatchPrices, 2500);
   setInterval(refreshWatchPrices, 60000);
