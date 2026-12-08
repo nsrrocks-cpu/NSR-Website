@@ -217,3 +217,32 @@ footer code{background:var(--panel2);padding:1px 6px;border-radius:6px}
 
 /* INR conversion beside USD prices (India-first) */
 .inr-note{font-size:.5em;font-weight:600;color:var(--mu);letter-spacing:0;vertical-align:middle;white-space:nowrap;margin-left:4px}
+
+/* ---------- Top Picks scanner ---------- */
+.picksbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.pickssent{margin:8px 0 14px}
+.pickssent-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:13px}
+.breadthbar{height:8px;border-radius:99px;background:#243253;overflow:hidden;margin-top:8px}
+html[data-theme="light"] .breadthbar{background:#e3e9f6}
+.breadthbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#1e78ff,#8b5cf6,#d41ee8);transition:width .4s ease}
+.picksbody{display:grid;gap:8px;margin-bottom:12px}
+.pickrow{display:grid;grid-template-columns:30px minmax(110px,1.5fr) 112px 78px 70px auto;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--tx);font-family:inherit;font-size:13px;text-align:left;cursor:pointer;transition:border-color .2s,transform .2s}
+.pickrow:hover{border-color:var(--ac);transform:translateY(-1px)}
+.pickrank{font-weight:800;color:var(--ac);font-size:15px}
+.pickname{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pickname b{font-size:13.5px}
+.pickname small{color:var(--mu);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pickprice{font-weight:700;white-space:nowrap}
+.pickchg{font-weight:700;white-space:nowrap}
+.pickrsi{color:var(--mu);font-size:11.5px;white-space:nowrap}
+.pickrow .badge{justify-self:end}
+@media(max-width:700px){
+  .pickrow{grid-template-columns:26px 1fr auto;row-gap:3px}
+  .pickrank{grid-row:1 / 3}
+  .pickchg{grid-column:3;grid-row:1}
+  .pickprice{grid-column:2;grid-row:2;font-size:12px}
+  .pickrsi{display:none}
+  .pickrow .badge{grid-column:3;grid-row:2}
+  .picksbar .seg{width:100%}
+  .picksbar #picksScan{flex:1}
+}

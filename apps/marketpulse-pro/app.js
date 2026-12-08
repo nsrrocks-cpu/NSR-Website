@@ -2078,6 +2078,126 @@ function bindBoardRows() {
     });
   });
 }
+
+/* ---------- top picks: chart + sentiment ranked shortlist ---------- */
+var PICKS_UNIVERSE = {
+  stocks: ['RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'ICICIBANK.NS', 'SBIN.NS', 'BHARTIARTL.NS', 'ITC.NS', 'LT.NS', 'AXISBANK.NS', 'TECHM.NS', 'SUNPHARMA.NS', 'KOTAKBANK.NS', 'TRENT.NS'],
+  crypto: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'TRXUSDT', 'NEARUSDT', 'GRTUSDT']
+};
+var picksState = { mode: 'stocks', busy: false, results: [], saved: {}, scanned: {} };
+
+function pickOf(mode, symbol) {
+  return loadCandles(mode, symbol, '1d').then(function (d) {
+    if (!d || !d.candles || d.candles.length < 60) throw new Error('Not enough candles');
+    var ind = computeIndicators(d.candles);
+    var sc = scoreAll(d.candles, ind, '1d');
+    var c = last(d.candles), p = prev(d.candles, 1);
+    var s50 = last(ind.sma50), s200 = last(ind.sma200);
+    return {
+      mode: mode, symbol: symbol,
+      name: (d.meta && d.meta.name) || symbol,
+      price: d.meta && d.meta.price != null ? d.meta.price : c.c,
+      cur: (d.meta && d.meta.currency) || '',
+      chg: p && p.c ? (c.c - p.c) / p.c * 100 : null,
+      score: sc.overall,
+      rsi: last(ind.rsi),
+      trend: s200 != null ? (c.c > s200 ? 'up' : 'down') : s50 != null ? (c.c > s50 ? 'up' : 'down') : 'flat'
+    };
+  });
+}
+
+function renderPicksSentiment(list) {
+  var box = $('picksSentiment');
+  if (!box) return;
+  if (!list.length) { box.innerHTML = ''; return; }
+  var bull = list.filter(function (r) { return r.score > 10; }).length;
+  var bear = list.filter(function (r) { return r.score < -10; }).length;
+  var avg = Math.round(list.reduce(function (s, r) { return s + r.score; }, 0) / list.length);
+  var pct = Math.round(bull / list.length * 100);
+  var fg = picksState.mode === 'crypto' && S.fearGreed ? ' · Fear &amp; Greed ' + S.fearGreed.value + ' (' + esc(S.fearGreed.label) + ')' : '';
+  box.innerHTML = '<div class="pickssent-top"><b>Market breadth</b><span class="' + (pct >= 50 ? 'up' : 'dn') + '">' + pct + '% bullish</span><span class="muted">avg score ' + (avg > 0 ? '+' : '') + avg + ' · ' + bull + ' up / ' + bear + ' down' + fg + '</span></div>' +
+    '<div class="breadthbar"><i style="width:' + pct + '%"></i></div>';
+}
+
+function renderPicks() {
+  var body = $('picksBody');
+  if (!body) return;
+  var list = picksState.results;
+  renderPicksSentiment(list);
+  if (!list.length) { body.innerHTML = '<span class="muted small">No picks loaded yet. Scan the market to rank setups.</span>'; return; }
+  body.innerHTML = list.map(function (r, i) {
+    return '<button type="button" class="pickrow" data-sym="' + esc(r.symbol) + '" data-mode="' + r.mode + '">' +
+      '<span class="pickrank">' + (i + 1) + '</span>' +
+      '<span class="pickname"><b>' + esc(r.symbol.replace(/USDT$/, '')) + '</b><small>' + esc(r.name) + '</small></span>' +
+      '<span class="pickprice">' + fmtPriceInr(r.price, r.cur) + '</span>' +
+      '<span class="pickchg ' + (r.chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(r.chg, true) + '</span>' +
+      '<span class="pickrsi">RSI ' + (r.rsi != null ? r.rsi.toFixed(0) : '—') + '</span>' +
+      badgeHTML(r.score) +
+      '</button>';
+  }).join('');
+  $$('#picksBody .pickrow').forEach(function (row) {
+    row.addEventListener('click', function () {
+      loadSymbol(row.getAttribute('data-mode'), row.getAttribute('data-sym'));
+      document.querySelector('.chartpanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+}
+
+function scanPicks() {
+  if (picksState.busy) return;
+  picksState.busy = true;
+  picksState.results = [];
+  var modePlural = picksState.mode;
+  var mode = modePlural === 'stocks' ? 'stock' : 'crypto';
+  var universe = PICKS_UNIVERSE[modePlural] || [];
+  var progress = $('picksProgress'), btn = $('picksScan');
+  if (btn) btn.disabled = true;
+  if (progress) progress.textContent = 'Scanning 0/' + universe.length + '…';
+  var body = $('picksBody');
+  if (body) body.innerHTML = '<span class="muted small">Loading charts… this can take a few seconds.</span>';
+  renderPicksSentiment([]);
+  var queue = universe.slice(), done = 0, results = [];
+  function worker() {
+    if (!queue.length) return Promise.resolve();
+    var sym = queue.shift();
+    return pickOf(mode, sym).then(function (r) { results.push(r); }).catch(function () {}).then(function () {
+      done++;
+      if (progress) progress.textContent = 'Scanning ' + done + '/' + universe.length + '…';
+      if (done % 3 === 0) { picksState.results = results.slice().sort(function (a, b) { return b.score - a.score; }); renderPicks(); }
+      return worker();
+    });
+  }
+  Promise.all([worker(), worker(), worker()]).then(function () {
+    picksState.results = results.sort(function (a, b) { return b.score - a.score; });
+    picksState.busy = false;
+    picksState.scanned[modePlural] = true;
+    picksState.saved[modePlural] = picksState.results.slice();
+    if (btn) btn.disabled = false;
+    if (progress) progress.textContent = results.length + ' of ' + universe.length + ' loaded';
+    renderPicks();
+    if (results.length) toast('Top setup: ' + results[0].symbol.replace(/USDT$/, '') + ' · score ' + results[0].score);
+    else toast('Could not load market data. Try again in a minute.');
+  });
+}
+
+function openPicks() {
+  var seg = $('picksSeg');
+  if (seg && !seg.dataset.bound) {
+    seg.dataset.bound = '1';
+    $$('#picksSeg button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (picksState.busy) return;
+        picksState.mode = b.getAttribute('data-picks');
+        $$('#picksSeg button').forEach(function (x) { x.classList.toggle('on', x === b); });
+        picksState.results = picksState.saved[picksState.mode] || [];
+        renderPicks();
+        if ($('picksProgress')) $('picksProgress').textContent = picksState.scanned[picksState.mode] ? picksState.results.length + ' saved picks' : 'Tap Scan market for ' + picksState.mode;
+      });
+    });
+    $('picksScan').addEventListener('click', scanPicks);
+  }
+  if (!picksState.scanned[picksState.mode] && !picksState.busy) scanPicks();
+}
 function loadBoard(mode) {
   S.boardMode = mode;
   $$('#boardSeg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-board') === mode); });
@@ -2109,8 +2229,10 @@ function loadFG() {
   fetchJSON('https://api.alternative.me/fng/?limit=1').then(function (j) {
     var d = j.data && j.data[0]; if (!d) return;
     var v = +d.value;
+    S.fearGreed = { value: v, label: d.value_classification };
     $('fgChip').textContent = 'Fear & Greed: ' + v + ' · ' + d.value_classification;
     $('fgChip').style.borderColor = v < 25 ? '#ea3943' : v > 75 ? '#16c784' : '#f0b90b';
+    if (picksState.results.length) renderPicksSentiment(picksState.results);
   }).catch(function () { $('fgChip').textContent = 'Fear & Greed: —'; });
 }
 function loadUsdInr() {
@@ -2211,8 +2333,9 @@ function init() {
   $$('#subTabs button').forEach(function (b) {
     b.addEventListener('click', function () {
       $$('#subTabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      ['patterns', 'levels', 'backtest', 'risk', 'compare', 'news', 'plan', 'tm'].forEach(function (p) { $('pane-' + p).hidden = p !== b.getAttribute('data-pane'); });
+      ['patterns', 'levels', 'backtest', 'risk', 'compare', 'picks', 'news', 'plan', 'tm'].forEach(function (p) { $('pane-' + p).hidden = p !== b.getAttribute('data-pane'); });
       if (b.getAttribute('data-pane') === 'compare') renderCompare();
+      if (b.getAttribute('data-pane') === 'picks') openPicks();
       if (b.getAttribute('data-pane') === 'plan') { if (!$('plEntry').value) autoPlan(); else recalcPlan(); }
       if (b.getAttribute('data-pane') === 'tm' && !$('tmEntry').value) tmUsePlan();
     });

@@ -96,6 +96,9 @@ check("MarketPulse Pro embedded as a tool", toolsSrc.includes("/apps/marketpulse
 check("_headers allows same-origin app framing", read("_headers").includes("X-Frame-Options: SAMEORIGIN"));
 check("Yahoo market relay function", exists("functions/api/market.js") && read("functions/api/market.js").includes("onRequestGet") && read("functions/api/market.js").includes("finance.yahoo.com"));
 check("app uses same-origin relay + chart cache", read("apps/marketpulse-pro/app.js").includes("/api/market?url=") && read("apps/marketpulse-pro/app.js").includes("mp_chart_"));
+check("MarketPulse top-picks scanner", read("apps/marketpulse-pro/index.html").includes('id="pane-picks"') && read("apps/marketpulse-pro/app.js").includes("function scanPicks") && read("apps/marketpulse-pro/app.js").includes("PICKS_UNIVERSE"));
+check("INR conversion across price displays", read("apps/marketpulse-pro/app.js").includes("function fmtPriceInr") && (read("apps/marketpulse-pro/app.js").match(/fmtPriceInr\(/g) || []).length >= 30);
+check("layout guards (anchor offset, media cap, card rhythm)", css.includes("scroll-margin-top") && css.includes("img, video, canvas, iframe, svg { max-width: 100%") && css.includes(".tool-card, .case-card, .article-card"));
 
 const cssOpen = (css.match(/{/g) || []).length;
 const cssClose = (css.match(/}/g) || []).length;

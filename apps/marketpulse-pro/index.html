@@ -107,6 +107,7 @@
         <button data-pane="backtest">🧪 Backtest</button>
         <button data-pane="risk">🛡️ Risk Calculator</button>
         <button data-pane="compare">⚖️ Compare</button>
+        <button data-pane="picks">🏆 Top Picks</button>
         <button data-pane="news">📰 News &amp; Sentiment</button>
         <button data-pane="plan">🎯 Entry &amp; Exit</button>
         <button data-pane="tm">🎲 Time Machine</button>
@@ -161,6 +162,20 @@
         <div id="cmpList" class="chips"></div>
         <canvas id="cmpCanvas" height="220"></canvas>
         <div id="cmpTable"></div>
+      </div>
+
+      <div class="subpane" id="pane-picks" hidden>
+        <div class="picksbar">
+          <div class="seg" id="picksSeg">
+            <button data-picks="stocks" class="on">🇮🇳 Stocks</button>
+            <button data-picks="crypto">🪙 Crypto</button>
+          </div>
+          <button id="picksScan" class="primary">🏆 Scan market</button>
+          <span id="picksProgress" class="muted small"></span>
+        </div>
+        <div id="picksSentiment" class="pickssent"></div>
+        <div id="picksBody" class="picksbody"><span class="muted small">Tap “Scan market” to rank the strongest chart setups across the market.</span></div>
+        <p class="muted small" style="margin-bottom:0">Ranked from price action, moving averages, RSI, MACD, Bollinger and ADX on daily candles. Educational only — not investment advice.</p>
       </div>
 
       <div class="subpane" id="pane-plan" hidden>
