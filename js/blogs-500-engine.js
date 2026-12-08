@@ -294,6 +294,16 @@ function articleCover(article, large = false) {
 
 /* ---------- Blog UI: previews, filters, pagination, reader ---------- */
 const blogState = { cat: "all", q: "", page: 1, pageSize: 12, initialized: false };
+const PIN_KEY = "cw-fav-articles";
+function pinnedArticles() { try { const v = JSON.parse(localStorage.getItem(PIN_KEY) || "[]"); return new Set(Array.isArray(v) ? v : []); } catch (e) { return new Set(); } }
+function togglePinArticle(id) {
+  const pins = pinnedArticles();
+  pins.has(id) ? pins.delete(id) : pins.add(id);
+  try { localStorage.setItem(PIN_KEY, JSON.stringify([...pins])); } catch (e) { /* ignore quota */ }
+  document.querySelectorAll('[data-pin-article="' + id + '"]').forEach((b) => { b.textContent = pins.has(id) ? "★ Pinned" : "☆ Pin"; });
+  renderBlogFilters(); renderBlogGrid();
+  return pins.has(id);
+}
 function articlePreviewSvg(article, large = false) {
   const rand = seeded(article.id);
   const gid = "g-" + article.id.replace(/[^a-z0-9-]/gi, "");
@@ -332,10 +342,10 @@ function articlePreviewSvg(article, large = false) {
 function filteredArticles() {
   if (blogState.q && window.CWFuzzy) {
     const fused = window.CWFuzzy.articles(NCW_BLOG_ARTICLES, blogState.q);
-    if (fused) return fused.filter((a) => blogState.cat === "all" || a.category === blogState.cat);
+    if (fused) return fused.filter((a) => blogState.cat === "all" || (blogState.cat === "pinned" ? pinnedArticles().has(a.id) : a.category === blogState.cat));
   }
   return NCW_BLOG_ARTICLES.filter((a) => {
-    if (blogState.cat !== "all" && a.category !== blogState.cat) return false;
+    if (blogState.cat === "pinned" ? !pinnedArticles().has(a.id) : blogState.cat !== "all" && a.category !== blogState.cat) return false;
     if (!blogState.q) return true;
     const hay = `${a.title} ${a.excerpt} ${a.categoryLabel} ${a.tags.join(" ")} ${a.audience} ${a.topic} ${a.angle}`.toLowerCase();
     return blogState.q.split(/\s+/).every((w) => hay.includes(w));
@@ -345,7 +355,7 @@ function renderBlogFilters() {
   const wrap = $("#blog-filters"); if (!wrap) return;
   const counts = { all: NCW_BLOG_ARTICLES.length };
   NCW_BLOG_ARTICLES.forEach((a) => { counts[a.category] = (counts[a.category] || 0) + 1; });
-  wrap.innerHTML = `<button type="button" class="chip ${blogState.cat === "all" ? "chip--active" : ""}" data-blog-cat="all">All <span class="ncw-count">${counts.all}</span></button>` + Object.entries(BLOG_CATEGORIES).map(([id, cat]) => `<button type="button" class="chip ${blogState.cat === id ? "chip--active" : ""}" data-blog-cat="${id}">${esc(cat.short)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
+  wrap.innerHTML = `<button type="button" class="chip ${blogState.cat === "all" ? "chip--active" : ""}" data-blog-cat="all">All <span class="ncw-count">${counts.all}</span></button>` + `<button type="button" class="chip ${blogState.cat === "pinned" ? "chip--active" : ""}" data-blog-cat="pinned">★ Pinned <span class="ncw-count">${pinnedArticles().size}</span></button>` + Object.entries(BLOG_CATEGORIES).map(([id, cat]) => `<button type="button" class="chip ${blogState.cat === id ? "chip--active" : ""}" data-blog-cat="${id}">${esc(cat.short)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
   $$("[data-blog-cat]", wrap).forEach((b) => b.addEventListener("click", () => { blogState.cat = b.dataset.blogCat; blogState.page = 1; renderBlogFilters(); renderBlogGrid(); }));
 }
 function ensurePageSizeControl() {
@@ -384,7 +394,7 @@ function openArticle(articleOrId) {
   body.innerHTML = `
     <div class="reader-progress" aria-hidden="true"><i></i></div>
     <div class="ncw-article-preview">${articleCover(article, true)}</div>
-    <div class="article-meta"><span>${esc(article.categoryLabel)}</span><span>${esc(article.date)}</span><span>${article.readMins} min read</span><button type="button" class="chip chip--copy" data-copy="${esc(articleUrl)}" data-copy-msg="Article link copied">Copy link</button></div>
+    <div class="article-meta"><span>${esc(article.categoryLabel)}</span><span>${esc(article.date)}</span><span>${article.readMins} min read</span><button type="button" class="chip chip--copy" data-copy="${esc(articleUrl)}" data-copy-msg="Article link copied">Copy link</button><button type="button" class="chip chip--copy" data-pin-article="${esc(article.id)}">${pinnedArticles().has(article.id) ? "★ Pinned" : "☆ Pin"}</button></div>
     <h2>${esc(article.title)}</h2>
     <p class="ncw-article-excerpt">${esc(article.excerpt)}</p>
     <div class="blog-takeaways"><h4>Key takeaways</h4><ul>${article.takeaways.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
@@ -400,6 +410,7 @@ function openArticle(articleOrId) {
   script.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: article.title, description: article.excerpt, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "Natwar Rathore Creative World" }, datePublished: article.date, dateModified: article.date, mainEntityOfPage: articleUrl, keywords: article.tags.join(", ") });
   document.head.appendChild(script);
   history.replaceState(null, "", "?article=" + article.id);
+  window.CWMeta?.set(`${article.title} | Natwar Rathore Creative World`, article.excerpt);
   setTimeout(() => $("#blog-modal-close")?.focus({ preventScroll: true }), 30);
   body.scrollTop = 0;
   return true;
@@ -409,13 +420,14 @@ function closeArticle() {
   document.body.style.overflow = "";
   document.querySelector("#ncw-blog-schema")?.remove();
   history.replaceState(null, "", location.pathname + "#blog");
+  window.CWMeta?.reset();
 }
 function findArticle(query) {
   if (!query) return null; const q = String(query).toLowerCase();
   return NCW_BLOG_ARTICLES.find((a) => a.id === query || a.title.toLowerCase() === q) || NCW_BLOG_ARTICLES.find((a) => `${a.title} ${a.topic} ${a.audience} ${a.angle} ${a.tags.join(" ")}`.toLowerCase().includes(q)) || null;
 }
 function filterBlogs(cat) {
-  if (cat !== "all" && !BLOG_CATEGORIES[cat]) return;
+  if (cat !== "all" && cat !== "pinned" && !BLOG_CATEGORIES[cat]) return;
   blogState.cat = cat; blogState.page = 1; renderBlogFilters(); renderBlogGrid();
 }
 function initBlogs() {
@@ -431,6 +443,7 @@ function initBlogs() {
   $("#blog-modal-close")?.addEventListener("click", closeArticle);
   $(".blog-modal__backdrop")?.addEventListener("click", closeArticle);
   $("#blog-modal-body")?.addEventListener("click", (e) => {
+    const pin = e.target.closest("[data-pin-article]"); if (pin) { togglePinArticle(pin.dataset.pinArticle); return; }
     const toggle = e.target.closest("[data-preview-toggle]");
     if (toggle) { const svg = $(".ncw-article-svg", e.currentTarget.parentElement) || $(".ncw-article-svg", $("#blog-modal-body")); const rootSvg = $("[data-preview-toggle]", $("#blog-modal-body"))?.closest(".ncw-article-preview")?.querySelector("svg") || svg; if (rootSvg?.pauseAnimations) { const paused = rootSvg.animationsPaused?.(); if (paused) { rootSvg.unpauseAnimations(); toggle.textContent = "Pause motion preview"; } else { rootSvg.pauseAnimations(); toggle.textContent = "Play motion preview"; } } return; }
     const toolBtn = e.target.closest("[data-open-tool]"); if (toolBtn) { e.preventDefault(); closeArticle(); setTimeout(() => window.CWTools?.openTool(toolBtn.dataset.openTool), 60); return; }

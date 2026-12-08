@@ -1550,6 +1550,7 @@ function openTool(toolOrQuery) {
     url.searchParams.delete("article");
     history.replaceState(null, "", url.pathname + url.search);
   } catch (e) { /* URL updates are a progressive enhancement */ }
+  window.CWMeta?.set(`${tool.name} — Free Tool | Natwar Rathore Creative World`, `${tool.name}: ${tool.desc}`);
   document.body.style.overflow = "hidden";
   const outputEl = $("[data-output]", body);
   activeCtx = { root: body, outputEl, values: () => gatherValues(body), cleanup: [], run: runActiveTool };
@@ -1586,6 +1587,7 @@ function closeTool(silent = false) {
   if (activeCtx?.cleanup) activeCtx.cleanup.forEach((fn) => { try { fn(); } catch {} });
   const modal = $("#tool-modal"); if (modal) { modal.hidden = true; modal.setAttribute("aria-hidden", "true"); }
   document.body.style.overflow = ""; activeTool = null; activeCtx = null; lastResult = null;
+  window.CWMeta?.reset();
   try {
     const url = new URL(location.href);
     if (url.searchParams.has("tool")) {

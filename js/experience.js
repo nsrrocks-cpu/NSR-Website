@@ -587,11 +587,13 @@ function initEstimator() {
   if (!root) return;
   const items = $$("[data-est-deliverable]", root);
   const speeds = $$("[name='est-speed']", root);
+  const sizes = $$("[name='est-size']", root);
   const totalEl = $("#est-total"), daysEl = $("#est-days"), linesEl = $("#est-lines"), waEl = $("#est-wa");
   const inr = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
   const update = () => {
     const chosen = items.filter((i) => i.checked);
     const express = speeds.find((s) => s.checked)?.value === "express";
+    const size = Math.max(1, Number(sizes.find((s) => s.checked)?.value || 1));
     const multiplier = express ? 1.4 : 1;
     let total = 0, days = 0;
     const lines = chosen.map((i) => {
@@ -600,23 +602,24 @@ function initEstimator() {
       total += price; days = Math.max(days, d);
       return `${i.dataset.name} — ${inr(price)}`;
     });
-    const grand = Math.round(total * multiplier);
-    const finalDays = chosen.length ? Math.max(1, Math.ceil(days * (express ? 0.35 : 1))) : 0;
+    const grand = Math.round(total * multiplier * size);
+    const finalDays = chosen.length ? Math.max(1, Math.ceil(days * (express ? 0.35 : 1) * (size > 1 ? 1.25 : 1))) : 0;
     if (totalEl) totalEl.textContent = inr(grand);
-    if (daysEl) daysEl.textContent = chosen.length ? `Approx. ${finalDays} day${finalDays > 1 ? "s" : ""}${express ? " · express queue" : ""}` : "Select deliverables to see your estimate";
+    if (daysEl) daysEl.textContent = chosen.length ? `Approx. ${finalDays} day${finalDays > 1 ? "s" : ""}${express ? " · express queue" : ""}${size > 1 ? ` · ${size}× batch` : ""}` : "Select deliverables to see your estimate";
     if (linesEl) linesEl.innerHTML = chosen.map((i) => {
       const price = Number(i.dataset.price) || 0;
       return `<li><span>${esc(i.dataset.name)}</span><b>${inr(price)}</b></li>`;
-    }).join("") + (express && chosen.length ? `<li><span>24h express queue (+40%)</span><b>${inr(grand - total)}</b></li>` : "");
+    }).join("") + (express && chosen.length ? `<li><span>24h express queue (+40%)</span><b>${inr(grand - total * size)}</b></li>` : "") + (size > 1 && chosen.length ? `<li><span>Batch size ×${size}</span><b>${inr(total * multiplier * size)}</b></li>` : "");
     if (waEl) {
       const brief = chosen.length
-        ? `Hi Natwar, here is my brief from the estimator:\n\n${lines.map((l) => `• ${l}`).join("\n")}\n${express ? "• Turnaround: 24h express (+40%)\n" : "• Turnaround: standard\n"}Estimated total: ${inr(grand)} (${finalDays} day${finalDays > 1 ? "s" : ""})\n\nPlease confirm the final quote.`
+        ? `Hi Natwar, here is my brief from the estimator:\n\n${lines.map((l) => `• ${l}`).join("\n")}\n${express ? "• Turnaround: 24h express (+40%)\n" : "• Turnaround: standard\n"}${size > 1 ? `• Batch size: ${size}×\n` : ""}Estimated total: ${inr(grand)} (${finalDays} day${finalDays > 1 ? "s" : ""})\n\nPlease confirm the final quote.`
         : "Hi Natwar, I want a quote for a creative project. Sending my brief next.";
       waEl.href = "https://wa.me/919241111191?text=" + encodeURIComponent(brief);
     }
   };
   items.forEach((i) => i.addEventListener("change", update));
   speeds.forEach((s) => s.addEventListener("change", update));
+  sizes.forEach((s) => s.addEventListener("change", update));
   update();
 }
 

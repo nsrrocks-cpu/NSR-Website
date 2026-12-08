@@ -13,7 +13,7 @@
   <meta name="description" content="Natwar Rathore Creative World — Graphic Designer, Video Editor, Motion Graphics & AI Content Studio based in Hisar, Haryana, India, serving clients in India and worldwide. Logos, brand identity, Instagram Reels, YouTube videos, AI videos, and 101 free creator tools." />
   <meta name="author" content="Natwar Rathore" />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#060913" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#050811" media="(prefers-color-scheme: dark)" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://natwar-creative-world.pages.dev/" />
   <meta property="og:site_name" content="Natwar Rathore Creative World" />
@@ -170,6 +170,19 @@
         <canvas id="hero-3d-canvas"></canvas>
         <span class="hero-3d__glow"></span>
       </div>
+      <svg class="hero-watermark" viewBox="0 0 60 48" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="brandGradientWatermark" x1="6%" y1="8%" x2="94%" y2="92%">
+            <stop offset="0%" stop-color="#1E78FF" />
+            <stop offset="50%" stop-color="#6C3CE9" />
+            <stop offset="100%" stop-color="#D41EE8" />
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="url(#brandGradientWatermark)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(6 4) skewX(-9)">
+          <path d="M12 38 V10 L30 38 V10" />
+          <path d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38" />
+        </g>
+      </svg>
       <div class="hero-grid wrap">
         <div class="hero-copy reveal">
           <p class="hero-badge reveal">CREATIVE WORLD &bull; HISAR, INDIA &rarr; WORLDWIDE</p>
@@ -225,17 +238,21 @@
               <span class="bento-tag">Brand board</span>
             </article>
 
-            <article class="bento-tile bento-ai" data-depth="16">
+            <article class="bento-tile bento-ai" data-depth="16" data-compare>
               <img src="/media/pf-health-content.jpg" alt="AI commercial and health content frame" loading="lazy" width="960" height="540" />
+              <img class="grade-img grade-img--raw" src="/media/pf-health-content.jpg" alt="Raw ungraded AI commercial frame" loading="lazy" width="960" height="540" />
+              <span class="grade-line" style="left:50%"></span>
+              <span class="bento-compare-hint">⇄ RAW / FINAL</span>
               <span class="bento-scanline" aria-hidden="true"></span>
               <span class="bento-ai-badge">✦ AI GENERATED</span>
               <span class="bento-tag">AI commercial frame</span>
               <span class="bento-float-r">Render 4.2s</span>
+              <input type="range" min="0" max="100" value="50" aria-label="Compare raw and final AI commercial frame" />
             </article>
 
             <span class="float-badge float-badge--a">4K · 60fps</span>
             <span class="float-badge float-badge--b">24–48h Delivery</span>
-            <span class="float-badge float-badge--c">100+ Brands</span>
+            <span class="float-badge float-badge--c">Revisions Until Right</span>
           </div>
         </div>
       </div>
@@ -327,6 +344,17 @@
             <h2 id="case-heading" class="section-title">Real brands. Real motion. Real results.</h2>
           </div>
           <p class="section-lead">Open any case study for a raw-to-final comparison, deliverables breakdown and a one-click WhatsApp brief.</p>
+        </div>
+        <div class="case-filters" id="case-filters" aria-label="Filter case studies">
+          <button type="button" class="chip chip--active" data-case-filter="all">All work</button>
+          <button type="button" class="chip" data-case-filter="Brand + Film">Brand &amp; Film</button>
+          <button type="button" class="chip" data-case-filter="Hospitality">Hospitality</button>
+          <button type="button" class="chip" data-case-filter="Healthcare">Healthcare</button>
+          <button type="button" class="chip" data-case-filter="Real Estate">Real Estate</button>
+          <button type="button" class="chip" data-case-filter="F&amp;B">F&amp;B</button>
+          <button type="button" class="chip" data-case-filter="Creator">Creator</button>
+          <button type="button" class="chip" data-case-filter="E-Commerce">E-Commerce</button>
+          <button type="button" class="chip" data-case-filter="Education">Education</button>
         </div>
         <div class="case-grid" id="case-grid">
           <!-- Populated by site-content.js -->
@@ -583,6 +611,14 @@
             <div class="est-speeds">
               <label class="est-speed"><input type="radio" name="est-speed" value="standard" checked /><span><b>Standard</b><small>3–7 days · included</small></span></label>
               <label class="est-speed"><input type="radio" name="est-speed" value="express" /><span><b>24h Express</b><small>Priority queue · +40%</small></span></label>
+            </div>
+            <div class="est-sub">
+              <span class="est-subtitle">Project size</span>
+              <div class="est-sizes">
+                <label class="est-speed"><input type="radio" name="est-size" value="1" checked /><span><b>1×</b><small>Single</small></span></label>
+                <label class="est-speed"><input type="radio" name="est-size" value="2" /><span><b>2×</b><small>Double</small></span></label>
+                <label class="est-speed"><input type="radio" name="est-size" value="3" /><span><b>3×</b><small>Triple</small></span></label>
+              </div>
             </div>
           </fieldset>
           <div class="est-summary" aria-live="polite">

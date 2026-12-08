@@ -10,6 +10,20 @@ const root = document.documentElement;
 const themeToggle = document.getElementById("theme-toggle");
 const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
+/* Dynamic document title / description for deep-linked tools and articles */
+const BASE_TITLE = document.title || "Natwar Rathore Creative World";
+const BASE_DESC = document.querySelector('meta[name="description"]')?.getAttribute("content") || "";
+window.CWMeta = {
+  set(title, desc) {
+    try { document.title = title; } catch (e) { /* ignore */ }
+    try { const m = document.querySelector('meta[name="description"]'); if (m && desc) m.setAttribute("content", desc); } catch (e) { /* ignore */ }
+  },
+  reset() {
+    try { document.title = BASE_TITLE; } catch (e) { /* ignore */ }
+    try { const m = document.querySelector('meta[name="description"]'); if (m && BASE_DESC) m.setAttribute("content", BASE_DESC); } catch (e) { /* ignore */ }
+  }
+};
+
 function getSavedTheme() {
   try {
     return localStorage.getItem(THEME_KEY);

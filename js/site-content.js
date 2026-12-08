@@ -104,15 +104,27 @@ function caseCard(c, i) {
   </article>`;
 }
 
+let caseFilter = "all";
 function renderCaseStudies() {
   const grid = $("#case-grid"); if (!grid) return;
-  grid.innerHTML = CASE_STUDIES.map(caseCard).join("");
-  const open = (id) => openCaseStudy(id);
-  grid.addEventListener("click", (e) => { const card = e.target.closest("[data-case-id]"); if (card) open(card.dataset.caseId); });
-  grid.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-case-id]")) { e.preventDefault(); open(e.target.closest("[data-case-id]").dataset.caseId); } });
-  $("#case-modal-close")?.addEventListener("click", closeCaseStudy);
-  $$("[data-case-close]").forEach((el) => el.addEventListener("click", closeCaseStudy));
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#case-modal")?.hidden) closeCaseStudy(); });
+  const list = CASE_STUDIES.filter((c) => caseFilter === "all" || c.cat === caseFilter);
+  grid.innerHTML = list.length ? list.map(caseCard).join("") : `<p class="ncw-empty">No projects in this category yet.</p>`;
+  observeReveals(grid);
+  if (!grid.dataset.bound) {
+    grid.dataset.bound = "1";
+    const open = (id) => openCaseStudy(id);
+    grid.addEventListener("click", (e) => { const card = e.target.closest("[data-case-id]"); if (card) open(card.dataset.caseId); });
+    grid.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-case-id]")) { e.preventDefault(); open(e.target.closest("[data-case-id]").dataset.caseId); } });
+    $("#case-modal-close")?.addEventListener("click", closeCaseStudy);
+    $$("[data-case-close]").forEach((el) => el.addEventListener("click", closeCaseStudy));
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#case-modal")?.hidden) closeCaseStudy(); });
+  }
+  $$("[data-case-filter]").forEach((btn) => {
+    btn.classList.toggle("chip--active", btn.dataset.caseFilter === caseFilter);
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = "1";
+    btn.addEventListener("click", () => { caseFilter = btn.dataset.caseFilter; renderCaseStudies(); });
+  });
 }
 
 function openCaseStudy(id) {
