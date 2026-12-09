@@ -1158,6 +1158,7 @@ em { font-family: var(--font-serif); font-style: italic; }
 }
 
 /* Utility */
+[hidden] { display: none !important; }
 .hidden { display: none !important; }
 .is-visible { opacity: 1; transform: none; }
 
