@@ -1,6 +1,6 @@
 /* ==========================================================================
    NR Visual Studio — app.js
-   Digital Cinema Atelier controller (Vanilla ES6+, zero build step)
+   Bone & Cobalt — editorial studio controller (Vanilla ES6+, zero build step)
    ========================================================================== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -18,37 +18,46 @@ const rAF = (fn) => (prefersReduce ? 0 : requestAnimationFrame(fn));
 const cAF = (id) => cancelAnimationFrame(id);
 
 /* ==========================================================================
-   Global safety: Escape closes any open modal/drawer
+   0b. Web Audio API micro-SFX (opt-in, synthesized, no files)
    ========================================================================== */
-window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
-    if (!sr.hidden) closeShowreel();
-    if (!cm.hidden) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
-    if (!qa.hidden) closeDrawer();
-    if (!ov.hidden) ov.hidden = true;
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx && window.AudioContext) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   }
-});
-
-/* Global safety: click backdrop of any open modal to close */
-document.addEventListener("click", (e) => {
-  const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
-  if (!sr.hidden && e.target === sr) closeShowreel();
-  if (!cm.hidden && e.target === cm) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
-  if (!qa.hidden && e.target === ov) closeDrawer();
-});
-
-/* Touch-friendly close: all close buttons respond to touchstart + click */
-function bindClose(btnId, closeFn) {
-  const btn = $(btnId);
-  if (!btn) return;
-  btn.addEventListener("click", (e) => { e.preventDefault(); closeFn(); });
-  btn.addEventListener("touchstart", (e) => { e.preventDefault(); closeFn(); }, { passive: false });
+  return audioCtx;
+}
+function playTone(type) {
+  const ctx = ensureAudio();
+  if (!ctx || !$("#sound-toggle")?.classList.contains("sound-on")) return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const filt = ctx.createBiquadFilter();
+  osc.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+  if (type === "tick") {
+    osc.type = "square"; osc.frequency.setValueAtTime(3200, t);
+    filt.type = "highpass"; filt.frequency.setValueAtTime(4000, t);
+    gain.gain.setValueAtTime(0.06, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    osc.start(t); osc.stop(t + 0.06);
+  } else if (type === "shutter") {
+    osc.type = "sawtooth"; osc.frequency.setValueAtTime(110, t);
+    osc.frequency.exponentialRampToValueAtTime(260, t + 0.09);
+    filt.type = "lowpass"; filt.frequency.setValueAtTime(2200, t);
+    gain.gain.setValueAtTime(0.1, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    osc.start(t); osc.stop(t + 0.14);
+  } else if (type === "success") {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.5);
+    });
+  }
 }
 
-
 /* ==========================================================================
-   2. Hero ambient anamorphic canvas
+   1. Hero ambient gradient canvas (cobalt field, pointer-reactive)
    ========================================================================== */
 const heroCanvas = $("#hero-canvas");
 let ctx = null;
@@ -61,14 +70,13 @@ let orbs = [];
 function orb() {
   return {
     x: Math.random(), y: Math.random(),
-    vx: (Math.random() - 0.5) * 0.0008, vy: (Math.random() - 0.5) * 0.0008,
-    radius: 220 + Math.random() * 340,
-    hue: 280 + Math.random() * 120, // crimson-amber-indigo spread
-    alpha: 0.05 + Math.random() * 0.07,
-    drift: 0.002 + Math.random() * 0.006
+    vx: (Math.random() - 0.5) * 0.0006, vy: (Math.random() - 0.5) * 0.0006,
+    radius: 180 + Math.random() * 300,
+    hue: 228 + Math.random() * 46, // cobalt -> azure spread
+    alpha: 0.045 + Math.random() * 0.06,
+    drift: 0.002 + Math.random() * 0.005
   };
 }
-
 function resizeCanvas() {
   if (!heroCanvas) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -82,22 +90,22 @@ function resizeCanvas() {
   ctx.scale(dpr, dpr);
   orbs = Array.from({ length: 2 }, orb);
 }
-
-function drawCanvas(now) {
+function drawCanvas() {
   if (!ctx || !heroCanvas) return;
   const w = canvasW, h = canvasH;
   ctx.clearRect(0, 0, w, h);
-  targetX += (pointerX - targetX) * 0.045;
-  targetY += (pointerY - targetY) * 0.045;
+  targetX += (pointerX - targetX) * 0.05;
+  targetY += (pointerY - targetY) * 0.05;
   orbs.forEach((o) => {
     o.x += o.vx; o.y += o.vy;
     if (o.x < -0.2 || o.x > 1.2 || o.y < -0.2 || o.y > 1.2) {
-      o.x = Math.random(); o.y = Math.random(); o.vx = (Math.random() - 0.5) * 0.0008; o.vy = (Math.random() - 0.5) * 0.0008;
+      o.x = Math.random(); o.y = Math.random();
+      o.vx = (Math.random() - 0.5) * 0.0006; o.vy = (Math.random() - 0.5) * 0.0006;
     }
     const dx = (o.x - targetX) * w;
     const dy = (o.y - targetY) * h;
     const grad = ctx.createRadialGradient(dx, dy, 0, dx, dy, o.radius);
-    grad.addColorStop(0, `hsla(${o.hue}, 70%, 55%, ${o.alpha})`);
+    grad.addColorStop(0, `hsla(${o.hue}, 72%, 52%, ${o.alpha})`);
     grad.addColorStop(1, "hsla(0, 0%, 0%, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -106,9 +114,8 @@ function drawCanvas(now) {
   });
   rafId = canvasRaf = rAF(drawCanvas);
 }
-
 function startHeroCanvas() {
-  if (!heroCanvas || prefersReduce) { if (heroCanvas) heroCanvas.style.opacity = "0.12"; return; }
+  if (!heroCanvas || prefersReduce) { if (heroCanvas) heroCanvas.style.opacity = "0.14"; return; }
   window.addEventListener("resize", resizeCanvas, { passive: true });
   window.addEventListener("pointermove", (e) => {
     pointerX = e.clientX / Math.max(1, window.innerWidth);
@@ -131,7 +138,7 @@ function startHeroCanvas() {
 }
 
 /* ==========================================================================
-   3. Context-aware magnetic cinema cursor
+   2. Context-aware magnetic editorial cursor
    ========================================================================== */
 const cursor = $("#custom-cursor");
 const cursorDot = $(".cc__dot", cursor);
@@ -146,9 +153,10 @@ let cursorRaf = 0;
 
 function initCursor() {
   if (!cursor || !finePointer || prefersReduce) return;
+  document.body.classList.add("has-custom-cursor");
   const cursorLoop = () => {
-    ringX += (cursorX - ringX) * 0.14;
-    ringY += (cursorY - ringY) * 0.14;
+    ringX += (cursorX - ringX) * 0.16;
+    ringY += (cursorY - ringY) * 0.16;
     if (magnetTarget) {
       const r = magnetTarget.getBoundingClientRect();
       ringX += (r.left + r.width / 2 - ringX) * 0.18;
@@ -182,61 +190,40 @@ function initCursor() {
   };
   const clear = () => { cursor.classList.remove("is-active"); cursorLabel.textContent = ""; magnetTarget = null; };
   document.addEventListener("pointerover", (e) => {
-    const el = e.target.closest("[data-cursor]");
+    const el = e.target.closest?.("[data-cursor]") || e.target.closest?.("[data-cursor]");
     morph(el);
   }, true);
   document.addEventListener("pointerout", (e) => {
-    if (!e.target.closest("[data-cursor]")) clear();
+    if (!e.target.closest?.("[data-cursor]")) clear();
   }, true);
 }
 
 /* ==========================================================================
-   4. Web Audio API micro-SFX (opt-in, synthesized, no files)
+   3. Scroll progress + header state
    ========================================================================== */
-let audioCtx = null;
-function ensureAudio() {
-  if (!audioCtx && window.AudioContext) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  }
-  return audioCtx;
+const scrollProgress = $("#scroll-progress-bar");
+const siteHeader = $("#site-header");
+function updateScrollProgress() {
+  if (!scrollProgress) return;
+  const max = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+  const p = max > 0 ? (window.scrollY || document.documentElement.scrollTop) / max : 0;
+  scrollProgress.style.width = `${clamp(p, 0, 1) * 100}%`;
 }
-function playTone(type) {
-  const ctx = ensureAudio();
-  if (!ctx || !$("#sound-toggle").classList.contains("sound-on")) return;
-  const t = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  const filt = ctx.createBiquadFilter();
-  osc.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
-  if (type === "tick") {
-    osc.type = "square"; osc.frequency.setValueAtTime(3200, t);
-    filt.type = "highpass"; filt.frequency.setValueAtTime(4000, t);
-    gain.gain.setValueAtTime(0.06, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-    osc.start(t); osc.stop(t + 0.06);
-  } else if (type === "shutter") {
-    osc.type = "sawtooth"; osc.frequency.setValueAtTime(110, t); osc.frequency.exponentialRampToValueAtTime(260, t + 0.09);
-    filt.type = "lowpass"; filt.frequency.setValueAtTime(2200, t);
-    gain.gain.setValueAtTime(0.1, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    osc.start(t); osc.stop(t + 0.14);
-  } else if (type === "success") {
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-      const o = ctx.createOscillator(); const g = ctx.createGain();
-      o.type = "sine"; o.frequency.setValueAtTime(f, t);
-      g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
-      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.5);
-    });
-  }
+function onScroll() {
+  const y = window.scrollY || document.documentElement.scrollTop;
+  if (siteHeader) siteHeader.classList.toggle("is-scrolled", y > 24);
+  updateScrollProgress();
 }
 
 /* ==========================================================================
-   5. Right-edge cinema timecode rail (scroll-synced timecode + chapters)
+   4. Right-edge index rail (scroll-synced chapter highlight + percent)
    ========================================================================== */
 const rail = $("#timecode-rail");
 const railTime = $("#rail-time");
 const railChaps = $$(".rail__chap");
 const chapterMap = {
   hero: "#hero", clients: "#clients", work: "#work", craft: "#craft",
-  studio: "#studio", lab: "#lab", faq: "#faq"
+  studio: "#studio", lab: "#lab", faq: "#faq", walk: "#walk"
 };
 function frameCode(scrollY, maxScroll) {
   const totalFrames = 60 * 24;
@@ -251,24 +238,26 @@ function updateRail() {
   if (!rail) return;
   const maxScroll = document.documentElement.scrollHeight - document.documentElement.clientHeight;
   const scrollY = window.scrollY || document.documentElement.scrollTop;
-  if (railTime) railTime.textContent = frameCode(scrollY, maxScroll);
+  if (railTime) railTime.textContent = frameCode(scrollY, maxScroll) + " / " + frameCode(0, maxScroll);
   let active = "hero";
   const now = scrollY + document.documentElement.clientHeight / 3;
   for (const [id, sel] of Object.entries(chapterMap)) {
     const el = document.querySelector(sel);
     if (el && el.offsetTop <= now) active = id;
   }
-  railChaps.forEach((c) => c.classList.toggle("rail__chap--active", c.dataset.chap === active));
+  railChaps.forEach((chap) => chap.classList.toggle("rail__chap--active", chap.dataset.chap === active));
 }
 function initRail() {
-  if (!rail || prefersReduce) { if (rail) rail.style.opacity = "0.35"; return; }
-  let railTicking = false;
-  window.addEventListener("scroll", () => {
-    if (!railTicking) {
-      rafId = rAF(() => { updateRail(); railTicking = false; });
-      railTicking = true;
-    }
-  }, { passive: true });
+  if (!rail) return;
+  if (!prefersReduce) {
+    let railTicking = false;
+    window.addEventListener("scroll", () => {
+      if (!railTicking) {
+        rafId = rAF(() => { updateRail(); railTicking = false; });
+        railTicking = true;
+      }
+    }, { passive: true });
+  }
   railChaps.forEach((chap) => {
     chap.addEventListener("click", () => {
       const el = document.getElementById(chap.dataset.chap);
@@ -279,7 +268,7 @@ function initRail() {
 }
 
 /* ==========================================================================
-   6. Scroll reveals (IntersectionObserver)
+   5. Scroll reveals (IntersectionObserver) + hero entry stagger
    ========================================================================== */
 function triggerHeroReveals() {
   $$(".hero .reveal").forEach((el, i) => {
@@ -288,7 +277,7 @@ function triggerHeroReveals() {
   });
 }
 function initReveals() {
-  if (!("IntersectionObserver" in window) || prefersReduce) {
+  if (!("IntersectionObserver" in window)) {
     $$(".reveal").forEach((el) => el.classList.add("is-visible"));
     return;
   }
@@ -304,7 +293,7 @@ function initReveals() {
 }
 
 /* ==========================================================================
-   7. Sound toggle (opt-in Web Audio)
+   6. Sound toggle (opt-in Web Audio)
    ========================================================================== */
 const soundToggle = $("#sound-toggle");
 function initSound() {
@@ -312,7 +301,8 @@ function initSound() {
   soundToggle.addEventListener("click", () => {
     const on = soundToggle.classList.toggle("sound-on");
     soundToggle.setAttribute("aria-pressed", String(on));
-    soundToggle.querySelector(".eq-label").textContent = on ? "SOUND: ON" : "SOUND: OFF";
+    const label = soundToggle.querySelector(".eq-label");
+    if (label) label.textContent = on ? "Sound on" : "Sound off";
     if (on) {
       ensureAudio();
       if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
@@ -325,31 +315,33 @@ function initSound() {
 }
 
 /* ==========================================================================
-   8. Work bento category filters
+   7. Work editorial filter
    ========================================================================== */
 function initWorkFilters() {
   const grid = $("#bento-grid");
   const empty = $("#bento-empty");
   if (!grid) return;
-  $$(".filter-pill").forEach((pill) => {
-    pill.addEventListener("click", () => {
-      const cat = pill.dataset.filter;
-      $$(".filter-pill").forEach((p) => p.classList.toggle("filter-pill--active", p === pill));
-      const cards = $$(".bento-card", grid);
-      let show = 0;
-      cards.forEach((card) => {
-        const match = cat === "all" || card.dataset.category === cat;
-        card.style.display = match ? "" : "none";
-        if (match) show++;
-      });
-      empty.hidden = show > 0;
-      playTone("tick");
+  const pills = $$(".filter-pill");
+  const cards = $$(".work-card");
+  const apply = (cat) => {
+    pills.forEach((pill) => pill.classList.toggle("filter-pill--active", pill.dataset.filter === cat));
+    let show = 0;
+    cards.forEach((card) => {
+      const match = cat === "all" || card.dataset.category === cat;
+      card.style.display = match ? "" : "none";
+      if (match) show++;
     });
+    if (empty) empty.hidden = show > 0;
+    grid.classList.toggle("is-filtered", cat !== "all");
+    playTone("tick");
+  };
+  pills.forEach((pill) => {
+    pill.addEventListener("click", () => apply(pill.dataset.filter));
   });
 }
 
 /* ==========================================================================
-   9. Raw -> Mastered drag scrubber (mouse + touch + keyboard)
+   8. Raw -> Mastered drag scrubber (mouse + touch + keyboard)
    ========================================================================== */
 function initScrubber() {
   const stage = $("#scrub-stage");
@@ -366,11 +358,7 @@ function initScrubber() {
     slider.setAttribute("aria-valuenow", String(v));
   }
   let active = false;
-  const start = (x) => {
-    active = true;
-    const r = stage.getBoundingClientRect();
-    apply(((x - r.left) / r.width) * 100);
-  };
+  const start = (x) => { active = true; const r = stage.getBoundingClientRect(); apply(((x - r.left) / r.width) * 100); };
   const move = (x) => { if (!active) return; const r = stage.getBoundingClientRect(); apply(((x - r.left) / r.width) * 100); };
   const end = () => { active = false; };
   stage.addEventListener("mousedown", (e) => start(e.clientX), { passive: true });
@@ -388,33 +376,13 @@ function initScrubber() {
 }
 
 /* ==========================================================================
-   10. Discipline capability switcher
+   9. Discipline capability switcher
    ========================================================================== */
 const DISC_DATA = {
-  brand: {
-    name: "Brand & Graphic Systems",
-    turnaround: "3–5 days",
-    formats: "SVG, AI, PNG, CMYK PDF",
-    deliverables: "Logo kit, brand guide, social kit"
-  },
-  commercial: {
-    name: "Commercial & YouTube Editing",
-    turnaround: "3–7 days",
-    formats: "MP4 4K/1080p, 16:9 & 9:16",
-    deliverables: "Graded edit, sound mix, thumbnail"
-  },
-  reels: {
-    name: "Viral Reels & Shorts Engine",
-    turnaround: "24–48h",
-    formats: "MP4 9:16, captions burned",
-    deliverables: "Hook-edited reels, cover set"
-  },
-  ai: {
-    name: "AI Video & Motion Graphics",
-    turnaround: "4–7 days",
-    formats: "MP4, image sequences",
-    deliverables: "AI concepts, upscaled masters"
-  }
+  brand: { name: "Brand & Graphic Systems", turnaround: "3–5 days", formats: "SVG, AI, PNG, CMYK PDF", deliverables: "Logo kit, brand guide, social kit" },
+  commercial: { name: "Commercial & YouTube Editing", turnaround: "3–7 days", formats: "MP4 4K/1080p, 16:9 & 9:16", deliverables: "Graded edit, sound mix, thumbnail" },
+  reels: { name: "Viral Reels & Shorts Engine", turnaround: "24–48h", formats: "MP4 9:16, captions burned", deliverables: "Hook-edited reels, cover set" },
+  ai: { name: "AI Video & Motion Graphics", turnaround: "4–7 days", formats: "MP4, image sequences", deliverables: "AI concepts, upscaled masters" }
 };
 function initDisciplines() {
   $$(".discipline-item").forEach((btn) => {
@@ -439,7 +407,7 @@ function initDisciplines() {
 }
 
 /* ==========================================================================
-   11. Live timezone clocks (Hisar, Dubai, London, New York)
+   10. Live timezone clocks (Hisar, Dubai, London, New York)
    ========================================================================== */
 const zoneMap = {
   "zone-ist": "Asia/Kolkata",
@@ -450,7 +418,7 @@ const zoneMap = {
 function tickClocks() {
   const now = new Date();
   Object.entries(zoneMap).forEach(([id, tz]) => {
-    const el = $(`#${id}`);
+    const el = document.getElementById(id);
     if (el) el.textContent = now.toLocaleTimeString("en-IN", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false });
   });
   const istEl = $("#drawer-ist");
@@ -462,16 +430,14 @@ function initClocks() {
 }
 
 /* ==========================================================================
-   11. Project data model (case study cinema modal)
+   11. Project data model (case study modal)
    ========================================================================== */
 const PROJECTS = [
   {
     id: "fastfeed", title: "Fast Feed", client: "Fast Feed", year: "2025",
-    category: "COMMERCIAL FILM", aspectRatio: "16:9",
+    category: "Commercial film", aspectRatio: "16:9",
     poster: "/media/pf-video-editing.jpg",
-    frames: [
-      "/media/pf-video-editing.jpg", "/media/hero-poster.jpg", "/media/cw_design.jpg"
-    ],
+    frames: ["/media/pf-video-editing.jpg", "/media/hero-poster.jpg", "/media/cw_design.jpg"],
     challenge: "A seed-stage D2C brand needed a launch film that sold, not just looked good&mdash;cutting through social scroll fatigue in under three seconds.",
     direction: "Hook-first editorial: result in frame one, kinetic captions for mute viewing, warm-teal grade, and a loopable end frame engineered for shares.",
     deliverables: ["60s commercial film", "3 social cutdowns (9:16)", "Thumbnail & cover system", "Broadcast master"],
@@ -479,11 +445,9 @@ const PROJECTS = [
   },
   {
     id: "zuflo", title: "Zuflo Coin", client: "Zuflo Coin", year: "2025",
-    category: "FINTECH & MOTION", aspectRatio: "16:9",
+    category: "Fintech & motion", aspectRatio: "16:9",
     poster: "/media/yt-jAaJJNJX4sQ.jpg",
-    frames: [
-      "/media/yt-jAaJJNJX4sQ.jpg", "/media/pf-video-editing.jpg", "/media/cw_logo.jpg"
-    ],
+    frames: ["/media/yt-jAaJJNJX4sQ.jpg", "/media/pf-video-editing.jpg", "/media/cw_logo.jpg"],
     challenge: "An ICO launch needed broadcast authority overnight&mdash;including a &ldquo;Featured on CNBC&rdquo; promo that had to pass compliance and convert.",
     direction: "Anamorphic motion graphics, fintech-trust palette, and a CNBC-style lower-third system that positioned the brand as established from day one.",
     deliverables: ["ICO launch film", "CNBC-style promo cut", "Broadcast-safe master", "Social cutdowns"],
@@ -491,23 +455,19 @@ const PROJECTS = [
   },
   {
     id: "fabricare", title: "Fabricare", client: "Fabricare", year: "2024",
-    category: "BRAND IDENTITY", aspectRatio: "1:1",
+    category: "Brand identity", aspectRatio: "1:1",
     poster: "/media/cw_logo.jpg",
-    frames: [
-      "/media/cw_logo.jpg", "/media/cw_design.jpg", "/media/fabricare.jpg"
-    ],
+    frames: ["/media/cw_logo.jpg", "/media/cw_design.jpg", "/media/fabricare.jpg"],
     challenge: "A laundry &amp; garment-care chain needed a single visual system that worked from storefront signage to Instagram thumbnails.",
-    direction: "Aperture-based monogram (the NR DNA), warm hospitality palette, and a modular kit of parts&mdash;print-ready CMYK through to motion stinger.",
+    direction: "Aperture-based monogram (the studio DNA), warm hospitality palette, and a modular kit of parts&mdash;print-ready CMYK through to motion stinger.",
     deliverables: ["Logo & identity guide", "Packaging system", "Social kit", "Storefront signage"],
     impact: ["Unified multi-store presence", "Print-ready asset library", "12 months of social assets"]
   },
   {
     id: "healthcare", title: "Healthcare &amp; Doctors Engine", client: "Clinic Network", year: "2025",
-    category: "RETENTION EDITING", aspectRatio: "9:16",
+    category: "Retention editing", aspectRatio: "9:16",
     poster: "/media/pf-health-content.jpg",
-    frames: [
-      "/media/pf-health-content.jpg", "/media/social-reels.jpg", "/media/cw_reels.jpg"
-    ],
+    frames: ["/media/pf-health-content.jpg", "/media/social-reels.jpg", "/media/cw_reels.jpg"],
     challenge: "Doctors needed high-retention Hindi/English Reels that educated without looking like a textbook&mdash;and passed medical compliance.",
     direction: "3-second hook engineering, bilingual burned-in captions, retention audio cuts, and disclaimer-safe lower-thirds built for a weekly batch system.",
     deliverables: ["12 reels (Hindi + English)", "Custom thumbnails", "Caption templates", "Compliance disclaimer kit"],
@@ -515,11 +475,9 @@ const PROJECTS = [
   },
   {
     id: "realestate", title: "Real Estate & Architecture", client: "Singla Property", year: "2024",
-    category: "AI &amp; SPATIAL", aspectRatio: "16:9",
+    category: "AI & spatial", aspectRatio: "16:9",
     poster: "/media/cw_grading.jpg",
-    frames: [
-      "/media/cw_grading.jpg", "/media/phoenix-aeronova.jpg", "/media/pf-video-editing.jpg"
-    ],
+    frames: ["/media/cw_grading.jpg", "/media/phoenix-aeronova.jpg", "/media/pf-video-editing.jpg"],
     challenge: "A pre-launch residential project needed to sell before construction finished&mdash;buyers had no physical space to walk.",
     direction: "AI-enhanced interiors, cinematic walkthrough pacing, and warm golden-hour grading that sold the lifestyle before the first brick was laid.",
     deliverables: ["3D walkthrough film", "AI-enhanced interior stills", "Meta ad cutdowns", "Landing-page hero"],
@@ -527,20 +485,18 @@ const PROJECTS = [
   },
   {
     id: "studio", title: "Studio Concept Series", client: "Self-initiated", year: "2024",
-    category: "ART DIRECTION", aspectRatio: "1:1",
+    category: "Art direction", aspectRatio: "1:1",
     poster: "/media/cw_design.jpg",
-    frames: [
-      "/media/cw_design.jpg", "/media/fabricare.jpg", "/media/phoenix-aeronova.jpg"
-    ],
-    challenge: "Pure craft with no client brief&mdash;an experiment in typography, key visuals, and motion systems for the studio&rsquo;s own identity.",
-    direction: "Editorial typography in Instrument Serif, anamorphic gold accents, and a kinetic grid system that became the visual DNA behind this website.",
+    frames: ["/media/cw_design.jpg", "/media/fabricare.jpg", "/media/phoenix-aeronova.jpg"],
+    challenge: "Pure craft with no client brief&mdash;an experiment in typography, key visuals, and motion systems for the studio's own identity.",
+    direction: "Editorial typography, anamorphic warm accents, and a kinetic grid system that became the visual DNA behind this website.",
     deliverables: ["Key visual series", "Typography system", "Motion stinger", "Website design system"],
     impact: ["Inbound from 3 continents", "Awwwards-style direction", "Studio rebrand foundation"]
   }
 ];
 
 /* ==========================================================================
-   12. Showreel cinema modal
+   12. Showreel modal
    ========================================================================== */
 const srModal = $("#showreel-modal");
 const srVideo = $("#sr-video");
@@ -559,13 +515,13 @@ function openShowreel() {
   if (srFallback) srFallback.style.display = "none";
   if (srVideo) srVideo.style.display = "";
   srVideo.play().catch(() => {});
-  srPlay.querySelector(".ctl-icon").textContent = "■";
+  if (srPlay) srPlay.querySelector(".ctl-icon").textContent = "■";
 }
 function closeShowreel() {
   srModal.hidden = true;
   srModal.setAttribute("aria-hidden", "true");
   document.body.style.overflow = "";
-  srVideo.pause();
+  if (srVideo) srVideo.pause();
 }
 $("#btn-showreel")?.addEventListener("click", openShowreel);
 $(".hero__play")?.addEventListener("click", openShowreel);
@@ -573,14 +529,12 @@ $("#modal-sr-close")?.addEventListener("click", closeShowreel);
 $("#modal-sr-close")?.addEventListener("touchstart", (e) => { e.preventDefault(); closeShowreel(); }, { passive: false });
 srModal?.addEventListener("click", (e) => { if (e.target === srModal) closeShowreel(); });
 srModal?.addEventListener("touchstart", (e) => { if (e.target === srModal) { e.preventDefault(); closeShowreel(); } }, { passive: false });
-srPlay?.addEventListener("click", () => {
-  if (srVideo.paused) srVideo.play(); else srVideo.pause();
-});
-srVideo?.addEventListener("play", () => { srPlay.querySelector(".ctl-icon").textContent = "■"; });
-srVideo?.addEventListener("pause", () => { srPlay.querySelector(".ctl-icon").textContent = "▶"; });
+srPlay?.addEventListener("click", () => { if (srVideo) { if (srVideo.paused) srVideo.play(); else srVideo.pause(); } });
+srVideo?.addEventListener("play", () => { if (srPlay) srPlay.querySelector(".ctl-icon").textContent = "■"; });
+srVideo?.addEventListener("pause", () => { if (srPlay) srPlay.querySelector(".ctl-icon").textContent = "▶"; });
 srVideo?.addEventListener("error", () => {
   srVideo.style.display = "none";
-  srFallback.style.display = "flex";
+  if (srFallback) srFallback.style.display = "flex";
 });
 srVideo?.addEventListener("timeupdate", () => {
   if (srScrub) {
@@ -590,22 +544,13 @@ srVideo?.addEventListener("timeupdate", () => {
   const t = srVideo.currentTime;
   srTime.textContent = `${Math.floor(t / 60).toString().padStart(2, "0")}:${Math.floor(t % 60).toString().padStart(2, "0")}`;
 });
-srScrub?.addEventListener("input", (e) => {
-  if (srVideo.duration) srVideo.currentTime = (Number(e.target.value) / 100) * srVideo.duration;
-});
-srMute?.addEventListener("click", () => {
-  srVideo.muted = !srVideo.muted;
-  srMute.querySelector(".ctl-icon").textContent = srVideo.muted ? "🔇" : "🔊";
-});
-srFull?.addEventListener("click", () => {
-  if (srVideo.requestFullscreen) srVideo.requestFullscreen();
-});
-window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !srModal.hidden) closeShowreel();
-});
+srScrub?.addEventListener("input", (e) => { if (srVideo && srVideo.duration) srVideo.currentTime = (Number(e.target.value) / 100) * srVideo.duration; });
+srMute?.addEventListener("click", () => { if (srVideo) { srVideo.muted = !srVideo.muted; if (srMute) srMute.querySelector(".ctl-icon").textContent = srVideo.muted ? "🔇" : "🔊"; } });
+srFull?.addEventListener("click", () => { if (srVideo && srVideo.requestFullscreen) srVideo.requestFullscreen(); });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && srModal && !srModal.hidden) closeShowreel(); });
 
 /* ==========================================================================
-   13. Case study cinema modal
+   13. Case study modal
    ========================================================================== */
 const caseModal = $("#case-modal");
 const caseFrame = $("#case-frame");
@@ -669,43 +614,36 @@ $("#case-next")?.addEventListener("click", () => {
   caseIndex = (caseIndex + 1) % caseProject.frames.length;
   renderCase();
 });
-$$(".bento-card[data-cursor]").forEach((card) => {
+$$(".work-card[data-cursor]").forEach((card) => {
   card.setAttribute("role", "button");
   card.tabIndex = 0;
   card.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.click(); }
   });
-  card.addEventListener("click", () => {
-    const map = {
-      "ad-films": "fastfeed",
-      "brand-identity": "fabricare",
-      "reels-youtube": "healthcare",
-      "ai-visuals": "realestate"
-    };
-    openCase(card.dataset.id || map[card.dataset.category] || "fastfeed");
-  });
+  card.addEventListener("click", () => openCase(card.dataset.id || "fastfeed"));
 });
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !caseModal.hidden) { caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+  if (e.key === "Escape" && caseModal && !caseModal.hidden) { caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
   if (!caseModal.hidden) {
-    if (e.key === "ArrowLeft") { caseIndex = (caseIndex - 1 + caseProject.frames.length) % caseProject.frames.length; renderCase(); }
-    if (e.key === "ArrowRight") { caseIndex = (caseIndex + 1) % caseProject.frames.length; renderCase(); }
+    if (e.key === "ArrowLeft") { if (caseProject) { caseIndex = (caseIndex - 1 + caseProject.frames.length) % caseProject.frames.length; renderCase(); } }
+    if (e.key === "ArrowRight") { if (caseProject) { caseIndex = (caseIndex + 1) % caseProject.frames.length; renderCase(); } }
   }
 });
 
 /* ==========================================================================
-   Image fallback handler — no broken image can ever render
+   14. Image fallback handler — no broken image can ever render
    ========================================================================== */
 function brandFallback(label = "Creative World") {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-label="${label}">
     <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1E78FF"/><stop offset=".52" stop-color="#6C3CE9"/><stop offset="1" stop-color="#D41EE8"/></linearGradient></defs>
+      <stop offset="0" stop-color="#2838FF"/><stop offset=".52" stop-color="#6C3CE9"/><stop offset="1" stop-color="#D41EE8"/>
+    </linearGradient></defs>
     <rect width="960" height="600" fill="url(#g)"/><circle cx="150" cy="110" r="120" fill="rgba(255,255,255,.10)"/>
     <circle cx="850" cy="520" r="180" fill="rgba(255,255,255,.08)"/>
     <g fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" transform="translate(360 190) skewX(-9)">
       <path d="M12 38 V10 L30 38 V10"/><path d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38"/>
     </g>
-    <text x="480" y="400" text-anchor="middle" fill="#fff" font-family="Sora, Arial, sans-serif" font-size="34" font-weight="700">${label}</text>
+    <text x="480" y="400" text-anchor="middle" fill="#fff" font-family="Arial, sans-serif" font-size="34" font-weight="700">${label}</text>
   </svg>`;
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
@@ -722,15 +660,13 @@ document.addEventListener("error", (event) => {
   applyImageFallback(img);
 }, true);
 document.addEventListener("DOMContentLoaded", () => {
-  $$("img").forEach((img) => {
-    if (img.complete && img.naturalWidth === 0) applyImageFallback(img);
-  });
+  $$("img").forEach((img) => { if (img.complete && img.naturalWidth === 0) applyImageFallback(img); });
 }, { once: true });
 window.addEventListener("load", () => { $$("img").forEach((img) => { if (img.complete && img.naturalWidth === 0) applyImageFallback(img); }); }, { once: true });
 setTimeout(() => { $$("img").forEach((img) => { if (img.complete && img.naturalWidth === 0) applyImageFallback(img); }); }, 2500);
 
 /* ==========================================================================
-   14. Dual-track quote drawer
+   15. Dual-track quote drawer
    ========================================================================== */
 const qaModal = $("#quote-drawer");
 const qaOverlay = $("#drawer-overlay");
@@ -752,22 +688,22 @@ $("#drawer-close-btn")?.addEventListener("click", closeDrawer);
 $("#drawer-close-btn")?.addEventListener("touchstart", (e) => { e.preventDefault(); closeDrawer(); }, { passive: false });
 qaOverlay?.addEventListener("click", closeDrawer);
 qaOverlay?.addEventListener("touchstart", (e) => { e.preventDefault(); closeDrawer(); }, { passive: false });
-window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !qaModal.hidden) closeDrawer(); });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && qaModal && !qaModal.hidden) closeDrawer(); });
 
 /* WhatsApp tab */
 const qaName = $("#qa-name"), qaService = $("#qa-service"), qaCurrency = $("#qa-currency"), qaBudget = $("#qa-budget");
 const qaDeadline = $("#qa-deadline"), qaCity = $("#qa-city"), qaBrief = $("#qa-brief");
 const qaPreview = $("#qa-preview"), qaSend = $("#qa-send");
 function renderWA() {
-  const name = qaName.value || "Friend";
-  const service = qaService.value;
-  const budget = qaBudget.value;
-  const deadline = qaDeadline.value;
-  const city = qaCity.value || "Not specified";
-  const brief = qaBrief.value || "No brief added.";
+  const name = qaName?.value || "Friend";
+  const service = qaService?.value;
+  const budget = qaBudget?.value;
+  const deadline = qaDeadline?.value;
+  const city = qaCity?.value || "Not specified";
+  const brief = qaBrief?.value || "No brief added.";
   const text = `Hi Natwar, I'm ${name}. I'm interested in ${service}.\n\nBudget: ${budget}\nTimeline: ${deadline}\nLocation: ${city}\n\nBrief:\n${brief}`;
-  qaPreview.textContent = text;
-  qaSend.dataset.waUrl = `https://wa.me/919241111191?text=${encodeURIComponent(text)}`;
+  if (qaPreview) qaPreview.textContent = text;
+  if (qaSend) qaSend.dataset.waUrl = `https://wa.me/919241111191?text=${encodeURIComponent(text)}`;
 }
 $$("#qa-name, #qa-service, #qa-deadline, #qa-city, #qa-brief").forEach((el) => el.addEventListener("input", renderWA));
 qaSend?.addEventListener("click", () => {
@@ -793,7 +729,7 @@ const gqWindowChips = $$("#tab-global .chip");
 const gqWindowInput = $("#gq-window");
 function renderGlobal() {
   const text = `New studio inquiry via nrvisualstudio.com\n\nName: ${gqName.value}\nEmail: ${gqEmail.value}\nCompany: ${gqCompany.value || "—"}\nService: ${gqService.value}\nBudget (USD): ${gqBudget.value}\nCall window: ${gqWindowInput.value}\n\nBrief:\n${gqBrief.value || "—"}`;
-  gqPreview.textContent = text;
+  if (gqPreview) gqPreview.textContent = text;
 }
 $$("#gq-name, #gq-email, #gq-company, #gq-service, #gq-budget, #gq-brief").forEach((el) => el.addEventListener("input", renderGlobal));
 gqWindowChips.forEach((chip) => {
@@ -805,7 +741,7 @@ gqWindowChips.forEach((chip) => {
   });
 });
 gqCopy?.addEventListener("click", async () => {
-  await navigator.clipboard.writeText(gqPreview.textContent || "");
+  await navigator.clipboard.writeText(gqPreview?.textContent || "");
   playTone("success");
   const old = gqCopy.textContent;
   gqCopy.textContent = "Copied!";
@@ -814,7 +750,14 @@ gqCopy?.addEventListener("click", async () => {
 gqSend?.addEventListener("click", () => { playTone("success"); });
 
 /* ==========================================================================
-   15. Anchor navigation (native smooth scroll, offset via scroll-margin-top)
+   16. Back to top
+   ========================================================================== */
+$("#btn-backtop")?.addEventListener("click", () => {
+  window.scrollTo({ top: 0, behavior: prefersReduce ? "auto" : "smooth" });
+});
+
+/* ==========================================================================
+   17. Anchor navigation (native smooth scroll, offset via scroll-margin-top)
    ========================================================================== */
 document.querySelectorAll('a[href^="#"]').forEach((a) => {
   a.addEventListener("click", (e) => {
@@ -822,15 +765,14 @@ document.querySelectorAll('a[href^="#"]').forEach((a) => {
     if (!id) return;
     const el = document.getElementById(id);
     if (!el) return;
-    /* Drawer/modal links are handled by their own openers */
-    if (el.classList.contains("quote-drawer") || el.classList.contains("modal")) return;
+    if (el.classList.contains("quote-drawer") || el.classList.contains("modal") || el.classList.contains(".modal")) return;
     e.preventDefault();
     el.scrollIntoView({ behavior: prefersReduce ? "auto" : "smooth", block: "start" });
   });
 });
 
 /* ==========================================================================
-   15b. Mobile navigation drawer
+   18. Mobile navigation drawer
    ========================================================================== */
 function initMobileNav() {
   const btn = $("#nav-menu-btn");
@@ -849,7 +791,7 @@ function initMobileNav() {
     btn.setAttribute("aria-expanded", "false");
     document.body.style.overflow = "";
   };
-  btn.addEventListener("click", () => (drawer.hidden ? openNav() : closeNav()));
+  btn.addEventListener("click", () => { drawer.hidden ? openNav() : closeNav(); });
   closeBtn?.addEventListener("click", closeNav);
   closeBtn?.addEventListener("touchstart", (e) => { e.preventDefault(); closeNav(); }, { passive: false });
   $$("#mobile-drawer a").forEach((a) => a.addEventListener("click", () => setTimeout(closeNav, 30)));
@@ -857,18 +799,82 @@ function initMobileNav() {
 }
 
 /* ==========================================================================
-   16. DOM ready wiring
+   19. Featured portfolio film — muted YouTube background loop
    ========================================================================== */
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initAll);
-} else {
-  initAll();
+function buildFeaturedIframe(id) {
+  if (!id) return null;
+  const iframe = document.createElement("iframe");
+  iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&modestbranding=1&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0`;
+  iframe.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
+  iframe.allowFullscreen = true;
+  iframe.tabIndex = -1;
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.setAttribute("title", "Featured film background");
+  const mount = $("#film-iframe");
+  if (mount) mount.appendChild(iframe);
+  return iframe;
 }
-/* Safe counter animation — never stuck, falls back immediately to target */
+function initFeaturedFilm() {
+  const media = $("#film-media");
+  const mount = $("#film-iframe");
+  if (!media) return;
+  if (prefersReduce || !("IntersectionObserver" in window)) { buildFeaturedIframe(media.dataset.youtubeId); return; }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((ent) => {
+      if (ent.isIntersecting) {
+        if (mount && !mount.querySelector("iframe")) buildFeaturedIframe(media.dataset.youtubeId);
+      } else if (mount) {
+        mount.querySelector("iframe")?.remove();
+      }
+    });
+  }, { rootMargin: "150px 0px" });
+  io.observe(media);
+}
+
+/* ==========================================================================
+   20. Walkthrough scroller — word-by-word breath lines
+   ========================================================================== */
+function initBreathLines() {
+  const lines = $$(".breath-line");
+  if (!lines.length || prefersReduce || !("IntersectionObserver" in window)) return;
+  lines.forEach((line) => {
+    const text = line.textContent.trim();
+    if (!text) return;
+    line.textContent = "";
+    const words = text.split(/\s+/).filter(Boolean);
+    words.forEach((word, wi) => {
+      const wd = document.createElement("span");
+      wd.className = "wd";
+      wd.style.setProperty("--wi", String(wi));
+      [...word].forEach((ch, ci) => {
+        const s = document.createElement("span");
+        s.className = "ch";
+        s.textContent = ch;
+        s.style.setProperty("--wi", String(ci));
+        wd.appendChild(s);
+      });
+      line.appendChild(wd);
+      line.appendChild(document.createTextNode(" "));
+    });
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((ent) => {
+        if (ent.isIntersecting) { ent.target.classList.add("in"); io.unobserve(ent.target); }
+      });
+    }, { threshold: 0.3 });
+    io.observe(line);
+  });
+}
+
+/* ==========================================================================
+   21. Live clock for drawer
+   ========================================================================== */
+/* ==========================================================================
+   22. Safe counter animation — never stuck, falls back immediately to target
+   ========================================================================== */
 function initCounters() {
-  document.querySelectorAll('[data-count]').forEach((el) => {
+  document.querySelectorAll("[data-count]").forEach((el) => {
     const target = parseInt(el.dataset.count, 10);
-    const suffix = el.dataset.suffix || '+';
+    const suffix = el.dataset.suffix || "+";
     if (Number.isNaN(target)) return;
     el.textContent = `${target}${suffix}`;
     if (prefersReduce) return;
@@ -882,11 +888,8 @@ function initCounters() {
           const progress = Math.min((now - startTime) / duration, 1);
           const current = Math.max(1, Math.floor(progress * target));
           el.textContent = `${current}${suffix}`;
-          if (progress < 1) {
-            rafId = requestAnimationFrame(tick);
-          } else {
-            el.textContent = `${target}${suffix}`;
-          }
+          if (progress < 1) { rafId = requestAnimationFrame(tick); }
+          else { el.textContent = `${target}${suffix}`; }
         }
         rafId = requestAnimationFrame(tick);
         obs.unobserve(el);
@@ -896,6 +899,9 @@ function initCounters() {
   });
 }
 
+/* ==========================================================================
+   23. DOM ready wiring
+   ========================================================================== */
 function initAll() {
   startHeroCanvas();
   initCursor();
@@ -911,26 +917,35 @@ function initAll() {
   updateRail();
   triggerHeroReveals();
   tickClocks();
+  initFeaturedFilm();
+  initBreathLines();
 
-  /* Global safety: Escape closes any open modal/drawer */
+  window.addEventListener("scroll", () => { onScroll(); }, { passive: true });
+  window.addEventListener("resize", () => onScroll(), { passive: true });
+  onScroll();
+
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
-      if (!sr.hidden) closeShowreel();
-      if (!cm.hidden) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
-      if (!qa.hidden) closeDrawer();
-      if (!ov.hidden) ov.hidden = true;
+      if (sr && !sr.hidden) closeShowreel();
+      if (cm && !cm.hidden) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+      if (qa && !qa.hidden) closeDrawer();
+      if (ov && !ov.hidden) ov.hidden = true;
     }
   });
-
-  /* Global safety: click backdrop of any open modal to close */
   document.addEventListener("click", (e) => {
     const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
-    if (!sr.hidden && e.target === sr) closeShowreel();
-    if (!cm.hidden && e.target === cm) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
-    if (!qa.hidden && e.target === ov) closeDrawer();
+    if (sr && !sr.hidden && e.target === sr) closeShowreel();
+    if (cm && !cm.hidden && e.target === cm) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+    if (qa && !qa.hidden && e.target === ov) closeDrawer();
   });
+
+  const yearEl = $("#year");
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 }
 
-
-
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initAll);
+} else {
+  initAll();
+}

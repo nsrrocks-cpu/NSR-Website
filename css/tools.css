@@ -734,3 +734,85 @@ textarea { resize: vertical; min-height: 120px; }
   .tool-icon > g > * { animation: none !important; }
   .tool-card, .chip, .tool-glyph { transition: none !important; }
 }
+
+/* ==========================================================================
+   Immersive background — Creator Lab ambient field (immersive-g style)
+   Dark canvas field + cobalt aurora + grain, behind all tools content.
+   ========================================================================== */
+.tools-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+body.tools-page main,
+body.tools-page footer { position: relative; z-index: 2; }
+
+/* Dark immersive token set for the Creator Lab surface */
+body.tools-page {
+  --bg: #0E0D0B;
+  --bg-void: #0E0D0B;
+  --bg-stage: #151310;
+  --bg-elevated: #1C1915;
+  --surface: #151310;
+  --surface-2: #1C1915;
+  --text: #F6F3EA;
+  --text-ivory: #F6F3EA;
+  --text-silver: #B8B2A4;
+  --muted: #B8B2A4;
+  --text-ash: #8F897C;
+  --text-ghost: #6B675C;
+  --border: rgba(246, 243, 234, 0.12);
+  --border-strong: rgba(246, 243, 234, 0.22);
+  --border-hairline: rgba(246, 243, 234, 0.12);
+  --border-subtle: rgba(246, 243, 234, 0.22);
+  --accent: #2838FF;
+  --accent-tally: #2838FF;
+  --accent-hover: #3A4BFF;
+  --accent-amber: #C6F535;
+  --accent-emerald: #34C98E;
+  --accent-tally-glow: rgba(40, 56, 255, 0.28);
+  --gradient: linear-gradient(135deg, #2838FF 0%, #4A5BFF 100%);
+  --shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.9);
+  --shadow-sm: 0 12px 30px -16px rgba(0, 0, 0, 0.85);
+}
+
+body.tools-page {
+  background: #0E0D0B;
+  color: #F6F3EA;
+}
+
+/* Immersive header over the dark field */
+body.tools-page .site-header.is-scrolled { background: rgba(14, 13, 11, 0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid rgba(246, 243, 234, 0.12); }
+body.tools-page .brand { color: #F6F3EA; }
+body.tools-page .logo-mark { color: #F6F3EA; }
+body.tools-page .brand__meta { color: rgba(246, 243, 234, 0.5); }
+body.tools-page .nav-links a { color: rgba(246, 243, 234, 0.72); }
+body.tools-page .nav-links a:hover { color: #F6F3EA; }
+body.tools-page .nav-num { color: #5B6BFF; }
+body.tools-page .sound-btn { border-color: rgba(246, 243, 234, 0.16); background: rgba(20, 18, 14, 0.45); color: #F6F3EA; }
+body.tools-page .sound-bars i { background: #5B6BFF; }
+body.tools-page .eq-label { color: rgba(246, 243, 234, 0.55); }
+body.tools-page .eyebrow { color: #5B6BFF; }
+body.tools-page .band__eyebrow { color: rgba(246, 243, 234, 0.55); }
+body.tools-page .lead, body.tools-page .section-lead { color: #B8B2A4; }
+body.tools-page .btn--outline { border-color: rgba(246, 243, 234, 0.22); color: #F6F3EA; }
+body.tools-page .btn--outline:hover { border-color: #F6F3EA; }
+
+/* Ambient gradient washes above the flat body tone */
+body.tools-page .lab-hero::before,
+body.tools-page .tools-hub::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 90% at 12% 0%, rgba(40, 56, 255, 0.18), transparent 62%),
+    radial-gradient(50% 80% at 92% 12%, rgba(198, 245, 53, 0.07), transparent 60%);
+}
+body.tools-page .lab-hero > .wrap,
+body.tools-page .tools-hub > .wrap { position: relative; z-index: 2; }
+
+/* Darker footer surface inside the immersive field */
+body.tools-page .tools-footer { background: #0A0908; }
