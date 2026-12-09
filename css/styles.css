@@ -98,8 +98,8 @@ em { font-family: var(--font-serif); font-style: italic; }
 .reveal { opacity: 0; transform: translateY(22px); transition: opacity var(--dur-slow) var(--ease-expo-out), transform var(--dur-slow) var(--ease-expo-out); }
 .reveal.is-visible { opacity: 1; transform: none; }
 .wrap { width: min(100% - 48px, 1320px); margin-inline: auto; }
-.section { position: relative; padding: clamp(60px, 9vw, 110px) 24px; overflow: hidden; }
-.band { position: relative; padding: clamp(56px, 8vw, 90px) 24px; overflow: hidden; }
+.section { position: relative; padding: clamp(60px, 9vw, 110px) 24px; overflow: hidden; content-visibility: auto; contain-intrinsic-size: 1000px 600px; }
+.band { position: relative; padding: clamp(56px, 8vw, 90px) 24px; overflow: hidden; content-visibility: auto; contain-intrinsic-size: 1000px 600px; }
 .section-head { margin-bottom: clamp(24px, 4vw, 48px); }
 .section-title { font-family: var(--font-display); font-size: var(--text-monument); font-weight: 800; line-height: 1.02; letter-spacing: -0.02em; margin-bottom: 12px; }
 .section-lead { color: var(--text-silver); font-size: var(--text-lg); max-width: 70ch; }

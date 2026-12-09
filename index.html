@@ -18,6 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital,wght@0,700;1,400&amp;family=Plus+Jakarta+Sans:wght@400;500;600&amp;family=Syne:wght@700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
+<link rel="preload" as="image" href="/media/hero-poster.jpg" fetchpriority="high" />
 <link rel="stylesheet" href="css/styles.css?v=20261208e" />
 <title>Natwar Rathore Creative World — Visuals Engineered to Command Attention.</title>
 </head>
@@ -102,7 +103,7 @@
     </div>
     <div class="hero__visual reveal">
       <div class="hero__card" id="hero-card">
-        <img class="hero__media" src="/media/hero-poster.jpg" alt="Natwar Rathore Creative World studio color-grading suite" loading="eager" width="960" height="540" />
+        <img class="hero__media" src="/media/hero-poster.jpg" alt="Natwar Rathore Creative World studio color-grading suite" loading="eager" fetchpriority="high" decoding="async" width="960" height="540" />
         <div class="hero__frame"></div>
         <div class="hero__hud">
           <span class="hud-badge">10+ YRS CRAFT</span>
@@ -429,7 +430,7 @@
   <button type="button" class="modal__close" id="modal-case-close" aria-label="Close case study">&#215;</button>
   <div class="modal__stage">
     <div class="modal__screen" id="case-screen">
-      <img class="modal__frame-img" id="case-frame" src="" alt="" loading="eager" width="1280" height="720" />
+      <img class="modal__frame-img" id="case-frame" src="" alt="" loading="lazy" decoding="async" width="1280" height="720" />
       <div class="modal__nav">
         <button type="button" class="nav-btn nav-btn--prev" id="case-prev" aria-label="Previous frame">&#8249;</button>
         <button type="button" class="nav-btn nav-btn--next" id="case-next" aria-label="Next frame">&#8250;</button>

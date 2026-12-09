@@ -77,7 +77,7 @@ function orb() {
 
 function resizeCanvas() {
   if (!heroCanvas) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   canvasW = heroCanvas.parentElement.clientWidth || window.innerWidth;
   canvasH = heroCanvas.parentElement.clientHeight || window.innerHeight;
   heroCanvas.width = canvasW * dpr;
@@ -86,7 +86,7 @@ function resizeCanvas() {
   heroCanvas.style.height = canvasH + "px";
   ctx = heroCanvas.getContext("2d");
   ctx.scale(dpr, dpr);
-  orbs = Array.from({ length: 3 }, orb);
+  orbs = Array.from({ length: 2 }, orb);
 }
 
 function drawCanvas(now) {
@@ -146,14 +146,22 @@ const cursorLabel = $(".cc__label", cursor);
 let cursorX = window.innerWidth / 2, cursorY = window.innerHeight / 2;
 let ringX = window.innerWidth / 2, ringY = window.innerHeight / 2;
 let magnetTarget = null;
+let cursorMoving = false;
+let cursorIdleTimer = null;
 
 function initCursor() {
   if (!cursor || !finePointer || prefersReduce) return;
   window.addEventListener("pointermove", (e) => {
     cursorX = e.clientX; cursorY = e.clientY;
     cursorDot.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`;
+    if (!cursorMoving) {
+      cursorMoving = true;
+      if (!rafId) rafId = rAF(cursorLoop);
+    }
+    clearTimeout(cursorIdleTimer);
+    cursorIdleTimer = setTimeout(() => { cursorMoving = false; }, 150);
   }, { passive: true });
-  const loop = () => {
+  const cursorLoop = () => {
     ringX += (cursorX - ringX) * 0.14;
     ringY += (cursorY - ringY) * 0.14;
     if (magnetTarget) {
@@ -162,9 +170,13 @@ function initCursor() {
       ringY += (r.top + r.height / 2 - ringY) * 0.18;
     }
     cursorRing.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
-    rafId = rAF(loop);
+    if (cursorMoving || Math.abs(cursorX - ringX) > 1 || Math.abs(cursorY - ringY) > 1) {
+      rafId = rAF(cursorLoop);
+    } else {
+      rafId = 0;
+    }
   };
-  rafId = rAF(loop);
+  rafId = rAF(cursorLoop);
 
   const morph = (el) => {
     if (!el) { cursor.classList.remove("is-active"); cursorLabel.textContent = ""; magnetTarget = null; return; }
@@ -256,7 +268,13 @@ function updateRail() {
 }
 function initRail() {
   if (!rail || prefersReduce) { if (rail) rail.style.opacity = "0.35"; return; }
-  window.addEventListener("scroll", updateRail, { passive: true });
+  let railTicking = false;
+  window.addEventListener("scroll", () => {
+    if (!railTicking) {
+      rafId = rAF(() => { updateRail(); railTicking = false; });
+      railTicking = true;
+    }
+  }, { passive: true });
   railChaps.forEach((chap) => {
     chap.addEventListener("click", () => {
       const el = document.querySelector(chap.dataset.chap);
