@@ -1,4 +1,2 @@
-/tools	/tools.html	200
-/tools/	/tools.html	200
-/seo-tools	/tools.html	200
-/seo-tools/	/tools.html	200
+/seo-tools	/tools/?cat=seo	302
+/seo-tools/	/tools/?cat=seo	302
