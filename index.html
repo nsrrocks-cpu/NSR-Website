@@ -33,12 +33,11 @@
 <header class="site-header" id="site-header" role="banner">
   <div class="header__wrap">
     <a class="brand" href="/" aria-label="Natwar Rathore Creative World home">
-      <svg class="logo-mark" viewBox="0 0 60 48" aria-hidden="true" focusable="false">
-        <path d="M10 44 V6 L34 44 V6" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M34 6 H42 C48 6 50 14 44 18 C41 20 36 20 33 20 M39 20 L47 44" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <span class="brand__word">NATWAR<span class="brand__reg">&#174;</span></span>
-      <span class="brand__meta">Creative World</span>
+      <img class="brand__logo" src="/media/nr-logo-source.jpg" alt="NR Natwar Rathore logo" width="96" height="96" decoding="async" fetchpriority="high" />
+      <span class="brand__wordmark">
+        <span class="brand__word">NATWAR<span class="brand__reg">&#174;</span></span>
+        <span class="brand__meta">Creative World</span>
+      </span>
     </a>
 
     <nav class="nav-menu" id="nav-menu" aria-label="Main navigation">
@@ -284,18 +283,24 @@
     <div class="film__scrim" aria-hidden="true"></div>
   </div>
   <div class="wrap film__content">
-    <span class="eyebrow eyebrow--light">[ Featured portfolio film &middot; 3D identity in motion ]</span>
-    <h2 id="film-heading" class="display display--light">A logo, <em>unfolded</em><br />in three dimensions.</h2>
-    <p class="lead lead--light">A self-initiated motion study in how a static mark becomes a living signature&mdash;built to loop, built to be remembered. The same craft goes into every identity we ship.</p>
-    <div class="film__meta">
-      <span><b>Format</b> 16:9 / loop</span>
-      <span><b>Discipline</b> 3D &amp; motion</span>
-      <span><b>Status</b> Studio study</span>
+    <div class="film__copy">
+      <span class="eyebrow eyebrow--light">[ Featured portfolio film &middot; 3D identity in motion ]</span>
+      <h2 id="film-heading" class="display display--light">A logo, <em>unfolded</em><br />in three dimensions.</h2>
+      <p class="lead lead--light">A self-initiated motion study in how a static mark becomes a living signature&mdash;built to loop, built to be remembered. The same craft goes into every identity we ship.</p>
+      <div class="film__meta">
+        <span><b>Format</b> 16:9 / loop</span>
+        <span><b>Discipline</b> 3D &amp; motion</span>
+        <span><b>Status</b> Studio study</span>
+      </div>
+      <div class="film__actions">
+        <a class="btn btn--light" href="https://www.youtube.com/watch?v=lGnm84B0OEY" target="_blank" rel="noopener">Watch on YouTube <span class="btn__arrow">&#8599;</span></a>
+        <span class="film__note">Muted background loop &middot; No autoplay audio</span>
+      </div>
     </div>
-    <div class="film__actions">
-      <a class="btn btn--light" href="https://www.youtube.com/watch?v=lGnm84B0OEY" target="_blank" rel="noopener">Watch on YouTube <span class="btn__arrow">&#8599;</span></a>
-      <span class="film__note">Muted background loop &middot; No autoplay audio</span>
-    </div>
+    <!-- Blender render slot: drop a transparent render at media/reel-frame.webp (or .png) -->
+    <figure class="film__render" aria-hidden="true">
+      <img src="/media/reel-frame.webp" alt="" width="1600" height="1000" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.closest('.film__render').remove()}else{this.dataset.fallback='1';this.src='/media/reel-frame.png'}" />
+    </figure>
   </div>
 </section>
 
@@ -394,10 +399,16 @@
 <!-- ============ CRAFT ============ -->
 <section class="craft" id="craft" aria-labelledby="craft-heading">
   <div class="wrap">
-    <div class="section-head">
-      <span class="eyebrow">[ 02 &middot; The craft ]</span>
-      <h2 id="craft-heading" class="display">Raw footage becomes<br />a <em>mastered</em> cut.</h2>
-      <p class="lead">Every discipline below is a specialist discipline&mdash;not a template. Drag the line to see the difference between a brief and a finished frame.</p>
+    <div class="section-head craft__head">
+      <div class="craft__head-copy">
+        <span class="eyebrow">[ 02 &middot; The craft ]</span>
+        <h2 id="craft-heading" class="display">Raw footage becomes<br />a <em>mastered</em> cut.</h2>
+        <p class="lead">Every discipline below is a specialist discipline&mdash;not a template. Drag the line to see the difference between a brief and a finished frame.</p>
+      </div>
+      <!-- Blender render slot: drop a transparent render at media/lens-prism.webp (or .png) -->
+      <figure class="craft__render" aria-hidden="true">
+        <img src="/media/lens-prism.webp" alt="" width="1200" height="1200" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.closest('.craft__render').remove()}else{this.dataset.fallback='1';this.src='/media/lens-prism.png'}" />
+      </figure>
     </div>
 
     <div class="scrub-wrap">
@@ -439,6 +450,10 @@
         <div class="spec__formats"><span class="spec__label">Formats</span><span class="spec__value">SVG, AI, PNG, CMYK PDF</span></div>
         <div class="spec__deliverables"><span class="spec__label">Deliverables</span><span class="spec__value">Logo kit, brand guide, social kit</span></div>
         <button type="button" class="btn btn--outline btn--small spec__cta" data-service="Brand &amp; Graphic Identity">Request this service <span class="btn__arrow">&#8594;</span></button>
+        <!-- Blender render slot: drop a transparent render at media/nr-mark-3d.webp (or .png) -->
+        <figure class="spec__render" aria-hidden="true">
+          <img src="/media/nr-mark-3d.webp" alt="" width="1200" height="1200" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.closest('.spec__render').remove()}else{this.dataset.fallback='1';this.src='/media/nr-mark-3d.png'}" />
+        </figure>
       </div>
     </div>
   </div>
@@ -696,6 +711,7 @@
   <div class="wrap footer__grid">
     <div class="footer__col footer__col--studio">
       <div class="footer__brand">
+        <img class="footer__logo" src="/media/nr-logo-source.jpg" alt="NR Natwar Rathore logo" width="96" height="96" loading="lazy" decoding="async" />
         <span class="footer__wordmark">NATWAR<span class="footer__reg">&#174;</span></span>
         <span class="footer__tagline">Creative studio &middot; Hisar, India &rarr; Worldwide</span>
       </div>
