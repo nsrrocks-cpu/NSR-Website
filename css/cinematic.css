@@ -1179,3 +1179,52 @@ html[data-theme="light"] .hero__row--em em { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .craft__render img, .film__render img, .spec__render img { animation: none !important; }
 }
+
+/* --------------------------------------------------------------------------
+   Fix pass 2026-12-09 — world ticker, logo-only brand, scrub grip,
+   director data fields, Grade Coach chat
+   -------------------------------------------------------------------------- */
+.brand__logo { height: 46px; max-width: 172px; }
+.footer__logo { height: 64px; max-width: 244px; margin-bottom: 10px; }
+.hero__play, .film__iframe { display: none !important; }
+.hero__card { cursor: pointer; }
+.hero__card:focus-visible { outline: 2px solid var(--acid); outline-offset: 4px; }
+.sound-btn:not(.sound-on) .sound-bars i { animation: none; }
+.world-ticker { overflow: hidden; border-block: 1px solid var(--hair); background: rgba(8, 9, 12, 0.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 8px 0; position: sticky; top: 74px; margin-top: 74px; z-index: 4; }
+html[data-theme="light"] .world-ticker { background: rgba(246, 244, 237, 0.88); }
+.world-ticker__row { display: flex; width: max-content; animation: wtScroll 48s linear infinite; }
+.world-ticker:hover .world-ticker__row { animation-play-state: paused; }
+@keyframes wtScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.wt-group { display: flex; align-items: center; flex: 0 0 auto; }
+.wt-item { font-family: var(--font-mono, monospace); font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; padding: 0 16px; color: var(--bone); }
+.wt-item b { color: var(--muted-ink); font-weight: 500; margin-right: 7px; }
+.wt-item [data-clock] { color: var(--acid); font-weight: 700; }
+html[data-theme="light"] .wt-item { color: var(--ink); }
+.wt-sep { color: var(--acid); font-size: 0.7rem; }
+@media (prefers-reduced-motion: reduce) { .world-ticker__row { animation: none; } }
+.scrub-divider::after { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: var(--acid); border: 3px solid var(--void); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+.director-field--brand { grid-column: 1 / -1; }
+.director-field input { width: 100%; background: rgba(244, 243, 238, 0.06); border: 1px solid rgba(244, 243, 238, 0.22); border-radius: 10px; color: var(--bone); padding: 10px 12px; font: inherit; font-size: 0.9rem; }
+html[data-theme="light"] .director-field input { background: rgba(11, 12, 15, 0.05); border-color: rgba(11, 12, 15, 0.22); color: var(--ink); }
+.director-card__brand { display: block; font-family: var(--font-display); font-weight: 800; font-size: 1.05rem; margin-top: 14px; color: var(--bone); }
+.director-card__meta { font-size: 0.74rem; line-height: 1.55; opacity: 0.75; margin-top: 6px; }
+.director-card__sub { font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--acid); margin: 16px 0 6px; }
+.director-card__pillars { margin: 0; padding-left: 18px; font-size: 0.85rem; line-height: 1.55; }
+.director-card__type { font-size: 0.85rem; line-height: 1.55; opacity: 0.88; margin: 0; }
+.grade-coach__panel { margin-top: 14px; text-align: left; }
+.grade-coach__msgs { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
+.gc-msg { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 0.88rem; line-height: 1.55; max-width: 94%; }
+.gc-msg--bot { background: rgba(244, 243, 238, 0.07); border: 1px solid rgba(244, 243, 238, 0.14); color: var(--bone); align-self: flex-start; border-bottom-left-radius: 4px; }
+.gc-msg--user { background: var(--acid); color: #0B0C0F; align-self: flex-end; border-bottom-right-radius: 4px; font-weight: 600; }
+.gc-msg__wa { color: var(--acid); font-weight: 700; }
+html[data-theme="light"] .gc-msg--bot { background: rgba(11, 12, 15, 0.06); border-color: rgba(11, 12, 15, 0.14); color: var(--ink); }
+.grade-coach__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.grade-coach__chips button { font: inherit; font-size: 0.74rem; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(244, 243, 238, 0.28); background: transparent; color: var(--bone); cursor: pointer; }
+.grade-coach__chips button:hover { border-color: var(--acid); color: var(--acid); }
+html[data-theme="light"] .grade-coach__chips button { border-color: rgba(11, 12, 15, 0.3); color: var(--ink); }
+.grade-coach__form { display: flex; gap: 8px; }
+.grade-coach__form input { flex: 1; min-width: 0; background: rgba(244, 243, 238, 0.06); border: 1px solid rgba(244, 243, 238, 0.22); border-radius: 10px; color: var(--bone); padding: 10px 12px; font: inherit; font-size: 0.9rem; }
+html[data-theme="light"] .grade-coach__form input { background: rgba(11, 12, 15, 0.05); border-color: rgba(11, 12, 15, 0.22); color: var(--ink); }
+.grade-coach__live { font-size: 0.78rem; opacity: 0.85; margin-top: 10px; }
+.grade-coach__live a { color: var(--acid); font-weight: 700; }
+.walk-figure figcaption span { opacity: 0.65; }

@@ -42,7 +42,7 @@ const SHOWREEL = [
   { cat: "logo", label: "Brand · Creatives", title: "Fabricare — brand creatives", desc: "Store and campaign visuals with a consistent identity.", img: "/media/fabricare.jpg", alt: "Fabricare brand creatives" },
   { cat: "logo", label: "Brand · Creatives", title: "Phoenix Aeronova — identity visuals", desc: "Aerospace brand creatives and launch visuals.", img: "/media/phoenix-aeronova.jpg", alt: "Phoenix Aeronova brand creatives" },
   { cat: "motion", label: "Motion · Brand film", title: "Cinematic colour-graded brand film", desc: "Narrative cut, colour grade and sound for a desert travel film.", img: "/media/pf-video-editing.jpg", alt: "Colour-graded desert travel film frames" },
-  { cat: "ai", label: "AI · Health content", title: "Healthcare awareness videos", desc: "Clear Hindi/English explainers with AI B-roll and disclaimers.", img: "/media/pf-health-content.jpg", alt: "Healthcare awareness content frames" },
+  { cat: "ai", label: "AI · Health content", title: "Healthcare awareness videos", desc: "Clear Hindi/English explainers with AI B-roll and disclaimers.", img: "/media/social-reels.webp", alt: "Healthcare awareness content frames" },
   { cat: "reels", label: "Reels · Clinic batch", title: "Seven clinic reels from raw footage", desc: "1080×1920 vertical edits with captions and audio cleanup.", img: "/media/cw_reels.jpg", alt: "Seven vertical Instagram reels" },
   { cat: "logo", label: "Logo · Exploration", title: "Logo & brand identity system", desc: "Vector master files from 2–3 distinct concepts.", img: "/media/cw_logo.jpg", alt: "Logo and brand identity design" }
 ];

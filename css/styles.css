@@ -438,10 +438,10 @@ html.js .reveal.is-visible { opacity: 1; transform: none; }
 .scrub-stage { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--border-hairline); border-radius: 4px; overflow: hidden; background: var(--paper-2); }
 .scrub-pane { position: absolute; inset: 0; overflow: hidden; }
 .scrub-pane--raw { clip-path: inset(0 50% 0 0); }
-.scrub-pane--mastered { clip-path: inset(0 0 0 0); }
+.scrub-pane--mastered { clip-path: inset(0 0 0 50%); }
 .scrub__visual { position: absolute; inset: 0; background-size: cover; background-position: center; filter: saturate(1.12) contrast(1.05); }
-.scrub__visual--raw { background-image: url("/media/cw_hero.jpg"); }
-.scrub__visual--mastered { background-image: url("/media/cw_grading.jpg"); }
+.scrub__visual--raw { background-image: url("/media/cw_grading.webp"); filter: grayscale(0.92) sepia(0.28) contrast(0.58) brightness(1.12); }
+.scrub__visual--mastered { background-image: url("/media/cw_grading.webp"); filter: saturate(1.5) contrast(1.16) brightness(1.03); }
 .scrub__label { position: absolute; top: 16px; left: 18px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); background: rgba(246,243,234,0.85); padding: 8px 12px; border-radius: var(--radius-pill); }
 .scrub__tag { position: absolute; left: 18px; bottom: 16px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.08em; color: var(--ink); background: rgba(246,243,234,0.85); padding: 8px 12px; border-radius: var(--radius-pill); }
 .scrub-divider { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent-tally); z-index: 2; pointer-events: none; }

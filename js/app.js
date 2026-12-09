@@ -313,18 +313,103 @@ function initTheme() {
     });
   }
 }
+let soundEnabled = true;
+let musicGain = null;
+let musicTimer = null;
+let musicOscs = [];
+let chordIdx = 0;
+const MUSIC_CHORDS = [
+  [261.63, 329.63, 392.0, 493.88],
+  [220.0, 261.63, 329.63, 392.0],
+  [174.61, 220.0, 261.63, 349.23],
+  [196.0, 246.94, 293.66, 392.0]
+];
+function startMusic() {
+  const ctx = ensureAudio();
+  if (!ctx || musicGain) return;
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  musicGain = ctx.createGain();
+  musicGain.gain.value = 0;
+  const filt = ctx.createBiquadFilter();
+  filt.type = "lowpass";
+  filt.frequency.value = 850;
+  filt.Q.value = 0.4;
+  musicGain.connect(filt);
+  filt.connect(ctx.destination);
+  musicGain.gain.linearRampToValueAtTime(0.055, ctx.currentTime + 2.5);
+  const playChord = () => {
+    const chord = MUSIC_CHORDS[chordIdx % MUSIC_CHORDS.length];
+    chordIdx++;
+    const t = ctx.currentTime;
+    const old = musicOscs;
+    musicOscs = [];
+    old.forEach(({ osc, gain }) => {
+      try {
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setValueAtTime(gain.gain.value, t);
+        gain.gain.linearRampToValueAtTime(0.0001, t + 2.2);
+        osc.stop(t + 2.4);
+      } catch (e) { /* already stopped */ }
+    });
+    chord.forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = i % 2 ? "triangle" : "sine";
+      osc.frequency.value = f;
+      osc.detune.value = (i - 1.5) * 4;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      g.gain.linearRampToValueAtTime(0.5 / (i + 1), t + 2.8);
+      osc.connect(g);
+      g.connect(musicGain);
+      osc.start(t);
+      musicOscs.push({ osc, gain: g });
+    });
+  };
+  playChord();
+  musicTimer = setInterval(playChord, 7000);
+}
+function stopMusic() {
+  if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+  const ctx = audioCtx;
+  if (!ctx || !musicGain) return;
+  const t = ctx.currentTime;
+  const g = musicGain;
+  try {
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0.0001, t + 0.8);
+  } catch (e) { /* ignore */ }
+  musicOscs.forEach(({ osc }) => { try { osc.stop(t + 1); } catch (e) { /* ignore */ } });
+  musicOscs = [];
+  musicGain = null;
+}
+function applySoundUI(on) {
+  if (!soundToggle) return;
+  soundToggle.classList.toggle("sound-on", on);
+  soundToggle.setAttribute("aria-pressed", String(on));
+  soundToggle.setAttribute("aria-label", on ? "Studio audio on" : "Studio audio off");
+  const label = soundToggle.querySelector(".eq-label");
+  if (label) label.textContent = on ? "Sound on" : "Sound off";
+}
 function initSound() {
   if (!soundToggle) return;
+  let saved = null;
+  try { saved = localStorage.getItem("cw-sound"); } catch (e) { /* storage unavailable */ }
+  soundEnabled = saved !== "off";
+  applySoundUI(soundEnabled);
   soundToggle.addEventListener("click", () => {
-    const on = soundToggle.classList.toggle("sound-on");
-    soundToggle.setAttribute("aria-pressed", String(on));
-    const label = soundToggle.querySelector(".eq-label");
-    if (label) label.textContent = on ? "Sound on" : "Sound off";
-    if (on) {
-      ensureAudio();
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-      playTone("tick");
-    }
+    soundEnabled = !soundEnabled;
+    try { localStorage.setItem("cw-sound", soundEnabled ? "on" : "off"); } catch (e) { /* ignore */ }
+    applySoundUI(soundEnabled);
+    if (soundEnabled) { startMusic(); playTone("success"); } else stopMusic();
+  });
+  const kick = () => { if (soundEnabled) startMusic(); };
+  window.addEventListener("pointerdown", kick, { once: true });
+  window.addEventListener("keydown", kick, { once: true });
+  document.addEventListener("visibilitychange", () => {
+    if (!audioCtx) return;
+    if (document.hidden) audioCtx.suspend().catch(() => {});
+    else if (soundEnabled) audioCtx.resume().catch(() => {});
   });
   $$(".filter-pill, .discipline-item, .tab-btn, .chip, .nav-links a, .ctl").forEach((el) => {
     el.addEventListener("mouseenter", () => playTone("tick"), { passive: true });
@@ -383,6 +468,7 @@ function initScrubber() {
     v = clamp(v, 0, 100);
     slider.value = v;
     raw.style.clipPath = `inset(0 ${100 - v}% 0 0)`;
+    mastered.style.clipPath = `inset(0 0 0 ${v}%)`;
     divider.style.left = `${v}%`;
     slider.setAttribute("aria-valuenow", String(v));
   }
@@ -439,6 +525,7 @@ function initDisciplines() {
    10. Live timezone clocks (Hisar, Dubai, London, New York)
    ========================================================================== */
 const zoneMap = {
+  "footer-ist": "Asia/Kolkata",
   "zone-ist": "Asia/Kolkata",
   "zone-gst": "Asia/Dubai",
   "zone-gmt": "Europe/London",
@@ -452,8 +539,42 @@ function tickClocks() {
   });
   const istEl = $("#drawer-ist");
   if (istEl) istEl.textContent = now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }) + " IST";
+  $$("[data-clock]").forEach((el) => {
+    try { el.textContent = now.toLocaleTimeString("en-IN", { timeZone: el.dataset.clock, hour: "2-digit", minute: "2-digit", hour12: false }); } catch (e) { /* unknown tz */ }
+  });
+}
+const WORLD_CITIES = [
+  ["Hisar · IST", "Asia/Kolkata"], ["Dubai · GST", "Asia/Dubai"], ["London", "Europe/London"],
+  ["New York", "America/New_York"], ["Singapore", "Asia/Singapore"], ["Tokyo", "Asia/Tokyo"],
+  ["Sydney", "Australia/Sydney"], ["Los Angeles", "America/Los_Angeles"]
+];
+function buildWorldTicker() {
+  const row = $("#world-ticker-row");
+  if (!row || row.dataset.built) return;
+  row.dataset.built = "1";
+  const group = () => {
+    const g = document.createElement("span");
+    g.className = "wt-group";
+    WORLD_CITIES.forEach(([label, tz]) => {
+      const item = document.createElement("span");
+      item.className = "wt-item";
+      const b = document.createElement("b");
+      b.textContent = label;
+      const t = document.createElement("span");
+      t.dataset.clock = tz;
+      t.textContent = "--:--";
+      item.append(b, document.createTextNode(" "), t);
+      const sep = document.createElement("span");
+      sep.className = "wt-sep";
+      sep.textContent = "\u00B7";
+      g.append(item, sep);
+    });
+    return g;
+  };
+  row.append(group(), group());
 }
 function initClocks() {
+  buildWorldTicker();
   tickClocks();
   setInterval(tickClocks, 1000);
 }
@@ -465,8 +586,8 @@ const PROJECTS = [
   {
     id: "fastfeed", title: "Fast Feed", client: "Fast Feed", year: "2025",
     category: "Commercial film", aspectRatio: "16:9",
-    poster: "/media/pf-video-editing.jpg",
-    frames: ["/media/pf-video-editing.jpg", "/media/hero-poster.jpg", "/media/cw_design.jpg"],
+    poster: "/media/pf-video-editing.webp",
+    frames: ["/media/pf-video-editing.webp", "/media/hero-poster.webp", "/media/cw_design.webp"],
     challenge: "A seed-stage D2C brand needed a launch film that sold, not just looked good&mdash;cutting through social scroll fatigue in under three seconds.",
     direction: "Hook-first editorial: result in frame one, kinetic captions for mute viewing, warm-teal grade, and a loopable end frame engineered for shares.",
     deliverables: ["60s commercial film", "3 social cutdowns (9:16)", "Thumbnail & cover system", "Broadcast master"],
@@ -475,8 +596,8 @@ const PROJECTS = [
   {
     id: "zuflo", title: "Zuflo Coin", client: "Zuflo Coin", year: "2025",
     category: "Fintech & motion", aspectRatio: "16:9",
-    poster: "/media/yt-jAaJJNJX4sQ.jpg",
-    frames: ["/media/yt-jAaJJNJX4sQ.jpg", "/media/pf-video-editing.jpg", "/media/cw_logo.jpg"],
+    poster: "/media/yt-jAaJJNJX4sQ.webp",
+    frames: ["/media/yt-jAaJJNJX4sQ.webp", "/media/pf-video-editing.webp", "/media/cw_logo.webp"],
     challenge: "An ICO launch needed broadcast authority overnight&mdash;including a &ldquo;Featured on CNBC&rdquo; promo that had to pass compliance and convert.",
     direction: "Anamorphic motion graphics, fintech-trust palette, and a CNBC-style lower-third system that positioned the brand as established from day one.",
     deliverables: ["ICO launch film", "CNBC-style promo cut", "Broadcast-safe master", "Social cutdowns"],
@@ -485,18 +606,18 @@ const PROJECTS = [
   {
     id: "fabricare", title: "Fabricare", client: "Fabricare", year: "2024",
     category: "Brand identity", aspectRatio: "1:1",
-    poster: "/media/cw_logo.jpg",
-    frames: ["/media/cw_logo.jpg", "/media/cw_design.jpg", "/media/fabricare.jpg"],
+    poster: "/media/cw_logo.webp",
+    frames: ["/media/cw_logo.webp", "/media/cw_design.webp", "/media/fabricare.webp"],
     challenge: "A laundry &amp; garment-care chain needed a single visual system that worked from storefront signage to Instagram thumbnails.",
     direction: "Aperture-based monogram (the studio DNA), warm hospitality palette, and a modular kit of parts&mdash;print-ready CMYK through to motion stinger.",
     deliverables: ["Logo & identity guide", "Packaging system", "Social kit", "Storefront signage"],
     impact: ["Unified multi-store presence", "Print-ready asset library", "12 months of social assets"]
   },
   {
-    id: "healthcare", title: "Healthcare &amp; Doctors Engine", client: "Clinic Network", year: "2025",
+    id: "healthcare", title: "Healthcare &amp; Doctors Engine", client: "Multispeciality clinic chain", year: "2025",
     category: "Retention editing", aspectRatio: "9:16",
-    poster: "/media/pf-health-content.jpg",
-    frames: ["/media/pf-health-content.jpg", "/media/social-reels.jpg", "/media/cw_reels.jpg"],
+    poster: "/media/social-reels.webp",
+    frames: ["/media/social-reels.webp", "/media/cw_reels.webp", "/media/pf-reels.webp"],
     challenge: "Doctors needed high-retention Hindi/English Reels that educated without looking like a textbook&mdash;and passed medical compliance.",
     direction: "3-second hook engineering, bilingual burned-in captions, retention audio cuts, and disclaimer-safe lower-thirds built for a weekly batch system.",
     deliverables: ["12 reels (Hindi + English)", "Custom thumbnails", "Caption templates", "Compliance disclaimer kit"],
@@ -505,8 +626,8 @@ const PROJECTS = [
   {
     id: "realestate", title: "Real Estate & Architecture", client: "Singla Property", year: "2024",
     category: "AI & spatial", aspectRatio: "16:9",
-    poster: "/media/cw_grading.jpg",
-    frames: ["/media/cw_grading.jpg", "/media/phoenix-aeronova.jpg", "/media/pf-video-editing.jpg"],
+    poster: "/media/cw_grading.webp",
+    frames: ["/media/cw_grading.webp", "/media/phoenix-aeronova.webp", "/media/pf-video-editing.webp"],
     challenge: "A pre-launch residential project needed to sell before construction finished&mdash;buyers had no physical space to walk.",
     direction: "AI-enhanced interiors, cinematic walkthrough pacing, and warm golden-hour grading that sold the lifestyle before the first brick was laid.",
     deliverables: ["3D walkthrough film", "AI-enhanced interior stills", "Meta ad cutdowns", "Landing-page hero"],
@@ -515,8 +636,8 @@ const PROJECTS = [
   {
     id: "studio", title: "Studio Concept Series", client: "Self-initiated", year: "2024",
     category: "Art direction", aspectRatio: "1:1",
-    poster: "/media/cw_design.jpg",
-    frames: ["/media/cw_design.jpg", "/media/fabricare.jpg", "/media/phoenix-aeronova.jpg"],
+    poster: "/media/cw_design.webp",
+    frames: ["/media/cw_design.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp"],
     challenge: "Pure craft with no client brief&mdash;an experiment in typography, key visuals, and motion systems for the studio's own identity.",
     direction: "Editorial typography, anamorphic warm accents, and a kinetic grid system that became the visual DNA behind this website.",
     deliverables: ["Key visual series", "Typography system", "Motion stinger", "Website design system"],
@@ -553,7 +674,11 @@ function closeShowreel() {
   if (srVideo) srVideo.pause();
 }
 $("#btn-showreel")?.addEventListener("click", openShowreel);
-$(".hero__play")?.addEventListener("click", openShowreel);
+const heroCard = $("#hero-card");
+heroCard?.addEventListener("click", openShowreel);
+heroCard?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openShowreel(); }
+});
 $("#modal-sr-close")?.addEventListener("click", closeShowreel);
 $("#modal-sr-close")?.addEventListener("touchstart", (e) => { e.preventDefault(); closeShowreel(); }, { passive: false });
 srModal?.addEventListener("click", (e) => { if (e.target === srModal) closeShowreel(); });
@@ -828,36 +953,14 @@ function initMobileNav() {
 }
 
 /* ==========================================================================
-   19. Featured portfolio film — muted YouTube background loop
+   19. Featured portfolio film — static keyframe only
+   (YouTube background loop removed: it rendered misplaced over the poster
+   and slowed the page. The section keeps its poster keyframe; the
+   "Watch on YouTube" button still links out.)
    ========================================================================== */
-function buildFeaturedIframe(id) {
-  if (!id) return null;
-  const iframe = document.createElement("iframe");
-  iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&modestbranding=1&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0`;
-  iframe.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
-  iframe.allowFullscreen = true;
-  iframe.tabIndex = -1;
-  iframe.setAttribute("aria-hidden", "true");
-  iframe.setAttribute("title", "Featured film background");
-  const mount = $("#film-iframe");
-  if (mount) mount.appendChild(iframe);
-  return iframe;
-}
 function initFeaturedFilm() {
-  const media = $("#film-media");
   const mount = $("#film-iframe");
-  if (!media) return;
-  if (prefersReduce || !("IntersectionObserver" in window)) { buildFeaturedIframe(media.dataset.youtubeId); return; }
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((ent) => {
-      if (ent.isIntersecting) {
-        if (mount && !mount.querySelector("iframe")) buildFeaturedIframe(media.dataset.youtubeId);
-      } else if (mount) {
-        mount.querySelector("iframe")?.remove();
-      }
-    });
-  }, { rootMargin: "150px 0px" });
-  io.observe(media);
+  if (mount) mount.remove();
 }
 
 /* ==========================================================================
@@ -976,15 +1079,26 @@ const DIRECTOR_PALETTES = {
   Playful: ["#C6F535", "#FF9D2E", "#111216"],
 };
 function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; } return Math.abs(h); }
+const DIRECTOR_IND = {
+  Healthcare: { aud: "Patients & families searching on mobile", pillars: ["Doctor face-to-camera explainers (30–45s)", "Patient story & treatment journey reels", "Clinic tour, team & offer announcements"], tone: "Trust-first, warm, compliance-safe. Bilingual captions (Hindi + English), disclaimer end-frame on every medical claim." },
+  Fintech: { aud: "Investors, traders and first-time crypto-curious viewers", pillars: ["60-second myth-bust explainers", "Founder-led product demos", "Trust signals: licences, press & proof"], tone: "Precise and credible. Navy/trust palette, data overlays, zero hype language." },
+  D2C: { aud: "Instagram-first buyers aged 18–35", pillars: ["UGC-style product demos in hand", "Before/after transformation reels", "Offer & festive campaign creatives"], tone: "Warm, tactile, creator-native. Real hands, real homes, real light." },
+  "Real Estate": { aud: "Home buyers & investors scrolling on phones", pillars: ["Cinematic walkthrough films", "Golden-hour lifestyle stills", "Launch-offer announcement reels"], tone: "Aspirational but honest. Golden-hour grade, measured voiceover, site-visit CTA." },
+  SaaS: { aud: "Founders & ops heads evaluating tools", pillars: ["30-second problem/solution demos", "Founder teardown carousels", "Customer proof & metric stories"], tone: "Crisp and confident. Product UI as hero, captions carry the argument on mute." },
+  Education: { aud: "Students & parents comparing institutes", pillars: ["Teacher-led concept shorts", "Result & topper proof reels", "Admission-process explainers"], tone: "Encouraging and clear. Big type for sound-off classrooms, Hinglish hooks." }
+};
+const DIRECTOR_TIMELINE = { Reel: "24–48h first cut", Film: "5–7 day delivery", Identity: "3–5 day identity kit" };
 function buildDirector() {
+  const brand = ($("#ai-director-brand")?.value || "").trim();
   const industry = $("#ai-director-industry")?.value || "Fintech";
   const goal = $("#ai-director-goal")?.value || "Launch";
   const vibe = $("#ai-director-vibe")?.value || "Cinematic";
   const format = $("#ai-director-format")?.value || "Reel";
-  const key = `${industry}|${goal}|${vibe}|${format}`;
+  const key = `${brand}|${industry}|${goal}|${vibe}|${format}`;
   const cat = DIRECTOR_CATALOG[hashStr(key) % DIRECTOR_CATALOG.length];
   const palette = DIRECTOR_PALETTES[vibe] || DIRECTOR_PALETTES.Cinematic;
-  return { industry, goal, vibe, format, cat, palette };
+  const ind = DIRECTOR_IND[industry] || DIRECTOR_IND.Fintech;
+  return { brand, industry, goal, vibe, format, cat, palette, ind, timeline: DIRECTOR_TIMELINE[format] || DIRECTOR_TIMELINE.Reel };
 }
 function renderDirector() {
   const d = buildDirector();
@@ -993,12 +1107,23 @@ function renderDirector() {
   const beatsEl = $("#director-beats");
   const paletteEl = $("#director-palette");
   if (conceptEl) conceptEl.textContent = d.cat.concept;
-  if (hookEl) hookEl.textContent = d.cat.hook;
+  if (hookEl) hookEl.textContent = d.brand ? `${d.brand}: ` + d.cat.hook.charAt(0).toLowerCase() + d.cat.hook.slice(1) : d.cat.hook;
   if (beatsEl) beatsEl.innerHTML = d.cat.beats.map((b) => `<li>${b}</li>`).join("");
-  if (paletteEl) paletteEl.querySelectorAll(".director-swatch").forEach((sw, i) => { if (d.palette[i]) sw.setAttribute("data-hex", d.palette[i]); });
+  if (paletteEl) paletteEl.querySelectorAll(".director-swatch").forEach((sw, i) => {
+    if (d.palette[i]) { sw.setAttribute("data-hex", d.palette[i]); sw.title = d.palette[i]; }
+  });
+  const brandEl = $("#director-brand");
+  if (brandEl) brandEl.textContent = d.brand ? `${d.brand} · ${d.industry}` : `Your brand · ${d.industry}`;
+  const metaEl = $("#director-meta");
+  if (metaEl) metaEl.textContent = `Audience: ${d.ind.aud} · Objective: ${d.goal} · ${d.format} · Timeline: ${d.timeline}`;
+  const pilEl = $("#director-pillars");
+  if (pilEl) pilEl.innerHTML = d.ind.pillars.map((p) => `<li>${p}</li>`).join("");
+  const typeEl = $("#director-type");
+  if (typeEl) typeEl.textContent = d.ind.tone;
 }
 function sendDirectorToWhatsApp(d) {
-  const text = `Hi Natwar, I want an AI creative direction for ${d.industry} — ${d.goal.toLowerCase()} objective, ${d.vibe.toLowerCase()} vibe, ${d.format.toLowerCase()} deliverable.\n\nConcept: ${d.cat.concept}\n${d.cat.hook}\nBeats:\n${d.cat.beats.map((b, i) => `${i + 1}. ${b}`).join("\n")}`;
+  const who = d.brand ? `${d.brand} (${d.industry})` : d.industry;
+  const text = `Hi Natwar, I want an AI creative direction for ${who} — ${d.goal.toLowerCase()} objective, ${d.vibe.toLowerCase()} vibe, ${d.format.toLowerCase()} deliverable.\n\nConcept: ${d.cat.concept}\n${d.cat.hook}\nAudience: ${d.ind.aud}\nContent pillars:\n${d.ind.pillars.map((p, i) => `${i + 1}. ${p}`).join("\n")}\nType & tone: ${d.ind.tone}\nTimeline: ${d.timeline}\nBeats:\n${d.cat.beats.map((b, i) => `${i + 1}. ${b}`).join("\n")}\nPalette: ${d.palette.join(", ")}`;
   window.open(`https://wa.me/919241111191?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 }
 function initAiDirector() {
@@ -1007,6 +1132,72 @@ function initAiDirector() {
   if (gen) gen.addEventListener("click", () => renderDirector());
   if (wa) wa.addEventListener("click", (e) => { e.preventDefault(); sendDirectorToWhatsApp(buildDirector()); });
   $$("#ai-director-controls select").forEach((sel) => sel.addEventListener("change", renderDirector));
+  const brandInput = $("#ai-director-brand");
+  if (brandInput) brandInput.addEventListener("input", renderDirector);
+  renderDirector();
+}
+
+/* ==========================================================================
+   Grade Coach — interactive colour-grading Q&A on the grading-suite figure
+   ========================================================================== */
+const GRADE_QA = [
+  { keys: ["clinic", "doctor", "hospital", "patient", "medical"], a: "For clinic and doctor reels the grade must protect trust: skin tones stay natural (never orange), whites stay clean, and the clinic looks brighter than phone videos around it. We correct from LOG first, apply a soft warm show-LUT, add bilingual captions inside safe zones, and finish with a disclaimer frame — patients read it as a premium hospital, not a phone video." },
+  { keys: ["cafe", "café", "restaurant", "food", "menu", "kitchen"], a: "Food sells on colour temperature: warm ambers and fresh greens make dishes look hot and just-served. Cafe ads get lifted warmth, protected appetite reds, and contrast on the hero dish — day interiors stay airy, evening shots go tungsten-cozy. Shoot near closing time and the grade does half the selling." },
+  { keys: ["real estate", "property", "builder", "apartment", "flat"], a: "Property needs space and light: we lift shadows without crushing blacks, keep skies believable, and grade golden-hour exteriors warm while interiors stay neutral — buyers feel the lifestyle before the site visit. A clean, slightly teal-shadow grade also makes phone-shot walkthroughs look shot on a cinema camera." },
+  { keys: ["salon", "spa", "beauty", "makeup"], a: "Beauty work lives or dies on skin: we protect skin tones on a vectorscope (they must sit on the skin-tone line), desaturate reds in the background, and keep highlights soft so makeup looks true, not waxy. The result reads expensive in the first frame — which is where bookings are decided." },
+  { keys: ["orange", "skin tone", "skin tones", "dull", "grey", "gray", "washed", "fade", "flat"], a: "Orange/grey skin is the #1 amateur-grading tell. It happens when one blanket filter pushes saturation and warmth together. The fix: correct white balance first, expose for skin, then grade with skin-tone protection — saturation goes up everywhere except faces. That single discipline is the difference between a reel people trust and one they scroll past." },
+  { keys: ["premium", "luxury", "expensive", "brand look", "look better", "professional"], a: "Premium is restraint: one show-LUT across everything, lifted but not washed blacks, gentle contrast curve, and a single accent colour pulled from your logo. Consistency across 10 posts teaches the eye your brand before a word is read. Send me your logo colours and I will map the grade to them." },
+  { keys: ["difference", "reel grade", "film grade", "vs"], a: "Same craft, different canvas. Reel grade: punchier contrast, brighter midtones, captions survive compression — built for phones in sunlight. Film grade: softer roll-off, deeper shadows, restraint for big screens and ad masters. Most brands need both: a reel LUT for daily posts and one film LUT for hero ads." },
+  { keys: ["cost", "price", "charge", "budget", "quote"], a: "Grading is quoted per project with the edit — most reel packs include the grade, and standalone grading starts as a small add-on per video (bulk cheaper). Share your footage count and deadline on WhatsApp and Natwar will reply with a fixed quote within one business day. No hourly surprises." },
+  { keys: ["long", "time", "turnaround", "fast", "duration", "deliver"], a: "A graded reel typically lands in 24–48 hours once the edit is locked; a film grade in 2–4 days including one revision round. The look/LUT is agreed on the first frame, so you approve the colour early — no last-day surprises." },
+  { keys: ["learn", "course", "teach", "training", "myself"], a: "You can shoot this yourself: expose for skin, correct white balance before touching saturation, and use one consistent LUT at 50–70% intensity instead of stacking filters. The free Creator Lab on this site has a safe-zone guide and caption tools that pair well with graded footage." }
+];
+function gradeAnswer(q) {
+  const s = String(q || "").toLowerCase();
+  for (const item of GRADE_QA) {
+    if (item.keys.some((k) => s.includes(k))) return item.a;
+  }
+  return "Great brief — grading is where raw footage becomes a brand asset. My rule: correct first (white balance, exposure, skin tones), stylise second (one show-LUT mapped to your logo colours). Tell me your category — clinic, café, real estate, salon, D2C — and I will suggest the exact look, or tap Continue below and Natwar will grade a test frame from your own clip.";
+}
+function initGradeCoach() {
+  const wrap = $("#grade-coach");
+  if (!wrap) return;
+  const msgs = $("#grade-msgs");
+  const form = $("#grade-form");
+  const input = $("#grade-input");
+  if (!msgs) return;
+  const ask = (q) => {
+    const text = String(q || "").trim();
+    if (!text) return;
+    const u = document.createElement("p");
+    u.className = "gc-msg gc-msg--user";
+    u.textContent = text;
+    msgs.appendChild(u);
+    const b = document.createElement("p");
+    b.className = "gc-msg gc-msg--bot";
+    b.textContent = "Grading your look…";
+    msgs.appendChild(b);
+    msgs.scrollTop = msgs.scrollHeight;
+    setTimeout(() => {
+      b.textContent = gradeAnswer(text);
+      const wa = document.createElement("a");
+      wa.className = "gc-msg__wa";
+      wa.href = `https://wa.me/919241111191?text=${encodeURIComponent("Hi Natwar, I asked the Grade Coach on your site: " + text)}`;
+      wa.target = "_blank";
+      wa.rel = "noopener";
+      wa.textContent = "Continue live with Natwar on WhatsApp ↗";
+      b.appendChild(document.createTextNode(" "));
+      b.appendChild(wa);
+      msgs.scrollTop = msgs.scrollHeight;
+    }, 450);
+  };
+  $$("[data-grade-q]", wrap).forEach((btn) => btn.addEventListener("click", () => ask(btn.dataset.gradeQ)));
+  form?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = input ? input.value : "";
+    if (input) input.value = "";
+    ask(v);
+  });
 }
 
 /* ==========================================================================
@@ -1032,6 +1223,7 @@ function initAll() {
   initFeaturedFilm();
   initBreathLines();
   initAiDirector();
+  initGradeCoach();
 
   window.addEventListener("scroll", () => { onScroll(); }, { passive: true });
   window.addEventListener("resize", () => onScroll(), { passive: true });
