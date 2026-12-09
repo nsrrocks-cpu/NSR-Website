@@ -24,6 +24,7 @@ const preloader = $("#preloader");
 const preloaderPct = $("#preloader-pct");
 const preloaderSkip = $("#preloader-skip");
 const entered = sessionStorage.getItem("ncw_entered") === "1";
+const isMobile = window.matchMedia("(max-width: 900px)").matches || !finePointer;
 
 function endPreloader() {
   try {
@@ -51,14 +52,14 @@ function forceEnter() {
   triggerHeroReveals();
 }
 
-if (entered || prefersReduce) {
+if (entered || prefersReduce || isMobile) {
   if (preloader) { preloader.hidden = true; preloader.remove(); $("html").classList.add("lenis-smooth"); triggerHeroReveals(); }
 } else {
   let pct = 0;
   let resolved = false;
   const tick = () => {
     if (resolved) return;
-    pct += Math.random() * 18;
+    pct += Math.random() * 22;
     if (pct > 100) pct = 100;
     preloaderPct.textContent = Math.floor(pct).toString().padStart(2, "0");
     if (pct < 100) {
@@ -75,8 +76,16 @@ if (entered || prefersReduce) {
     cAF(rafId);
     endPreloader();
   });
+  preloader?.addEventListener("click", (e) => {
+    if (e.target === preloader || e.target.closest(".preloader__slit")) {
+      if (resolved) return;
+      resolved = true;
+      cAF(rafId);
+      endPreloader();
+    }
+  });
   /* Guaranteed escape: never leave the user stuck on the preloader */
-  setTimeout(forceEnter, 2500);
+  setTimeout(forceEnter, 1200);
 }
 
 /* ==========================================================================
@@ -741,7 +750,8 @@ setTimeout(() => { $$("img").forEach((img) => { if (img.complete && img.naturalW
    14. Dual-track quote drawer
    ========================================================================== */
 const qaModal = $("#quote-drawer");
-const qaOverlay = $("#drawer-overlay");function openDrawer() {
+const qaOverlay = $("#drawer-overlay");
+function openDrawer() {
   playTone("tick");
   qaModal.hidden = false;
   qaModal.setAttribute("aria-hidden", "false");
@@ -873,6 +883,25 @@ function initAll() {
   updateRail();
   triggerHeroReveals();
   tickClocks();
+
+  /* Global safety: Escape closes any open modal/drawer */
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
+      if (!sr.hidden) closeShowreel();
+      if (!cm.hidden) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+      if (!qa.hidden) closeDrawer();
+      if (!ov.hidden) ov.hidden = true;
+    }
+  });
+
+  /* Global safety: click backdrop of any open modal to close */
+  document.addEventListener("click", (e) => {
+    const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
+    if (!sr.hidden && e.target === sr) closeShowreel();
+    if (!cm.hidden && e.target === cm) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+    if (!qa.hidden && e.target === ov) closeDrawer();
+  });
 }
 
 
