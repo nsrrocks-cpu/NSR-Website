@@ -18,8 +18,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
 <link rel="preload" as="image" href="/media/hero-poster.jpg" fetchpriority="high" />
-<link rel="stylesheet" href="css/styles.css?v=20261209g" />
-<link rel="stylesheet" href="css/cinematic.css?v=20261209g" />
+<link rel="stylesheet" href="css/styles.css?v=20261209h" />
+<link rel="stylesheet" href="css/cinematic.css?v=20261209h" />
 <title>Natwar Rathore Creative World — Visuals Engineered to Command Attention.</title>
 <script>document.documentElement.setAttribute("data-theme", (function(){try{return localStorage.getItem("cw-theme")==="light"?"light":"dark"}catch(e){return "dark"}})());document.documentElement.classList.add("js");</script>
 </head>
@@ -131,7 +131,9 @@
         <span class="hero__badge">Available for select projects &middot; India &amp; UAE</span>
       </figure>
       <div class="hero__orbit" aria-hidden="true">
-        <img src="/media/orbit-hero.svg" alt="" width="800" height="800" loading="eager" decoding="async" />
+        <img class="hero__orbit-svg" src="/media/orbit-hero.svg" alt="" width="800" height="800" loading="eager" decoding="async" />
+        <!-- Blender render slot: drop a transparent render at media/hero-orb.webp (or .png) -->
+        <img class="hero__orb-render" src="/media/hero-orb.webp" alt="" width="1200" height="1200" loading="eager" decoding="async" onerror="if(this.dataset.fallback){this.remove();this.closest('.hero__orbit').classList.remove('has-render')}else{this.dataset.fallback='1';this.src='/media/hero-orb.png'}" onload="this.closest('.hero__orbit').classList.add('has-render')" />
       </div>
       <div class="hero__side" aria-hidden="true">
         <span class="hero__side-line"></span>
@@ -495,11 +497,17 @@
         <a href="/seo-tools" class="btn btn--ghost-light btn--small">12 SEO tools <span class="btn__arrow">&#8594;</span></a>
       </div>
     </div>
-    <div class="lab__stats" aria-hidden="true">
-      <div class="lab__stat"><span class="lab__stat-num">103</span><span class="lab__stat-label">Tools</span></div>
-      <div class="lab__stat"><span class="lab__stat-num">09</span><span class="lab__stat-label">Categories</span></div>
-      <div class="lab__stat"><span class="lab__stat-num">00</span><span class="lab__stat-label">Uploads</span></div>
-      <div class="lab__stat"><span class="lab__stat-num">100%</span><span class="lab__stat-label">Browser-side</span></div>
+    <div class="lab__visual" aria-hidden="true">
+      <div class="lab__stats">
+        <div class="lab__stat"><span class="lab__stat-num">103</span><span class="lab__stat-label">Tools</span></div>
+        <div class="lab__stat"><span class="lab__stat-num">09</span><span class="lab__stat-label">Categories</span></div>
+        <div class="lab__stat"><span class="lab__stat-num">00</span><span class="lab__stat-label">Uploads</span></div>
+        <div class="lab__stat"><span class="lab__stat-num">100%</span><span class="lab__stat-label">Browser-side</span></div>
+      </div>
+      <!-- Blender render slot: drop a transparent render at media/lab-badge.webp (or .png) -->
+      <figure class="lab__render" id="lab-render">
+        <img src="/media/lab-badge.webp" alt="" width="1200" height="1200" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.closest('.lab__render').remove()}else{this.dataset.fallback='1';this.src='/media/lab-badge.png'}" />
+      </figure>
     </div>
 
     <div class="lab__director reveal" id="ai-director" aria-labelledby="ai-director-heading">
