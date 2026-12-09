@@ -18,7 +18,7 @@ const rAF = (fn) => (prefersReduce ? 0 : requestAnimationFrame(fn));
 const cAF = (id) => cancelAnimationFrame(id);
 
 /* ==========================================================================
-   1. Film-leader opening shutter (session-cached, skippable)
+   1. Film-leader opening shutter (session-cached, skippable, always escapes)
    ========================================================================== */
 const preloader = $("#preloader");
 const preloaderPct = $("#preloader-pct");
@@ -26,32 +26,57 @@ const preloaderSkip = $("#preloader-skip");
 const entered = sessionStorage.getItem("ncw_entered") === "1";
 
 function endPreloader() {
-  if (!preloader) return;
-  preloader.classList.add("is-gone");
-  const top = $(".preloader__curtain--top");
-  const bottom = $(".preloader__curtain--bottom");
-  if (top) top.style.transform = "translateY(-100%)";
-  if (bottom) bottom.style.transform = "translateY(100%)";
-  setTimeout(() => { preloader.hidden = true; }, 700);
+  try {
+    if (!preloader) return;
+    sessionStorage.setItem("ncw_entered", "1");
+    preloader.classList.add("is-gone");
+    const top = $(".preloader__curtain--top");
+    const bottom = $(".preloader__curtain--bottom");
+    if (top) top.style.transform = "translateY(-100%)";
+    if (bottom) bottom.style.transform = "translateY(100%)";
+    setTimeout(() => { preloader.hidden = true; preloader.remove(); }, 700);
+    $("html").classList.add("lenis-smooth");
+    triggerHeroReveals();
+  } catch (e) {
+    if (preloader) { preloader.hidden = true; preloader.remove(); }
+    $("html").classList.add("lenis-smooth");
+  }
+}
+
+function forceEnter() {
+  if (!preloader || preloader.hidden) return;
+  preloader.hidden = true;
+  preloader.remove();
   $("html").classList.add("lenis-smooth");
   triggerHeroReveals();
 }
 
 if (entered || prefersReduce) {
-  if (preloader) { preloader.hidden = true; $("html").classList.add("lenis-smooth"); triggerHeroReveals(); }
+  if (preloader) { preloader.hidden = true; preloader.remove(); $("html").classList.add("lenis-smooth"); triggerHeroReveals(); }
 } else {
   let pct = 0;
+  let resolved = false;
   const tick = () => {
+    if (resolved) return;
     pct += Math.random() * 18;
     if (pct > 100) pct = 100;
     preloaderPct.textContent = Math.floor(pct).toString().padStart(2, "0");
-    if (pct < 100) rafId = rAF(tick);
-    else {
+    if (pct < 100) {
+      rafId = rAF(tick);
+    } else {
+      resolved = true;
       setTimeout(endPreloader, 320);
     }
   };
   rafId = rAF(tick);
-  preloaderSkip?.addEventListener("click", () => { cAF(rafId); endPreloader(); });
+  preloaderSkip?.addEventListener("click", () => {
+    if (resolved) return;
+    resolved = true;
+    cAF(rafId);
+    endPreloader();
+  });
+  /* Guaranteed escape: never leave the user stuck on the preloader */
+  setTimeout(forceEnter, 2500);
 }
 
 /* ==========================================================================
