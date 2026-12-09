@@ -150,6 +150,7 @@ em { font-family: var(--font-serif); font-style: italic; }
   gap: 12px;
 }
 .logo-mark { width: 34px; height: 27px; flex-shrink: 0; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: inherit; }
 .logo-mark path { transition: stroke var(--dur-med) var(--ease-expo-out); }
 .logo-text { font-family: var(--font-display); font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 .logo-sub { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-ash); margin-top: 1px; }

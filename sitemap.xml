@@ -1,21 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://nrvisualstudio.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://nrvisualstudio.com/#services</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://nrvisualstudio.com/#showreel</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://nrvisualstudio.com/#case-studies</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://nrvisualstudio.com/#tools</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
-  <url><loc>https://nrvisualstudio.com/?tool=ai-photo-enhancer</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nrvisualstudio.com/?tool=ai-caption-hashtag-generator</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nrvisualstudio.com/?tool=qr-code-generator</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nrvisualstudio.com/?tool=image-compressor</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nrvisualstudio.com/?tool=indian-gst-calculator</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nrvisualstudio.com/?tool=svg-png-logo-maker</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nrvisualstudio.com/?tool=brick-mortar-wall-calculator</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nrvisualstudio.com/?tool=marketpulse-pro</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
-  <url><loc>https://nrvisualstudio.com/?tool=youtube-tag-description-chapter-formatter</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nrvisualstudio.com/#blog</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
-  <url><loc>https://nrvisualstudio.com/#daily-drop</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
-  <url><loc>https://nrvisualstudio.com/#estimator</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nrvisualstudio.com/#contact</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://nrvisualstudio.com/#work</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://nrvisualstudio.com/#craft</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nrvisualstudio.com/#studio</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nrvisualstudio.com/#faq</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nrvisualstudio.com/tools</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://nrvisualstudio.com/seo-tools</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nrvisualstudio.com/tools?tool=ai-photo-enhancer</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nrvisualstudio.com/tools?tool=ai-caption-hashtag-generator</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nrvisualstudio.com/tools?tool=qr-code-generator</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nrvisualstudio.com/tools?tool=image-compressor</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nrvisualstudio.com/tools?tool=indian-gst-calculator</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nrvisualstudio.com/tools?tool=svg-png-logo-maker</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nrvisualstudio.com/tools?tool=marketpulse-pro</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
 </urlset>

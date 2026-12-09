@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#050507" />
+<meta name="description" content="101 free browser tools for creators, designers and founders — AI captions, image utilities, SEO audits, GST calculators and more. No sign-up, no uploads, everything runs on your device." />
+<meta property="og:title" content="Creator Lab — 101 Free Browser Tools | NR Visual Studio" />
+<meta property="og:description" content="Search, filter and launch 101 creator tools. Zero uploads, zero sign-ups, everything runs privately in your browser." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://nrvisualstudio.com/tools" />
+<meta property="og:image" content="https://nrvisualstudio.com/media/hero-poster.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="canonical" href="https://nrvisualstudio.com/tools" />
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital,wght@0,700;1,400&amp;family=Plus+Jakarta+Sans:wght@400;500;600&amp;family=Syne:wght@700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
+<link rel="stylesheet" href="/css/styles.css?v=20261209c" />
+<link rel="stylesheet" href="/css/tools.css?v=20261209c" />
+<title>Creator Lab — 101 Free Browser Tools | NR Visual Studio</title>
+</head>
+<body class="tools-page">
+
+<header class="site-header" role="banner">
+  <div class="header__wrap">
+    <div class="header__brand">
+      <a class="brand" href="/" aria-label="Natwar Rathore Creative World home">
+        <svg class="logo-mark" viewBox="0 0 60 48" aria-hidden="true" focusable="false">
+          <path d="M10 44 V6 L34 44 V6" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M34 6 H42 C48 6 50 14 44 18 C41 20 36 20 33 20 M39 20 L47 44" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="logo-text">NATWAR<span class="logo-sub">&#174;</span></span>
+      </a>
+      <span class="status-pill"><span class="status-dot" aria-hidden="true"></span><span>Creator Lab &middot; On-device</span></span>
+    </div>
+    <nav class="nav-menu" aria-label="Primary navigation">
+      <ul class="nav-links">
+        <li><a href="/#work">Work</a></li>
+        <li><a href="/#craft">Craft</a></li>
+        <li><a href="/#studio">Studio</a></li>
+        <li><a href="/tools" aria-current="page">Lab [101]</a></li>
+        <li><a href="/#faq">FAQ</a></li>
+      </ul>
+    </nav>
+    <div class="nav-actions">
+      <a href="/" class="btn btn--outline btn--small">&larr; Back to Studio</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- Lab hero -->
+  <section class="lab-hero" aria-labelledby="tools-heading">
+    <div class="wrap">
+      <div class="lab-hero__grid">
+        <div>
+          <span class="eyebrow">[ CREATOR LAB // 101 FREE BROWSER UTILITIES ]</span>
+          <h1 id="tools-heading" class="lab-hero__title">Every tool a creator needs. <em>None of the uploads.</em></h1>
+          <p class="lab-hero__lead">Captions, image cleanup, SEO checks, brand generators and GST math &mdash; all running privately on your device. Search, filter and launch any tool instantly. No sign-up, no server, no waiting.</p>
+          <div class="lab-hero__meta">
+            <span><b>101</b> tools</span>
+            <span><b>9</b> categories</span>
+            <span><b>0</b> uploads</span>
+            <span><b>100%</b> browser-side</span>
+          </div>
+        </div>
+        <div class="lab-hero__stats" aria-hidden="true">
+          <div class="lab-stat"><strong>101</strong><span>Utilities</span></div>
+          <div class="lab-stat"><strong>09</strong><span>Categories</span></div>
+          <div class="lab-stat"><strong>00</strong><span>Uploads</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tools hub -->
+  <section class="tools-hub" id="tools" aria-labelledby="tools-heading">
+    <div class="wrap">
+      <div class="tools-toolbar">
+        <input type="search" id="tools-search" placeholder="Search 101 tools&hellip; try &ldquo;contrast&rdquo;, &ldquo;GST&rdquo;, &ldquo;SRT&rdquo; or &ldquo;QR&rdquo;" aria-label="Search free tools" autocomplete="off" />
+        <div class="tool-filters" id="tool-filters" role="group" aria-label="Filter tools by category">
+          <!-- Category pills populated by the tool engine -->
+        </div>
+      </div>
+
+      <div class="tools-count" id="tools-count" aria-live="polite">Loading tools&hellip;</div>
+
+      <div class="tools-grid" id="tools-grid">
+        <!-- Tool cards populated by the tool engine -->
+      </div>
+
+      <!-- Tool runner modal -->
+      <div class="tool-modal" id="tool-modal" hidden aria-modal="true" role="dialog" aria-label="Tool workspace">
+        <div class="tool-modal__backdrop"></div>
+        <div class="tool-modal__panel">
+          <div class="tool-modal__header">
+            <h3 class="tool-modal__title" id="tool-modal-title">Tool</h3>
+            <button type="button" class="icon-btn tool-modal__close" id="tool-modal-close" aria-label="Close tool">&#215;</button>
+          </div>
+          <div class="tool-modal__body" id="tool-modal-body" data-lenis-prevent>
+            <!-- Tool UI injected here -->
+          </div>
+          <div class="tool-modal__footer">
+            <div class="tool-actions" id="tool-actions"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="tools-footer" role="contentinfo">
+  <div class="wrap tools-footer__inner">
+    <div class="tools-footer__brand">
+      <span class="tools-footer__wordmark">NR Visual Studio &middot; Creator Lab</span>
+      <span class="tools-footer__copy">&copy; <span id="year">2026</span> &middot; Built in Hisar, India. Every tool runs in your browser.</span>
+    </div>
+    <nav class="tools-footer__links" aria-label="Footer navigation">
+      <a href="/">Studio Home</a>
+      <a href="/#work">Selected Work</a>
+      <a href="/seo-tools">SEO Tools</a>
+      <a href="/#quote-drawer">Start a Project</a>
+      <a href="https://wa.me/919241111191" target="_blank" rel="noopener">WhatsApp</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="/js/tools-data-and-engine.js?v=20261209c" defer></script>
+<script src="/js/tools-page.js?v=20261209c" defer></script>
+</body>
+</html>
