@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NR Visual Studio — 108 Tool Data & Engine
+   NR Visual Studio — 113 Tool Data & Engine
    Every tool runs locally in the browser: canvas, SVG, DOM, regex and math.
    Registry entries use: name, category, description, keyword list, form
    fields and a real run/mount implementation.
@@ -35,7 +35,8 @@ const NCW_POPULAR = new Set([
   "svg-png-logo-maker", "startup-brand-name-generator", "domain-username-availability-checker",
   "color-palette-gradient-generator", "image-color-picker-wcag-contrast-checker",
   "qr-code-generator", "image-compressor", "indian-gst-calculator", "video-timecode-frame-counter-calculator",
-  "social-share-link-cleaner", "embed-code-builder"
+  "social-share-link-cleaner", "embed-code-builder",
+  "shoot-day-weather-planner", "public-api-finder"
 ]);
 const TOOLS = [];
 const $ = (s, r = document) => r.querySelector(s);
@@ -105,7 +106,7 @@ const FIELD = {
 };
 
 
-/* ---------- Shared helpers for the 108-tool registry ---------- */
+/* ---------- Shared helpers for the 113-tool registry ---------- */
 let qrLibPromise = null;
 function loadQrLibrary() {
   if (window.qrcode) return Promise.resolve(window.qrcode);
@@ -1816,6 +1817,287 @@ ${footer ? `<footer>${esc(footer)}</footer>` : ""}
     { label: "Download .html", run: () => downloadText("link-in-bio.html", page, "text/html;charset=utf-8") }
   ] };
 }, { keywords: "link in bio landing page personal links instagram bio url list single page html export portfolio links micro site" });
+
+
+/* ==========================================================================
+   Public APIs suite (adds 5 tools → 113-tool registry)
+   Parsed from github.com/public-apis/public-apis — only keyless, CORS-enabled
+   endpoints that survive a browser origin check were adopted:
+   Open-Meteo (weather), Datamuse (words), frankfurter (FX), MyMemory
+   (translation) and the public-apis README itself (raw.githubusercontent).
+   ========================================================================== */
+
+T("Shoot Day Weather Planner", "creator", "Outdoor shoot forecast in one glance: 7-day outlook with sunrise/sunset, rain, wind and heat verdicts — powered by live Open-Meteo data for any location.", [
+  FIELD.text("location", "Location (city, area)", "Hisar, Haryana"),
+  FIELD.number("days", "Days ahead", 7, { min: 3, max: 7, step: 1 })
+], async (v) => {
+  const fetchJson = async (url) => {
+    if (typeof fetch !== "function") throw new Error("offline");
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 9000) : 0;
+    try {
+      const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  const CODES = { 0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Rime fog", 51: "Light drizzle", 53: "Drizzle", 55: "Dense drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Rain showers", 81: "Rain showers", 82: "Violent showers", 85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Storm + hail", 99: "Storm + hail" };
+  const verdict = (d) => {
+    const notes = [];
+    if ((d.pop ?? 0) >= 60) notes.push({ t: "Rain likely — cover the set", c: "#f87171" });
+    else if ((d.pop ?? 0) >= 35) notes.push({ t: "Carry covers", c: "#fbbf24" });
+    if ((d.wind ?? 0) >= 30) notes.push({ t: "Windy — lav/deadcat needed", c: "#fbbf24" });
+    if ((d.tmax ?? 0) >= 35) notes.push({ t: "Hot — hydrate, gear cooling", c: "#fbbf24" });
+    if ((d.tmin ?? 0) <= 8) notes.push({ t: "Cold morning — battery drain", c: "#93c5fd" });
+    if (d.code === 45 || d.code === 48) notes.push({ t: "Fog — moody, allow travel time", c: "#93c5fd" });
+    if (!notes.length) notes.push({ t: "Good shoot day", c: "#4ade80" });
+    return notes;
+  };
+  try {
+    const q = String(v.location || "").trim();
+    if (!q) return { text: "Enter a location to plan the shoot day.", html: `<p style="margin:0">Enter a city or area (e.g. <strong>Hisar, Haryana</strong> or <strong>Mumbai</strong>).</p>` };
+    const days = clamp(Math.round(num(v.days, 7)), 3, 7);
+    const geo = await fetchJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=en&format=json`);
+    const place = geo && Array.isArray(geo.results) && geo.results[0];
+    if (!place) return { text: `Location not found: ${q}`, html: `<p style="margin:0">Could not find <strong>${esc(q)}</strong> — try just the city name (e.g. “Hisar” or “Jaipur”).</p>` };
+    const f = await fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset&timezone=auto&forecast_days=${days}`);
+    const daily = f && f.daily;
+    if (!daily || !Array.isArray(daily.time)) throw new Error("no forecast");
+    const rows = daily.time.map((date, i) => {
+      const d = {
+        code: daily.weather_code[i], tmax: daily.temperature_2m_max[i], tmin: daily.temperature_2m_min[i],
+        pop: daily.precipitation_probability_max[i], wind: daily.wind_speed_10m_max[i],
+        sunrise: String(daily.sunrise[i] || "").slice(11, 16), sunset: String(daily.sunset[i] || "").slice(11, 16)
+      };
+      const when = new Date(date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" });
+      return { when, d };
+    });
+    const table = `<div class="ncw-table-wrap"><table class="ncw-table"><thead><tr><th>Day</th><th>Sky</th><th>°C</th><th>Rain</th><th>Wind</th><th>Sun</th><th>Verdict</th></tr></thead><tbody>${rows.map(({ when, d }) => `<tr><td><strong>${esc(when)}</strong></td><td>${esc(CODES[d.code] || "—")}</td><td>${Math.round(d.tmax)}° / ${Math.round(d.tmin)}°</td><td>${d.pop == null ? "—" : d.pop + "%"}</td><td>${d.wind == null ? "—" : Math.round(d.wind) + " km/h"}</td><td style="white-space:nowrap;font-size:12px">${esc(d.sunrise)}–${esc(d.sunset)}</td><td>${verdict(d).map((n) => `<div style="font-size:12px;color:${n.c};font-weight:700">${esc(n.t)}</div>`).join("")}</td></tr>`).join("")}</tbody></table></div>`;
+    const html = `<p style="margin:0 0 10px"><strong>${esc(place.name)}${place.admin1 ? ", " + esc(place.admin1) : ""}${place.country ? " · " + esc(place.country) : ""}</strong> · ${days}-day outlook · local time ${esc(f.timezone_abbreviation || "")}</p>${table}<p style="margin-top:10px;font-size:12px;opacity:.65">Live data by Open-Meteo.com (free, non-commercial). Verdicts are heuristics — always take a call sheet decision yourself.</p>`;
+    const report = [`SHOOT DAY WEATHER — ${place.name}${place.admin1 ? ", " + place.admin1 : ""} (${days} days)`, "", ...rows.map(({ when, d }) => `${when} | ${CODES[d.code] || "—"} | ${Math.round(d.tmax)}°/${Math.round(d.tmin)}° | rain ${d.pop ?? "—"}% | wind ${Math.round(d.wind ?? 0)} km/h | sun ${d.sunrise}-${d.sunset} | ${verdict(d).map((n) => n.t).join("; ")}`)].join("\n");
+    return { text: report, html, actions: [
+      { label: "Copy forecast", run: () => copyText(report, "Forecast copied") },
+      { label: "Download .txt", run: () => downloadText(`shoot-weather-${slugify(place.name)}.txt`, report) }
+    ] };
+  } catch (e) {
+    const msg = "Live weather unavailable right now (offline or API blocked). Check your connection and press Run again.";
+    return { text: msg, html: `<p style="margin:0">${msg}</p>` };
+  }
+}, { live: false, keywords: "weather forecast shoot day outdoor rain wind sunrise sunset location open-meteo plan shoot schedule golden hour" });
+
+T("Hook & Jingle Word Finder", "text", "Find the word your line needs: perfect rhymes, near rhymes, synonyms and context associations for hooks, jingles and VO scripts — live from Datamuse.", [
+  FIELD.text("word", "Your word", "light"),
+  FIELD.select("mode", "Find", "rhyme", [["rhyme", "Perfect rhymes (end)"], ["near", "Near rhymes"], ["syn", "Synonyms"], ["adj", "Adjectives that describe it"], ["trg", "Associated with it (context)"]]),
+  FIELD.number("count", "Results", 24, { min: 8, max: 50, step: 1 })
+], async (v) => {
+  const fetchJson = async (url) => {
+    if (typeof fetch !== "function") throw new Error("offline");
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 9000) : 0;
+    try {
+      const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  const PARAMS = { rhyme: "rel_rhy", near: "rel_nry", syn: "rel_syn", adj: "rel_jjb", trg: "trg" };
+  const LABELS = { rhyme: "perfect rhymes for", near: "near rhymes for", syn: "synonyms for", adj: "adjectives that describe", trg: "words associated with" };
+  try {
+    const word = String(v.word || "").trim().split(/\s+/)[0] || "";
+    if (!word) return { text: "Enter a word to find matches.", html: `<p style="margin:0">Enter a word — e.g. <strong>light</strong>, <strong>brand</strong> or <strong>Hisar</strong>.</p>` };
+    const count = clamp(Math.round(num(v.count, 24)), 8, 50);
+    const data = await fetchJson(`https://api.datamuse.com/words?${PARAMS[v.mode] || "rel_rhy"}=${encodeURIComponent(word)}&max=${count}`);
+    const items = Array.isArray(data) ? data : [];
+    if (!items.length) {
+      return { text: `No matches for “${word}”.`, html: `<p style="margin:0">No ${esc(LABELS[v.mode] || "matches")} <strong>${esc(word)}</strong> — try another mode or a simpler word.</p>` };
+    }
+    const chips = items.map((it) => `<span style="display:inline-block;margin:0 6px 6px 0;padding:5px 11px;border:1px solid rgba(128,128,128,.35);border-radius:99px;font-size:13px">${esc(it.word)}${it.score && it.score < 100 ? ` <span style="opacity:.55;font-size:11px">${it.score}</span>` : ""}</span>`).join("");
+    const html = `<p style="margin:0 0 10px"><strong>${items.length}</strong> ${esc(LABELS[v.mode] || "matches")} <strong>${esc(word)}</strong> · say it out loud before you commit it to the cut.</p><div>${chips}</div><p style="margin-top:10px;font-size:12px;opacity:.65">Live from Datamuse (free, no key). Scores are relative strength — higher is a tighter match.</p>`;
+    const list = items.map((it) => it.word).join("\n");
+    return { text: `${LABELS[v.mode] || "Matches"} ${word}:\n${items.map((it) => it.word + (it.score != null ? `  (${it.score})` : "")).join("\n")}`, html, actions: [
+      { label: "Copy word list", run: () => copyText(list, "Word list copied") },
+      { label: "Open in Datamuse", run: () => window.open(`https://www.datamuse.com/words?${PARAMS[v.mode] || "rel_rhy"}=${encodeURIComponent(word)}`, "_blank", "noopener") }
+    ] };
+  } catch (e) {
+    const msg = "Word service unavailable right now (offline or blocked). Press Run again in a moment.";
+    return { text: msg, html: `<p style="margin:0">${msg}</p>` };
+  }
+}, { live: false, keywords: "rhyme near rhyme synonym word finder hook jingle script vo caption writing lyric rap hindi punjabi associated words datamuse" });
+
+T("Live FX & Freelance Quote Converter", "business", "Convert client quotes with live ECB exchange rates — plus your studio margin — so international invoices and WhatsApp quotes land right the first time.", [
+  FIELD.number("amount", "Amount", 1500, { min: 0, step: 1 }),
+  FIELD.select("from", "From currency", "USD", [["USD", "USD — US Dollar"], ["EUR", "EUR — Euro"], ["GBP", "GBP — Pound"], ["INR", "INR — Indian Rupee"], ["AED", "AED — UAE Dirham"], ["AUD", "AUD — Australian Dollar"], ["CAD", "CAD — Canadian Dollar"], ["SGD", "SGD — Singapore Dollar"], ["JPY", "JPY — Japanese Yen"], ["CHF", "CHF — Swiss Franc"]]),
+  FIELD.select("to", "To currency", "INR", [["INR", "INR — Indian Rupee"], ["USD", "USD — US Dollar"], ["EUR", "EUR — Euro"], ["GBP", "GBP — Pound"], ["AED", "AED — UAE Dirham"]]),
+  FIELD.number("margin", "Studio margin / tax buffer (%)", 18, { min: 0, max: 100, step: 1 })
+], async (v) => {
+  const FALLBACK_PER_USD = { USD: 1, INR: 92.5, EUR: 0.919, GBP: 0.766, JPY: 161.2, AUD: 1.517, CAD: 1.424, SGD: 1.293, CHF: 0.855, AED: 3.673 };
+  const SYMS = ["INR", "USD", "EUR", "GBP", "JPY", "AUD", "CAD", "SGD", "CHF"];
+  const fetchJson = async (url) => {
+    if (typeof fetch !== "function") throw new Error("offline");
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 9000) : 0;
+    try {
+      const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  const from = String(v.from || "USD").toUpperCase();
+  const to = String(v.to || "INR").toUpperCase();
+  const amount = Math.max(0, num(v.amount, 0));
+  const margin = clamp(num(v.margin, 0), 0, 100);
+  let rates = null, live = false, rateDate = "";
+  try {
+    const data = await fetchJson(`https://api.frankfurter.dev/v1/latest?base=${from}&symbols=${SYMS.filter((s) => s !== from).join(",")}`);
+    if (data && data.rates) { rates = { ...data.rates, [from]: 1 }; live = true; rateDate = String(data.date || ""); }
+  } catch (e) { /* fall back to approximations */ }
+  const rateOf = (cur) => {
+    if (cur === from) return 1;
+    if (rates && rates[cur] != null) return rates[cur];
+    return (FALLBACK_PER_USD[cur] || 1) / (FALLBACK_PER_USD[from] || 1);
+  };
+  const rate = to === from ? 1 : rateOf(to);
+  const converted = amount * rate;
+  const quoted = converted * (1 + margin / 100);
+  const curSym = { INR: "₹", USD: "$", EUR: "€", GBP: "£", AED: "د.إ", AUD: "A$", CAD: "C$", SGD: "S$", JPY: "¥", CHF: "CHF " };
+  const money2 = (n, c) => `${curSym[c] || c + " "}${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
+  const approxNote = live && (to === "AED" || from === "AED") ? " · AED is outside the ECB set — that leg is approximated" : "";
+  const rows = ["INR", "USD", "EUR", "GBP", "AED"].filter((c) => c !== from).map((c) => `<tr><td><strong>${esc(c)}</strong></td><td>${rateOf(c).toLocaleString("en-IN", { maximumFractionDigits: 4 })}</td><td>${esc(money2(amount * rateOf(c), c))}</td></tr>`).join("");
+  const badge = live
+    ? `<span style="color:#4ade80;font-weight:700">Live rates</span> · ECB via frankfurter${rateDate ? " · " + esc(rateDate) : ""}${esc(approxNote)}`
+    : `<span style="color:#fbbf24;font-weight:700">Offline approximations</span> — verify before quoting a client`;
+  const html = `
+    <div style="margin-bottom:12px">
+      <div style="font-size:12px;opacity:.75;margin-bottom:4px">${badge}</div>
+      <div style="font-size:26px;font-weight:800">${esc(money2(converted, to))}</div>
+      <div style="font-size:13px;opacity:.85">1 ${esc(from)} = ${rate.toLocaleString("en-IN", { maximumFractionDigits: 4 })} ${esc(to)} · ${esc(money2(amount, from))} converted</div>
+      <div style="font-size:13px;color:#d7ff3e;font-weight:700;margin-top:6px">Quote with ${margin}% margin → ${esc(money2(quoted, to))}</div>
+    </div>
+    <div class="ncw-table-wrap"><table class="ncw-table"><thead><tr><th>Currency</th><th>Rate from ${esc(from)}</th><th>${esc(money2(amount, from))} equals</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p style="margin-top:10px;font-size:12px;opacity:.65">ECB reference rates (business days). Margin covers fees, tax and revision rounds — adjust to your studio.</p>`;
+  const report = `FX QUOTE — ${rateDate || "offline"}${live ? " (live ECB)" : " (approx offline)"}
+1 ${from} = ${rate} ${to}
+${money2(amount, from)} → ${money2(converted, to)}
+With ${margin}% margin → ${money2(quoted, to)}
+
+RATE TABLE (per 1 ${from})
+${["INR", "USD", "EUR", "GBP", "AED"].filter((c) => c !== from).map((c) => `1 ${from} = ${rateOf(c)} ${c}`).join("\n")}`;
+  return { text: report, html, actions: [
+    { label: "Copy quote", run: () => copyText(report, "FX quote copied") },
+    { label: "Download .txt", run: () => downloadText("fx-quote.txt", report) }
+  ] };
+}, { live: false, keywords: "currency exchange rate converter freelance quote invoice international client usd eur gbp aed to inr margin frankfurter ecb live rates" });
+
+T("Bilingual Caption Translator", "creator", "Translate captions and hooks between English, Hindi, Punjabi, Urdu, Bengali, Tamil, Marathi and more — machine draft first, your voice second.", [
+  FIELD.textarea("text", "Text to translate", "Your brand does not need more content. It needs one frame people remember. Book the shoot this week.", { rows: 5 }),
+  FIELD.select("pair", "Language pair", "en|hi", [["en|hi", "English → हिन्दी"], ["hi|en", "हिन्दी → English"], ["en|pa", "English → ਪੰਜਾਬੀ"], ["en|ur", "English → اردو"], ["en|bn", "English → বাংলা"], ["en|ta", "English → தமிழ்"], ["en|mr", "English → मराठी"], ["en|gu", "English → ગુજરાતી"]])
+], async (v) => {
+  const fetchJson = async (url) => {
+    if (typeof fetch !== "function") throw new Error("offline");
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 9000) : 0;
+    try {
+      const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  try {
+    const original = String(v.text || "").trim();
+    if (!original) return { text: "Paste the caption to translate.", html: `<p style="margin:0">Paste a caption or hook line to translate.</p>` };
+    const pair = String(v.pair || "en|hi");
+    const truncated = Array.from(original).length > 480;
+    const q = truncated ? Array.from(original).slice(0, 480).join("") : original;
+    const data = await fetchJson(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=${encodeURIComponent(pair)}`);
+    const out = data && data.responseData && data.responseData.translatedText;
+    if (!out) throw new Error("no translation");
+    const [sl, tl] = pair.split("|");
+    const html = `
+      <div style="margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:6px">Original · ${esc(sl.toUpperCase())}</div>
+        <div style="white-space:pre-wrap;background:rgba(128,128,128,.1);padding:12px;border-radius:10px;font-size:14px;line-height:1.6">${esc(original)}</div>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:6px">Translation · ${esc(tl.toUpperCase())}</div>
+        <div style="white-space:pre-wrap;background:rgba(215,255,62,.08);border:1px solid rgba(215,255,62,.3);padding:12px;border-radius:10px;font-size:15px;line-height:1.7">${esc(out)}</div>
+      </div>
+      ${truncated ? `<p style="margin-top:8px;font-size:12px;color:#fbbf24">Text trimmed to 480 characters for one request — translate long scripts in parts.</p>` : ""}
+      <p style="margin-top:10px;font-size:12px;opacity:.65">Machine translation via MyMemory (free tier). Read it aloud once — Hindi/Punjabi copy lands better with your own phrasing.</p>`;
+    return { text: `TRANSLATION ${sl} → ${tl}\n\n${out}`, html, actions: [
+      { label: "Copy translation", run: () => copyText(out, "Translation copied") },
+      { label: "Download .txt", run: () => downloadText("translation.txt", `ORIGINAL\n${original}\n\nTRANSLATION (${sl}→${tl})\n${out}`) }
+    ] };
+  } catch (e) {
+    const msg = "Translation service unavailable right now (offline, quota or blocked). Press Run again in a moment.";
+    return { text: msg, html: `<p style="margin:0">${msg}</p>` };
+  }
+}, { live: false, keywords: "translate hindi punjabi urdu bengali tamil marathi gujarati caption bilingual english caption translation hinglish" });
+
+T("Public API Finder", "seo", "Search the famous public-apis directory live — 1400+ free APIs for your next feature, filtered to no-auth + CORS-friendly so they work from a browser.", [
+  FIELD.text("keyword", "What do you need? (name, description or category)", "weather"),
+  FIELD.text("category", "Category filter (optional, e.g. Music, News, Sports)", ""),
+  FIELD.check("easy", "Only no-auth + CORS = yes (browser-ready)", true)
+], async (v) => {
+  const fetchText = async (url) => {
+    if (typeof fetch !== "function") throw new Error("offline");
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 12000) : 0;
+    try {
+      const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.text();
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  try {
+    const md = await fetchText("https://raw.githubusercontent.com/public-apis/public-apis/master/README.md");
+    const SKIP = new Set(["index", "contributing", "license", "readme", "about", "apilayer apis", "mcp servers", "learn more about public apis"]);
+    let cat = "";
+    const entries = [];
+    for (const line of md.split("\n")) {
+      // real categories are ### headings; ## headings are section breaks (Index, MCP, License…)
+      const h3 = line.match(/^###\s+(.+)$/);
+      if (h3) { const name = h3[1].trim(); cat = SKIP.has(name.toLowerCase()) ? "" : name; continue; }
+      const h2 = line.match(/^##\s+(.+)$/);
+      if (h2) { cat = ""; continue; }
+      if (!cat || !line.startsWith("|")) continue;
+      const cells = line.split("|").slice(1, -1).map((c) => c.trim());
+      if (cells.length < 5) continue;
+      const nameCell = cells[0];
+      if (!nameCell || /^[-:\s]+$/.test(nameCell)) continue;
+      const m = nameCell.match(/^\[([^\]]+)\]\(([^)]+)\)/);
+      if (!m) continue;
+      entries.push({ name: m[1], url: m[2], desc: cells[1] || "", auth: cells[2] || "", cors: cells[4] || "", cat });
+    }
+    if (!entries.length) throw new Error("parse failed");
+    const kw = String(v.keyword || "").trim().toLowerCase();
+    const catF = String(v.category || "").trim().toLowerCase();
+    let hits = entries.filter((e) => {
+      if (catF && !e.cat.toLowerCase().includes(catF)) return false;
+      if (v.easy && !(e.auth.toLowerCase() === "no" && e.cors.toLowerCase() === "yes")) return false;
+      if (!kw) return true;
+      return (e.name + " " + e.desc + " " + e.cat).toLowerCase().includes(kw);
+    });
+    const totalAll = entries.length;
+    hits = hits.slice(0, 40);
+    const table = hits.length ? `<div class="ncw-table-wrap"><table class="ncw-table"><thead><tr><th>API</th><th>Auth</th><th>CORS</th><th>Category</th></tr></thead><tbody>${hits.map((e) => `<tr><td><a href="${esc(e.url)}" target="_blank" rel="noopener"><strong>${esc(e.name)}</strong></a><div style="font-size:12px;opacity:.75">${esc(e.desc.slice(0, 150))}</div></td><td style="font-size:12px">${esc(e.auth)}</td><td style="font-size:12px">${esc(e.cors)}</td><td style="font-size:12px">${esc(e.cat)}</td></tr>`).join("")}</tbody></table></div>` : `<p style="margin:0">No APIs matched — try a broader keyword (e.g. “weather”, “music”, “news”) or turn off the browser-ready filter.</p>`;
+    const html = `
+      <p style="margin:0 0 10px"><strong>${hits.length}</strong> match(es) · ${v.easy ? "browser-ready only (no auth + CORS yes)" : "all auth types"} · parsed live from the public-apis repo (${int(totalAll)} APIs indexed)</p>
+      ${table}
+      <p style="margin-top:10px;font-size:12px;opacity:.65">Source: github.com/public-apis/public-apis — updates as the repo updates. “CORS yes” means the API sends permissive headers; always test a call before shipping.</p>`;
+    const report = `PUBLIC API FINDER — ${hits.length} match(es)${v.easy ? " (no-auth + CORS yes)" : ""}
+Keyword: ${kw || "(any)"}${catF ? ` | Category: ${catF}` : ""}
+
+${hits.map((e, i) => `${i + 1}. ${e.name} — ${e.desc.slice(0, 120)}\n   Auth: ${e.auth} · CORS: ${e.cors} · ${e.cat}\n   ${e.url}`).join("\n") || "No matches."}`;
+    return { text: report, html, actions: [
+      { label: "Copy list", run: () => copyText(report, "API list copied") },
+      { label: "Download .txt", run: () => downloadText("api-finder.txt", report) },
+      { label: "Open the repo", run: () => window.open("https://github.com/public-apis/public-apis", "_blank", "noopener") }
+    ] };
+  } catch (e) {
+    const msg = "Could not load the public-apis directory right now (offline or GitHub unreachable). Press Run again in a moment.";
+    return { text: msg, html: `<p style="margin:0">${msg}</p>` };
+  }
+}, { live: false, keywords: "public api finder free no auth cors developer build mvp weather news music search directory github list backend alternative" });
 
 /* ---------- Engine: rendering, search, modal, favorites ---------- */
 const toolState = { cat: "all", q: "", initialized: false };

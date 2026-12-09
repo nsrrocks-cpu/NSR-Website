@@ -44,3 +44,36 @@ platform handle links) covers the *ethical half* of the OSINT list.
 2. No login-walled scraping, no private APIs, no automation against ToS.
 3. Honest limitations stated in the tool UI (e.g. "short links can't be resolved from a browser — open once and paste back").
 4. Anything server-bound from this list stays a *reference*, recorded above.
+
+---
+
+# Round 2 — github.com/public-apis/public-apis (2026-12-09)
+
+Every candidate endpoint was pre-flighted with an `Origin:` header check before
+adoption; only `access-control-allow-origin: *` endpoints shipped.
+
+## ✅ Adopted — 5 new tools (113 total)
+
+| Tool (live) | API (public-apis entry) | Verified |
+|---|---|---|
+| `Shoot Day Weather Planner` | Open-Meteo forecast + geocoding (Environment) | CORS * · live Hisar 7-day probe passed |
+| `Hook & Jingle Word Finder` | Datamuse (Words) | CORS * · 24 rhymes for “light” returned |
+| `Live FX & Freelance Quote Converter` | frankfurter (Currency Exchange, ECB rates) | CORS * · 1 USD = 92.5 INR on 2026-12-09 |
+| `Bilingual Caption Translator` | MyMemory (Translation) | CORS * · EN→HI caption probe passed |
+| `Public API Finder` | raw.githubusercontent README of this very repo | CORS * · 2,615 APIs / 51 categories parsed |
+
+## ⛔ Rejected during pre-flight (failed the browser check)
+
+- Art Institute of Chicago API — HTTP 403 from server (bot protection)
+- Openverse — Cloudflare challenge (403)
+- Google translate (gtx endpoint) — HTTP 429, unofficial
+- MET Collection search — endpoint returns 410 Gone
+- NewsAPI/GNews/Weatherstack etc. — require API keys (breaks the no-signup promise)
+
+## Notes for future rounds
+
+- README format drifted: categories are now `###` (h3), tables are 5 columns
+  (`API | Description | Auth | HTTPS | CORS`), ~2,615 rows incl. Postman promo rows
+  (3 cells — skipped by the `cells.length < 5` guard).
+- frankfurter moved to `api.frankfurter.dev/v1`; AED is outside the ECB set and
+  falls back to an approximated leg (flagged in the UI).
