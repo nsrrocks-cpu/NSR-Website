@@ -511,6 +511,34 @@ html.js .reveal.is-visible { opacity: 1; transform: none; }
 .lab__stat-num { font-family: var(--font-display); font-size: clamp(2.4rem, 4vw, 3.6rem); line-height: 1; color: var(--accent-acid); }
 .lab__stat-label { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.14em; text-transform: uppercase; color: rgba(246,243,234,0.55); }
 
+/* AI Creative Director — generative direction card */
+.lab__director { display: grid; gap: clamp(26px, 4vw, 54px); grid-template-columns: 1fr; align-items: start; }
+.lab__director-copy { display: grid; gap: 18px; align-content: start; }
+@media (min-width: 980px) { .lab__director { grid-template-columns: 1.05fr 0.95fr; } }
+.lab__director-title { font-size: clamp(2.3rem, 4.8vw, 3.8rem); }
+.lab__director-controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 28px; }
+.director-field { display: grid; gap: 8px; align-content: start; }
+.director-field label { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.14em; text-transform: uppercase; color: rgba(246,243,234,0.55); }
+.director-field select { appearance: none; -webkit-appearance: none; width: 100%; background: rgba(246,243,234,0.06); color: var(--cream); border: 1px solid rgba(246,243,234,0.2); border-radius: 999px; padding: 12px 16px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.06em; color-scheme: dark; transition: border-color var(--dur-fast); }
+.director-field select:hover, .director-field select:focus { border-color: var(--accent-acid); outline: none; }
+.lab__director .btn--acid { margin-top: 26px; }
+.lab__director-out { position: relative; }
+.director-card { position: relative; border: 1px solid rgba(246,243,234,0.16); background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)), var(--ink); padding: clamp(24px, 3vw, 38px); display: grid; gap: 20px; overflow: hidden; }
+.director-card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% -10%, rgba(40,56,255,0.3), transparent 60%); pointer-events: none; }
+.director-card__concept { position: relative; font-family: var(--font-display); font-size: clamp(2.3rem, 4.6vw, 3.4rem); line-height: 1; color: var(--cream); }
+.director-card__hook { position: relative; color: rgba(246,243,234,0.72); font-size: var(--text-lg); line-height: 1.55; }
+.director-card__palette { position: relative; display: flex; flex-wrap: wrap; gap: 10px; }
+.director-swatch { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(246,243,234,0.28); }
+.director-swatch[data-hex="#2838FF"] { background: #2838FF; }
+.director-swatch[data-hex="#C6F535"] { background: #C6F535; }
+.director-swatch[data-hex="#0E0D0B"] { background: #0E0D0B; }
+.director-card__beats { position: relative; margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: beat; }
+.director-card__beats li { counter-increment: beat; display: flex; gap: 14px; align-items: baseline; color: rgba(246,243,234,0.72); font-size: var(--text-sm); line-height: 1.5; }
+.director-card__beats li::before { content: counter(beat, decimal-leading-zero); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--accent-acid); letter-spacing: 0.1em; }
+.director-card__wa { position: relative; justify-self: start; margin-top: 4px; display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-acid); padding: 0; transition: gap var(--dur-fast) var(--ease-expo-out); }
+.director-card__wa:hover { gap: 12px; }
+@media (max-width: 720px) { .lab__director-controls { grid-template-columns: 1fr; } }
+
 /* ==========================================================================
    PROOF / FAQ / CLOSER
    ========================================================================== */

@@ -936,6 +936,87 @@ function initCounters() {
 }
 
 /* ==========================================================================
+   AI CREATIVE DIRECTOR — generative direction engine
+   ========================================================================== */
+const DIRECTOR_CATALOG = [
+  {
+    concept: "The Last Signal",
+    hook: "A launch film that treats trust like a protagonist — sonic narrative leads, motion follows.",
+    beats: [
+      "Anchor the category tension in the first frame",
+      "Build the world through sound design before the mark moves",
+      "Resolve on the emotional truth, not the product",
+    ],
+  },
+  {
+    concept: "Paper Suns",
+    hook: "Identity that launches at golden hour — print and motion speaking one quiet language.",
+    beats: [
+      "Compose the world in warm negative space",
+      "Let texture carry the story before typography",
+      "Land the mark as light, not logo",
+    ],
+  },
+  {
+    concept: "Glass Meridian",
+    hook: "An AI-era identity that bends like light through glass — parametric marks, responsive by design.",
+    beats: [
+      "Parametrize the mark from behaviour, not preference",
+      "Animate the parameter space, not the final frame",
+      "Ship the system, not the static asset",
+    ],
+  },
+  {
+    concept: "The Quiet Engine",
+    hook: "Retention editing that runs on insight — beats engineered from real behaviour.",
+    beats: [
+      "Map the scroll to emotional beats, not guesses",
+      "Cut on rhythm the audience already feels",
+      "Iterate from retention data, not opinion",
+    ],
+  },
+];
+const DIRECTOR_PALETTES = {
+  Cinematic: ["#2838FF", "#C6F535", "#0E0D0B"],
+  Bold: ["#2838FF", "#FF3B1D", "#FAFAFB"],
+  Minimal: ["#111216", "#F6F3EA", "#2838FF"],
+  Playful: ["#C6F535", "#FF9D2E", "#111216"],
+};
+function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; } return Math.abs(h); }
+function buildDirector() {
+  const industry = $("#ai-director-industry")?.value || "Fintech";
+  const goal = $("#ai-director-goal")?.value || "Launch";
+  const vibe = $("#ai-director-vibe")?.value || "Cinematic";
+  const format = $("#ai-director-format")?.value || "Reel";
+  const key = `${industry}|${goal}|${vibe}|${format}`;
+  const cat = DIRECTOR_CATALOG[hashStr(key) % DIRECTOR_CATALOG.length];
+  const palette = DIRECTOR_PALETTES[vibe] || DIRECTOR_PALETTES.Cinematic;
+  return { industry, goal, vibe, format, cat, palette };
+}
+function renderDirector() {
+  const d = buildDirector();
+  const conceptEl = $("#director-concept");
+  const hookEl = $("#director-hook");
+  const beatsEl = $("#director-beats");
+  const paletteEl = $("#director-palette");
+  if (conceptEl) conceptEl.textContent = d.cat.concept;
+  if (hookEl) hookEl.textContent = d.cat.hook;
+  if (beatsEl) beatsEl.innerHTML = d.cat.beats.map((b) => `<li>${b}</li>`).join("");
+  if (paletteEl) paletteEl.querySelectorAll(".director-swatch").forEach((sw, i) => { if (d.palette[i]) sw.setAttribute("data-hex", d.palette[i]); });
+}
+function sendDirectorToWhatsApp(d) {
+  const text = `Hi Natwar, I want an AI creative direction for ${d.industry} — ${d.goal.toLowerCase()} objective, ${d.vibe.toLowerCase()} vibe, ${d.format.toLowerCase()} deliverable.\n\nConcept: ${d.cat.concept}\n${d.cat.hook}\nBeats:\n${d.cat.beats.map((b, i) => `${i + 1}. ${b}`).join("\n")}`;
+  window.open(`https://wa.me/919241111191?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+}
+function initAiDirector() {
+  const gen = $("#ai-director-generate");
+  const wa = $("#director-wa");
+  if (gen) gen.addEventListener("click", () => renderDirector());
+  if (wa) wa.addEventListener("click", (e) => { e.preventDefault(); sendDirectorToWhatsApp(buildDirector()); });
+  $$("#ai-director-controls select").forEach((sel) => sel.addEventListener("change", renderDirector));
+}
+
+/* ==========================================================================
    23. DOM ready wiring
    ========================================================================== */
 function initAll() {
@@ -957,6 +1038,7 @@ function initAll() {
   tickClocks();
   initFeaturedFilm();
   initBreathLines();
+  initAiDirector();
 
   window.addEventListener("scroll", () => { onScroll(); }, { passive: true });
   window.addEventListener("resize", () => onScroll(), { passive: true });
