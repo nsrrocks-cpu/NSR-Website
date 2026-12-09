@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NR Visual Studio — 103 Tool Data & Engine
+   NR Visual Studio — 108 Tool Data & Engine
    Every tool runs locally in the browser: canvas, SVG, DOM, regex and math.
    Registry entries use: name, category, description, keyword list, form
    fields and a real run/mount implementation.
@@ -34,7 +34,8 @@ const NCW_POPULAR = new Set([
   "ai-photo-enhancer", "ai-caption-hashtag-generator", "ai-background-remover-cutout",
   "svg-png-logo-maker", "startup-brand-name-generator", "domain-username-availability-checker",
   "color-palette-gradient-generator", "image-color-picker-wcag-contrast-checker",
-  "qr-code-generator", "image-compressor", "indian-gst-calculator", "video-timecode-frame-counter-calculator"
+  "qr-code-generator", "image-compressor", "indian-gst-calculator", "video-timecode-frame-counter-calculator",
+  "social-share-link-cleaner", "embed-code-builder"
 ]);
 const TOOLS = [];
 const $ = (s, r = document) => r.querySelector(s);
@@ -104,7 +105,7 @@ const FIELD = {
 };
 
 
-/* ---------- Shared helpers for the 103-tool registry ---------- */
+/* ---------- Shared helpers for the 108-tool registry ---------- */
 let qrLibPromise = null;
 function loadQrLibrary() {
   if (window.qrcode) return Promise.resolve(window.qrcode);
@@ -1463,6 +1464,359 @@ T("Water Tank Capacity & Staircase Step Calculator", "construction", "Tank litre
   const litres = volFt3 * 28.3168;
   return `${v.shape === "cylinder" ? "Cylindrical" : "Rectangular"} tank volume: ${fmt(volFt3, 1)} cu ft\nCapacity: ${int(litres)} litres (≈ ${fmt(litres / 1000, 2)} kL)\nApprox ${fmt(litres / 135, 1)} person-days at 135 LPCD`;
 });
+
+/* ==========================================================================
+   Social & research suite (adds 5 tools → 108-tool registry)
+   Inspired by the GitHub toolkit audit: trend research (last30days-skill),
+   share-link hygiene (cobalt/instaloader workflow), embeds (trypost/publishing),
+   caption ops (Instagram content tools) and link-in-bio (profile landing).
+   Everything runs client-side: parsing, formatting and two public CORS APIs.
+   ========================================================================== */
+
+T("Trend Scout — Last 30 Days", "creator", "Live research brief: what is trending on GitHub and Hacker News right now — repos and stories from the last 30 days, ranked by momentum, ready to turn into content.", [
+  FIELD.select("source", "Source", "both", [["both", "GitHub + Hacker News"], ["github", "GitHub repositories"], ["hn", "Hacker News stories"]]),
+  FIELD.text("topic", "Topic filter (optional)", ""),
+  FIELD.number("top", "Items per source", 8, { min: 3, max: 20, step: 1 })
+], async (v) => {
+  const top = clamp(Math.round(num(v.top, 8)), 3, 20);
+  const topic = String(v.topic || "").trim();
+  const sinceMs = Date.now() - 30 * 864e5;
+  const sinceISO = new Date(sinceMs).toISOString().slice(0, 10);
+  const sinceUnix = Math.floor(sinceMs / 1000);
+  const fetchJson = async (url) => {
+    if (typeof fetch !== "function") throw new Error("offline");
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 9000) : 0;
+    try {
+      const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  const gh = [], hn = [], notes = [];
+  if (v.source === "both" || v.source === "github") {
+    try {
+      const q = encodeURIComponent(`created:>${sinceISO}${topic ? " " + topic : ""}`);
+      const data = await fetchJson(`https://api.github.com/search/repositories?q=${q}&sort=stars&order=desc&per_page=${top}`);
+      (Array.isArray(data.items) ? data.items : []).forEach((r) => gh.push({
+        title: String(r.full_name || ""),
+        meta: `${int(r.stargazers_count)} stars · ${r.language || "—"} · born ${String(r.created_at || "").slice(0, 10)}`,
+        blurb: String(r.description || "").slice(0, 150),
+        url: String(r.html_url || "https://github.com")
+      }));
+      if (!gh.length) notes.push("GitHub returned no new repositories for that filter — try a broader topic.");
+    } catch (e) {
+      notes.push("GitHub live search unavailable (rate limit, CORS or offline) — try again in a minute or open github.com/trending.");
+    }
+  }
+  if (v.source === "both" || v.source === "hn") {
+    try {
+      const params = new URLSearchParams({ tags: "story", hitsPerPage: "200", numericFilters: `created_at_i>${sinceUnix}` });
+      if (topic) params.set("query", topic);
+      const data = await fetchJson(`https://hn.algolia.com/api/v1/search?${params.toString()}`);
+      (Array.isArray(data.hits) ? data.hits : [])
+        .filter((h) => h && h.title)
+        .sort((a, b) => (b.points || 0) - (a.points || 0))
+        .slice(0, top)
+        .forEach((h) => hn.push({
+          title: String(h.title),
+          meta: `${int(h.points || 0)} points · ${int(h.num_comments || 0)} comments · ${String(h.created_at || "").slice(0, 10)}`,
+          blurb: h.url ? String(h.url).replace(/^https?:\/\//, "").slice(0, 120) : "discussion thread",
+          url: `https://news.ycombinator.com/item?id=${h.objectID}`
+        }));
+      if (!hn.length) notes.push("Hacker News returned no stories for that filter — try a broader topic.");
+    } catch (e) {
+      notes.push("Hacker News live search unavailable (offline or CORS) — try again or open news.ycombinator.com.");
+    }
+  }
+  const section = (label, items) => items.length ? `<div style="margin-top:16px"><div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:8px">${esc(label)} · last 30 days</div><div class="ncw-table-wrap"><table class="ncw-table"><thead><tr><th>#</th><th>Item</th><th>Signal</th></tr></thead><tbody>${items.map((it, i) => `<tr><td>${i + 1}</td><td><a href="${esc(it.url)}" target="_blank" rel="noopener"><strong>${esc(it.title)}</strong></a>${it.blurb ? `<div style="font-size:12px;opacity:.75">${esc(it.blurb)}</div>` : ""}</td><td style="font-size:12px;white-space:nowrap">${esc(it.meta)}</td></tr>`).join("")}</tbody></table></div></div>` : "";
+  const srcLabel = v.source === "github" ? "GitHub" : v.source === "hn" ? "Hacker News" : "GitHub + Hacker News";
+  const html = `
+    <p style="margin:0 0 4px"><strong>Trend brief</strong> · sources: ${esc(srcLabel)} · window: last 30 days (since ${esc(sinceISO)})${topic ? ` · topic: <code>${esc(topic)}</code>` : ""}</p>
+    ${section("GitHub — new & starred repositories", gh)}
+    ${section("Hacker News — top discussions", hn)}
+    ${notes.length ? `<p style="margin-top:12px;font-size:13px;opacity:.8">${notes.map((n) => "⚠ " + esc(n)).join("<br />")}</p>` : ""}
+    <p style="margin-top:12px;font-size:12px;opacity:.65">Live public APIs (GitHub search + Algolia HN), fetched straight from your browser. Rate limits apply — a research starting point, not a scraper.</p>`;
+  const lines = [`TREND BRIEF — LAST 30 DAYS (since ${sinceISO})`, `Sources: ${srcLabel}`, `Topic: ${topic || "(all)"}`, ""];
+  if (gh.length) { lines.push("GITHUB — new & starred repositories"); gh.forEach((g, i) => lines.push(`${i + 1}. ${g.title} — ${g.meta}`, g.blurb ? `   ${g.blurb}` : "", g.url)); lines.push(""); }
+  if (hn.length) { lines.push("HACKER NEWS — top discussions"); hn.forEach((h, i) => lines.push(`${i + 1}. ${h.title} — ${h.meta}`, `   ${h.url}`)); lines.push(""); }
+  notes.forEach((n) => lines.push("NOTE: " + n));
+  const report = lines.join("\n");
+  return { text: report, html, actions: [
+    { label: "Copy brief", run: () => copyText(report, "Trend brief copied") },
+    { label: "Download brief .txt", run: () => downloadText(`trend-brief-${sinceISO}.txt`, report) }
+  ] };
+}, { live: false, keywords: "trend research last 30 days github hacker news viral content ideas newsletter brief what is trending now startup repos" });
+
+T("Social Share Link Cleaner", "seo", "Strip tracking junk from Instagram, YouTube, X, Facebook, TikTok and Amazon share links — igshid, fbclid, gclid, si, utm_* — and normalise them to clean canonical URLs before you repost, save or download.", [
+  FIELD.textarea("urls", "Share link(s), one per line", "https://www.instagram.com/reel/CxYz123AbC/?igsh=xyz789&utm_source=share&utm_medium=copy_link\nhttps://youtu.be/abcDEF12345?si=tracking456", { rows: 5 }),
+  FIELD.check("aggressive", "Aggressive — remove ALL non-essential parameters (test before posting)", false)
+], (v) => {
+  const TRACKERS = new Set(["igshid", "igsh", "igbl", "ig_rn", "fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "yclid", "twclid", "_hsenc", "_hsmi", "hscatracking", "veroid", "ref_src", "ref_url", "si", "feature", "pp", "mibextid", "fb_action_ids", "fb_action_types", "fb_source", "action_object_map", "action_type_map", "action_ref_map", "share_id", "share_medium", "share_source", "share_tag", "s_kwcid", "cmpid", "ncid", "mbid", "igshid"]);
+  const ESSENTIAL = new Set(["v", "list", "t", "id"]);
+  const SHORTENERS = new Set(["bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "cutt.ly", "rb.gy", "rebrand.ly", "buff.ly", "shorturl.at", "lnkd.in", "vt.tiktok.com", "vm.tiktok.com"]);
+  const platformOf = (h) => {
+    if (/instagram\.com$/.test(h)) return "Instagram";
+    if (/(^|\.)youtube\.com$/.test(h) || h === "youtu.be") return "YouTube";
+    if (/(^|\.)x\.com$/.test(h) || /twitter\.com$/.test(h)) return "X";
+    if (/facebook\.com$/.test(h)) return "Facebook";
+    if (/tiktok\.com$/.test(h)) return "TikTok";
+    if (/amazon\.[a-z.]+$/.test(h)) return "Amazon";
+    if (/linkedin\.com$/.test(h)) return "LinkedIn";
+    if (/reddit\.com$/.test(h)) return "Reddit";
+    return h.replace(/^www\./, "");
+  };
+  const cleanOne = (raw) => {
+    let input = String(raw || "").trim();
+    if (!input) return null;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(input)) input = "https://" + input;
+    let u;
+    try { u = new URL(input); } catch { return { raw, error: "Not a valid URL" }; }
+    const removed = [];
+    let host = u.hostname.toLowerCase();
+    if (host === "youtu.be") {
+      const id = u.pathname.slice(1).split("/")[0];
+      u = new URL("https://www.youtube.com/watch");
+      u.searchParams.set("v", id);
+      removed.push("youtu.be → youtube.com/watch");
+      host = "www.youtube.com";
+    }
+    if (/(^|\.)?twitter\.com$/.test(host)) { u.hostname = "x.com"; removed.push("twitter.com → x.com"); host = "x.com"; }
+    if (host === "instagr.am") { u.hostname = "instagram.com"; removed.push("instagr.am → instagram.com"); host = "instagram.com"; }
+    if (/^(m|mbasic|web|mobile)\.facebook\.com$/.test(host)) { u.hostname = "facebook.com"; removed.push(host + " → facebook.com"); host = "facebook.com"; }
+    if (/^(m|mobile|music)\.tiktok\.com$/.test(host)) { u.hostname = "www.tiktok.com"; removed.push(host + " → www.tiktok.com"); host = "www.tiktok.com"; }
+    if (/^(m|mobile)\./.test(host)) { u.hostname = u.hostname.replace(/^(m|mobile)\./, "www."); removed.push(host + " → www."); host = u.hostname; }
+    const shortener = SHORTENERS.has(host.replace(/^www\./, ""));
+    const keep = new URLSearchParams();
+    for (const [k, val] of u.searchParams.entries()) {
+      const lk = k.toLowerCase();
+      const isTracker = lk.startsWith("utm_") || TRACKERS.has(lk);
+      const drop = isTracker || (v.aggressive && !ESSENTIAL.has(lk));
+      if (drop) { if (!removed.includes(k)) removed.push(k); } else keep.set(k, val);
+    }
+    u.search = keep.toString() ? "?" + keep.toString() : "";
+    u.hash = "";
+    let clean = u.toString().replace(/\?$/, "");
+    clean = clean.replace(/\/$/, (m, off, s) => (s.includes("?") ? m : m));
+    return { raw: String(raw).trim(), clean, platform: platformOf(host), removed, shortener };
+  };
+  const rows = String(v.urls || "").split("\n").map(cleanOne).filter(Boolean);
+  if (!rows.length) {
+    return { text: "Paste at least one share link to clean it.", html: `<p style="margin:0">Paste at least one share link (one per line) — Instagram, YouTube, X, Facebook, TikTok, Amazon…</p>` };
+  }
+  const cell = (r) => r.error
+    ? `<span style="color:#f87171">${esc(r.error)}</span>`
+    : `<code style="word-break:break-all">${esc(r.clean)}</code>` + (r.shortener ? `<div style="font-size:12px;opacity:.75">Short link — open it once in your browser, then paste the final URL back here</div>` : "");
+  const table = `<div class="ncw-table-wrap"><table class="ncw-table"><thead><tr><th>#</th><th>Platform</th><th>Clean link</th><th>Removed</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.platform || "—")}</td><td>${cell(r)}</td><td style="font-size:12px">${r.removed.length ? esc(r.removed.join(", ")) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
+  const totalRemoved = rows.reduce((n, r) => n + (r.removed ? r.removed.length : 0), 0);
+  const html = `<p style="margin:0 0 10px"><strong>${rows.length} link(s)</strong> · <strong>${totalRemoved}</strong> tracking parameter(s) removed${v.aggressive ? " · aggressive mode on" : ""}</p>${table}<p style="margin-top:10px;font-size:12px;opacity:.65">Clean links share the same content without fingerprinting you or the person you send them to. Short links can't be resolved from a browser (CORS) — open them once to reveal the real URL.</p>`;
+  const report = ["CLEANED SHARE LINKS", "", ...rows.map((r) => r.error ? `✗ ${r.raw}\n   ${r.error}` : `${r.raw}\n → ${r.clean}${r.removed.length ? `\n   removed: ${r.removed.join(", ")}` : ""}`)].join("\n");
+  const cleanOnly = rows.map((r) => r.error ? r.raw : r.clean).join("\n");
+  return { text: report, html, actions: [
+    { label: "Copy cleaned links", run: () => copyText(cleanOnly, "Clean links copied") },
+    { label: "Download report .txt", run: () => downloadText("cleaned-links.txt", report) }
+  ] };
+}, { keywords: "clean url strip tracking remove utm igshid fbclid gclid parameters share link instagram youtube x facebook tiktok amazon canonical tidy short link" });
+
+T("Embed Code Builder", "seo", "Turn a YouTube, Instagram, TikTok, Vimeo, Dailymotion or X post into a paste-ready embed — responsive iframe or official snippet, with ratio, size and muted-autoplay controls.", [
+  FIELD.text("url", "Post / video link", "https://www.youtube.com/watch?v=lGnm84B0OEY"),
+  FIELD.select("ratio", "Aspect ratio", "16:9", [["16:9", "16:9 — standard video"], ["1:1", "1:1 — square"], ["9:16", "9:16 — vertical / Reels"]]),
+  FIELD.number("width", "Width (px, fixed mode)", 560, { min: 240, max: 1280, step: 10 }),
+  FIELD.check("responsive", "Responsive (fluid width, ratio locked)", true),
+  FIELD.check("muted", "Autoplay muted (YouTube only)", false)
+], (v) => {
+  const detect = (raw) => {
+    let input = String(raw || "").trim();
+    if (!input) return null;
+    if (!/^https?:\/\//i.test(input)) input = "https://" + input;
+    let u;
+    try { u = new URL(input); } catch { return { error: "That is not a valid URL." }; }
+    const h = u.hostname.replace(/^www\./, "").toLowerCase();
+    const path = u.pathname;
+    let m;
+    if (/(^|\.)youtube\.com$/.test(h) || h === "youtu.be") {
+      const id = h === "youtu.be" ? path.slice(1).split("/")[0] : (u.searchParams.get("v") || (path.match(/\/(?:shorts|embed|live)\/([\w-]{6,})/) || [])[1]);
+      if (id) return { platform: "YouTube", embed: `https://www.youtube-nocookie.com/embed/${id}`, canonical: `https://www.youtube.com/watch?v=${id}`, yt: true };
+      return { error: "YouTube link without a video ID — paste a watch, youtu.be or /shorts/ link." };
+    }
+    if (/(^|\.)instagram\.com$/.test(h)) {
+      m = path.match(/^\/(p|reel|reels|tv)\/([\w-]+)/);
+      if (m) {
+        const kind = m[1] === "reels" ? "reel" : m[1];
+        return { platform: "Instagram", embed: `https://www.instagram.com/${kind}/${m[2]}/embed`, canonical: `https://www.instagram.com/${kind}/${m[2]}/` };
+      }
+      return { error: "Instagram URL not recognised — expected /p/… , /reel/… or /tv/… (short links need one open in a browser first)." };
+    }
+    if (/(^|\.)tiktok\.com$/.test(h)) {
+      m = path.match(/\/(?:@[^/]+\/)?video\/(\d+)/) || path.match(/\/embed\/v2\/(\d+)/);
+      if (m) return { platform: "TikTok", embed: `https://www.tiktok.com/embed/v2/${m[1]}`, canonical: `https://www.tiktok.com/video/${m[1]}` };
+      return { error: "TikTok short link (vm.tiktok.com) can't be resolved from a browser — open it once and paste the full /@user/video/ URL." };
+    }
+    if (/(^|\.)vimeo\.com$/.test(h)) {
+      m = path.match(/(?:video\/)?(\d+)/);
+      if (m) return { platform: "Vimeo", embed: `https://player.vimeo.com/video/${m[1]}`, canonical: `https://vimeo.com/${m[1]}` };
+      return { error: "Vimeo link without a video ID." };
+    }
+    if (/(^|\.)dailymotion\.com$/.test(h) || h === "dai.ly") {
+      m = path.match(/\/video\/(\d+)/) || path.match(/^\/(\w+)/);
+      if (m) return { platform: "Dailymotion", embed: `https://www.dailymotion.com/embed/video/${m[1]}`, canonical: `https://www.dailymotion.com/video/${m[1]}` };
+      return { error: "Dailymotion link without a video ID." };
+    }
+    if (/(^|\.)x\.com$/.test(h) || h === "twitter.com") {
+      m = path.match(/\/\w+\/status\/(\d+)/);
+      if (m) return { platform: "X", snippet: true, canonical: `https://x.com/i/status/${m[1]}` };
+      return { error: "X link without a status ID." };
+    }
+    if (/(^|\.)facebook\.com$/.test(h)) {
+      return { error: "Facebook embeds need the Meta SDK — open the post menu → Embed, or use the share link instead." };
+    }
+    return { error: "Unsupported link. Supported: YouTube, Instagram, TikTok, Vimeo, Dailymotion and X." };
+  };
+  const d = detect(v.url);
+  if (!d) return { text: "Paste a video or post link to build its embed code.", html: `<p style="margin:0">Paste a YouTube, Instagram, TikTok, Vimeo, Dailymotion or X link to generate the embed code.</p>` };
+  if (d.error) return { text: d.error, html: `<p style="margin:0"><strong>${esc(d.error)}</strong></p><p style="margin:8px 0 0;font-size:13px;opacity:.75">Supported platforms: YouTube · Instagram · TikTok · Vimeo · Dailymotion · X.</p>` };
+  const [rw, rh] = String(v.ratio || "16:9").split(":").map(Number);
+  const width = clamp(Math.round(num(v.width, 560)), 240, 1280);
+  const height = Math.round(width * (rh / rw));
+  const ratioCss = `${rw} / ${rh}`;
+  let code = "";
+  if (d.snippet) {
+    code = `<blockquote class="twitter-tweet"><a href="${d.canonical}">Loading post…</a></blockquote>\n<script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>`;
+  } else {
+    let src = d.embed;
+    if (d.yt) src += `?rel=0&modestbranding=1${v.muted ? "&autoplay=1&mute=1" : ""}`;
+    const attrs = `loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Embedded ${d.platform} post"`;
+    code = v.responsive
+      ? `<div style="position:relative;width:100%;aspect-ratio:${ratioCss};max-width:${width}px">\n  <iframe src="${src}" style="position:absolute;inset:0;width:100%;height:100%;border:0" ${attrs}></iframe>\n</div>`
+      : `<iframe src="${src}" width="${width}" height="${height}" style="border:0;aspect-ratio:${ratioCss}" ${attrs}></iframe>`;
+  }
+  const preview = d.snippet ? "" : `<div style="max-width:${width}px;margin:14px 0">${code}</div>`;
+  const html = `
+    <p style="margin:0 0 4px">Detected <strong>${esc(d.platform)}</strong> · <code>${esc(d.canonical)}</code></p>
+    ${preview}
+    <div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:6px">Embed code</div>
+    <pre style="background:rgba(128,128,128,.14);padding:12px;border-radius:10px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:0">${esc(code)}</pre>
+    <p style="margin-top:10px;font-size:12px;opacity:.65">${d.snippet ? "X uses its official widgets.js snippet — paste it where scripts are allowed (often before &lt;/body&gt;)." : "Paste the code into your page/Post HTML. "}${v.muted && !d.yt ? " Autoplay-muted applies to YouTube only." : ""}</p>`;
+  return { text: code, html, actions: [
+    { label: "Copy embed code", run: () => copyText(code, "Embed code copied") },
+    { label: "Copy link", run: () => copyText(d.canonical, "Link copied") }
+  ] };
+}, { keywords: "embed iframe code youtube instagram tiktok vimeo dailymotion x twitter post video responsive autoplay website blog paste" });
+
+T("Caption & Hashtag Formatter", "creator", "Clean a caption for posting: platform character limits, hashtag extraction, dedupe and a ready-to-paste first-comment block — Instagram, X, LinkedIn, YouTube, Threads.", [
+  FIELD.textarea("caption", "Caption / post text", "Shot on a Tuesday. Cut on Thursday. Live by Friday.\n\nThis is how a 10-year studio actually ships: brief → rough → mastered → measured.\n\n#reelsediting #filmmaking #hisar #creativeagency #natwarcreative #videoproduction #colorgrading #reelsediting", { rows: 7 }),
+  FIELD.select("platform", "Target platform", "instagram", [["instagram", "Instagram (2,200 chars)"], ["x", "X (280 chars)"], ["linkedin", "LinkedIn (3,000 chars)"], ["youtube", "YouTube description (5,000)"], ["threads", "Threads (500 chars)"], ["facebook", "Facebook (63,206 chars)"]]),
+  FIELD.check("dedupe", "Remove duplicate hashtags", true),
+  FIELD.check("firstComment", "Split hashtags into a first-comment block", true),
+  FIELD.check("tidy", "Tidy blank lines & trailing spaces", true)
+], (v) => {
+  const LIMITS = { instagram: 2200, x: 280, linkedin: 3000, youtube: 5000, threads: 500, facebook: 63206 };
+  const LABELS = { instagram: "Instagram", x: "X", linkedin: "LinkedIn", youtube: "YouTube description", threads: "Threads", facebook: "Facebook" };
+  const limit = LIMITS[v.platform] || 2200;
+  const raw = String(v.caption || "");
+  const tags = [];
+  const seen = new Set();
+  (raw.match(/#[\p{L}\p{N}_]+/gu) || []).forEach((t) => {
+    const key = t.toLowerCase();
+    if (v.dedupe && seen.has(key)) return;
+    if (!v.dedupe) { tags.push(t); return; }
+    seen.add(key);
+    tags.push(t);
+  });
+  let body = raw.replace(/#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+\n/g, "\n");
+  if (v.tidy) body = body.replace(/\n{3,}/g, "\n\n").replace(/[ \t]+$/gm, "").trim();
+  else body = body.replace(/\n{5,}/g, "\n\n\n\n").trim();
+  const charCount = (s) => Array.from(s).length;
+  const bodyChars = charCount(body);
+  const fullChars = charCount((body + "\n\n" + tags.join(" ")).trim());
+  const used = v.firstComment ? bodyChars : fullChars;
+  const pct = Math.min(100, Math.round((used / limit) * 100));
+  const over = used > limit;
+  const barColor = over ? "#f87171" : pct > 85 ? "#fbbf24" : "#4ade80";
+  const tagBlock = v.firstComment ? tags.join("\n") : tags.join(" ");
+  const html = `
+    <div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px"><strong>${esc(LABELS[v.platform] || v.platform)} limit</strong><span style="color:${barColor};font-weight:700">${int(used)} / ${int(limit)} chars (${pct}%)</span></div>
+      <div style="height:8px;border-radius:99px;background:rgba(128,128,128,.25);overflow:hidden"><div style="height:100%;width:${pct}%;background:${barColor};border-radius:99px"></div></div>
+      ${over ? `<div style="font-size:12px;color:#f87171;margin-top:6px">Over the limit by ${int(used - limit)} characters — trim the body or move hashtags to the first comment.</div>` : ""}
+    </div>
+    <div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:6px">Caption body</div>
+    <div style="white-space:pre-wrap;background:rgba(128,128,128,.1);padding:12px;border-radius:10px;font-size:14px;line-height:1.55">${esc(body) || "<em style='opacity:.6'>Empty caption</em>"}</div>
+    ${tags.length ? `<div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin:14px 0 6px">${v.firstComment ? "First-comment block" : "Hashtags (kept in caption)"} · ${tags.length} tags</div>
+    <div style="white-space:pre-wrap;background:rgba(128,128,128,.1);padding:12px;border-radius:10px;font-size:13px;color:#d7ff3e">${esc(tagBlock)}</div>` : `<p style="margin-top:12px;font-size:13px;opacity:.7">No hashtags found in the caption.</p>`}
+    <div style="margin-top:12px;font-size:12px;opacity:.65">Stats: ${int(bodyChars)} chars body · ${int(fullChars)} with tags · ${tags.length} hashtag(s)${v.platform === "instagram" && tags.length > 30 ? " · ⚠ Instagram allows max 30" : ""} · ${v.dedupe ? "duplicates removed" : "duplicates kept"}.</div>`;
+  const report = `CAPTION — ${LABELS[v.platform] || v.platform} (${used}/${limit} chars${over ? " — OVER LIMIT" : ""})\n\n${body}${tags.length ? `\n\n${v.firstComment ? "FIRST COMMENT" : "HASHTAGS"}\n${tagBlock}` : ""}`;
+  const actions = [
+    { label: "Copy caption body", run: () => copyText(body, "Caption copied") },
+    { label: "Copy hashtags", run: () => copyText(tagBlock, "Hashtags copied") },
+    { label: "Download .txt", run: () => downloadText("caption.txt", report) }
+  ];
+  return { text: report, html, actions };
+}, { keywords: "caption hashtag formatter instagram first comment character limit x linkedin threads youtube description dedupe clean emoji spacing post copy" });
+
+T("Link-in-Bio Page Builder", "brand", "A single-file link-in-bio page from your name and link list — live preview, copy the HTML or download it. Hosts anywhere: Cloudflare Pages, GitHub Pages, Netlify.", [
+  FIELD.text("name", "Your name / handle", "Natwar Rathore"),
+  FIELD.text("tagline", "Tagline", "Creative studio · Hisar → Worldwide"),
+  FIELD.textarea("links", "Links — Label | URL (one per line)", "WhatsApp me | https://wa.me/919241111191\nBook a project brief | https://natwar-creative-world.pages.dev/\nYouTube | https://www.youtube.com/@natwarcreative\nInstagram | https://www.instagram.com/natwarcreative\nCreator Lab — free tools | https://natwar-creative-world.pages.dev/tools/", { rows: 7 }),
+  FIELD.select("theme", "Theme", "void", [["void", "Void — dark"], ["bone", "Bone — light"], ["acid", "Acid — dark + acid accents"]]),
+  FIELD.text("footer", "Footer line", "© Natwar Rathore Creative World")
+], (v) => {
+  const THEMES = {
+    void: { bg: "#08090C", fg: "#F4F3EE", sub: "#9A9DA8", card: "#12141A", border: "rgba(244,243,238,.14)", accent: "#D7FF3E" },
+    bone: { bg: "#F4F3EE", fg: "#0B0C0F", sub: "#5A5E68", card: "#FFFFFF", border: "rgba(11,12,15,.14)", accent: "#0B0C0F" },
+    acid: { bg: "#08090C", fg: "#F4F3EE", sub: "#B8C46A", card: "#0F1208", border: "rgba(215,255,62,.3)", accent: "#D7FF3E" }
+  };
+  const t = THEMES[v.theme] || THEMES.void;
+  const links = String(v.links || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const i = l.indexOf("|");
+    const label = (i > -1 ? l.slice(0, i) : l).trim();
+    let url = (i > -1 ? l.slice(i + 1) : "").trim();
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    return { label, url };
+  }).filter((l) => l.label && /^https?:\/\/[^\s]+$/i.test(l.url));
+  const name = String(v.name || "Your name").trim() || "Your name";
+  const tagline = String(v.tagline || "").trim();
+  const footer = String(v.footer || "").trim();
+  const page = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(name)} — links</title>
+<meta name="description" content="${esc(tagline)}">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:${t.bg};color:${t.fg};font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:36px 18px;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:440px}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}
+p.tag{margin:0 0 26px;color:${t.sub};font-size:14px}
+a.card{display:flex;justify-content:space-between;align-items:center;gap:12px;background:${t.card};border:1px solid ${t.border};color:${t.fg};text-decoration:none;padding:16px 18px;border-radius:14px;margin:0 0 12px;font-weight:600;font-size:15px;transition:transform .15s ease,border-color .15s ease}
+a.card:hover,a.card:focus-visible{transform:translateY(-2px);border-color:${t.accent}}
+a.card .arrow{color:${t.accent}}
+footer{margin-top:26px;color:${t.sub};font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>${esc(name)}</h1>
+${tagline ? `<p class="tag">${esc(tagline)}</p>` : `<p class="tag">&nbsp;</p>`}
+${links.map((l) => `<a class="card" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}<span class="arrow" aria-hidden="true">&#8599;</span></a>`).join("\n")}
+${footer ? `<footer>${esc(footer)}</footer>` : ""}
+</main>
+</body>
+</html>`;
+  const html = `
+    <p style="margin:0 0 8px;font-size:13px;opacity:.8">Single-file page · ${links.length} valid link(s) · no build step, no JS — drop the file on any static host.</p>
+    <iframe title="Link-in-bio preview" srcdoc="${esc(page)}" style="width:100%;height:420px;border:1px solid rgba(128,128,128,.35);border-radius:12px;background:${t.bg}"></iframe>
+    ${links.length ? "" : `<p style="margin-top:10px;font-size:13px;color:#fbbf24">No valid links yet — use <code>Label | https://…</code> per line.</p>`}
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;opacity:.75">View / copy the HTML source</summary>
+    <pre style="background:rgba(128,128,128,.14);padding:12px;border-radius:10px;overflow:auto;font-size:11px;white-space:pre-wrap;word-break:break-all;margin-top:8px">${esc(page)}</pre></details>`;
+  return { text: page, html, actions: [
+    { label: "Copy page HTML", run: () => copyText(page, "Link-in-bio HTML copied") },
+    { label: "Download .html", run: () => downloadText("link-in-bio.html", page, "text/html;charset=utf-8") }
+  ] };
+}, { keywords: "link in bio landing page personal links instagram bio url list single page html export portfolio links micro site" });
+
 /* ---------- Engine: rendering, search, modal, favorites ---------- */
 const toolState = { cat: "all", q: "", initialized: false };
 let activeTool = null;

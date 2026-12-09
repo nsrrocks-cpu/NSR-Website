@@ -1,0 +1,46 @@
+# GitHub Toolkit Audit — curated agent/reference library
+
+Source: the 40-repo Instagram/social list audited on 2026-12-09 for usefulness in
+**this site** (static, client-side, Cloudflare Pages) and **as agent resources**.
+Adopted ideas became real tools in the Creator Lab (now 108 tools). Everything else
+is recorded here with a reason, so it stays a usable library for future tasks.
+
+## ✅ Adopted — shipped as browser tools (Creator Lab)
+
+| Tool (live) | Inspired by | How it maps |
+|---|---|---|
+| `Trend Scout — Last 30 Days` | mvanhorn/last30days-skill, creatorhub | Same "what's trending in 30 days" brief, built on public CORS APIs (GitHub search + Algolia HN) so it runs 100% client-side |
+| `Social Share Link Cleaner` | cobalt, instaloader, yoinks, instagram-scraper | The prep step of every download workflow: strip igshid/fbclid/gclid/si/utm_*, normalise youtu.be/twitter.com/instagr.am/m.facebook.com to canonical URLs |
+| `Embed Code Builder` | trypost, social-sdk, uppy (publishing side) | Paste-ready iframes/snippets for YouTube, Instagram, TikTok, Vimeo, Dailymotion, X with ratio/responsive/muted-autoplay controls |
+| `Caption & Hashtag Formatter` | Instagram content tooling (InstaPy's content side, caption tools) | Platform char limits (IG 2,200 / X 280 / LinkedIn 3,000…), hashtag extract + dedupe + first-comment split |
+| `Link-in-Bio Page Builder` | profile landing / claim-your-handle ecosystem | Single-file HTML link page, live preview, download — hosts on any static host |
+
+Also enhanced earlier: `Domain & Username Availability Checker` (DNS signal + 10
+platform handle links) covers the *ethical half* of the OSINT list.
+
+## 🔗 Useful as agent/desktop references (need a server — not for the site)
+
+| Repo | Use it when… |
+|---|---|
+| imputnet/cobalt | Self-host a media downloader API for personal use (Docker); never embed in the static site |
+| DIYgod/RSSHub | Turning IG/limited platforms into RSS for monitoring — needs a hosted instance |
+| instaloader, yoinks, instagrapi, Ensta, aiograpi | Bulk/archival downloads on a desktop with real sessions — ToS risk, keep personal |
+| trypost/trypost | Agent-driven social scheduling when an account API is legitimately connected |
+| last30days-skill | Installable agent skill for multi-platform research briefs (Reddit/X/YouTube/HN) when browser-side APIs aren't enough |
+| pixelfed/pixelfed | Fediverse Instagram alternative — reference if the client wants open social infra |
+
+## ⛔ Not adopted (ethics / ToS / legacy / security)
+
+- **InstaPy, instauto, instagram4j, InstagramApiSharp, goinsta, dilame/instagram-private-api, subzeroid/instagrapi** — bot/private-API automation violates platform ToS; bans are on the account owner.
+- **Osintgram, holehe, toutatis, insto** — OSINT on third parties; the account-availability *subset* is already covered honestly by our own checker (opens real pages, no scraping).
+- **b31ngD3v/InstaShell** — bruteforce tooling; only ever for authorized security testing, never shipped or endorsed.
+- **FeurStagram, HushGram, InstaDownload, havre** — Android mods / patched clients; distribution risk.
+- **drawrowfly/instagram-scraper, arc298/instagram-scraper, chris-greening/instascrape, instagram-php-scraper** — dormant scrapers, login-walled and brittle.
+- **uppy, open-slideshow, generic niche downloaders** — not relatable to a creative studio gallery.
+
+## House rules for future tasks
+
+1. Static site: only tools that run in the browser (parsing, canvas, public CORS APIs).
+2. No login-walled scraping, no private APIs, no automation against ToS.
+3. Honest limitations stated in the tool UI (e.g. "short links can't be resolved from a browser — open once and paste back").
+4. Anything server-bound from this list stays a *reference*, recorded above.
