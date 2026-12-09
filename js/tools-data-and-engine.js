@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NR Visual Studio — 101 Tool Data & Engine
+   NR Visual Studio — 103 Tool Data & Engine
    Every tool runs locally in the browser: canvas, SVG, DOM, regex and math.
    Registry entries use: name, category, description, keyword list, form
    fields and a real run/mount implementation.
@@ -32,7 +32,8 @@ const NCW_CAT_ICONS = {
 };
 const NCW_POPULAR = new Set([
   "ai-photo-enhancer", "ai-caption-hashtag-generator", "ai-background-remover-cutout",
-  "svg-png-logo-maker", "color-palette-gradient-generator", "image-color-picker-wcag-contrast-checker",
+  "svg-png-logo-maker", "startup-brand-name-generator", "domain-username-availability-checker",
+  "color-palette-gradient-generator", "image-color-picker-wcag-contrast-checker",
   "qr-code-generator", "image-compressor", "indian-gst-calculator", "video-timecode-frame-counter-calculator"
 ]);
 const TOOLS = [];
@@ -103,7 +104,7 @@ const FIELD = {
 };
 
 
-/* ---------- Shared helpers for the 101-tool registry ---------- */
+/* ---------- Shared helpers for the 103-tool registry ---------- */
 let qrLibPromise = null;
 function loadQrLibrary() {
   if (window.qrcode) return Promise.resolve(window.qrcode);
@@ -332,6 +333,95 @@ T("SVG & PNG Logo Maker", "brand", "Generate four distinct logo directions — i
   actions.push({ label: "Download icon PNG", run: async () => { const blob = new Blob([svgs[0]], { type: "image/svg+xml" }); const url = URL.createObjectURL(blob); const img = new Image(); img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 1024; c.getContext("2d").drawImage(img, 0, 0, 1024, 1024); URL.revokeObjectURL(url); canvasDownload(c, "logo-icon.png"); }; img.src = url; } });
   return { text: `Brand: ${name} (${v.industry || "—"})\nInitials: ${initials}\nStyles generated: icon, monogram, badge, wordmark.\n\nIndustry note: ${v.industry || "your industry"} marks should stay legible as a profile photo, signboard and invoice stamp.`, html: `<div class="ncw-logo-grid">${svgs.map((s) => `<div class="ncw-logo-cell">${s}</div>`).join("")}</div>`, actions };
 });
+
+T("Startup Brand Name Generator", "brand", "Generate founder-ready brand name ideas by industry, tone and keywords — with domain/handle suggestions and a shortlist scorecard.", [
+  FIELD.text("keyword", "Core keyword / niche", "creative studio"),
+  FIELD.text("industry", "Industry", "Design & video"),
+  FIELD.select("tone", "Tone", "modern", [["modern", "Modern / premium"], ["short", "Short / punchy"], ["desi", "Desi / Indian"], ["tech", "Tech / SaaS"], ["playful", "Playful"]]),
+  FIELD.select("count", "How many ideas", "24", [["12", "12"], ["24", "24"], ["36", "36"]]),
+  FIELD.text("seed", "Optional seed word (your name/city)", "Natwar")
+], (v) => {
+  const kw = String(v.keyword || "brand").toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
+  const words = kw.split(/\s+/).filter(Boolean);
+  const root = (words[0] || "nova").slice(0, 8);
+  const root2 = (words[1] || words[0] || "studio").slice(0, 8);
+  const seed = String(v.seed || "").trim();
+  const seedCap = seed ? seed[0].toUpperCase() + seed.slice(1).toLowerCase() : "";
+  const cityBits = ["Desi", "Bharat", "Hind", "Indi", "Astra", "Nova", "Pixel", "Kite", "Bloom", "Forge", "Luma", "Orbit", "Mango", "Katha"];
+  const prefixes = { modern: ["Studio", "Labs", "Works", "Co", "Collective", "House"], short: ["ly", "fy", "io", "up", "go", "hq"], desi: ["Wala", "Ghar", "Mitra", "Setu", "Mahal", "Desi"], tech: ["Stack", "Cloud", "OS", "HQ", "Labs", "AI"], playful: ["Buddy", "Pop", "Bee", "Nest", "Club", "Joy"] };
+  const suffixes = prefixes[v.tone] || prefixes.modern;
+  const cap = (x) => x ? x[0].toUpperCase() + x.slice(1) : x;
+  const baseA = cap(root);
+  const baseB = cap(root2);
+  const ideas = new Set();
+  const push = (x) => { const clean = String(x).replace(/\s+/g, " ").trim(); if (clean.length >= 3 && clean.length <= 28) ideas.add(clean); };
+  suffixes.forEach((s) => { push(baseA + s); push(baseA + " " + s); push(baseB + s); push(s + baseA); });
+  cityBits.forEach((b) => { push(b + baseA); push(baseA + b); push(b + " " + baseA); });
+  if (seedCap) { push(seedCap + " " + baseA); push(seedCap + baseB); push(seedCap + " " + (suffixes[0] || "Studio")); }
+  push(baseA + baseB); push(baseB + baseA); push(cap(words.join(" ")));
+  const list = [...ideas].slice(0, num(v.count, 24));
+  const tlds = [".com", ".in", ".co", ".studio", ".xyz"];
+  const rows = list.map((name, i) => {
+    const handle = name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const domains = tlds.slice(0, 3).map((t) => handle.slice(0, 18) + t).join(", ");
+    const score = 10 - (name.length > 14 ? 2 : 0) - (name.split(" ").length > 2 ? 1 : 0) - (/[^a-zA-Z0-9 ]/.test(name) ? 2 : 0);
+    return { i: i + 1, name, handle: "@" + handle.slice(0, 20), domains, score: Math.max(5, score) + "/10" };
+  });
+  const text = `BRAND NAME IDEAS (${v.industry || "business"} · ${v.tone})\nKeyword: ${kw}${seedCap ? " · Seed: " + seedCap : ""}\n\n${rows.map((r) => `${String(r.i).padStart(2, "0")}. ${r.name}\n    Handle: ${r.handle}\n    Domains: ${r.domains}\n    Name score: ${r.score}`).join("\n\n")}\n\n5-SECOND FOUNDER CHECK\n- Say it once: can someone spell it after hearing it?\n- Google it: does another business already own the meaning?\n- Handle test: is the same handle free on Instagram/X/YouTube?\n- Domain test: .com or .in available? (use the Availability Checker tool)\n- Trademark: do a quick class search before printing packaging.\n\nTip: shortlist 3 names, test them with 5 real customers, then lock the one they remember.`;
+  const html = `<div class="ncw-table-wrap"><table class="ncw-table"><thead><tr><th>#</th><th>Name idea</th><th>Handle</th><th>Domain ideas</th><th>Score</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.i}</td><td><strong>${esc(r.name)}</strong></td><td><code>${esc(r.handle)}</code></td><td>${esc(r.domains)}</td><td>${esc(r.score)}</td></tr>`).join("")}</tbody></table></div>`;
+  return { text, html, actions: [{ label: "Download shortlist .txt", run: () => downloadText("brand-name-shortlist.txt", text) }, { label: "Copy shortlist", run: () => copyText(text, "Shortlist copied") }] };
+}, { keywords: "startup founder business name brand naming domain handle idea generator company" });
+
+T("Domain & Username Availability Checker", "brand", "Check a brand name across domains and leading platforms — live DNS signal plus one-click availability checks for Instagram, X, YouTube, Facebook, LinkedIn, TikTok, GitHub and more.", [
+  FIELD.text("name", "Brand / business name", "nrvisualstudio"),
+  FIELD.text("tlds", "Domain extensions (comma separated)", ".com, .in, .co, .studio, .io"),
+  FIELD.check("dns", "Run live DNS check (domain taken signal)", true)
+], async (v) => {
+  const raw = String(v.name || "").trim();
+  const handle = raw.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 30) || "brand";
+  const label = raw.toLowerCase().replace(/[^a-z0-9-]+/g, "").replace(/^-|-$/g, "") || handle;
+  const tlds = String(v.tlds || ".com,.in,.co").split(",").map((x) => x.trim()).filter(Boolean).map((x) => x.startsWith(".") ? x : "." + x);
+  const domains = tlds.map((tld) => label + tld);
+
+  async function dnsCheck(domain) {
+    try {
+      const r = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=A`, { headers: { "accept": "application/dns-json" } });
+      if (!r.ok) return { domain, status: "unknown", note: "DNS check unavailable" };
+      const data = await r.json();
+      if (data && Array.isArray(data.Answer) && data.Answer.length) return { domain, status: "taken", note: "DNS records found (likely taken)" };
+      if (data && (data.Status === 3 || data.Status === "3")) return { domain, status: "maybe-free", note: "No DNS record (may be available)" };
+      return { domain, status: "unknown", note: `DNS status ${data.Status}` };
+    } catch (e) {
+      return { domain, status: "unknown", note: "DNS check unavailable (offline/CORS)" };
+    }
+  }
+
+  const dnsRows = v.dns ? await Promise.all(domains.slice(0, 8).map(dnsCheck)) : domains.map((domain) => ({ domain, status: "unchecked", note: "DNS check off" }));
+  const dnsMap = Object.fromEntries(dnsRows.map((r) => [r.domain, r]));
+
+  const platforms = [
+    { name: "Instagram", url: `https://www.instagram.com/${handle}/`, icon: "IG" },
+    { name: "X (Twitter)", url: `https://x.com/${handle}`, icon: "X" },
+    { name: "YouTube", url: `https://www.youtube.com/@${handle}`, icon: "YT" },
+    { name: "Facebook", url: `https://www.facebook.com/${handle}`, icon: "FB" },
+    { name: "LinkedIn (company)", url: `https://www.linkedin.com/company/${handle}/`, icon: "IN" },
+    { name: "TikTok", url: `https://www.tiktok.com/@${handle}`, icon: "TT" },
+    { name: "GitHub", url: `https://github.com/${handle}`, icon: "GH" },
+    { name: "Pinterest", url: `https://in.pinterest.com/${handle}/`, icon: "PN" },
+    { name: "Reddit", url: `https://www.reddit.com/user/${handle}/`, icon: "RD" },
+    { name: "Threads", url: `https://www.threads.net/@${handle}`, icon: "TH" }
+  ];
+
+  const badge = (s) => s === "taken" ? '<span style="color:#f87171;font-weight:700">Likely taken</span>' : s === "maybe-free" ? '<span style="color:#4ade80;font-weight:700">Maybe available</span>' : '<span style="color:#fbbf24;font-weight:700">Check manually</span>';
+
+  const domainHtml = `<div class="ncw-table-wrap"><table class="ncw-table"><thead><tr><th>Domain</th><th>DNS signal</th><th>Check</th></tr></thead><tbody>${dnsRows.map((r) => `<tr><td><strong>${esc(r.domain)}</strong></td><td>${badge(r.status)}<div style="font-size:12px;opacity:.75">${esc(r.note)}</div></td><td><a href="https://www.namecheap.com/domains/registration/results/?domain=${encodeURIComponent(r.domain)}" target="_blank" rel="noopener">Namecheap</a> · <a href="https://www.godaddy.com/domainsearch/find?domainToCheck=${encodeURIComponent(r.domain)}" target="_blank" rel="noopener">GoDaddy</a> · <a href="https://who.is/whois/${encodeURIComponent(r.domain)}" target="_blank" rel="noopener">WHOIS</a></td></tr>`).join("")}</tbody></table></div>`;
+
+  const platformHtml = `<div class="ncw-table-wrap" style="margin-top:14px"><table class="ncw-table"><thead><tr><th>Platform</th><th>Handle</th><th>Open / check</th></tr></thead><tbody>${platforms.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td><code>@${esc(handle)}</code></td><td><a href="${esc(p.url)}" target="_blank" rel="noopener">Check ${esc(p.name)}</a></td></tr>`).join("")}</tbody></table></div>`;
+
+  const report = `DOMAIN & HANDLE AVAILABILITY CHECK\nName: ${raw}\nHandle: @${handle}\n\nDOMAINS (DNS signal is not a legal guarantee)\n${dnsRows.map((r) => `- ${r.domain}: ${r.status.toUpperCase()} — ${r.note}`).join("\n")}\n\nPLATFORM CHECK LINKS\n${platforms.map((p) => `- ${p.name}: ${p.url}`).join("\n")}\n\nNEXT STEPS\n- Register the best domain (.com or .in) first.\n- Claim the same handle on Instagram, YouTube, X and LinkedIn.\n- Do a trademark/class search before final brand lock.\n- Check Google search results for name conflicts.`;
+  const html = `<p style="margin:0 0 10px"><strong>Handle:</strong> <code>@${esc(handle)}</code> &nbsp; <span style="opacity:.75">DNS signal checks domain records; platform links open the real handle page to confirm availability.</span></p>${domainHtml}${platformHtml}`;
+  return { text: report, html, actions: [{ label: "Copy full report", run: () => copyText(report, "Availability report copied") }, { label: "Download report .txt", run: () => downloadText(`availability-${handle}.txt`, report) }] };
+}, { keywords: "domain finder availability check username handle instagram youtube x twitter facebook linkedin tiktok github whois namecheap godaddy founder brand" });
 
 T("Festival & Offer Poster Maker", "brand", "Diwali, Holi, Eid, Independence Day and sale posters in 1:1, Story 9:16 or A4 print sizes.", [
   FIELD.select("festival", "Festival / theme", "Diwali", [["Diwali", "Diwali"], ["Holi", "Holi"], ["Eid", "Eid"], ["Independence Day", "Independence Day"], ["Sale", "Sale / Offer"]]), FIELD.text("business", "Business name", "NR Visual Studio Café"), FIELD.text("offer", "Offer line", "Flat 20% off • This week only"), FIELD.text("phone", "Phone / WhatsApp", "+91 92411 11191"), FIELD.select("size", "Poster size", "1:1", [["1:1", "Square 1080×1080"], ["9:16", "Story 1080×1920"], ["A4", "A4 print 2480×3508"]])
