@@ -835,6 +835,38 @@ if (document.readyState === "loading") {
 } else {
   initAll();
 }
+/* Safe counter animation — never stuck, falls back immediately to target */
+function initCounters() {
+  document.querySelectorAll('[data-count]').forEach((el) => {
+    const target = parseInt(el.dataset.count, 10);
+    const suffix = el.dataset.suffix || '+';
+    if (Number.isNaN(target)) return;
+    el.textContent = `${target}${suffix}`;
+    if (prefersReduce) return;
+    const observer = new IntersectionObserver((entries, obs) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        let start = 0;
+        const duration = 900;
+        const startTime = performance.now();
+        function tick(now) {
+          const progress = Math.min((now - startTime) / duration, 1);
+          const current = Math.max(1, Math.floor(progress * target));
+          el.textContent = `${current}${suffix}`;
+          if (progress < 1) {
+            rafId = requestAnimationFrame(tick);
+          } else {
+            el.textContent = `${target}${suffix}`;
+          }
+        }
+        rafId = requestAnimationFrame(tick);
+        obs.unobserve(el);
+      });
+    }, { threshold: 0.2 });
+    observer.observe(el);
+  });
+}
+
 function initAll() {
   startHeroCanvas();
   initCursor();
@@ -845,6 +877,7 @@ function initAll() {
   initScrubber();
   initDisciplines();
   initClocks();
+  initCounters();
   updateRail();
   triggerHeroReveals();
   tickClocks();
