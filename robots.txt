@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://nrvisualstudio.com/sitemap.xml
+Sitemap: https://natwar-creative-world.pages.dev/sitemap.xml

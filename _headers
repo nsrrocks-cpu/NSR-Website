@@ -1,16 +1,19 @@
 # Security + caching headers for Cloudflare Pages
+# Audit 2026-12-10: CSS/JS are query-versioned (?v=) so long immutable cache is safe.
+# CSP is REPORT-ONLY first (per audit doc 7.7): monitor before enforcing.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.datamuse.com https://api.frankfurter.dev https://api.frankfurter.app https://api.mymemory.translated.net https://raw.githubusercontent.com https://api.github.com https://hn.algolia.com https://dns.google https://openlibrary.org; base-uri 'self'; form-action 'self'
 
 /css/*
-  Cache-Control: public, max-age=300, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
 /js/*
-  Cache-Control: public, max-age=300, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
 /media/*
   Cache-Control: public, max-age=31536000, immutable

@@ -1408,3 +1408,8 @@ html[data-theme="light"] .walk-demo__step { color: var(--ink); border-color: rgb
 /* Centered media + vignette */
 .film__poster, .work-card__media img, .walk-demo__stage img { object-position: center center; }
 .film__media::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(5, 6, 10, 0.6) 100%); pointer-events: none; }
+
+/* Audit phase 5 (2026-12-10): visible focus + 44px tap targets */
+:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+.faq-cat, .walk-demo__step, .goal-check, .chip { min-height: 44px; }
+.faq-cat, .walk-demo__step { display: inline-flex; align-items: center; }
