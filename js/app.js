@@ -420,14 +420,19 @@ function initSound() {
    7. Work editorial filter
    ========================================================================== */
 function initServiceStart() {
-  $$(".service-chip, .service-card__cta").forEach((el) => {
-    el.addEventListener("click", (e) => {
-      const value = el.dataset.service;
-      const sel = $("#qa-service");
-      if (sel && value) sel.value = value;
-      renderWA();
-      openDrawer();
+  $$(".service-card").forEach((card) => {
+    const btn = card.querySelector(".service-card__cta");
+    if (btn && !btn.dataset.label) btn.dataset.label = btn.innerHTML;
+    const toggle = () => {
+      const on = card.classList.toggle("is-selected");
+      card.setAttribute("aria-pressed", String(on));
+      if (btn) btn.innerHTML = on ? "&#10003; In your scope — tap to remove" : btn.dataset.label;
       playTone("tick");
+      if (typeof renderScope === "function") renderScope();
+    };
+    card.addEventListener("click", toggle);
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
     });
   });
 }
@@ -467,20 +472,31 @@ function initScrubber() {
   function apply(v) {
     v = clamp(v, 0, 100);
     slider.value = v;
-    stage.style.setProperty("--split", `${v}%`);
+    stage.style.setProperty("--slider-pos", `${v}%`);
     divider.style.left = `${v}%`;
+    const tc = $("#scrub-tc");
+    if (tc) {
+      const cur = (v / 100) * 95;
+      const fr = Math.floor((cur % 1) * 24);
+      const sec = Math.floor(cur);
+      tc.textContent = `00:${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}:${String(fr).padStart(2, "0")}`;
+    }
     slider.setAttribute("aria-valuenow", String(v));
   }
-  let active = false;
-  const start = (x) => { active = true; const r = stage.getBoundingClientRect(); apply(((x - r.left) / r.width) * 100); };
-  const move = (x) => { if (!active) return; const r = stage.getBoundingClientRect(); apply(((x - r.left) / r.width) * 100); };
-  const end = () => { active = false; };
-  stage.addEventListener("mousedown", (e) => start(e.clientX), { passive: true });
-  window.addEventListener("mousemove", (e) => move(e.clientX), { passive: true });
-  window.addEventListener("mouseup", end);
-  stage.addEventListener("touchstart", (e) => start(e.touches[0].clientX), { passive: true });
-  window.addEventListener("touchmove", (e) => move(e.touches[0].clientX), { passive: true });
-  window.addEventListener("touchend", end);
+  let scrubbing = false;
+  const pctFromX = (x) => {
+    const r = stage.getBoundingClientRect();
+    return ((x - r.left) / Math.max(1, r.width)) * 100;
+  };
+  stage.addEventListener("pointerdown", (e) => {
+    scrubbing = true;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* unsupported */ }
+    apply(pctFromX(e.clientX));
+  });
+  stage.addEventListener("pointermove", (e) => { if (scrubbing) apply(pctFromX(e.clientX)); });
+  const endScrub = () => { scrubbing = false; };
+  stage.addEventListener("pointerup", endScrub);
+  stage.addEventListener("pointercancel", endScrub);
   slider.addEventListener("input", (e) => apply(Number(e.target.value)));
   slider.addEventListener("keydown", (e) => {
     const step = e.key === "ArrowRight" ? 2 : e.key === "ArrowLeft" ? -2 : e.key === "Home" ? -100 : e.key === "End" ? 100 : 0;
@@ -493,11 +509,62 @@ function initScrubber() {
    9. Discipline capability switcher
    ========================================================================== */
 const DISC_DATA = {
-  brand: { name: "Brand & Graphic Systems", turnaround: "3–5 days", formats: "SVG, AI, PNG, CMYK PDF", deliverables: "Logo kit, brand guide, social kit" },
-  commercial: { name: "Commercial & YouTube Editing", turnaround: "3–7 days", formats: "MP4 4K/1080p, 16:9 & 9:16", deliverables: "Graded edit, sound mix, thumbnail" },
-  reels: { name: "Viral Reels & Shorts Engine", turnaround: "24–48h", formats: "MP4 9:16, captions burned", deliverables: "Hook-edited reels, cover set" },
-  ai: { name: "AI Video & Motion Graphics", turnaround: "4–7 days", formats: "MP4, image sequences", deliverables: "AI concepts, upscaled masters" }
+  brand: { name: "Brand & Graphic Systems", turnaround: "3–5 days", formats: "SVG, AI, PNG, CMYK PDF", deliverables: "Logo kit, brand guide, social kit", items: [
+    { icon: "pen", title: "Logo Suite", spec: "Vector SVG / AI + PNG exports", badge: "3–5 days" },
+    { icon: "book", title: "Brand Book", spec: "Logo, type, colour rules PDF", badge: "Guide PDF" },
+    { icon: "grid", title: "Social Kit", spec: "12 post + story templates", badge: "Editable files" },
+    { icon: "box", title: "Packaging", spec: "Print-ready CMYK artwork", badge: "Print PDF" },
+    { icon: "type", title: "Type System", spec: "Headline + body pairing", badge: "Licensed fonts" },
+    { icon: "check", title: "Favicon Set", spec: "App icon + web favicons", badge: "All sizes" }
+  ] },
+  commercial: { name: "Commercial & YouTube Editing", turnaround: "3–7 days", formats: "MP4 4K/1080p, 16:9 & 9:16", deliverables: "Graded edit, sound mix, thumbnail", items: [
+    { icon: "film", title: "60s Ad Film", spec: "16:9 master, broadcast-safe", badge: "3–7 days" },
+    { icon: "video", title: "Social Cutdowns", spec: "9:16 + 1:1 versions", badge: "9:16 MP4" },
+    { icon: "image", title: "Thumbnail Pack", spec: "3 CTR concepts per video", badge: "A/B ready" },
+    { icon: "palette", title: "Colour Grade", spec: "LOG → REC709 show LUT", badge: "Mastered" },
+    { icon: "music", title: "Sound Mix", spec: "Dialogue-first, −14 LUFS", badge: "Licensed audio" },
+    { icon: "caption", title: "Captions", spec: "Burned + SRT sidecar", badge: "Hindi + EN" }
+  ] },
+  reels: { name: "Viral Reels & Shorts Engine", turnaround: "24–48h", formats: "MP4 9:16, captions burned", deliverables: "Hook-edited reels, cover set", items: [
+    { icon: "blade", title: "Hook Edit", spec: "3-second pattern interrupt", badge: "24–48h" },
+    { icon: "caption", title: "Bilingual Captions", spec: "Hindi + English burned-in", badge: "Safe-zone set" },
+    { icon: "film", title: "Retention Cuts", spec: "Beat-mapped pacing", badge: "9:16 MP4 60fps" },
+    { icon: "image", title: "Cover Frames", spec: "Grid-ready thumbnails", badge: "3 per reel" },
+    { icon: "music", title: "Audio Sync", spec: "Trend audio + cleanup", badge: "Loudness checked" },
+    { icon: "check", title: "Batch Delivery", spec: "Drive folder, named files", badge: "Weekly packs" }
+  ] },
+  ai: { name: "AI Video & Motion Graphics", turnaround: "4–7 days", formats: "MP4, image sequences", deliverables: "AI concepts, upscaled masters", items: [
+    { icon: "film", title: "AI Ad Film", spec: "Script-to-screen short ads", badge: "4–7 days" },
+    { icon: "image", title: "Product Shots", spec: "AI studio product imagery", badge: "Ad-ready" },
+    { icon: "gauge", title: "4K Upscale", spec: "Sharpen + denoise masters", badge: "4K MP4" },
+    { icon: "type", title: "Motion Titles", spec: "Kinetic type + stingers", badge: "Brand-safe" },
+    { icon: "music", title: "AI Voiceover", spec: "Hindi / English VO reels", badge: "2 voices" },
+    { icon: "video", title: "Avatar Clips", spec: "Disclosed AI spokesperson", badge: "With disclaimer" }
+  ] }
 };
+const SPEC_ICONS = {
+  pen: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>',
+  book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+  type: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  check: '<path d="M4 12.5l5 5L20 6.5"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  video: '<rect x="3" y="6" width="12" height="12" rx="3"/><path d="M15 10l6-3v10l-6-3"/>',
+  image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 15l-5-5-9 8"/>',
+  palette: '<circle cx="12" cy="12" r="8.5"/><circle cx="8.6" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="12.2" cy="7.8" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.4" cy="10.4" r="1.1" fill="currentColor" stroke="none"/>',
+  music: '<path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  caption: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h6M7 14h9M16.5 10H17"/>',
+  blade: '<path d="M8 5v14l11-7z"/>',
+  gauge: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4.2-5.2"/><path d="M3 20h18"/>'
+};
+function renderSpecMatrix(key) {
+  const wrap = $("#spec-matrix");
+  if (!wrap) return;
+  const data = DISC_DATA[key] || DISC_DATA.brand;
+  const items = Array.isArray(data.items) ? data.items : [];
+  wrap.innerHTML = items.map((it) => `<article class="spec-card" role="listitem"><svg class="spec-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SPEC_ICONS[it.icon] || SPEC_ICONS.check}</svg><h4>${esc(it.title)}</h4><p>${esc(it.spec)}</p><span class="spec-card__badge">${esc(it.badge)}</span></article>`).join("");
+}
 function initDisciplines() {
   $$(".discipline-item").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -515,6 +582,7 @@ function initDisciplines() {
       if (tr) tr.textContent = data.turnaround;
       if (fr) fr.textContent = data.formats;
       if (dl) dl.textContent = data.deliverables;
+      renderSpecMatrix(btn.dataset.disc);
       playTone("tick");
     });
   });
@@ -540,6 +608,9 @@ function tickClocks() {
   if (istEl) istEl.textContent = now.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }) + " IST";
   $$("[data-clock]").forEach((el) => {
     try { el.textContent = now.toLocaleTimeString("en-IN", { timeZone: el.dataset.clock, hour: "2-digit", minute: "2-digit", hour12: false }); } catch (e) { /* unknown tz */ }
+  });
+  $$("[data-clock-secs]").forEach((el) => {
+    try { el.textContent = now.toLocaleTimeString("en-IN", { timeZone: el.dataset.clockSecs, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }); } catch (e) { /* unknown tz */ }
   });
 }
 const WORLD_CITIES = [
@@ -572,29 +643,43 @@ function buildWorldTicker() {
   };
   row.append(group(), group());
 }
+const FOOTER_CITIES = [
+  ["IST · HISAR", "Asia/Kolkata", true],
+  ["GST · DUBAI", "Asia/Dubai", false],
+  ["GMT · LONDON", "Europe/London", false],
+  ["EST · NEW YORK", "America/New_York", false],
+  ["PST · LOS ANGELES", "America/Los_Angeles", false],
+  ["SGT · SINGAPORE", "Asia/Singapore", false]
+];
 function buildFooterTicker() {
   const row = $("#footer-ticker-row");
-  if (!row || row.dataset.built) return;
-  row.dataset.built = "1";
-  const group = () => {
-    const g = document.createElement("span");
-    g.className = "ft-group";
-    for (let i = 0; i < 6; i++) {
-      const item = document.createElement("span");
-      item.className = "ft-item";
-      const lab = document.createElement("span");
-      lab.textContent = "LIVE IST ";
-      const t = document.createElement("span");
-      t.dataset.clock = "Asia/Kolkata";
-      t.textContent = "--:--";
-      const tail = document.createElement("span");
-      tail.textContent = " · HISAR, INDIA";
-      item.append(lab, t, tail);
-      g.appendChild(item);
-    }
-    return g;
-  };
-  row.append(group(), group());
+  if (row && !row.dataset.built) {
+    row.dataset.built = "1";
+    const group = () => {
+      const g = document.createElement("span");
+      g.className = "ft-group";
+      FOOTER_CITIES.forEach(([label, tz, secs]) => {
+        const item = document.createElement("span");
+        item.className = "ft-item";
+        const lab = document.createElement("b");
+        lab.textContent = label;
+        const t = document.createElement("span");
+        if (secs) t.dataset.clockSecs = tz;
+        else t.dataset.clock = tz;
+        t.textContent = "--:--";
+        item.append(lab, document.createTextNode(" "), t);
+        const sep = document.createElement("span");
+        sep.className = "wt-sep";
+        sep.textContent = "·";
+        g.append(item, sep);
+      });
+      return g;
+    };
+    row.append(group(), group());
+  }
+  $("#footer-top-btn")?.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: prefersReduce ? "auto" : "smooth" });
+  });
 }
 function initClocks() {
   buildWorldTicker();
@@ -840,105 +925,109 @@ window.addEventListener("load", () => { $$("img").forEach((img) => { if (img.com
 setTimeout(() => { $$("img").forEach((img) => { if (img.complete && img.naturalWidth === 0) applyImageFallback(img); }); }, 2500);
 
 /* ==========================================================================
-   15. Dual-track quote drawer
+   15. Inline scope builder — Four Crafts configurator (no overlay)
    ========================================================================== */
-const qaModal = $("#quote-configurator");
-const qaOverlay = $("#drawer-overlay");
+const CRAFT_REC = {
+  identity: "Logo suite (SVG/AI) + brand book + 12-template social kit",
+  social: "Meta ad creative kit + festive campaign set + hook art",
+  reels: "Retention reels pack — hook edits, bilingual captions, covers (24–48h)",
+  web: "High-speed website (95+ PageSpeed) + Google Business Profile + local SEO"
+};
+const BUDGET_CFG = {
+  inr: { min: 5000, max: 100000, step: 5000, value: 15000, sym: "₹" },
+  usd: { min: 75, max: 3000, step: 25, value: 250, sym: "$" }
+};
+let scopeCurrency = "inr";
 function openDrawer() {
   playTone("tick");
   const target = document.querySelector("#configure");
   if (target) target.scrollIntoView({ behavior: prefersReduce ? "auto" : "smooth", block: "start" });
-  setTimeout(() => { try { $("#qa-name")?.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, prefersReduce ? 60 : 700);
+  setTimeout(() => { try { $("#sc-name")?.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, prefersReduce ? 60 : 700);
 }
 function closeDrawer() {
-  /* Inline configurator stays part of the page — nothing to slide away. */
+  /* Inline configurator stays on the page — nothing to slide away. */
 }
 $$("[href='#configure'], #header-cta").forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); openDrawer(); }));
-window.addEventListener("keydown", (e) => { if (e.key === "Escape" && qaModal) closeDrawer(); });
-
-/* WhatsApp tab */
-const qaName = $("#qa-name"), qaService = $("#qa-service"), qaCurrency = $("#qa-currency"), qaBudget = $("#qa-budget");
-const qaDeadline = $("#qa-deadline"), qaCity = $("#qa-city"), qaBrief = $("#qa-brief");
-const qaPreview = $("#qa-preview"), qaSend = $("#qa-send");
-function renderWA() {
-  const name = qaName?.value || "Friend";
-  const service = qaService?.value;
-  const budget = qaBudget?.value;
-  const deadline = qaDeadline?.value;
-  const city = qaCity?.value || "Not specified";
-  const brief = qaBrief?.value || "No brief added.";
-  const goals = $$("input[name='qa-goal']:checked").map((i) => i.value);
-  const text = `Hi Natwar, I'm ${name}. I'm interested in ${service}.\n\nBudget: ${budget}\nGoals: ${goals.length ? goals.join(", ") : "Not specified"}\nTimeline: ${deadline}\nLocation: ${city}\n\nBrief:\n${brief}`;
-  if (qaPreview) qaPreview.textContent = text;
-  if (qaSend) qaSend.dataset.waUrl = `https://wa.me/919241111191?text=${encodeURIComponent(text)}`;
+function scopeSelectedCrafts() {
+  return $$(".service-card.is-selected").map((c) => ({
+    key: c.dataset.craft || "",
+    name: (c.querySelector("h3")?.textContent || "Craft").replace(/\s*9:16\s*$/, "").trim()
+  }));
 }
-$$("#qa-name, #qa-service, #qa-deadline, #qa-city, #qa-brief").forEach((el) => el.addEventListener("input", renderWA));
-$$("input[name='qa-goal']").forEach((el) => el.addEventListener("change", renderWA));
-qaSend?.addEventListener("click", () => {
-  if (qaSend.dataset.waUrl) window.open(qaSend.dataset.waUrl, "_blank", "noopener");
-  playTone("success");
-});
-const qaBudgetRange = $("#qa-budget-range");
-const qaBudgetLabel = $("#qa-budget-label");
-const BUDGET_CFG = {
-  inr: { min: 5000, max: 100000, step: 5000, value: 15000, sym: "\u20B9" },
-  usd: { min: 75, max: 3000, step: 25, value: 250, sym: "$" }
-};
-function syncBudget() {
-  const curr = (qaCurrency && qaCurrency.value) || "inr";
-  const cfg = BUDGET_CFG[curr] || BUDGET_CFG.inr;
-  if (qaBudgetRange) {
-    qaBudgetRange.min = String(cfg.min);
-    qaBudgetRange.max = String(cfg.max);
-    qaBudgetRange.step = String(cfg.step);
-    const v = Number(qaBudgetRange.value);
-    if (!(v >= cfg.min && v <= cfg.max)) qaBudgetRange.value = String(cfg.value);
+function scopeBudget() {
+  const range = $("#sc-budget-range");
+  const cfg = BUDGET_CFG[scopeCurrency] || BUDGET_CFG.inr;
+  const amt = range ? Number(range.value) || cfg.value : cfg.value;
+  return { amt, label: `${cfg.sym}${amt.toLocaleString("en-IN")}` };
+}
+function scopeTier(amt) {
+  if (scopeCurrency === "inr") return amt < 15000 ? "Starter Sprint" : amt < 50000 ? "Growth Pack" : "Flagship Retainer";
+  return amt < 250 ? "Starter Sprint" : amt < 1000 ? "Growth Pack" : "Flagship Retainer";
+}
+function buildScopeText(crafts, budgetLabel, goals) {
+  const name = ($("#sc-name")?.value || "").trim();
+  const city = ($("#sc-city")?.value || "").trim();
+  const lines = [`Hi Natwar${name ? `, I'm ${name}` : ""} — I built my scope on your site:`];
+  lines.push("", `Crafts: ${crafts.length ? crafts.map((c) => c.name).join(", ") : "(will discuss)"}`);
+  crafts.forEach((c) => lines.push(`• ${c.name}: ${CRAFT_REC[c.key] || ""}`));
+  lines.push("", `Budget: ${budgetLabel} (${scopeTier(scopeBudget().amt)})`);
+  lines.push(`Goals: ${goals.length ? goals.join(", ") : "Not specified yet"}`);
+  if (city) lines.push(`City: ${city}`);
+  lines.push("", "Please confirm a fixed quote before we start.");
+  return lines.join("\n");
+}
+function renderScope() {
+  const crafts = scopeSelectedCrafts();
+  const goals = $$("input[name='sc-goal']:checked").map((i) => i.value);
+  const { amt, label } = scopeBudget();
+  const el = $("#scope-summary");
+  if (el) {
+    if (!crafts.length) {
+      el.innerHTML = "<strong>Your scope appears here.</strong> Tap one or more crafts above — the recommendation, budget tier and turnaround update instantly.";
+    } else {
+      const recs = crafts.map((c) => `• <b>${esc(c.name)}</b> — ${esc(CRAFT_REC[c.key] || "")}`).join("<br>");
+      el.innerHTML = `<strong>Recommended scope · ${esc(scopeTier(amt))}</strong><br>${recs}<br><span>Budget: <b>${esc(label)}</b> · Goals: ${goals.length ? esc(goals.join(", ")) : "add a goal below"} · Fixed quote confirmed on WhatsApp before work starts.</span>`;
+    }
   }
-  const amt = qaBudgetRange ? Number(qaBudgetRange.value) || cfg.value : cfg.value;
-  const label = `${cfg.sym}${amt.toLocaleString("en-IN")}`;
-  if (qaBudgetLabel) qaBudgetLabel.textContent = label;
-  if (qaBudget) qaBudget.value = label;
+  const send = $("#scope-send");
+  if (send) send.dataset.scopeText = buildScopeText(crafts, label, goals);
 }
-qaBudgetRange?.addEventListener("input", () => { syncBudget(); renderWA(); });
-$$("#qa-currency-chips .chip").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    $$("#qa-currency-chips .chip").forEach((c) => c.classList.remove("chip--active"));
-    chip.classList.add("chip--active");
-    if (qaCurrency) qaCurrency.value = chip.dataset.curr;
-    syncBudget();
-    renderWA();
-  });
-});
-syncBudget();
-qaSend?.addEventListener("click", () => { playTone("success"); });
-
-/* Global inquiry tab */
-const gqName = $("#gq-name"), gqEmail = $("#gq-email"), gqCompany = $("#gq-company");
-const gqService = $("#gq-service"), gqBudget = $("#gq-budget"), gqBrief = $("#gq-brief");
-const gqPreview = $("#gq-preview"), gqCopy = $("#gq-copy"), gqSend = $("#gq-send");
-const gqWindowChips = $$("#tab-global .chip");
-const gqWindowInput = $("#gq-window");
-function renderGlobal() {
-  const text = `New studio inquiry via nrvisualstudio.com\n\nName: ${gqName.value}\nEmail: ${gqEmail.value}\nCompany: ${gqCompany.value || "—"}\nService: ${gqService.value}\nBudget (USD): ${gqBudget.value}\nCall window: ${gqWindowInput.value}\n\nBrief:\n${gqBrief.value || "—"}`;
-  if (gqPreview) gqPreview.textContent = text;
+function syncScopeBudget() {
+  const cfg = BUDGET_CFG[scopeCurrency] || BUDGET_CFG.inr;
+  const range = $("#sc-budget-range");
+  if (range) {
+    range.min = String(cfg.min);
+    range.max = String(cfg.max);
+    range.step = String(cfg.step);
+    const v = Number(range.value);
+    if (!(v >= cfg.min && v <= cfg.max)) range.value = String(cfg.value);
+  }
+  const labelEl = $("#sc-budget-label");
+  if (labelEl) labelEl.textContent = scopeBudget().label;
 }
-$$("#gq-name, #gq-email, #gq-company, #gq-service, #gq-budget, #gq-brief").forEach((el) => el.addEventListener("input", renderGlobal));
-gqWindowChips.forEach((chip) => {
-  chip.addEventListener("click", () => {
-    gqWindowChips.forEach((c) => c.classList.remove("chip--active"));
-    chip.classList.add("chip--active");
-    gqWindowInput.value = chip.dataset.window;
-    renderGlobal();
+function initScopeBuilder() {
+  const range = $("#sc-budget-range");
+  if (!range && !$("#scope-summary")) return;
+  range?.addEventListener("input", () => { syncScopeBudget(); renderScope(); });
+  $$("#sc-currency-chips .chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      $$("#sc-currency-chips .chip").forEach((c) => c.classList.remove("chip--active"));
+      chip.classList.add("chip--active");
+      scopeCurrency = chip.dataset.curr === "usd" ? "usd" : "inr";
+      syncScopeBudget();
+      renderScope();
+    });
   });
-});
-gqCopy?.addEventListener("click", async () => {
-  await navigator.clipboard.writeText(gqPreview?.textContent || "");
-  playTone("success");
-  const old = gqCopy.textContent;
-  gqCopy.textContent = "Copied!";
-  setTimeout(() => { gqCopy.textContent = old; }, 1400);
-});
-gqSend?.addEventListener("click", () => { playTone("success"); });
+  $$("input[name='sc-goal']").forEach((el) => el.addEventListener("change", renderScope));
+  $$("#sc-name, #sc-city").forEach((el) => el.addEventListener("input", renderScope));
+  $("#scope-send")?.addEventListener("click", () => {
+    const text = $("#scope-send").dataset.scopeText || buildScopeText(scopeSelectedCrafts(), scopeBudget().label, $$("input[name='sc-goal']:checked").map((i) => i.value));
+    window.open(`https://wa.me/919241111191?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    playTone("success");
+  });
+  syncScopeBudget();
+  renderScope();
+}
 
 /* ==========================================================================
    16. Back to top
@@ -1298,22 +1387,23 @@ function initProcessTimeline() {
 }
 
 /* FAQ — horizontal tab bar (replaces vertical accordions) */
-function initFaqTabs() {
-  const wrap = $("#faq-tabs");
+/* FAQ — compact category tabs + fixed-height two-column grid */
+function initFaqCats() {
+  const wrap = $("#faq-cats");
   if (!wrap) return;
-  const tabs = $$("[data-faq-tab]", wrap);
-  const panels = $$(".faq-panel", wrap);
+  const tabs = $$("[data-faq-cat]", wrap);
+  const panels = $$("[data-faq-catpanel]", wrap);
   if (!tabs.length || !panels.length) return;
   const activate = (idx, focus) => {
     tabs.forEach((t, i) => {
       const on = i === idx;
-      t.classList.toggle("faq-tab--active", on);
+      t.classList.toggle("faq-cat--active", on);
       t.setAttribute("aria-selected", String(on));
       t.tabIndex = on ? 0 : -1;
     });
     panels.forEach((pnl, i) => {
       pnl.hidden = i !== idx;
-      pnl.classList.toggle("faq-panel--active", i === idx);
+      pnl.classList.toggle("faq-cat-panel--active", i === idx);
     });
     if (focus && tabs[idx]) tabs[idx].focus();
   };
@@ -1324,6 +1414,56 @@ function initFaqTabs() {
       if (e.key === "ArrowLeft") activate((i - 1 + tabs.length) % tabs.length, true);
     });
   });
+}
+
+/* Walkthrough — interactive step preview (click or auto-advance in view) */
+const WALK_STEPS = [
+  { img: "/media/ad-1AQfKMo8Jk.webp", title: "01 · The brief", desc: "Raw footage, references and a deadline on WhatsApp — the frame starts here." },
+  { img: "/media/yt-0amYzGUm5x8.webp", title: "02 · Identity", desc: "Logo, colour and type locked into a system that survives every format." },
+  { img: "/media/yt-QuRs4wb9I7w.webp", title: "03 · The film cut", desc: "Hook-first edit, mastered grade and captions people actually finish." },
+  { img: "/media/ad-1Hp1HeR9xH.webp", title: "04 · Launch", desc: "Masters delivered named, sized and ready to publish worldwide." }
+];
+function initWalkDemo() {
+  const wrap = $("#walk-demo");
+  if (!wrap) return;
+  const img = $("#walk-demo-img"), title = $("#walk-demo-title"), desc = $("#walk-demo-desc"), bar = $("#walk-demo-bar");
+  const btns = $$("[data-walk-step]", wrap);
+  if (!img || !btns.length) return;
+  WALK_STEPS.forEach((st) => { const pre = new Image(); pre.src = st.img; });
+  let current = 0;
+  let timer = null;
+  const activate = (i) => {
+    current = ((i % WALK_STEPS.length) + WALK_STEPS.length) % WALK_STEPS.length;
+    const st = WALK_STEPS[current];
+    img.src = st.img;
+    if (title) title.textContent = st.title;
+    if (desc) desc.textContent = st.desc;
+    if (bar) bar.style.width = `${((current + 1) / WALK_STEPS.length) * 100}%`;
+    btns.forEach((b, bi) => {
+      const on = bi === current;
+      b.classList.toggle("walk-demo__step--active", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    wrap.querySelector(".walk-demo__stage")?.classList.remove("is-fading");
+    void wrap.offsetWidth;
+    wrap.querySelector(".walk-demo__stage")?.classList.add("is-fading");
+  };
+  const startAuto = () => {
+    if (prefersReduce || timer) return;
+    timer = setInterval(() => activate(current + 1), 3600);
+  };
+  const stopAuto = () => { if (timer) { clearInterval(timer); timer = null; } };
+  btns.forEach((b, i) => b.addEventListener("click", () => { stopAuto(); activate(i); playTone("tick"); startAuto(); }));
+  wrap.addEventListener("pointerenter", stopAuto);
+  wrap.addEventListener("pointerleave", startAuto);
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      if (entries[0] && entries[0].isIntersecting) startAuto();
+      else stopAuto();
+    }, { threshold: 0.35 });
+    io.observe(wrap);
+  }
+  activate(0);
 }
 
 /* ==========================================================================
@@ -1351,7 +1491,10 @@ function initAll() {
   initAiDirector();
   initGradeCoach();
   initProcessTimeline();
-  initFaqTabs();
+  initFaqCats();
+  initScopeBuilder();
+  initWalkDemo();
+  renderSpecMatrix("brand");
 
   window.addEventListener("scroll", () => { onScroll(); }, { passive: true });
   window.addEventListener("resize", () => onScroll(), { passive: true });

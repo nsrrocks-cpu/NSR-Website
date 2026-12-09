@@ -32,8 +32,8 @@
   --bg-stage: #FFFFFF;
   --bg-elevated: #F4F3F0;
 
-  --font-display: "Bricolage Grotesque", "Manrope", system-ui, sans-serif;
-  --font-serif: "Bricolage Grotesque", "Manrope", system-ui, sans-serif;
+  --font-display: "Fraunces", "Sora", system-ui, sans-serif;
+  --font-serif: "Fraunces", "Sora", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-sans-cond: "Syne", "Plus Jakarta Sans", sans-serif;
@@ -437,8 +437,8 @@ html.js .reveal.is-visible { opacity: 1; transform: none; }
 .scrub-wrap { position: relative; margin-top: clamp(30px, 4vw, 48px); }
 .scrub-stage { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--border-hairline); border-radius: 4px; overflow: hidden; background: var(--paper-2); }
 .scrub-pane { position: absolute; inset: 0; overflow: hidden; }
-.scrub-pane--raw { -webkit-mask-image: linear-gradient(90deg, #000 var(--split, 50%), transparent var(--split, 50%)); mask-image: linear-gradient(90deg, #000 var(--split, 50%), transparent var(--split, 50%)); }
-.scrub-pane--mastered { -webkit-mask-image: linear-gradient(90deg, transparent var(--split, 50%), #000 var(--split, 50%)); mask-image: linear-gradient(90deg, transparent var(--split, 50%), #000 var(--split, 50%)); }
+.scrub-pane--raw { z-index: 2; clip-path: inset(0 calc(100% - var(--slider-pos, 50%)) 0 0); }
+.scrub-pane--mastered { clip-path: inset(0 0 0 0); }
 .scrub__visual { position: absolute; inset: 0; background-size: cover; background-position: center; filter: saturate(1.12) contrast(1.05); }
 .scrub__visual--raw { background-image: url("/media/cw_grading.webp"); filter: grayscale(0.92) sepia(0.28) contrast(0.58) brightness(1.12); }
 .scrub__visual--mastered { background-image: url("/media/cw_grading.webp"); filter: saturate(1.5) contrast(1.16) brightness(1.03); }
@@ -635,7 +635,7 @@ html[data-theme="dark"] .faq-item, html[data-theme="dark"] .testimonial, html[da
    ========================================================================== */
 .site-footer { background: var(--ink); color: var(--cream); padding-top: clamp(60px, 8vw, 100px); }
 .footer__grid { display: grid; gap: 36px; grid-template-columns: 1fr; padding-block: clamp(40px, 6vw, 70px); }
-@media (min-width: 900px) { .footer__grid { grid-template-columns: 1.5fr 1fr 1fr; } }
+@media (min-width: 900px) { .footer__grid { grid-template-columns: 1.2fr 1fr 1.3fr; } }
 .footer__brand { display: grid; gap: 2px; }
 .footer__wordmark { font-family: var(--font-display); font-size: clamp(3rem, 8vw, 7rem); line-height: 0.95; color: var(--cream); }
 .footer__reg { color: var(--accent-tally); font-size: 0.6em; }
