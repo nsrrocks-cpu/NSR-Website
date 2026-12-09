@@ -18,75 +18,34 @@ const rAF = (fn) => (prefersReduce ? 0 : requestAnimationFrame(fn));
 const cAF = (id) => cancelAnimationFrame(id);
 
 /* ==========================================================================
-   1. Film-leader opening shutter (session-cached, skippable, always escapes)
+   Global safety: Escape closes any open modal/drawer
    ========================================================================== */
-const preloader = $("#preloader");
-const preloaderPct = $("#preloader-pct");
-const preloaderSkip = $("#preloader-skip");
-const entered = sessionStorage.getItem("ncw_entered") === "1";
-const isMobile = window.matchMedia("(max-width: 900px)").matches || !finePointer;
-
-function endPreloader() {
-  try {
-    if (!preloader) return;
-    sessionStorage.setItem("ncw_entered", "1");
-    preloader.classList.add("is-gone");
-    const top = $(".preloader__curtain--top");
-    const bottom = $(".preloader__curtain--bottom");
-    if (top) top.style.transform = "translateY(-100%)";
-    if (bottom) bottom.style.transform = "translateY(100%)";
-    setTimeout(() => { preloader.hidden = true; preloader.remove(); }, 700);
-    $("html").classList.add("lenis-smooth");
-    triggerHeroReveals();
-  } catch (e) {
-    if (preloader) { preloader.hidden = true; preloader.remove(); }
-    $("html").classList.add("lenis-smooth");
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
+    if (!sr.hidden) closeShowreel();
+    if (!cm.hidden) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+    if (!qa.hidden) closeDrawer();
+    if (!ov.hidden) ov.hidden = true;
   }
+});
+
+/* Global safety: click backdrop of any open modal to close */
+document.addEventListener("click", (e) => {
+  const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
+  if (!sr.hidden && e.target === sr) closeShowreel();
+  if (!cm.hidden && e.target === cm) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+  if (!qa.hidden && e.target === ov) closeDrawer();
+});
+
+/* Touch-friendly close: all close buttons respond to touchstart + click */
+function bindClose(btnId, closeFn) {
+  const btn = $(btnId);
+  if (!btn) return;
+  btn.addEventListener("click", (e) => { e.preventDefault(); closeFn(); });
+  btn.addEventListener("touchstart", (e) => { e.preventDefault(); closeFn(); }, { passive: false });
 }
 
-function forceEnter() {
-  if (!preloader || preloader.hidden) return;
-  preloader.hidden = true;
-  preloader.remove();
-  $("html").classList.add("lenis-smooth");
-  triggerHeroReveals();
-}
-
-if (entered || prefersReduce || isMobile) {
-  if (preloader) { preloader.hidden = true; preloader.remove(); $("html").classList.add("lenis-smooth"); triggerHeroReveals(); }
-} else {
-  let pct = 0;
-  let resolved = false;
-  const tick = () => {
-    if (resolved) return;
-    pct += Math.random() * 22;
-    if (pct > 100) pct = 100;
-    preloaderPct.textContent = Math.floor(pct).toString().padStart(2, "0");
-    if (pct < 100) {
-      rafId = rAF(tick);
-    } else {
-      resolved = true;
-      setTimeout(endPreloader, 320);
-    }
-  };
-  rafId = rAF(tick);
-  preloaderSkip?.addEventListener("click", () => {
-    if (resolved) return;
-    resolved = true;
-    cAF(rafId);
-    endPreloader();
-  });
-  preloader?.addEventListener("click", (e) => {
-    if (e.target === preloader || e.target.closest(".preloader__slit")) {
-      if (resolved) return;
-      resolved = true;
-      cAF(rafId);
-      endPreloader();
-    }
-  });
-  /* Guaranteed escape: never leave the user stuck on the preloader */
-  setTimeout(forceEnter, 1200);
-}
 
 /* ==========================================================================
    2. Hero ambient anamorphic canvas
@@ -607,7 +566,9 @@ function closeShowreel() {
 $("#btn-showreel")?.addEventListener("click", openShowreel);
 $(".hero__play")?.addEventListener("click", openShowreel);
 $("#modal-sr-close")?.addEventListener("click", closeShowreel);
+$("#modal-sr-close")?.addEventListener("touchstart", (e) => { e.preventDefault(); closeShowreel(); }, { passive: false });
 srModal?.addEventListener("click", (e) => { if (e.target === srModal) closeShowreel(); });
+srModal?.addEventListener("touchstart", (e) => { if (e.target === srModal) { e.preventDefault(); closeShowreel(); } }, { passive: false });
 srPlay?.addEventListener("click", () => {
   if (srVideo.paused) srVideo.play(); else srVideo.pause();
 });
@@ -690,7 +651,9 @@ $("#modal-case-close")?.addEventListener("click", () => {
   caseModal.setAttribute("aria-hidden", "true");
   document.body.style.overflow = "";
 });
+$("#modal-case-close")?.addEventListener("touchstart", (e) => { e.preventDefault(); caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }, { passive: false });
 caseModal?.addEventListener("click", (e) => { if (e.target === caseModal) { caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; } });
+caseModal?.addEventListener("touchstart", (e) => { if (e.target === caseModal) { e.preventDefault(); caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; } }, { passive: false });
 $("#case-prev")?.addEventListener("click", () => {
   caseIndex = (caseIndex - 1 + caseProject.frames.length) % caseProject.frames.length;
   renderCase();
@@ -766,7 +729,9 @@ function closeDrawer() {
 }
 $$("[href='#quote-drawer'], #header-cta").forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); openDrawer(); }));
 $("#drawer-close-btn")?.addEventListener("click", closeDrawer);
+$("#drawer-close-btn")?.addEventListener("touchstart", (e) => { e.preventDefault(); closeDrawer(); }, { passive: false });
 qaOverlay?.addEventListener("click", closeDrawer);
+qaOverlay?.addEventListener("touchstart", (e) => { e.preventDefault(); closeDrawer(); }, { passive: false });
 window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !qaModal.hidden) closeDrawer(); });
 
 /* WhatsApp tab */
