@@ -1217,3 +1217,21 @@ em { font-family: var(--font-serif); font-style: italic; }
 /* Utility */
 .hidden { display: none !important; }
 .is-visible { opacity: 1; transform: none; }
+
+/* Form error states */
+.form-error { display: none; }
+.form-error.is-visible { display: block; }
+
+/* Form input error styling */
+.form-field input.error,
+.form-field select.error,
+.form-field textarea.error {
+  border-color: #FF3B1D;
+  color: #FF3B1D;
+}
+.form-error-msg {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: #FF3B1D;
+  margin-top: 6px;
+}
