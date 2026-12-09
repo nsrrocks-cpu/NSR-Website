@@ -872,3 +872,7 @@ body.tools-page .tools-footer { background: #0A0908; }
 .ncw-table th,.ncw-table td{padding:10px 10px;border-bottom:1px solid rgba(128,128,128,.22);text-align:left;vertical-align:top}
 .ncw-table th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
 .ncw-table code{font-size:12px}
+
+
+/* NR logo image (replaces SVG mark) */
+.brand__logo{height:34px;width:auto;max-width:120px;object-fit:contain;object-position:left center;display:block;flex:0 0 auto;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}

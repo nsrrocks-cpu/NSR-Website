@@ -262,11 +262,9 @@ html[data-theme="light"] .site-header.is-scrolled .header__wrap { background: rg
 
 .brand { gap: 12px; color: var(--bone); align-items: center; }
 .brand__logo {
-  width: 44px; height: 44px; display: block; flex: 0 0 auto;
-  object-fit: cover; border-radius: 10px;
-  border: 1px solid var(--hair-strong);
-  box-shadow: 0 10px 28px -16px rgba(0,0,0,0.8);
-  background: #0b0b0b;
+  height: 40px; width: auto; max-width: 132px; display: block; flex: 0 0 auto;
+  object-fit: contain; object-position: left center;
+  filter: drop-shadow(0 10px 22px rgba(0,0,0,0.55));
 }
 .brand__wordmark { display: flex; flex-direction: column; line-height: 1; gap: 4px; }
 .logo-mark { width: 34px; height: 27px; color: var(--acid); }
@@ -275,7 +273,7 @@ html[data-theme="light"] .site-header.is-scrolled .header__wrap { background: rg
 .brand__meta { font-size: 0.58rem; letter-spacing: 0.2em; color: var(--muted-ink); border-left: 0; padding-left: 0; margin-left: 0; }
 html[data-theme="light"] .logo-mark,
 html[data-theme="light"] .brand__reg { color: var(--accent); }
-html[data-theme="light"] .brand__logo { border-color: rgba(11,12,15,0.16); box-shadow: 0 10px 24px -16px rgba(0,0,0,0.25); }
+html[data-theme="light"] .brand__logo { filter: drop-shadow(0 10px 20px rgba(0,0,0,0.18)); }
 
 .nav-links { gap: clamp(16px, 2.4vw, 30px); }
 .nav-links a { font-size: 0.64rem; letter-spacing: 0.16em; }
@@ -1017,9 +1015,9 @@ html[data-theme="light"] .hero__row--em em { color: var(--accent); }
 .footer__reg { color: var(--acid); }
 .footer__tagline { font-size: 0.58rem; letter-spacing: 0.2em; color: var(--muted-ink); }
 .footer__logo {
-  width: 72px; height: 72px; object-fit: cover; border-radius: 16px;
-  border: 1px solid var(--hair-strong); margin-bottom: 18px; display: block;
-  box-shadow: 0 16px 40px -20px rgba(0,0,0,0.8);
+  height: 54px; width: auto; max-width: 180px; object-fit: contain;
+  object-position: left center; margin-bottom: 18px; display: block;
+  filter: drop-shadow(0 16px 32px rgba(0,0,0,0.55));
 }
 .footer__col--studio, .footer__col--regions { border-top-color: var(--hair); }
 .footer__ist-label { font-size: 0.56rem; color: var(--muted-ink); }
