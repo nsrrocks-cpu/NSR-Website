@@ -61,6 +61,11 @@ function toast(message) {
   const t = document.createElement("div"); t.className = "ncw-toast"; t.setAttribute("role", "status"); t.textContent = message; document.body.appendChild(t);
   requestAnimationFrame(() => t.classList.add("show")); setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 250); }, 2200);
 }
+function hydrateIcons() {
+  const lib = window.lucide;
+  if (!lib?.createIcons) return;
+  try { lib.createIcons({ attrs: { "stroke-width": 1.8, "aria-hidden": "true" } }); } catch (e) { /* icons are decorative */ }
+}
 function loadImageFile(file) { return new Promise((res, rej) => { const img = new Image(); const url = URL.createObjectURL(file); img.onload = () => { res({ img, url }); }; img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Could not read that image file.")); }; img.src = url; }); }
 async function imageCanvas(file, w = 900) {
   if (file) { const { img, url } = await loadImageFile(file); const c = document.createElement("canvas"); const scale = Math.min(1, w / img.naturalWidth || 1); c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale)); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); setTimeout(() => URL.revokeObjectURL(url), 1000); return c; }
@@ -99,9 +104,32 @@ const FIELD = {
 
 
 /* ---------- Shared helpers for the 101-tool registry ---------- */
-function makeQrCanvas(text, ec = "M", fg = "#0B1021", bg = "#FFFFFF", size = 768) {
-  if (!window.qrcode) throw new Error("QR library did not load (js/vendor/qrcode.js).");
-  const qr = window.qrcode(0, ec); qr.addData(String(text), "Byte"); qr.make();
+let qrLibPromise = null;
+function loadQrLibrary() {
+  if (window.qrcode) return Promise.resolve(window.qrcode);
+  if (qrLibPromise) return qrLibPromise;
+  qrLibPromise = new Promise((resolve, reject) => {
+    const fail = () => reject(new Error("The QR library could not be downloaded. Check your connection and reload the page."));
+    const done = () => (window.qrcode ? resolve(window.qrcode) : fail());
+    const existing = document.querySelector("script[data-qr-lib]");
+    if (existing) {
+      existing.addEventListener("load", done, { once: true });
+      existing.addEventListener("error", fail, { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "/js/vendor/qrcode.js";
+    script.async = true;
+    script.dataset.qrLib = "true";
+    script.addEventListener("load", done, { once: true });
+    script.addEventListener("error", fail, { once: true });
+    document.head.appendChild(script);
+  });
+  return qrLibPromise;
+}
+async function makeQrCanvas(text, ec = "M", fg = "#0B1021", bg = "#FFFFFF", size = 768) {
+  const lib = window.qrcode || await loadQrLibrary();
+  const qr = lib(0, ec); qr.addData(String(text), "Byte"); qr.make();
   const count = qr.getModuleCount(), quiet = 4, c = document.createElement("canvas");
   c.width = c.height = size; const ctx = c.getContext("2d");
   ctx.fillStyle = bg; ctx.fillRect(0, 0, size, size); ctx.fillStyle = fg;
@@ -590,23 +618,23 @@ T("Indian Festival & Marketing Calendar", "creator", "Countdowns to major Indian
 
 T("QR Code Generator", "creator", "WhatsApp, UPI, website, Wi-Fi payloads and vCard QR codes with PNG/SVG export.", [
   FIELD.select("type", "QR type", "website", [["website", "Website / link"], ["whatsapp", "WhatsApp message"], ["upi", "UPI payment"], ["wifi", "Wi-Fi login"], ["vcard", "vCard contact"]]), FIELD.text("content", "Website URL / text", "https://nrvisualstudio.com"), FIELD.text("phone", "WhatsApp phone (for WhatsApp type)", "919241111191"), FIELD.text("upi", "UPI ID (for UPI type)", "yourname@upi"), FIELD.number("amount", "UPI amount ₹ (optional)", 0, { min: 0 }), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("wifiPass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name (vCard)", "Natwar Rathore"), FIELD.text("vPhone", "vCard phone", "+919241111191"), FIELD.select("ec", "Error correction", "M", [["L", "L 7%"], ["M", "M 15%"], ["Q", "Q 25%"], ["H", "H 30%"]])
-], (v) => {
+], async (v) => {
   let payload = String(v.content || "").trim();
   if (v.type === "whatsapp") payload = `https://wa.me/${String(v.phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(payload)}`;
   else if (v.type === "upi") payload = `upi://pay?pa=${encodeURIComponent(v.upi || "")}&pn=Creative%20World${num(v.amount) ? "&am=" + num(v.amount) + "&cu=INR" : ""}`;
   else if (v.type === "wifi") payload = `WIFI:T:WPA;S:${v.ssid || ""};P:${v.wifiPass || ""};;`;
   else if (v.type === "vcard") payload = `BEGIN:VCARD\nVERSION:3.0\nFN:${v.vName || ""}\nTEL:${v.vPhone || ""}\nEND:VCARD`;
   if (!payload) throw new Error("Enter QR content.");
-  const qr = makeQrCanvas(payload, v.ec || "M");
+  const qr = await makeQrCanvas(payload, v.ec || "M");
   return { text: payload, html: `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>`, canvas: qr.canvas, actions: [{ label: "Download QR PNG", run: () => canvasDownload(qr.canvas, "qr-code.png") }, { label: "Download QR SVG", run: () => downloadText("qr-code.svg", qr.svg, "image/svg+xml;charset=utf-8") }] };
 });
 
 T("WhatsApp Direct Link & Message Generator", "creator", "wa.me link with pre-filled message, character count and QR export.", [
   FIELD.text("phone", "Phone with country code", "919241111191"), FIELD.textarea("message", "Pre-filled message", "Hi Natwar, I want a free quote for a logo and reels package.", { rows: 3 })
-], (v) => {
+], async (v) => {
   const digits = String(v.phone || "").replace(/\D/g, ""); if (digits.length < 8) throw new Error("Enter the phone number with country code, digits only.");
   const msg = String(v.message || ""); const link = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
-  let qr = null; try { qr = makeQrCanvas(link); } catch {}
+  let qr = null; try { qr = await makeQrCanvas(link); } catch {}
   return { text: `Link: ${link}\n\nMessage characters: ${msg.length} (URL-encoded length: ${encodeURIComponent(msg).length})`, html: qr ? `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>` : "", canvas: qr?.canvas, actions: qr ? [{ label: "Download QR PNG", run: () => canvasDownload(qr.canvas, "whatsapp-link-qr.png") }] : [] };
 });
 
@@ -675,9 +703,9 @@ T("Robots.txt Generator", "seo", "Visual crawl rules for search engines and AI c
 
 T("UTM Campaign Link Builder", "seo", "Tracked URLs with WhatsApp/Instagram/YouTube/QR presets and QR export.", [
   FIELD.text("url", "Destination URL", "https://example.com/offer"), FIELD.text("source", "utm_source", "instagram"), FIELD.text("medium", "utm_medium", "social"), FIELD.text("campaign", "utm_campaign", "festival-sale"), FIELD.text("term", "utm_term (optional)", ""), FIELD.text("content", "utm_content (optional)", "")
-], (v) => {
+], async (v) => {
   const u = new URL(v.url || "https://example.com"); u.searchParams.set("utm_source", v.source || ""); u.searchParams.set("utm_medium", v.medium || ""); u.searchParams.set("utm_campaign", v.campaign || ""); if (v.term) u.searchParams.set("utm_term", v.term); if (v.content) u.searchParams.set("utm_content", v.content);
-  const out = u.toString(); const qr = makeQrCanvas(out);
+  const out = u.toString(); const qr = await makeQrCanvas(out);
   return { text: out, html: `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>`, canvas: qr.canvas, actions: [{ label: "Download QR PNG", run: () => canvasDownload(qr.canvas, "utm-qr.png") }, { label: "Download QR SVG", run: () => downloadText("utm-qr.svg", qr.svg, "image/svg+xml;charset=utf-8") }] };
 });
 
@@ -1130,9 +1158,9 @@ T("Invoice & Order CSV Batch Report Generator", "pdf", "Turn tabular line items 
 
 T("QR Wi-Fi & vCard Contact Card Generator", "pdf", "Scannable Wi-Fi login QR or downloadable .vcf digital contact card with QR.", [
   FIELD.select("type", "Card type", "wifi", [["wifi", "Wi-Fi QR"], ["vcard", "vCard + QR"]]), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("pass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name", "Natwar Rathore"), FIELD.text("vPhone", "Phone", "+919241111191"), FIELD.text("vEmail", "Email", "nsrrocks@gmail.com"), FIELD.text("vOrg", "Organization", "NR Visual Studio")
-], (v) => {
+], async (v) => {
   const isWifi = v.type === "wifi"; const payload = isWifi ? `WIFI:T:WPA;S:${v.ssid || ""};P:${v.pass || ""};;` : `BEGIN:VCARD\nVERSION:3.0\nFN:${v.vName || ""}\nORG:${v.vOrg || ""}\nTEL:${v.vPhone || ""}\nEMAIL:${v.vEmail || ""}\nEND:VCARD`;
-  const qr = makeQrCanvas(payload);
+  const qr = await makeQrCanvas(payload);
   const actions = [{ label: "Download QR PNG", run: () => canvasDownload(qr.canvas, `${v.type}-qr.png`) }];
   if (!isWifi) actions.push({ label: "Download .vcf contact", run: () => downloadText("contact.vcf", payload + "\n", "text/vcard;charset=utf-8") });
   return { text: payload, html: `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>`, canvas: qr.canvas, actions };
@@ -1386,6 +1414,7 @@ function renderToolFilters() {
   const defs = [["all", "All"], ["favorites", "★ Favorites"], ["recent", "Recent"], ...Object.entries(NCW_CATEGORIES)];
   wrap.innerHTML = defs.map(([id, label]) => `<button type="button" class="chip ${toolState.cat === id ? "chip--active" : ""}" data-tool-cat="${esc(id)}" aria-pressed="${toolState.cat === id}">${NCW_CAT_ICONS[id] ? `<span class="chip-ico">${NCW_CAT_ICONS[id]}</span>` : ""}${esc(label)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
   $$("[data-tool-cat]", wrap).forEach((btn) => btn.addEventListener("click", () => { toolState.cat = btn.dataset.toolCat; renderToolFilters(); renderTools(); }));
+  hydrateIcons();
 }
 function toolIconHash(str) { let h = 2166136261; const s = String(str || ""); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 let toolIconSeq = 0;
@@ -1440,6 +1469,7 @@ function renderTools() {
       <span class="ncw-launch">Open workspace →</span>
     </article>`;
   }).join("") : `<div class="ncw-empty">No tools match your search. Try “contrast”, “GST”, “SRT” or “QR”.</div>`;
+  hydrateIcons();
 }
 function fieldHtml(f) {
   const id = `ncw-${f.key}`; const common = `data-field="${esc(f.key)}" data-type="${esc(f.type)}"`;
@@ -1491,11 +1521,16 @@ async function runActiveTool() {
       target.width = result.canvas.width; target.height = result.canvas.height;
       target.getContext("2d").drawImage(result.canvas, 0, 0);
     }
-    lastOutputText = result.text || out.innerText.trim();
+    lastOutputText = result.text || (out.textContent || "").trim();
     renderFooterActions(result.actions || []);
   } catch (err) {
     lastOutputText = "";
-    out.innerHTML = `<div class="ncw-error" role="alert">${esc(err?.message || "This tool could not complete that action.")}</div>`;
+    const message = err?.message || "This tool could not complete that action.";
+    // Missing-input prompts are guidance, not failures — show a calm hint.
+    const isPrompt = /^(choose|add|upload|select|drop|pick|paste|enter at least)\b/i.test(message);
+    out.innerHTML = isPrompt
+      ? `<div class="ncw-hint" role="status">${esc(message)}</div>`
+      : `<div class="ncw-error" role="alert">${esc(message)}</div>`;
     renderFooterActions([]);
   }
 }
@@ -1517,8 +1552,8 @@ function renderFooterActions(custom = []) {
     ...custom.map((a, i) => `<button type="button" class="btn btn--outline btn--small" data-custom-action="${i}">${esc(a.label)}</button>`)
   ].join("");
   $("[data-tool-action='run']", wrap)?.addEventListener("click", runActiveTool);
-  $("[data-tool-action='copy']", wrap)?.addEventListener("click", () => copyText(lastOutputText || activeCtx.outputEl.innerText.trim(), "Output copied"));
-  $("[data-tool-action='download']", wrap)?.addEventListener("click", () => downloadText(`${activeTool.id}-output.txt`, lastOutputText || activeCtx.outputEl.innerText.trim()));
+  $("[data-tool-action='copy']", wrap)?.addEventListener("click", () => copyText(lastOutputText || (activeCtx.outputEl.textContent || "").trim(), "Output copied"));
+  $("[data-tool-action='download']", wrap)?.addEventListener("click", () => downloadText(`${activeTool.id}-output.txt`, lastOutputText || (activeCtx.outputEl.textContent || "").trim()));
   $("[data-tool-action='share']", wrap)?.addEventListener("click", () => copyText(`${location.origin}${location.pathname}?tool=${activeTool.id}`, "Direct tool link copied"));
   $("[data-tool-action='favorite']", wrap)?.addEventListener("click", () => toggleFavorite(activeTool.id));
   $$("[data-custom-action]", wrap).forEach((b) => b.addEventListener("click", async () => { try { await custom[Number(b.dataset.customAction)]?.run(gatherValues(activeCtx.root), activeCtx); } catch (e) { toast(e?.message || "Action failed"); } }));
@@ -1543,6 +1578,7 @@ function openTool(toolOrQuery) {
       <section class="ncw-output-wrap" aria-live="polite"><h4 class="ncw-split-title">Live output</h4><div class="ncw-output" data-output></div></section>
     </div>`;
   body.innerHTML = `<div class="ncw-tool-identity"><span class="tool-workspace-glyph" aria-hidden="true">${toolIconSvg(tool)}</span><span class="tool-cat-badge tool-cat-badge--${esc(tool.cat)}"><span class="tool-cat-badge__ico">${NCW_CAT_ICONS[tool.cat] || "✦"}</span><span>${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span></span>${tag}<p class="ncw-tool-desc">${esc(tool.desc)}</p></div>${workspace}`;
+  hydrateIcons();
   modal.hidden = false; modal.setAttribute("aria-hidden", "false");
   try {
     const url = new URL(location.href);
