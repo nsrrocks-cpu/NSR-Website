@@ -467,8 +467,7 @@ function initScrubber() {
   function apply(v) {
     v = clamp(v, 0, 100);
     slider.value = v;
-    raw.style.clipPath = `inset(0 ${100 - v}% 0 0)`;
-    mastered.style.clipPath = `inset(0 0 0 ${v}%)`;
+    stage.style.setProperty("--split", `${v}%`);
     divider.style.left = `${v}%`;
     slider.setAttribute("aria-valuenow", String(v));
   }
@@ -573,8 +572,33 @@ function buildWorldTicker() {
   };
   row.append(group(), group());
 }
+function buildFooterTicker() {
+  const row = $("#footer-ticker-row");
+  if (!row || row.dataset.built) return;
+  row.dataset.built = "1";
+  const group = () => {
+    const g = document.createElement("span");
+    g.className = "ft-group";
+    for (let i = 0; i < 6; i++) {
+      const item = document.createElement("span");
+      item.className = "ft-item";
+      const lab = document.createElement("span");
+      lab.textContent = "LIVE IST ";
+      const t = document.createElement("span");
+      t.dataset.clock = "Asia/Kolkata";
+      t.textContent = "--:--";
+      const tail = document.createElement("span");
+      tail.textContent = " · HISAR, INDIA";
+      item.append(lab, t, tail);
+      g.appendChild(item);
+    }
+    return g;
+  };
+  row.append(group(), group());
+}
 function initClocks() {
   buildWorldTicker();
+  buildFooterTicker();
   tickClocks();
   setInterval(tickClocks, 1000);
 }
@@ -587,7 +611,7 @@ const PROJECTS = [
     id: "fastfeed", title: "Fast Feed", client: "Fast Feed", year: "2025",
     category: "Commercial film", aspectRatio: "16:9",
     poster: "/media/pf-video-editing.webp",
-    frames: ["/media/pf-video-editing.webp", "/media/hero-poster.webp", "/media/cw_design.webp"],
+    frames: ["/media/ad-18WTaCFPnW.webp", "/media/pf-graphic-design.webp", "/media/ad-1CKfWZo6aZ.webp"],
     challenge: "A seed-stage D2C brand needed a launch film that sold, not just looked good&mdash;cutting through social scroll fatigue in under three seconds.",
     direction: "Hook-first editorial: result in frame one, kinetic captions for mute viewing, warm-teal grade, and a loopable end frame engineered for shares.",
     deliverables: ["60s commercial film", "3 social cutdowns (9:16)", "Thumbnail & cover system", "Broadcast master"],
@@ -597,7 +621,7 @@ const PROJECTS = [
     id: "zuflo", title: "Zuflo Coin", client: "Zuflo Coin", year: "2025",
     category: "Fintech & motion", aspectRatio: "16:9",
     poster: "/media/yt-jAaJJNJX4sQ.webp",
-    frames: ["/media/yt-jAaJJNJX4sQ.webp", "/media/pf-video-editing.webp", "/media/cw_logo.webp"],
+    frames: ["/media/yt-JDxLtQuL86E.webp", "/media/yt-iIvRyS1lUUw.webp", "/media/yt-ZC5iPOUeb3A.webp"],
     challenge: "An ICO launch needed broadcast authority overnight&mdash;including a &ldquo;Featured on CNBC&rdquo; promo that had to pass compliance and convert.",
     direction: "Anamorphic motion graphics, fintech-trust palette, and a CNBC-style lower-third system that positioned the brand as established from day one.",
     deliverables: ["ICO launch film", "CNBC-style promo cut", "Broadcast-safe master", "Social cutdowns"],
@@ -607,7 +631,7 @@ const PROJECTS = [
     id: "fabricare", title: "Fabricare", client: "Fabricare", year: "2024",
     category: "Brand identity", aspectRatio: "1:1",
     poster: "/media/cw_logo.webp",
-    frames: ["/media/cw_logo.webp", "/media/cw_design.webp", "/media/fabricare.webp"],
+    frames: ["/media/cw_logo.webp", "/media/pf-brand-identity.webp", "/media/fabricare.webp"],
     challenge: "A laundry &amp; garment-care chain needed a single visual system that worked from storefront signage to Instagram thumbnails.",
     direction: "Aperture-based monogram (the studio DNA), warm hospitality palette, and a modular kit of parts&mdash;print-ready CMYK through to motion stinger.",
     deliverables: ["Logo & identity guide", "Packaging system", "Social kit", "Storefront signage"],
@@ -627,7 +651,7 @@ const PROJECTS = [
     id: "realestate", title: "Real Estate & Architecture", client: "Singla Property", year: "2024",
     category: "AI & spatial", aspectRatio: "16:9",
     poster: "/media/cw_grading.webp",
-    frames: ["/media/cw_grading.webp", "/media/phoenix-aeronova.webp", "/media/pf-video-editing.webp"],
+    frames: ["/media/ad-1AZc3qdNWa.webp", "/media/phoenix-aeronova.webp", "/media/ad-1Hp1HeR9xH.webp"],
     challenge: "A pre-launch residential project needed to sell before construction finished&mdash;buyers had no physical space to walk.",
     direction: "AI-enhanced interiors, cinematic walkthrough pacing, and warm golden-hour grading that sold the lifestyle before the first brick was laid.",
     deliverables: ["3D walkthrough film", "AI-enhanced interior stills", "Meta ad cutdowns", "Landing-page hero"],
@@ -637,7 +661,7 @@ const PROJECTS = [
     id: "studio", title: "Studio Concept Series", client: "Self-initiated", year: "2024",
     category: "Art direction", aspectRatio: "1:1",
     poster: "/media/cw_design.webp",
-    frames: ["/media/cw_design.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp"],
+    frames: ["/media/cw_design.webp", "/media/pf-social-media.webp", "/media/yt-qGCuP1K7X_M.webp"],
     challenge: "Pure craft with no client brief&mdash;an experiment in typography, key visuals, and motion systems for the studio's own identity.",
     direction: "Editorial typography, anamorphic warm accents, and a kinetic grid system that became the visual DNA behind this website.",
     deliverables: ["Key visual series", "Typography system", "Motion stinger", "Website design system"],
@@ -674,11 +698,7 @@ function closeShowreel() {
   if (srVideo) srVideo.pause();
 }
 $("#btn-showreel")?.addEventListener("click", openShowreel);
-const heroCard = $("#hero-card");
-heroCard?.addEventListener("click", openShowreel);
-heroCard?.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openShowreel(); }
-});
+/* Hero frame embeds YouTube directly now — no click-to-modal binding on the card. */
 $("#modal-sr-close")?.addEventListener("click", closeShowreel);
 $("#modal-sr-close")?.addEventListener("touchstart", (e) => { e.preventDefault(); closeShowreel(); }, { passive: false });
 srModal?.addEventListener("click", (e) => { if (e.target === srModal) closeShowreel(); });
@@ -822,27 +842,19 @@ setTimeout(() => { $$("img").forEach((img) => { if (img.complete && img.naturalW
 /* ==========================================================================
    15. Dual-track quote drawer
    ========================================================================== */
-const qaModal = $("#quote-drawer");
+const qaModal = $("#quote-configurator");
 const qaOverlay = $("#drawer-overlay");
 function openDrawer() {
   playTone("tick");
-  qaModal.hidden = false;
-  qaModal.setAttribute("aria-hidden", "false");
-  qaOverlay.hidden = false;
-  document.body.style.overflow = "hidden";
+  const target = document.querySelector("#configure");
+  if (target) target.scrollIntoView({ behavior: prefersReduce ? "auto" : "smooth", block: "start" });
+  setTimeout(() => { try { $("#qa-name")?.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, prefersReduce ? 60 : 700);
 }
 function closeDrawer() {
-  qaModal.hidden = true;
-  qaModal.setAttribute("aria-hidden", "true");
-  qaOverlay.hidden = true;
-  document.body.style.overflow = "";
+  /* Inline configurator stays part of the page — nothing to slide away. */
 }
-$$("[href='#quote-drawer'], #header-cta").forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); openDrawer(); }));
-$("#drawer-close-btn")?.addEventListener("click", closeDrawer);
-$("#drawer-close-btn")?.addEventListener("touchstart", (e) => { e.preventDefault(); closeDrawer(); }, { passive: false });
-qaOverlay?.addEventListener("click", closeDrawer);
-qaOverlay?.addEventListener("touchstart", (e) => { e.preventDefault(); closeDrawer(); }, { passive: false });
-window.addEventListener("keydown", (e) => { if (e.key === "Escape" && qaModal && !qaModal.hidden) closeDrawer(); });
+$$("[href='#configure'], #header-cta").forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); openDrawer(); }));
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && qaModal) closeDrawer(); });
 
 /* WhatsApp tab */
 const qaName = $("#qa-name"), qaService = $("#qa-service"), qaCurrency = $("#qa-currency"), qaBudget = $("#qa-budget");
@@ -855,24 +867,49 @@ function renderWA() {
   const deadline = qaDeadline?.value;
   const city = qaCity?.value || "Not specified";
   const brief = qaBrief?.value || "No brief added.";
-  const text = `Hi Natwar, I'm ${name}. I'm interested in ${service}.\n\nBudget: ${budget}\nTimeline: ${deadline}\nLocation: ${city}\n\nBrief:\n${brief}`;
+  const goals = $$("input[name='qa-goal']:checked").map((i) => i.value);
+  const text = `Hi Natwar, I'm ${name}. I'm interested in ${service}.\n\nBudget: ${budget}\nGoals: ${goals.length ? goals.join(", ") : "Not specified"}\nTimeline: ${deadline}\nLocation: ${city}\n\nBrief:\n${brief}`;
   if (qaPreview) qaPreview.textContent = text;
   if (qaSend) qaSend.dataset.waUrl = `https://wa.me/919241111191?text=${encodeURIComponent(text)}`;
 }
 $$("#qa-name, #qa-service, #qa-deadline, #qa-city, #qa-brief").forEach((el) => el.addEventListener("input", renderWA));
+$$("input[name='qa-goal']").forEach((el) => el.addEventListener("change", renderWA));
 qaSend?.addEventListener("click", () => {
   if (qaSend.dataset.waUrl) window.open(qaSend.dataset.waUrl, "_blank", "noopener");
   playTone("success");
 });
+const qaBudgetRange = $("#qa-budget-range");
+const qaBudgetLabel = $("#qa-budget-label");
+const BUDGET_CFG = {
+  inr: { min: 5000, max: 100000, step: 5000, value: 15000, sym: "\u20B9" },
+  usd: { min: 75, max: 3000, step: 25, value: 250, sym: "$" }
+};
+function syncBudget() {
+  const curr = (qaCurrency && qaCurrency.value) || "inr";
+  const cfg = BUDGET_CFG[curr] || BUDGET_CFG.inr;
+  if (qaBudgetRange) {
+    qaBudgetRange.min = String(cfg.min);
+    qaBudgetRange.max = String(cfg.max);
+    qaBudgetRange.step = String(cfg.step);
+    const v = Number(qaBudgetRange.value);
+    if (!(v >= cfg.min && v <= cfg.max)) qaBudgetRange.value = String(cfg.value);
+  }
+  const amt = qaBudgetRange ? Number(qaBudgetRange.value) || cfg.value : cfg.value;
+  const label = `${cfg.sym}${amt.toLocaleString("en-IN")}`;
+  if (qaBudgetLabel) qaBudgetLabel.textContent = label;
+  if (qaBudget) qaBudget.value = label;
+}
+qaBudgetRange?.addEventListener("input", () => { syncBudget(); renderWA(); });
 $$("#qa-currency-chips .chip").forEach((chip) => {
   chip.addEventListener("click", () => {
     $$("#qa-currency-chips .chip").forEach((c) => c.classList.remove("chip--active"));
     chip.classList.add("chip--active");
-    qaCurrency.value = chip.dataset.curr;
-    qaBudget.value = chip.dataset.budget;
+    if (qaCurrency) qaCurrency.value = chip.dataset.curr;
+    syncBudget();
     renderWA();
   });
 });
+syncBudget();
 qaSend?.addEventListener("click", () => { playTone("success"); });
 
 /* Global inquiry tab */
@@ -1201,6 +1238,95 @@ function initGradeCoach() {
 }
 
 /* ==========================================================================
+   Process timeline — GSAP ScrollTrigger drives the SVG progress path
+   step-by-step (GSAP lazy-loaded near the section so it costs nothing upfront)
+   ========================================================================== */
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
+    const sc = document.createElement("script");
+    sc.src = src;
+    sc.onload = () => resolve();
+    sc.onerror = () => reject(new Error("load failed " + src));
+    document.head.appendChild(sc);
+  });
+}
+function initProcessTimeline() {
+  const sec = $("#process");
+  const path = $("#process-progress");
+  if (!sec || !path) return;
+  const steps = $$(".process-step", sec);
+  const nodes = $$(".process__node", sec);
+  const finishFallback = () => {
+    try { path.style.strokeDasharray = "none"; } catch (e) { /* noop */ }
+    path.style.strokeDashoffset = "0";
+    steps.forEach((st) => st.classList.add("is-done"));
+    nodes.forEach((nd) => nd.classList.add("is-lit"));
+  };
+  if (prefersReduce || !("IntersectionObserver" in window)) { finishFallback(); return; }
+  let started = false;
+  const io = new IntersectionObserver(async (entries) => {
+    if (started || !entries[0] || !entries[0].isIntersecting) return;
+    started = true;
+    io.disconnect();
+    try {
+      await loadScriptOnce("/js/vendor/gsap.min.js");
+      await loadScriptOnce("/js/vendor/ScrollTrigger.min.js");
+      if (!window.gsap || !window.ScrollTrigger) throw new Error("gsap missing");
+      gsap.registerPlugin(ScrollTrigger);
+      const len = path.getTotalLength();
+      path.style.strokeDasharray = String(len);
+      path.style.strokeDashoffset = String(len);
+      gsap.to(path, {
+        strokeDashoffset: 0,
+        ease: "none",
+        scrollTrigger: {
+          trigger: sec,
+          start: "top 78%",
+          end: "bottom 55%",
+          scrub: 0.6,
+          onUpdate: (self) => {
+            const prog = self.progress;
+            steps.forEach((st, i) => st.classList.toggle("is-done", prog >= i / Math.max(1, steps.length) - 0.01));
+            nodes.forEach((nd, i) => nd.classList.toggle("is-lit", i === 0 || prog >= i / Math.max(1, nodes.length - 1) - 0.01));
+          }
+        }
+      });
+    } catch (e) { finishFallback(); }
+  }, { threshold: 0.12 });
+  io.observe(sec);
+}
+
+/* FAQ — horizontal tab bar (replaces vertical accordions) */
+function initFaqTabs() {
+  const wrap = $("#faq-tabs");
+  if (!wrap) return;
+  const tabs = $$("[data-faq-tab]", wrap);
+  const panels = $$(".faq-panel", wrap);
+  if (!tabs.length || !panels.length) return;
+  const activate = (idx, focus) => {
+    tabs.forEach((t, i) => {
+      const on = i === idx;
+      t.classList.toggle("faq-tab--active", on);
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    panels.forEach((pnl, i) => {
+      pnl.hidden = i !== idx;
+      pnl.classList.toggle("faq-panel--active", i === idx);
+    });
+    if (focus && tabs[idx]) tabs[idx].focus();
+  };
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => { activate(i); playTone("tick"); });
+    tab.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") activate((i + 1) % tabs.length, true);
+      if (e.key === "ArrowLeft") activate((i - 1 + tabs.length) % tabs.length, true);
+    });
+  });
+}
+
+/* ==========================================================================
    23. DOM ready wiring
    ========================================================================== */
 function initAll() {
@@ -1224,6 +1350,8 @@ function initAll() {
   initBreathLines();
   initAiDirector();
   initGradeCoach();
+  initProcessTimeline();
+  initFaqTabs();
 
   window.addEventListener("scroll", () => { onScroll(); }, { passive: true });
   window.addEventListener("resize", () => onScroll(), { passive: true });
@@ -1231,7 +1359,7 @@ function initAll() {
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
+      const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-configurator"), ov = $("#drawer-overlay");
       if (sr && !sr.hidden) closeShowreel();
       if (cm && !cm.hidden) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
       if (qa && !qa.hidden) closeDrawer();
@@ -1239,7 +1367,7 @@ function initAll() {
     }
   });
   document.addEventListener("click", (e) => {
-    const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-drawer"), ov = $("#drawer-overlay");
+    const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-configurator"), ov = $("#drawer-overlay");
     if (sr && !sr.hidden && e.target === sr) closeShowreel();
     if (cm && !cm.hidden && e.target === cm) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
     if (qa && !qa.hidden && e.target === ov) closeDrawer();
