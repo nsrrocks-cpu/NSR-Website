@@ -78,6 +78,34 @@ html[data-theme="light"] {
   --text-ash: #7C786C;
 }
 
+/* Dark mode — same editorial language, inverted ground */
+html[data-theme="dark"] {
+  --bg-void: #12110F;
+  --bg-stage: #1A1915;
+  --bg-elevated: #221F1A;
+  --paper: #12110F;
+  --paper-2: #1A1915;
+  --paper-3: #262219;
+  --sage: #1C1E16;
+  --ink: #F6F3EA;
+  --ink-2: #E8E4D8;
+  --ink-3: #C9C3B4;
+  --cream: #12110F;
+  --muted: #B8B2A4;
+  --text-ivory: #F6F3EA;
+  --text-silver: #C9C3B4;
+  --text-ash: #8F897C;
+  --text-ghost: #6B675C;
+  --border-hairline: rgba(246, 243, 234, 0.12);
+  --border-subtle: rgba(246, 243, 234, 0.22);
+  --border-focus: rgba(91, 107, 255, 0.7);
+  --accent-tally: #5B6BFF;
+  --accent-tally-glow: rgba(91, 107, 255, 0.3);
+  --accent-amber: #C6F535;
+  --accent-emerald: #34C98E;
+  --accent-acid: #C6F535;
+}
+
 /* ==========================================================================
    Reset & base
    ========================================================================== */
@@ -267,6 +295,9 @@ html.js .reveal.is-visible { opacity: 1; transform: none; }
 .hero__foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 26px; margin-top: clamp(24px, 4vw, 44px); }
 .hero__sub { max-width: 46ch; color: var(--text-silver); font-size: var(--text-lg); }
 .hero__ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero__proof { display: flex; flex-wrap: wrap; gap: 10px 28px; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-hairline); padding-top: clamp(16px, 2.6vw, 26px); width: fit-content; }
+.hero__proof li { display: flex; align-items: baseline; gap: 8px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.hero__proof strong { font-family: var(--font-display); font-size: var(--text-lg); line-height: 1; color: var(--ink); letter-spacing: 0; text-transform: none; }
 
 .hero__stats { display: grid; grid-template-columns: repeat(4, auto); gap: clamp(18px, 3vw, 40px); margin-top: clamp(30px, 5vw, 56px); padding-top: clamp(20px, 3vw, 32px); border-top: 1px solid var(--border-hairline); width: fit-content; }
 .stat { display: flex; flex-direction: column; gap: 2px; }
@@ -358,6 +389,39 @@ html.js .reveal.is-visible { opacity: 1; transform: none; }
 .film__meta b { color: var(--cream); font-weight: 500; }
 .film__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
 .film__note { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.08em; color: rgba(246,243,234,0.5); }
+
+/* ==========================================================================
+   PRODUCTIZED SERVICES
+   ========================================================================== */
+.services { background: var(--bg-void); }
+.services__grid { display: grid; gap: clamp(18px, 2.6vw, 30px); grid-template-columns: 1fr; }
+@media (min-width: 980px) { .services__grid { grid-template-columns: 1fr 1fr; } }
+.service-card { position: relative; border: 1px solid var(--border-hairline); background: var(--bg-stage); padding: clamp(22px, 3vw, 34px); display: grid; gap: 12px; align-content: start; transition: transform var(--dur-fast) var(--ease-expo-out), border-color var(--dur-fast), box-shadow var(--dur-fast); }
+.service-card:hover { transform: translateY(-4px); border-color: var(--border-subtle); box-shadow: 0 30px 60px -40px rgba(19,19,17,0.45); }
+.service-card__num { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.16em; color: var(--accent-tally); }
+.service-card h3 { font-family: var(--font-display); font-weight: 400; font-size: var(--text-2xl); line-height: 1.05; color: var(--ink); }
+.service-card p { color: var(--text-silver); font-size: var(--text-sm); }
+.service-card__ideal { justify-self: start; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--border-hairline); padding: 6px 12px; border-radius: var(--radius-pill); }
+.service-card__list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.service-card__list li { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.06em; color: var(--text-silver); border: 1px solid var(--border-hairline); padding: 6px 12px; border-radius: var(--radius-pill); }
+.service-card__badge { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--accent-tally); border: 1px solid var(--accent-tally); padding: 2px 10px; border-radius: var(--radius-pill); vertical-align: middle; letter-spacing: 0.14em; }
+.service-card__cta { justify-self: start; margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-tally); padding: 0; transition: gap var(--dur-fast) var(--ease-expo-out); }
+.service-card__cta:hover { gap: 12px; }
+.services__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: clamp(26px, 3.4vw, 40px); padding-top: clamp(20px, 3vw, 30px); border-top: 1px solid var(--border-hairline); }
+.services__chips-label { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
+.service-chip { padding: 10px 18px; border-radius: var(--radius-pill); border: 1px solid var(--border-hairline); background: transparent; color: var(--text-silver); font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.08em; text-transform: uppercase; transition: all var(--dur-fast); }
+.service-chip:hover { border-color: var(--accent-tally); color: var(--accent-tally); }
+
+/* ==========================================================================
+   PROCESS
+   ========================================================================== */
+.process { background: var(--paper-2); border-block: 1px solid var(--border-hairline); }
+.process__steps { display: grid; gap: clamp(16px, 2.4vw, 26px); grid-template-columns: 1fr; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+@media (min-width: 980px) { .process__steps { grid-template-columns: repeat(3, 1fr); } }
+.process-step { position: relative; border: 1px solid var(--border-hairline); background: var(--bg-void); padding: clamp(20px, 2.6vw, 30px); display: grid; gap: 10px; align-content: start; }
+.process-step__num { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.18em; color: var(--accent-tally); }
+.process-step h3 { font-family: var(--font-display); font-weight: 400; font-size: var(--text-xl); line-height: 1.1; color: var(--ink); }
+.process-step p { color: var(--text-silver); font-size: var(--text-sm); }
 
 /* ==========================================================================
    CRAFT
@@ -509,6 +573,27 @@ html.js .reveal.is-visible { opacity: 1; transform: none; }
 .walk__actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; }
 
 .glass { background: rgba(255, 255, 255, 0.42); border: 1px solid var(--border-hairline); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+/* Theme toggle */
+.theme-toggle { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border-hairline); background: rgba(255,255,255,0.35); color: var(--ink); display: grid; place-items: center; transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast); }
+.theme-toggle:hover { border-color: var(--border-subtle); }
+.theme-toggle svg { display: none; }
+html[data-theme="dark"] .theme-toggle { background: rgba(20,18,14,0.6); border-color: rgba(246,243,234,0.16); color: #F6F3EA; }
+html[data-theme="dark"] .theme-toggle .theme-icon-sun { display: block; }
+html[data-theme="dark"] .theme-toggle .theme-icon-moon { display: none; }
+html:not([data-theme="dark"]) .theme-toggle .theme-icon-sun { display: none; }
+html:not([data-theme="dark"]) .theme-toggle .theme-icon-moon { display: block; }
+
+/* Dark mode component overrides */
+html[data-theme="dark"] .site-header.is-scrolled .header__wrap { background: rgba(18,17,15,0.82); border-bottom-color: rgba(246,243,234,0.12); }
+html[data-theme="dark"] .nav-menu-btn { background: rgba(20,18,14,0.6); border-color: rgba(246,243,234,0.16); }
+html[data-theme="dark"] .sound-btn { background: rgba(20,18,14,0.6); border-color: rgba(246,243,234,0.16); color: #F6F3EA; }
+html[data-theme="dark"] .hero__badge { background: rgba(18,17,15,0.85); color: #F6F3EA; }
+html[data-theme="dark"] .hero__caption { background: linear-gradient(transparent, rgba(10,10,8,0.85)); color: #F6F3EA; }
+html[data-theme="dark"] .work-card__cta { background: #F6F3EA; color: #12110F; }
+html[data-theme="dark"] .btn--light { background: #F6F3EA; color: #12110F; }
+html[data-theme="dark"] .drawer-close, html[data-theme="dark"] .drawer__close { background: #F6F3EA; color: #12110F; border-color: rgba(246,243,234,0.2); }
+html[data-theme="dark"] .faq-item, html[data-theme="dark"] .testimonial, html[data-theme="dark"] .discipline-spec, html[data-theme="dark"] .process-step, html[data-theme="dark"] .service-card, html[data-theme="dark"] .studio-node, html[data-theme="dark"] .process-step, html[data-theme="dark"] .discipline-item { background: #1A1915; border-color: rgba(246,243,234,0.12); }
 
 /* ==========================================================================
    FOOTER

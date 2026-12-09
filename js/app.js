@@ -296,6 +296,30 @@ function initReveals() {
    6. Sound toggle (opt-in Web Audio)
    ========================================================================== */
 const soundToggle = $("#sound-toggle");
+const themeToggle = $("#theme-toggle");
+function initTheme() {
+  let theme = "light";
+  try {
+    theme = localStorage.getItem("cw-theme") === "dark" ? "dark" : "light";
+  } catch (e) { /* storage unavailable */ }
+  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+  if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  else if (!localStorage.getItem("cw-theme") && systemDark.matches) document.documentElement.setAttribute("data-theme", "dark");
+  if (themeToggle) {
+    themeToggle.setAttribute("aria-pressed", document.documentElement.getAttribute("data-theme") === "dark");
+    themeToggle.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem("cw-theme", next); } catch (e) { /* ignore */ }
+      themeToggle.setAttribute("aria-pressed", next === "dark");
+    });
+  }
+  systemDark.addEventListener?.("change", (e) => {
+    if (!localStorage.getItem("cw-theme")) {
+      document.documentElement.setAttribute("data-theme", e.matches ? "dark" : "light");
+    }
+  });
+}
 function initSound() {
   if (!soundToggle) return;
   soundToggle.addEventListener("click", () => {
@@ -317,6 +341,18 @@ function initSound() {
 /* ==========================================================================
    7. Work editorial filter
    ========================================================================== */
+function initServiceStart() {
+  $$(".service-chip, .service-card__cta").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      const value = el.dataset.service;
+      const sel = $("#qa-service");
+      if (sel && value) sel.value = value;
+      renderWA();
+      openDrawer();
+      playTone("tick");
+    });
+  });
+}
 function initWorkFilters() {
   const grid = $("#bento-grid");
   const empty = $("#bento-empty");
@@ -906,8 +942,10 @@ function initAll() {
   startHeroCanvas();
   initCursor();
   initSound();
+  initTheme();
   initRail();
   initReveals();
+  initServiceStart();
   initWorkFilters();
   initScrubber();
   initDisciplines();
