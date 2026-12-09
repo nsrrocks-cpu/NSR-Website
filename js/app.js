@@ -298,15 +298,13 @@ function initReveals() {
 const soundToggle = $("#sound-toggle");
 const themeToggle = $("#theme-toggle");
 function initTheme() {
-  let theme = "light";
+  let theme = "dark";
   try {
-    theme = localStorage.getItem("cw-theme") === "dark" ? "dark" : "light";
+    theme = localStorage.getItem("cw-theme") === "light" ? "light" : "dark";
   } catch (e) { /* storage unavailable */ }
-  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
-  if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
-  else if (!localStorage.getItem("cw-theme") && systemDark.matches) document.documentElement.setAttribute("data-theme", "dark");
+  document.documentElement.setAttribute("data-theme", theme);
   if (themeToggle) {
-    themeToggle.setAttribute("aria-pressed", document.documentElement.getAttribute("data-theme") === "dark");
+    themeToggle.setAttribute("aria-pressed", theme === "dark");
     themeToggle.addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
@@ -314,11 +312,6 @@ function initTheme() {
       themeToggle.setAttribute("aria-pressed", next === "dark");
     });
   }
-  systemDark.addEventListener?.("change", (e) => {
-    if (!localStorage.getItem("cw-theme")) {
-      document.documentElement.setAttribute("data-theme", e.matches ? "dark" : "light");
-    }
-  });
 }
 function initSound() {
   if (!soundToggle) return;
