@@ -53,6 +53,7 @@ function bindClose(btnId, closeFn) {
 const heroCanvas = $("#hero-canvas");
 let ctx = null;
 let canvasW = 0, canvasH = 0;
+let canvasRaf = 0;
 let pointerX = 0.5, pointerY = 0.5;
 let targetX = 0.5, targetY = 0.5;
 let orbs = [];
@@ -103,7 +104,7 @@ function drawCanvas(now) {
     ctx.arc(dx, dy, o.radius, 0, Math.PI * 2);
     ctx.fill();
   });
-  rafId = rAF(drawCanvas);
+  rafId = canvasRaf = rAF(drawCanvas);
 }
 
 function startHeroCanvas() {
@@ -115,18 +116,18 @@ function startHeroCanvas() {
   }, { passive: true });
   resizeCanvas();
   const vis = () => {
-    if (document.hidden) { cAF(rafId); rafId = 0; }
-    else if (!rafId) { rafId = rAF(drawCanvas); }
+    if (document.hidden) { cAF(canvasRaf); canvasRaf = 0; }
+    else if (!canvasRaf) { rafId = canvasRaf = rAF(drawCanvas); }
   };
   document.addEventListener("visibilitychange", vis);
   const io = new IntersectionObserver((entries) => {
     const ent = entries[0];
     if (!ent) return;
-    if (ent.isIntersecting) { if (!rafId) rafId = rAF(drawCanvas); }
-    else { cAF(rafId); rafId = 0; }
+    if (ent.isIntersecting) { if (!canvasRaf) rafId = canvasRaf = rAF(drawCanvas); }
+    else { cAF(canvasRaf); canvasRaf = 0; }
   }, { threshold: 0.02 });
   io.observe(heroCanvas.closest(".hero") || document.body);
-  rafId = rAF(drawCanvas);
+  rafId = canvasRaf = rAF(drawCanvas);
 }
 
 /* ==========================================================================
@@ -141,19 +142,10 @@ let ringX = window.innerWidth / 2, ringY = window.innerHeight / 2;
 let magnetTarget = null;
 let cursorMoving = false;
 let cursorIdleTimer = null;
+let cursorRaf = 0;
 
 function initCursor() {
   if (!cursor || !finePointer || prefersReduce) return;
-  window.addEventListener("pointermove", (e) => {
-    cursorX = e.clientX; cursorY = e.clientY;
-    cursorDot.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`;
-    if (!cursorMoving) {
-      cursorMoving = true;
-      if (!rafId) rafId = rAF(cursorLoop);
-    }
-    clearTimeout(cursorIdleTimer);
-    cursorIdleTimer = setTimeout(() => { cursorMoving = false; }, 150);
-  }, { passive: true });
   const cursorLoop = () => {
     ringX += (cursorX - ringX) * 0.14;
     ringY += (cursorY - ringY) * 0.14;
@@ -164,12 +156,21 @@ function initCursor() {
     }
     cursorRing.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
     if (cursorMoving || Math.abs(cursorX - ringX) > 1 || Math.abs(cursorY - ringY) > 1) {
-      rafId = rAF(cursorLoop);
+      cursorRaf = rAF(cursorLoop);
     } else {
-      rafId = 0;
+      cursorRaf = 0;
     }
   };
-  rafId = rAF(cursorLoop);
+  const startLoop = () => { if (!cursorRaf) cursorRaf = rAF(cursorLoop); };
+  window.addEventListener("pointermove", (e) => {
+    cursorX = e.clientX; cursorY = e.clientY;
+    cursorDot.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`;
+    cursorMoving = true;
+    startLoop();
+    clearTimeout(cursorIdleTimer);
+    cursorIdleTimer = setTimeout(() => { cursorMoving = false; }, 150);
+  }, { passive: true });
+  startLoop();
 
   const morph = (el) => {
     if (!el) { cursor.classList.remove("is-active"); cursorLabel.textContent = ""; magnetTarget = null; return; }
@@ -270,8 +271,8 @@ function initRail() {
   }, { passive: true });
   railChaps.forEach((chap) => {
     chap.addEventListener("click", () => {
-      const el = document.querySelector(chap.dataset.chap);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      const el = document.getElementById(chap.dataset.chap);
+      if (el) el.scrollIntoView({ behavior: prefersReduce ? "auto" : "smooth", block: "start" });
     });
   });
   updateRail();
@@ -391,26 +392,26 @@ function initScrubber() {
    ========================================================================== */
 const DISC_DATA = {
   brand: {
-    name: "Brand &amp; Graphic Systems",
-    turnaround: "3&ndash;5 days",
+    name: "Brand & Graphic Systems",
+    turnaround: "3–5 days",
     formats: "SVG, AI, PNG, CMYK PDF",
     deliverables: "Logo kit, brand guide, social kit"
   },
   commercial: {
-    name: "Commercial &amp; YouTube Editing",
-    turnaround: "3&ndash;7 days",
-    formats: "MP4 4K/1080p, 16:9 &amp; 9:16",
+    name: "Commercial & YouTube Editing",
+    turnaround: "3–7 days",
+    formats: "MP4 4K/1080p, 16:9 & 9:16",
     deliverables: "Graded edit, sound mix, thumbnail"
   },
   reels: {
-    name: "Viral Reels &amp; Shorts Engine",
-    turnaround: "24&ndash;48h",
+    name: "Viral Reels & Shorts Engine",
+    turnaround: "24–48h",
     formats: "MP4 9:16, captions burned",
     deliverables: "Hook-edited reels, cover set"
   },
   ai: {
-    name: "AI Video &amp; Motion Graphics",
-    turnaround: "4&ndash;7 days",
+    name: "AI Video & Motion Graphics",
+    turnaround: "4–7 days",
     formats: "MP4, image sequences",
     deliverables: "AI concepts, upscaled masters"
   }
@@ -425,8 +426,9 @@ function initDisciplines() {
       btn.classList.add("discipline-item--active");
       btn.setAttribute("aria-pressed", "true");
       const data = DISC_DATA[btn.dataset.disc] || DISC_DATA.brand;
-      $("#spec-name").innerHTML = data.name;
+      $("#spec-name").textContent = data.name;
       const tr = $(".spec__turnaround .spec__value");
+      const fr = $(".spec__formats .spec__value");
       const dl = $(".spec__deliverables .spec__value");
       if (tr) tr.textContent = data.turnaround;
       if (fr) fr.textContent = data.formats;
@@ -472,12 +474,12 @@ const PROJECTS = [
     ],
     challenge: "A seed-stage D2C brand needed a launch film that sold, not just looked good&mdash;cutting through social scroll fatigue in under three seconds.",
     direction: "Hook-first editorial: result in frame one, kinetic captions for mute viewing, warm-teal grade, and a loopable end frame engineered for shares.",
-    deliverables: ["60s commercial film", "3 social cutdowns (9:16)", "Thumbnail &amp; cover system", "Broadcast master"],
-    impact: ["3&times; engagement lift", "Top rank on Google Maps", "14 assets delivered"]
+    deliverables: ["60s commercial film", "3 social cutdowns (9:16)", "Thumbnail & cover system", "Broadcast master"],
+    impact: ["3× engagement lift", "Top rank on Google Maps", "14 assets delivered"]
   },
   {
     id: "zuflo", title: "Zuflo Coin", client: "Zuflo Coin", year: "2025",
-    category: "FINTECH &amp; MOTION", aspectRatio: "16:9",
+    category: "FINTECH & MOTION", aspectRatio: "16:9",
     poster: "/media/yt-jAaJJNJX4sQ.jpg",
     frames: [
       "/media/yt-jAaJJNJX4sQ.jpg", "/media/pf-video-editing.jpg", "/media/cw_logo.jpg"
@@ -496,7 +498,7 @@ const PROJECTS = [
     ],
     challenge: "A laundry &amp; garment-care chain needed a single visual system that worked from storefront signage to Instagram thumbnails.",
     direction: "Aperture-based monogram (the NR DNA), warm hospitality palette, and a modular kit of parts&mdash;print-ready CMYK through to motion stinger.",
-    deliverables: ["Logo &amp; identity guide", "Packaging system", "Social kit", "Storefront signage"],
+    deliverables: ["Logo & identity guide", "Packaging system", "Social kit", "Storefront signage"],
     impact: ["Unified multi-store presence", "Print-ready asset library", "12 months of social assets"]
   },
   {
@@ -509,10 +511,10 @@ const PROJECTS = [
     challenge: "Doctors needed high-retention Hindi/English Reels that educated without looking like a textbook&mdash;and passed medical compliance.",
     direction: "3-second hook engineering, bilingual burned-in captions, retention audio cuts, and disclaimer-safe lower-thirds built for a weekly batch system.",
     deliverables: ["12 reels (Hindi + English)", "Custom thumbnails", "Caption templates", "Compliance disclaimer kit"],
-    impact: ["3&times; profile visits", "Booked-out clinic in 3 weeks", "Weekly batch system"]
+    impact: ["3× profile visits", "Booked-out clinic in 3 weeks", "Weekly batch system"]
   },
   {
-    id: "realestate", title: "Real Estate &amp; Architecture", client: "Singla Property", year: "2024",
+    id: "realestate", title: "Real Estate & Architecture", client: "Singla Property", year: "2024",
     category: "AI &amp; SPATIAL", aspectRatio: "16:9",
     poster: "/media/cw_grading.jpg",
     frames: [
@@ -554,8 +556,10 @@ function openShowreel() {
   srModal.hidden = false;
   srModal.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
+  if (srFallback) srFallback.style.display = "none";
+  if (srVideo) srVideo.style.display = "";
   srVideo.play().catch(() => {});
-  srPlay.querySelector(".ctl-icon").textContent = "&#9632;";
+  srPlay.querySelector(".ctl-icon").textContent = "■";
 }
 function closeShowreel() {
   srModal.hidden = true;
@@ -572,8 +576,8 @@ srModal?.addEventListener("touchstart", (e) => { if (e.target === srModal) { e.p
 srPlay?.addEventListener("click", () => {
   if (srVideo.paused) srVideo.play(); else srVideo.pause();
 });
-srVideo?.addEventListener("play", () => { srPlay.querySelector(".ctl-icon").textContent = "&#9632;"; });
-srVideo?.addEventListener("pause", () => { srPlay.querySelector(".ctl-icon").textContent = "&#9654;"; });
+srVideo?.addEventListener("play", () => { srPlay.querySelector(".ctl-icon").textContent = "■"; });
+srVideo?.addEventListener("pause", () => { srPlay.querySelector(".ctl-icon").textContent = "▶"; });
 srVideo?.addEventListener("error", () => {
   srVideo.style.display = "none";
   srFallback.style.display = "flex";
@@ -591,7 +595,7 @@ srScrub?.addEventListener("input", (e) => {
 });
 srMute?.addEventListener("click", () => {
   srVideo.muted = !srVideo.muted;
-  srMute.querySelector(".ctl-icon").textContent = srVideo.muted ? "&#128264;" : "&#128263;";
+  srMute.querySelector(".ctl-icon").textContent = srVideo.muted ? "🔇" : "🔊";
 });
 srFull?.addEventListener("click", () => {
   if (srVideo.requestFullscreen) srVideo.requestFullscreen();
@@ -631,6 +635,7 @@ function openCase(id) {
 function renderCase() {
   const p = caseProject;
   caseFrame.src = p.frames[caseIndex] || p.poster;
+  caseFrame.alt = `${p.title} — ${p.category} frame ${caseIndex + 1}`;
   caseCounter.textContent = `${String(caseIndex + 1).padStart(2, "0")} / ${String(p.frames.length).padStart(2, "0")}`;
   caseChip.textContent = p.category;
   caseTitle.textContent = p.title;
@@ -655,15 +660,30 @@ $("#modal-case-close")?.addEventListener("touchstart", (e) => { e.preventDefault
 caseModal?.addEventListener("click", (e) => { if (e.target === caseModal) { caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; } });
 caseModal?.addEventListener("touchstart", (e) => { if (e.target === caseModal) { e.preventDefault(); caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; } }, { passive: false });
 $("#case-prev")?.addEventListener("click", () => {
+  if (!caseProject) return;
   caseIndex = (caseIndex - 1 + caseProject.frames.length) % caseProject.frames.length;
   renderCase();
 });
 $("#case-next")?.addEventListener("click", () => {
+  if (!caseProject) return;
   caseIndex = (caseIndex + 1) % caseProject.frames.length;
   renderCase();
 });
 $$(".bento-card[data-cursor]").forEach((card) => {
-  card.addEventListener("click", () => openCase(card.dataset.id || card.dataset.category.toLowerCase()));
+  card.setAttribute("role", "button");
+  card.tabIndex = 0;
+  card.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.click(); }
+  });
+  card.addEventListener("click", () => {
+    const map = {
+      "ad-films": "fastfeed",
+      "brand-identity": "fabricare",
+      "reels-youtube": "healthcare",
+      "ai-visuals": "realestate"
+    };
+    openCase(card.dataset.id || map[card.dataset.category] || "fastfeed");
+  });
 });
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !caseModal.hidden) { caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
@@ -739,14 +759,14 @@ const qaName = $("#qa-name"), qaService = $("#qa-service"), qaCurrency = $("#qa-
 const qaDeadline = $("#qa-deadline"), qaCity = $("#qa-city"), qaBrief = $("#qa-brief");
 const qaPreview = $("#qa-preview"), qaSend = $("#qa-send");
 function renderWA() {
-  const name = esc(qaName.value || "Friend");
-  const service = esc(qaService.value);
-  const budget = esc(qaBudget.value);
-  const deadline = esc(qaDeadline.value);
-  const city = esc(qaCity.value || "Not specified");
-  const brief = esc(qaBrief.value || "No brief added.");
-  const text = `Hi Natwar, I&rsquo;m ${name}. I&rsquo;m interested in ${service}.\n\nBudget: ${budget}\nTimeline: ${deadline}\nLocation: ${city}\n\nBrief:\n${brief}`;
-  qaPreview.innerHTML = text;
+  const name = qaName.value || "Friend";
+  const service = qaService.value;
+  const budget = qaBudget.value;
+  const deadline = qaDeadline.value;
+  const city = qaCity.value || "Not specified";
+  const brief = qaBrief.value || "No brief added.";
+  const text = `Hi Natwar, I'm ${name}. I'm interested in ${service}.\n\nBudget: ${budget}\nTimeline: ${deadline}\nLocation: ${city}\n\nBrief:\n${brief}`;
+  qaPreview.textContent = text;
   qaSend.dataset.waUrl = `https://wa.me/919241111191?text=${encodeURIComponent(text)}`;
 }
 $$("#qa-name, #qa-service, #qa-deadline, #qa-city, #qa-brief").forEach((el) => el.addEventListener("input", renderWA));
@@ -772,8 +792,8 @@ const gqPreview = $("#gq-preview"), gqCopy = $("#gq-copy"), gqSend = $("#gq-send
 const gqWindowChips = $$("#tab-global .chip");
 const gqWindowInput = $("#gq-window");
 function renderGlobal() {
-  const text = `New studio inquiry via nrvisualstudio.com\n\nName: ${esc(gqName.value)}\nEmail: ${esc(gqEmail.value)}\nCompany: ${esc(gqCompany.value || "—")}\nService: ${esc(gqService.value)}\nBudget (USD): ${esc(gqBudget.value)}\nCall window: ${esc(gqWindowInput.value)}\n\nBrief:\n${esc(gqBrief.value || "—")}`;
-  gqPreview.innerHTML = text;
+  const text = `New studio inquiry via nrvisualstudio.com\n\nName: ${gqName.value}\nEmail: ${gqEmail.value}\nCompany: ${gqCompany.value || "—"}\nService: ${gqService.value}\nBudget (USD): ${gqBudget.value}\nCall window: ${gqWindowInput.value}\n\nBrief:\n${gqBrief.value || "—"}`;
+  gqPreview.textContent = text;
 }
 $$("#gq-name, #gq-email, #gq-company, #gq-service, #gq-budget, #gq-brief").forEach((el) => el.addEventListener("input", renderGlobal));
 gqWindowChips.forEach((chip) => {
@@ -794,38 +814,47 @@ gqCopy?.addEventListener("click", async () => {
 gqSend?.addEventListener("click", () => { playTone("success"); });
 
 /* ==========================================================================
-   15. Smooth scroll (lightweight momentum)
+   15. Anchor navigation (native smooth scroll, offset via scroll-margin-top)
    ========================================================================== */
-let scrollY = window.scrollY || 0;
-let targetScrollY = scrollY;
-let isScrolling = false;
-function smoothScroll() {
-  const ease = 0.08;
-  const diff = targetScrollY - scrollY;
-  if (Math.abs(diff) > 0.5) {
-    scrollY += diff * ease;
-    window.scrollTo(0, scrollY);
-    rafId = rAF(smoothScroll);
-  } else {
-    isScrolling = false;
-    cAF(rafId);
-  }
-}
-window.addEventListener("scroll", () => {
-  targetScrollY = window.scrollY || document.documentElement.scrollTop;
-  if (!isScrolling) { isScrolling = true; rafId = rAF(smoothScroll); }
-}, { passive: true });
 document.querySelectorAll('a[href^="#"]').forEach((a) => {
   a.addEventListener("click", (e) => {
     const id = a.getAttribute("href").slice(1);
+    if (!id) return;
     const el = document.getElementById(id);
-    if (el) {
-      e.preventDefault();
-      targetScrollY = el.offsetTop - 72;
-      if (!isScrolling) { isScrolling = true; rafId = rAF(smoothScroll); }
-    }
+    if (!el) return;
+    /* Drawer/modal links are handled by their own openers */
+    if (el.classList.contains("quote-drawer") || el.classList.contains("modal")) return;
+    e.preventDefault();
+    el.scrollIntoView({ behavior: prefersReduce ? "auto" : "smooth", block: "start" });
   });
 });
+
+/* ==========================================================================
+   15b. Mobile navigation drawer
+   ========================================================================== */
+function initMobileNav() {
+  const btn = $("#nav-menu-btn");
+  const drawer = $("#mobile-drawer");
+  const closeBtn = $("#drawer-close");
+  if (!btn || !drawer) return;
+  const openNav = () => {
+    drawer.hidden = false;
+    drawer.setAttribute("aria-hidden", "false");
+    btn.setAttribute("aria-expanded", "true");
+    document.body.style.overflow = "hidden";
+  };
+  const closeNav = () => {
+    drawer.hidden = true;
+    drawer.setAttribute("aria-hidden", "true");
+    btn.setAttribute("aria-expanded", "false");
+    document.body.style.overflow = "";
+  };
+  btn.addEventListener("click", () => (drawer.hidden ? openNav() : closeNav()));
+  closeBtn?.addEventListener("click", closeNav);
+  closeBtn?.addEventListener("touchstart", (e) => { e.preventDefault(); closeNav(); }, { passive: false });
+  $$("#mobile-drawer a").forEach((a) => a.addEventListener("click", () => setTimeout(closeNav, 30)));
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !drawer.hidden) closeNav(); });
+}
 
 /* ==========================================================================
    16. DOM ready wiring
@@ -878,6 +907,7 @@ function initAll() {
   initDisciplines();
   initClocks();
   initCounters();
+  initMobileNav();
   updateRail();
   triggerHeroReveals();
   tickClocks();
