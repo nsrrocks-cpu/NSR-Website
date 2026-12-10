@@ -19,7 +19,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
 <link rel="stylesheet" href="css/styles.css?v=20261209l" />
-<link rel="stylesheet" href="css/cinematic.css?v=20261209p" />
+<link rel="stylesheet" href="css/cinematic.css?v=20261209r" />
 <title>Natwar Rathore Creative World — Brand, Film &amp; Reels</title>
 <script>document.documentElement.setAttribute("data-theme", (function(){try{return localStorage.getItem("cw-theme")==="light"?"light":"dark"}catch(e){return "dark"}})());document.documentElement.classList.add("js");</script>
 </head>
@@ -33,7 +33,7 @@
 <header class="site-header" id="site-header" role="banner">
   <div class="header__wrap">
     <a class="brand" href="/" aria-label="Natwar Rathore Creative World home">
-      <img class="brand__logo" src="/media/nr-logo.webp" alt="NR Natwar Rathore logo" width="661" height="345" onerror="if(this.dataset.f){this.remove()}else{this.dataset.f='1';this.src='/media/nr-logo.png'}" decoding="async" fetchpriority="high" />
+      <span class="brand__logo-wrap"><img class="brand__logo" src="/media/nr-logo.webp" alt="NR Natwar Rathore logo" width="661" height="345" onerror="if(this.dataset.f){this.remove()}else{this.dataset.f='1';this.src='/media/nr-logo.png'}" decoding="async" fetchpriority="high" /></span>
     </a>
 
     <nav class="nav-menu" id="nav-menu" aria-label="Main navigation">
@@ -148,16 +148,16 @@
 <section class="band clients" id="clients" aria-labelledby="clients-heading">
   <div class="band__wrap">
     <span class="band__eyebrow" id="clients-heading">Trusted by founders, clinics, fintech &amp; D2C brands across India &amp; globally</span>
-    <div class="marquee" aria-hidden="true">
-      <div class="marquee__row marquee__row--a">
-        <span>FAST FEED</span><span class="marquee__dot">&middot;</span><span>ZUFLO COIN <em>(CNBC)</em></span><span class="marquee__dot">&middot;</span><span>FABRICARE</span><span class="marquee__dot">&middot;</span><span>PHOENIX AERONOVA</span><span class="marquee__dot">&middot;</span><span>ALD&Eacute;ALYS</span><span class="marquee__dot">&middot;</span><span>SALIS</span><span class="marquee__dot">&middot;</span>
-        <span>FAST FEED</span><span class="marquee__dot">&middot;</span><span>ZUFLO COIN <em>(CNBC)</em></span><span class="marquee__dot">&middot;</span><span>FABRICARE</span><span class="marquee__dot">&middot;</span><span>PHOENIX AERONOVA</span><span class="marquee__dot">&middot;</span><span>ALD&Eacute;ALYS</span><span class="marquee__dot">&middot;</span><span>SALIS</span><span class="marquee__dot">&middot;</span>
-      </div>
-      <div class="marquee__row marquee__row--b">
-        <span>MIDAN</span><span class="marquee__dot">&middot;</span><span>A.SQUARE</span><span class="marquee__dot">&middot;</span><span>LIMITLESS VOLUME</span><span class="marquee__dot">&middot;</span><span>SVHSPL</span><span class="marquee__dot">&middot;</span><span>DOG STAR RESCUE</span><span class="marquee__dot">&middot;</span><span>FROM GOOD TO INCREDIBLE</span><span class="marquee__dot">&middot;</span>
-        <span>MIDAN</span><span class="marquee__dot">&middot;</span><span>A.SQUARE</span><span class="marquee__dot">&middot;</span><span>LIMITLESS VOLUME</span><span class="marquee__dot">&middot;</span><span>SVHSPL</span><span class="marquee__dot">&middot;</span><span>DOG STAR RESCUE</span><span class="marquee__dot">&middot;</span><span>FROM GOOD TO INCREDIBLE</span><span class="marquee__dot">&middot;</span>
-      </div>
-    </div>
+    <div class="logo-grid" role="list" aria-label="Client logos designed by the studio">
+          <figure class="logo-tile" role="listitem"><img src="/media/clients/bluespro.webp" alt="Bluespro logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile" role="listitem"><img src="/media/clients/intech-national.webp" alt="Intech National logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile" role="listitem"><img src="/media/clients/ideal.webp" alt="Ideal logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile" role="listitem"><img src="/media/clients/honestally.webp" alt="Honestally logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile" role="listitem"><img src="/media/clients/learn.webp" alt="Learn logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile" role="listitem"><img src="/media/clients/dc-monogram.webp" alt="DC monogram logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile" role="listitem"><img src="/media/clients/memorable.webp" alt="Memorable logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <a class="logo-tile logo-tile--cta" href="#configure" role="listitem"><span>Your brand here</span><small>Start a project &#8599;</small></a>
+        </div>
   </div>
 </section>
 
@@ -671,6 +671,15 @@
       </article>
     </div>
 
+    <div class="tstack-controls">
+      <span class="tstack-counter" id="tstack-counter">// note 01 of 03 — drag the top note away</span>
+      <div class="tstack-btns">
+        <button type="button" id="tstack-prev" aria-label="Previous testimonial">&#8592; Prev</button>
+        <button type="button" id="tstack-next" aria-label="Next testimonial">Next &#8594;</button>
+        <button type="button" id="tstack-reset">Reset stack</button>
+      </div>
+    </div>
+
     <div class="faq-cats" id="faq-cats">
       <div class="faq-catbar" role="tablist" aria-label="FAQ categories">
         <button type="button" role="tab" class="faq-cat faq-cat--active" id="faq-cat-0" aria-controls="faq-catpanel-0" aria-selected="true" data-faq-cat="0">Turnaround &amp; Process</button>
@@ -848,6 +857,10 @@
         </div>
       </div>
     </div>
+    <div class="footer__showcase" aria-hidden="true">
+      <div class="footer__chrome-logo"></div>
+      <p class="footer__showcase-cap">// Natwar Creative World — Hisar &#8594; Worldwide</p>
+    </div>
     <div class="footer__ticker" aria-hidden="true"><div class="footer__ticker-row" id="footer-ticker-row"></div></div>
   </div>
   <div class="footer__hairline">
@@ -938,6 +951,6 @@
   <div class="cc__ring"><span class="cc__label"></span></div>
 </div>
 
-<script type="module" src="js/app.js?v=20261209i"></script>
+<script type="module" src="js/app.js?v=20261209j"></script>
 </body>
 </html>

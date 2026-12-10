@@ -1466,6 +1466,71 @@ function initWalkDemo() {
   activate(0);
 }
 
+/* Testimonials — draggable note stack (drag top card away, or use buttons) */
+function initTestimonialStack() {
+  const wrap = $(".testimonials");
+  if (!wrap) return;
+  const cards = $$(".testimonial", wrap);
+  if (cards.length < 2) return;
+  wrap.classList.add("tstack");
+  let order = cards.map((_, i) => i);
+  const counter = $("#tstack-counter");
+  const pad = (x) => String(x).padStart(2, "0");
+  const render = () => {
+    cards.forEach((card, i) => {
+      const depth = order.indexOf(i);
+      card.classList.toggle("is-top", depth === 0);
+      card.classList.toggle("is-behind", depth > 0);
+      card.style.zIndex = String(cards.length - depth);
+      card.style.transform = depth === 0 ? "" : `translateY(${depth * 12}px) scale(${1 - depth * 0.04})`;
+      card.style.opacity = depth === 0 ? "" : String(1 - depth * 0.32);
+      card.setAttribute("aria-hidden", String(depth > 0));
+    });
+    if (counter) counter.textContent = `// note ${pad(order[0] + 1)} of ${pad(cards.length)} — drag the top note away`;
+  };
+  const dismiss = () => { order.push(order.shift()); render(); };
+  const back = () => { order.unshift(order.pop()); render(); };
+  $("#tstack-next")?.addEventListener("click", () => { dismiss(); playTone("tick"); });
+  $("#tstack-prev")?.addEventListener("click", () => { back(); playTone("tick"); });
+  $("#tstack-reset")?.addEventListener("click", () => { order = cards.map((_, i) => i); render(); });
+  let drag = null;
+  const topCard = () => cards[order[0]];
+  wrap.addEventListener("pointerdown", (e) => {
+    const card = topCard();
+    if (!card || e.target.closest("a,button")) return;
+    drag = { x: e.clientX, y: e.clientY };
+    card.style.transition = "none";
+    try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* unsupported */ }
+  });
+  wrap.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    const card = topCard();
+    card.style.transform = `translate(${dx}px, ${dy * 0.4}px) rotate(${dx / 22}deg)`;
+    card.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 320));
+  });
+  const endDrag = (e) => {
+    if (!drag) return;
+    const card = topCard();
+    const dx = e.clientX - drag.x;
+    drag = null;
+    card.style.transition = "transform .45s cubic-bezier(.2,.8,.25,1), opacity .45s ease";
+    if (Math.abs(dx) > 90) {
+      card.style.transform = `translate(${dx * 3}px, ${Math.sign(dx) * 30}px) rotate(${dx / 14}deg)`;
+      card.style.opacity = "0";
+      setTimeout(() => { card.style.transition = ""; order.push(order.shift()); render(); playTone("tick"); }, 380);
+    } else {
+      card.style.transform = "";
+      card.style.opacity = "";
+      setTimeout(() => { card.style.transition = ""; }, 450);
+    }
+  };
+  wrap.addEventListener("pointerup", endDrag);
+  wrap.addEventListener("pointercancel", endDrag);
+  render();
+}
+
 /* ==========================================================================
    23. DOM ready wiring
    ========================================================================== */
@@ -1494,6 +1559,7 @@ function initAll() {
   initFaqCats();
   initScopeBuilder();
   initWalkDemo();
+  initTestimonialStack();
   renderSpecMatrix("brand");
 
   window.addEventListener("scroll", () => { onScroll(); }, { passive: true });

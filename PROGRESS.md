@@ -92,3 +92,10 @@ Current phase: 7. Full re-test (interim pass done; Lighthouse still unavailable 
 3. Phase 4: performance re-measure with CDP (LCP/CLS via PerformanceObserver) + _headers hardening (cache + security headers, CSP report-only first).
 4. Phase 5: keyboard/screen-reader pass, contrast check (muted-ink on void), focus-visible audit, form edge cases (long/Hindi text in scope builder).
 5. Phase 6: privacy page draft, blog scaffold + first drafts marked for owner review, regional-page decision execution.
+
+## Design round 2026-12-10 (owner references: aonnoysengupta.com, useplanes.com, byassociationonly.com, @designerco.mpany)
+- Theme recoloured to the NR logo gradient (sampled from media/nr-logo.png): blue #2C6BD2 -> indigo #3B42DD -> violet #7318E0 -> magenta #C026D3/#E93FD8; primary accent now violet #9E5BFF (AA on void). Lime retired.
+- Chrome/metallic logo treatment: header logo gets a masked shine sweep (Planes-style mask technique, own asset); footer gains a big animated metallic-gradient NR mark showcase above the world ticker (BAO-style footer logo placement, own implementation).
+- Client logos: 7 logos extracted from the owner's own @designerco.mpany posts (bluespro, Intech National, Ideal, Honestally, Learn, DC monogram, Memorable), credit strips cropped out, presented as a BAO-style framed logo grid replacing the text marquee. Names read from the artwork itself.
+- Services: Aonnoy-inspired editorial treatment (gradient top rule on hover/select, oversized arrow, lift) while keeping the multi-select scope-builder behaviour with better-than-reference live pricing.
+- Testimonials: Aonnoy-style draggable note stack (drag top card away, counter, prev/next/reset) over the existing verified-badge/metric presentation. Copy unchanged (D5 proof still pending).

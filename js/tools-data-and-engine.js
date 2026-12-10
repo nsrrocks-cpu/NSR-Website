@@ -1744,7 +1744,7 @@ T("Caption & Hashtag Formatter", "creator", "Clean a caption for posting: platfo
     <div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:6px">Caption body</div>
     <div style="white-space:pre-wrap;background:rgba(128,128,128,.1);padding:12px;border-radius:10px;font-size:14px;line-height:1.55">${esc(body) || "<em style='opacity:.6'>Empty caption</em>"}</div>
     ${tags.length ? `<div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin:14px 0 6px">${v.firstComment ? "First-comment block" : "Hashtags (kept in caption)"} · ${tags.length} tags</div>
-    <div style="white-space:pre-wrap;background:rgba(128,128,128,.1);padding:12px;border-radius:10px;font-size:13px;color:#d7ff3e">${esc(tagBlock)}</div>` : `<p style="margin-top:12px;font-size:13px;opacity:.7">No hashtags found in the caption.</p>`}
+    <div style="white-space:pre-wrap;background:rgba(128,128,128,.1);padding:12px;border-radius:10px;font-size:13px;color:#9E5BFF">${esc(tagBlock)}</div>` : `<p style="margin-top:12px;font-size:13px;opacity:.7">No hashtags found in the caption.</p>`}
     <div style="margin-top:12px;font-size:12px;opacity:.65">Stats: ${int(bodyChars)} chars body · ${int(fullChars)} with tags · ${tags.length} hashtag(s)${v.platform === "instagram" && tags.length > 30 ? " · ⚠ Instagram allows max 30" : ""} · ${v.dedupe ? "duplicates removed" : "duplicates kept"}.</div>`;
   const report = `CAPTION — ${LABELS[v.platform] || v.platform} (${used}/${limit} chars${over ? " — OVER LIMIT" : ""})\n\n${body}${tags.length ? `\n\n${v.firstComment ? "FIRST COMMENT" : "HASHTAGS"}\n${tagBlock}` : ""}`;
   const actions = [
@@ -1763,9 +1763,9 @@ T("Link-in-Bio Page Builder", "brand", "A single-file link-in-bio page from your
   FIELD.text("footer", "Footer line", "© Natwar Rathore Creative World")
 ], (v) => {
   const THEMES = {
-    void: { bg: "#08090C", fg: "#F4F3EE", sub: "#9A9DA8", card: "#12141A", border: "rgba(244,243,238,.14)", accent: "#D7FF3E" },
+    void: { bg: "#08090C", fg: "#F4F3EE", sub: "#9A9DA8", card: "#12141A", border: "rgba(244,243,238,.14)", accent: "#9E5BFF" },
     bone: { bg: "#F4F3EE", fg: "#0B0C0F", sub: "#5A5E68", card: "#FFFFFF", border: "rgba(11,12,15,.14)", accent: "#0B0C0F" },
-    acid: { bg: "#08090C", fg: "#F4F3EE", sub: "#B8C46A", card: "#0F1208", border: "rgba(215,255,62,.3)", accent: "#D7FF3E" }
+    acid: { bg: "#08090C", fg: "#F4F3EE", sub: "#B8C46A", card: "#0F1208", border: "rgba(215,255,62,.3)", accent: "#9E5BFF" }
   };
   const t = THEMES[v.theme] || THEMES.void;
   const links = String(v.links || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -1971,7 +1971,7 @@ T("Live FX & Freelance Quote Converter", "business", "Convert client quotes with
       <div style="font-size:12px;opacity:.75;margin-bottom:4px">${badge}</div>
       <div style="font-size:26px;font-weight:800">${esc(money2(converted, to))}</div>
       <div style="font-size:13px;opacity:.85">1 ${esc(from)} = ${rate.toLocaleString("en-IN", { maximumFractionDigits: 4 })} ${esc(to)} · ${esc(money2(amount, from))} converted</div>
-      <div style="font-size:13px;color:#d7ff3e;font-weight:700;margin-top:6px">Quote with ${margin}% margin → ${esc(money2(quoted, to))}</div>
+      <div style="font-size:13px;color:#9E5BFF;font-weight:700;margin-top:6px">Quote with ${margin}% margin → ${esc(money2(quoted, to))}</div>
     </div>
     <div class="ncw-table-wrap"><table class="ncw-table"><thead><tr><th>Currency</th><th>Rate from ${esc(from)}</th><th>${esc(money2(amount, from))} equals</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p style="margin-top:10px;font-size:12px;opacity:.65">ECB reference rates (business days). Margin covers fees, tax and revision rounds — adjust to your studio.</p>`;
