@@ -766,11 +766,42 @@ const srScrub = $("#sr-scrub");
 const srTime = $("#sr-time");
 const srFull = $("#sr-full");
 
+/* Focus trap for modals: focus in on open, Tab cycles inside, focus returns on close */
+let trapReturnFocus = null;
+function trapFocus(container) {
+  if (!container) return;
+  trapReturnFocus = document.activeElement;
+  if (!container.hasAttribute("tabindex")) container.setAttribute("tabindex", "-1");
+  const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const focusables = () => [...container.querySelectorAll(sel)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+  container.__trapHandler = (e) => {
+    if (e.key !== "Tab") return;
+    const f = focusables();
+    if (!f.length) { e.preventDefault(); return; }
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  container.addEventListener("keydown", container.__trapHandler);
+  setTimeout(() => {
+    const f = focusables();
+    try { (f[0] || container).focus({ preventScroll: true }); } catch (e) { /* noop */ }
+  }, 30);
+}
+function releaseTrap(container) {
+  if (!container) return;
+  if (container.__trapHandler) container.removeEventListener("keydown", container.__trapHandler);
+  container.__trapHandler = null;
+  if (trapReturnFocus && document.contains(trapReturnFocus)) { try { trapReturnFocus.focus({ preventScroll: true }); } catch (e) { /* noop */ } }
+  trapReturnFocus = null;
+}
+
 function openShowreel() {
   playTone("shutter");
   srModal.hidden = false;
   srModal.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
+  trapFocus(srModal);
   if (srFallback) srFallback.style.display = "none";
   if (srVideo) srVideo.style.display = "";
   srVideo.play().catch(() => {});
@@ -780,6 +811,7 @@ function closeShowreel() {
   srModal.hidden = true;
   srModal.setAttribute("aria-hidden", "true");
   document.body.style.overflow = "";
+  releaseTrap(srModal);
   if (srVideo) srVideo.pause();
 }
 $("#btn-showreel")?.addEventListener("click", openShowreel);
@@ -835,6 +867,14 @@ function openCase(id) {
   caseModal.hidden = false;
   caseModal.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
+  trapFocus(caseModal);
+}
+function closeCase() {
+  if (!caseModal) return;
+  caseModal.hidden = true;
+  caseModal.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+  releaseTrap(caseModal);
 }
 function renderCase() {
   const p = caseProject;
@@ -855,14 +895,10 @@ caseCta?.addEventListener("click", () => {
   if (caseCta.dataset.waUrl) window.open(caseCta.dataset.waUrl, "_blank", "noopener");
   playTone("success");
 });
-$("#modal-case-close")?.addEventListener("click", () => {
-  caseModal.hidden = true;
-  caseModal.setAttribute("aria-hidden", "true");
-  document.body.style.overflow = "";
-});
-$("#modal-case-close")?.addEventListener("touchstart", (e) => { e.preventDefault(); caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }, { passive: false });
-caseModal?.addEventListener("click", (e) => { if (e.target === caseModal) { caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; } });
-caseModal?.addEventListener("touchstart", (e) => { if (e.target === caseModal) { e.preventDefault(); caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; } }, { passive: false });
+$("#modal-case-close")?.addEventListener("click", () => closeCase());
+$("#modal-case-close")?.addEventListener("touchstart", (e) => { e.preventDefault(); closeCase(); }, { passive: false });
+caseModal?.addEventListener("click", (e) => { if (e.target === caseModal) closeCase(); });
+caseModal?.addEventListener("touchstart", (e) => { if (e.target === caseModal) { e.preventDefault(); closeCase(); } }, { passive: false });
 $("#case-prev")?.addEventListener("click", () => {
   if (!caseProject) return;
   caseIndex = (caseIndex - 1 + caseProject.frames.length) % caseProject.frames.length;
@@ -882,7 +918,7 @@ $$(".work-card[data-cursor]").forEach((card) => {
   card.addEventListener("click", () => openCase(card.dataset.id || "fastfeed"));
 });
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && caseModal && !caseModal.hidden) { caseModal.hidden = true; caseModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+  if (e.key === "Escape" && caseModal && !caseModal.hidden) closeCase();
   if (!caseModal.hidden) {
     if (e.key === "ArrowLeft") { if (caseProject) { caseIndex = (caseIndex - 1 + caseProject.frames.length) % caseProject.frames.length; renderCase(); } }
     if (e.key === "ArrowRight") { if (caseProject) { caseIndex = (caseIndex + 1) % caseProject.frames.length; renderCase(); } }
@@ -1688,7 +1724,7 @@ function initAll() {
     if (e.key === "Escape") {
       const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-configurator"), ov = $("#drawer-overlay");
       if (sr && !sr.hidden) closeShowreel();
-      if (cm && !cm.hidden) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+      if (cm && !cm.hidden) closeCase();
       if (qa && !qa.hidden) closeDrawer();
       if (ov && !ov.hidden) ov.hidden = true;
     }
@@ -1696,7 +1732,7 @@ function initAll() {
   document.addEventListener("click", (e) => {
     const sr = $("#showreel-modal"), cm = $("#case-modal"), qa = $("#quote-configurator"), ov = $("#drawer-overlay");
     if (sr && !sr.hidden && e.target === sr) closeShowreel();
-    if (cm && !cm.hidden && e.target === cm) { cm.hidden = true; cm.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; }
+    if (cm && !cm.hidden && e.target === cm) closeCase();
     if (qa && !qa.hidden && e.target === ov) closeDrawer();
   });
 

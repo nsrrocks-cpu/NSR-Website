@@ -2923,6 +2923,7 @@ T("Headshot Studio — Pro Portraits From Your Photo", "image", "MagicShot-style
 /* ---------- Engine: rendering, search, modal, favorites ---------- */
 const toolState = { cat: "all", q: "", initialized: false };
 let activeTool = null;
+let toolReturnFocus = null;
 let activeCtx = null;
 let lastOutputText = "";
 let lastResult = null;
@@ -3110,6 +3111,7 @@ function openTool(toolOrQuery) {
   if (!tool) { toast("Tool not found."); return false; }
   closeTool(true);
   activeTool = tool; rememberTool(tool.id);
+  toolReturnFocus = document.activeElement;
   const modal = $("#tool-modal"), body = $("#tool-modal-body"), title = $("#tool-modal-title");
   if (!modal || !body) return false;
   title.textContent = `${pad2(TOOLS.indexOf(tool) + 1)}. ${tool.name}`;
@@ -3178,7 +3180,11 @@ function closeTool(silent = false) {
       history.replaceState(null, "", url.pathname + url.search);
     }
   } catch (e) { /* ignore */ }
-  if (!silent) { const card = $(`[data-tool-id="${CSS.escape(location.hash.slice(1))}"]`); if (card) card.focus?.({ preventScroll: true }); }
+  if (!silent) {
+    if (toolReturnFocus && document.contains(toolReturnFocus)) { try { toolReturnFocus.focus({ preventScroll: true }); } catch (e) { /* noop */ } }
+    else { const card = $(`[data-tool-id="${CSS.escape(location.hash.slice(1))}"]`); if (card) card.focus?.({ preventScroll: true }); }
+  }
+  toolReturnFocus = null;
 }
 function findTool(query) {
   if (!query) return null; const q = String(query).toLowerCase().trim(); const slug = slugify(q);
@@ -3201,7 +3207,19 @@ function initTools() {
   }
   $("#tool-modal-close")?.addEventListener("click", () => closeTool());
   $(".tool-modal__backdrop")?.addEventListener("click", () => closeTool());
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && activeTool) closeTool(); });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && activeTool) { closeTool(); return; }
+    if (e.key === "Tab" && activeTool) {
+      const modal = $("#tool-modal");
+      if (!modal) return;
+      const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+      const f = [...modal.querySelectorAll(sel)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
   renderToolFilters(); renderTools();
 
   /* Deep links: ?tool=<id> (and ?q=<search>) */
