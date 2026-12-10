@@ -1681,6 +1681,25 @@ function initHeroBgVideo() {
   });
 }
 
+/* Cursor glow — soft violet halo following the pointer (fine pointers only) */
+function initCursorGlow() {
+  if (!finePointer || prefersReduce) return;
+  const glow = $("#cursor-glow");
+  if (!glow) return;
+  let tx = window.innerWidth / 2, ty = window.innerHeight / 2, x = tx, y = ty, shown = false;
+  window.addEventListener("pointermove", (e) => {
+    tx = e.clientX; ty = e.clientY;
+    if (!shown) { shown = true; glow.classList.add("is-on"); }
+  }, { passive: true });
+  const loop = () => {
+    x += (tx - x) * 0.08;
+    y += (ty - y) * 0.08;
+    glow.style.transform = `translate(${x}px, ${y}px)`;
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
 /* ==========================================================================
    23. DOM ready wiring
    ========================================================================== */
@@ -1713,6 +1732,7 @@ function initAll() {
   initSpotlight();
   initParallax();
   initHeroBgVideo();
+  initCursorGlow();
   initScramble();
   renderSpecMatrix("brand");
 
