@@ -1693,3 +1693,14 @@ html[data-theme="light"] .scrub__tc { color: #D9C6FF; }
   -webkit-backdrop-filter: blur(6px);
 }
 .work .work-card__cat { font-size: 0.66rem; }
+
+/* Testimonials in stack mode: drop the 3-col grid so the in-flow top
+   note spans the full width; behind notes are absolute overlays.
+   (Measured: top note sat in a 416px grid cell, behind notes at full
+   1248px, producing a broken half-width stack.) */
+.testimonials.tstack { display: block; }
+
+/* Portfolio shows fast: shorter, blur-free, un-staggered reveal for
+   work cards only (rest of page keeps its cinematic reveal). */
+.work-card.reveal { transition-duration: .45s; transition-delay: 0ms; filter: none !important; }
+.work-card.reveal.is-visible { filter: none !important; }

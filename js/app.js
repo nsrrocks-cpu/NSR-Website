@@ -695,8 +695,8 @@ const PROJECTS = [
   {
     id: "fastfeed", title: "Fast Feed", client: "Fast Feed", year: "2025",
     category: "Commercial film", aspectRatio: "16:9",
-    poster: "/media/pf-video-editing.webp?v=2",
-    frames: ["/media/ad-18WTaCFPnW.webp?v=2", "/media/pf-graphic-design.webp?v=2", "/media/pf-video-editing.webp?v=2"],
+    poster: "/media/yt-qGCuP1K7X_M.webp?v=2",
+    frames: ["/media/yt-qGCuP1K7X_M.webp?v=2", "/media/ad-18WTaCFPnW.webp?v=2", "/media/pf-graphic-design.webp?v=2"],
     challenge: "A seed-stage D2C brand needed a launch film that sold, not just looked good&mdash;cutting through social scroll fatigue in under three seconds.",
     direction: "Hook-first editorial: result in frame one, kinetic captions for mute viewing, warm-teal grade, and a loopable end frame engineered for shares.",
     deliverables: ["60s commercial film", "3 social cutdowns (9:16)", "Thumbnail & cover system", "Broadcast master"],
