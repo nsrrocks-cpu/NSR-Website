@@ -120,7 +120,7 @@ html[data-theme="light"] {
   --muted: var(--muted-ink);
   --text-ivory: var(--bone);
   --text-silver: #4B4D53;
-  --text-ash: #6D6F66;
+  --text-ash: #64665D;
   --text-ghost: #8D8F86;
   --border-hairline: var(--hair);
   --border-subtle: var(--hair-strong);
@@ -1552,3 +1552,65 @@ html[data-theme="light"] .hero__bg-scrim { background: linear-gradient(180deg, r
 #cursor-glow.is-on { opacity: 1; }
 html[data-theme="light"] #cursor-glow { mix-blend-mode: multiply; opacity: 0; }
 html[data-theme="light"] #cursor-glow.is-on { opacity: .5; }
+
+/* ==========================================================================
+   Contrast & light-theme pass 2026-12-10 (audit-driven, WCAG AA)
+   ========================================================================== */
+
+/* Light theme: hero video becomes a quiet grayscale texture — kills the
+   burned-in YouTube caption bleed under the nav while keeping motion */
+html[data-theme="light"] .hero__bg-video { filter: grayscale(0.9) brightness(0.98) opacity(0.55); }
+html[data-theme="light"] .hero__bg-scrim { background: linear-gradient(180deg, rgba(244,243,238,.9) 0%, rgba(244,243,238,.76) 42%, rgba(244,243,238,.95) 100%), radial-gradient(ellipse at center, transparent 46%, rgba(244,243,238,.68) 100%); }
+
+/* Dark stage in dark theme (clients logo wall): eyebrow must be light */
+html:not([data-theme="light"]) .band.clients .band__eyebrow { color: rgba(244, 243, 238, 0.72); }
+
+/* Disc index numbers: brighten violet to clear AA on dark panels */
+html:not([data-theme="light"]) .disc__num { color: #B48AFF; }
+
+/* Blue lab surface (#2129C9): violet eyebrows/em fail AA — use white + lilac */
+.lab .eyebrow, .lab .eyebrow--light { color: rgba(255, 255, 255, 0.84); }
+.lab .display--light em { color: #DCC9FF; }
+
+/* Violet CTA panels (closer + walk): near-black copy for AA (2.9-3.6 -> 4.6+) */
+.closer .eyebrow, .walk-panel--cta .eyebrow { color: rgba(11, 13, 11, 0.92); }
+.walk-panel--cta .walk__kicker { color: rgba(11, 13, 11, 0.92); }
+.walk-panel--cta .walk__sub { color: rgba(11, 13, 11, 0.92); }
+
+/* Light theme inside always-dark surfaces (footer, film, director mock, blue lab):
+   keep the dark-surface text tokens instead of the light-theme flips */
+html[data-theme="light"] .site-footer,
+html[data-theme="light"] .film,
+html[data-theme="light"] .director-card,
+html[data-theme="light"] .lab {
+  --bone: #F4F3EE;
+  --ink: #F4F3EE;
+  --muted-ink: #9BA0AB;
+  --muted: #9BA0AB;
+  --text-silver: #C9CCD4;
+  --text-ash: #A8ACB5;
+  --text-ghost: #8D919B;
+  --hair: rgba(244, 243, 238, 0.2);
+  --hair-strong: rgba(244, 243, 238, 0.4);
+  --accent: #9E5BFF;
+  --accent-tally: #9E5BFF;
+  --accent-acid: #9E5BFF;
+  color: #F4F3EE;
+}
+/* Blue surface needs more than brand violet: lilac accents clear AA on #2129C9 */
+html[data-theme="light"] .lab { --accent: #DCC9FF; --accent-tally: #DCC9FF; --accent-acid: #DCC9FF; }
+
+/* Light theme: violet microcopy on cream/white surfaces -> deep logo violet (AA) */
+html[data-theme="light"] .hero__orbit-arrow,
+html[data-theme="light"] .logo-tile--cta small,
+html[data-theme="light"] .spec-card__badge,
+html[data-theme="light"] .t__metric,
+html[data-theme="light"] .t__verified,
+html[data-theme="light"] .grade-coach__live a,
+html[data-theme="light"] .world-ticker .wt-item [data-clock],
+html[data-theme="light"] .world-ticker .wt-sep { color: #7318E0; }
+
+/* Light theme: scrub overlay pills are dark rgba(5,6,10,.7) — text must go light */
+html[data-theme="light"] .scrub__label,
+html[data-theme="light"] .scrub__tag { color: #F4F3EE; }
+html[data-theme="light"] .scrub__tc { color: #D9C6FF; }
