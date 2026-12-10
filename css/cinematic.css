@@ -1419,8 +1419,8 @@ html[data-theme="light"] .walk-demo__step { color: var(--ink); border-color: rgb
 :root { --logo-grad: linear-gradient(100deg, #2C6BD2 0%, #3B42DD 28%, #7318E0 55%, #C026D3 82%, #E93FD8 100%); }
 .closer__title .script-accent { background: var(--logo-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand__logo-wrap { position: relative; display: inline-flex; flex: 0 0 auto; }
-.brand__logo-wrap::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,0) 42%, rgba(255,255,255,.9) 50%, rgba(190,200,255,.35) 56%, transparent 68%); background-size: 260% 100%; background-position: 130% 0; -webkit-mask-image: url(/media/nr-logo.webp); mask-image: url(/media/nr-logo.webp); -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: left center; mask-position: left center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; mix-blend-mode: screen; pointer-events: none; animation: chromeSweep 6.5s ease-in-out infinite; }
-@keyframes chromeSweep { 0% { background-position: 130% 0; } 55% { background-position: -130% 0; } 100% { background-position: -130% 0; } }
+.brand__logo-wrap::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,0) 42%, rgba(255,255,255,.9) 50%, rgba(190,200,255,.35) 56%, transparent 68%); background-size: 260% 100%; background-position: 130% 0; -webkit-mask-image: url(/media/nr-logo.webp); mask-image: url(/media/nr-logo.webp); -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: left center; mask-position: left center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; mix-blend-mode: screen; pointer-events: none; animation: chromeSweep 3.5s ease-in-out infinite; }
+@keyframes chromeSweep { 0% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
 .footer__showcase { grid-column: 1 / -1; text-align: center; padding: 30px 0 8px; }
 .footer__chrome-logo { height: clamp(86px, 14vw, 140px); max-width: 640px; margin: 0 auto; -webkit-mask-image: url(/media/nr-logo.webp); mask-image: url(/media/nr-logo.webp); -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; background: linear-gradient(100deg, #2C6BD2, #3B42DD, #7318E0, #C026D3, #E93FD8, #7318E0, #2C6BD2); background-size: 220% 100%; animation: chromeFlow 9s linear infinite; filter: drop-shadow(0 12px 36px rgba(115, 24, 224, .35)); }
 @keyframes chromeFlow { from { background-position: 0% 0; } to { background-position: 220% 0; } }
@@ -1700,7 +1700,12 @@ html[data-theme="light"] .scrub__tc { color: #D9C6FF; }
    1248px, producing a broken half-width stack.) */
 .testimonials.tstack { display: block; }
 
-/* Portfolio shows fast: shorter, blur-free, un-staggered reveal for
-   work cards only (rest of page keeps its cinematic reveal). */
-.work-card.reveal { transition-duration: .45s; transition-delay: 0ms; filter: none !important; }
-.work-card.reveal.is-visible { filter: none !important; }
+/* Portfolio shows instantly: no reveal animation on work cards at all
+   (rest of page keeps its cinematic reveal). */
+.work-card.reveal,
+.work-card.reveal.is-visible {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+  transition: none !important;
+}
