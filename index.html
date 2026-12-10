@@ -19,7 +19,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
 <link rel="stylesheet" href="css/styles.css?v=20261209o" />
-<link rel="stylesheet" href="css/cinematic.css?v=20261209v" />
+<link rel="stylesheet" href="css/cinematic.css?v=20261209w" />
 <title>Natwar Rathore Creative World — Brand, Film &amp; Reels</title>
 <script>document.documentElement.setAttribute("data-theme", (function(){try{return localStorage.getItem("cw-theme")==="light"?"light":"dark"}catch(e){return "dark"}})());document.documentElement.classList.add("js");</script>
 </head>
@@ -84,6 +84,10 @@
 
 <!-- ============ HERO ============ -->
 <section class="hero" id="hero" aria-labelledby="hero-heading">
+  <div class="hero__bg-video" aria-hidden="true">
+    <iframe data-hero-bg-src="https://www.youtube-nocookie.com/embed/lGnm84B0OEY?autoplay=1&mute=1&loop=1&playlist=lGnm84B0OEY&controls=0&modestbranding=1&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&enablejsapi=1" title="" tabindex="-1" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <div class="hero__bg-scrim" aria-hidden="true"></div>
   <canvas id="hero-canvas" class="hero__canvas" aria-hidden="true"></canvas>
   <div class="hero__inner wrap">
     <div class="hero__copy">
@@ -122,11 +126,9 @@
 
     <div class="hero__visual reveal">
       <figure class="hero__card" id="hero-card">
-        <div class="hero__embed">
-          <iframe src="https://www.youtube-nocookie.com/embed/lGnm84B0OEY?rel=0&amp;modestbranding=1&amp;playsinline=1" title="Natwar Rathore Creative World — portfolio film" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-        </div>
+        <img class="hero__media hero__poster-frame" src="/media/hero-poster.webp" alt="Natwar Rathore Creative World studio colour-grading suite" loading="eager" fetchpriority="high" decoding="async" width="960" height="540" />
         <figcaption class="hero__caption">
-          <span>Portfolio film &mdash; press play</span>
+          <span>Studio film &mdash; playing in the hero background</span>
           <span>India &rarr; Worldwide</span>
         </figcaption>
         <span class="hero__badge">Available for select projects &middot; India &amp; UAE</span>
@@ -971,6 +973,6 @@
   <div class="cc__ring"><span class="cc__label"></span></div>
 </div>
 
-<script type="module" src="js/app.js?v=20261209l"></script>
+<script type="module" src="js/app.js?v=20261209m"></script>
 </body>
 </html>

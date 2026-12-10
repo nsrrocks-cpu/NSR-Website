@@ -1506,3 +1506,16 @@ html.js .reveal.is-visible { filter: blur(0); }
 @keyframes awardScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .hero__orbit-badge svg, .hero__orbit-arrow, .award-cta__row { animation: none !important; } .reveal { filter: none; } }
 .award-cta__row .script-accent { background: var(--logo-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Hero background video (autoplay muted loop) + poster card */
+.hero__bg-video { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #0B0D0B url("/media/hero-poster.webp") center center / cover no-repeat; }
+.hero__bg-video iframe { position: absolute; top: 50%; left: 50%; width: 100vw; height: 56.25vw; min-width: 177.78vh; min-height: 100%; border: 0; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity 1.2s ease; }
+.hero__bg-video iframe.is-live { opacity: 1; }
+.hero__bg-scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(11,13,11,.62) 0%, rgba(11,13,11,.48) 42%, rgba(11,13,11,.82) 100%), radial-gradient(ellipse at center, transparent 46%, rgba(11,13,11,.55) 100%); }
+html[data-theme="light"] .hero__bg-scrim { background: linear-gradient(180deg, rgba(244,243,238,.82) 0%, rgba(244,243,238,.68) 42%, rgba(244,243,238,.92) 100%), radial-gradient(ellipse at center, transparent 46%, rgba(244,243,238,.6) 100%); }
+.hero .hero__canvas { z-index: 1; }
+.hero__inner { position: relative; z-index: 2; }
+.hero__scrollcue { position: relative; z-index: 2; }
+.hero__poster-frame { animation: heroKenBurns 18s ease-in-out infinite alternate; }
+@keyframes heroKenBurns { from { transform: scale(1.02); } to { transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .hero__poster-frame { animation: none; } .hero__bg-video iframe { transition: none; } }

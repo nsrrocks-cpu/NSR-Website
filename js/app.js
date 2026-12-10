@@ -1595,6 +1595,56 @@ function initScramble() {
   requestAnimationFrame(frame);
 }
 
+/* Hero background video — muted autoplaying YouTube loop behind the hero,
+   loaded after first paint (idle), paused when the hero scrolls away.
+   Poster + gradient canvas show until it loads; skipped entirely for
+   reduced-motion or data-saver visitors. */
+function initHeroBgVideo() {
+  const frame = $("[data-hero-bg-src]");
+  const hero = $("#hero");
+  if (!frame || !hero) return;
+  if (prefersReduce) return;
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (conn && conn.saveData) return;
+  const postCmd = (func) => {
+    try {
+      const win = frame.contentWindow;
+      if (win) win.postMessage(JSON.stringify({ event: "command", func, args: [] }), "*");
+    } catch (e) { /* cross-origin guard */ }
+  };
+  let loaded = false;
+  const load = () => {
+    if (loaded) return;
+    loaded = true;
+    frame.src = frame.dataset.heroBgSrc;
+    frame.addEventListener("load", () => frame.classList.add("is-live"));
+  };
+  if (document.readyState === "complete") {
+    if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 1800 });
+    else setTimeout(load, 900);
+  } else {
+    window.addEventListener("load", () => {
+      if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 1800 });
+      else setTimeout(load, 600);
+    }, { once: true });
+    setTimeout(load, 3200);
+  }
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      const ent = entries[0];
+      if (!ent) return;
+      if (ent.isIntersecting) { load(); postCmd("playVideo"); }
+      else postCmd("pauseVideo");
+    }, { threshold: 0.04 });
+    io.observe(hero);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!loaded) return;
+    if (document.hidden) postCmd("pauseVideo");
+    else postCmd("playVideo");
+  });
+}
+
 /* ==========================================================================
    23. DOM ready wiring
    ========================================================================== */
@@ -1626,6 +1676,7 @@ function initAll() {
   initTestimonialStack();
   initSpotlight();
   initParallax();
+  initHeroBgVideo();
   initScramble();
   renderSpecMatrix("brand");
 
