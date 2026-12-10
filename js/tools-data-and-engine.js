@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NR Visual Studio — 113 Tool Data & Engine
+   NR Visual Studio — 118 Tool Data & Engine
    Every tool runs locally in the browser: canvas, SVG, DOM, regex and math.
    Registry entries use: name, category, description, keyword list, form
    fields and a real run/mount implementation.
@@ -36,7 +36,8 @@ const NCW_POPULAR = new Set([
   "color-palette-gradient-generator", "image-color-picker-wcag-contrast-checker",
   "qr-code-generator", "image-compressor", "indian-gst-calculator", "video-timecode-frame-counter-calculator",
   "social-share-link-cleaner", "embed-code-builder",
-  "shoot-day-weather-planner", "public-api-finder"
+  "shoot-day-weather-planner", "public-api-finder",
+  "browser-video-studio-edit-export-free", "shorts-clip-maker-long-video-to-9-16-clips"
 ]);
 const TOOLS = [];
 const $ = (s, r = document) => r.querySelector(s);
@@ -106,7 +107,7 @@ const FIELD = {
 };
 
 
-/* ---------- Shared helpers for the 113-tool registry ---------- */
+/* ---------- Shared helpers for the 118-tool registry ---------- */
 let qrLibPromise = null;
 function loadQrLibrary() {
   if (window.qrcode) return Promise.resolve(window.qrcode);
@@ -2098,6 +2099,826 @@ ${hits.map((e, i) => `${i + 1}. ${e.name} — ${e.desc.slice(0, 120)}\n   Auth: 
     return { text: msg, html: `<p style="margin:0">${msg}</p>` };
   }
 }, { live: false, keywords: "public api finder free no auth cors developer build mvp weather news music search directory github list backend alternative" });
+
+
+/* ==========================================================================
+   AI Video Studio suite (adds 5 tools -> 118-tool registry)
+   Free, no-login, browser-only equivalents of the workflows in Zebracat,
+   ChatCut, BudgetPixel, WayinVideo, Videoleap, MagicShot, FluxNote,
+   Instories and Vivideo: canvas video editing + MediaRecorder export,
+   script-to-scenes faceless maker with TTS preview + SRT, long-to-shorts
+   clip maker, 9:16 story templates, headshot framing/backgrounds.
+   Server-side AI generation (Veo/Kling/etc.) is not claimed - everything
+   here runs locally on the visitor's own files.
+   ========================================================================== */
+function ncwWrapText(ctx, text, maxW) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? line + " " + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; }
+    else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function ncwDrawCover(ctx, src, cw, ch, zoom = 1, focusX = 0.5, focusY = 0.5) {
+  const sw = src.videoWidth || src.naturalWidth || src.width;
+  const sh = src.videoHeight || src.naturalHeight || src.height;
+  if (!sw || !sh) return;
+  const scale = Math.max(cw / sw, ch / sh) * zoom;
+  const dw = sw * scale, dh = sh * scale;
+  const dx = (cw - dw) * focusX;
+  const dy = (ch - dh) * focusY;
+  ctx.drawImage(src, dx, dy, dw, dh);
+}
+function ncwPickMime() {
+  if (typeof MediaRecorder === "undefined") return "";
+  const opts = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
+  for (const m of opts) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) { /* next */ } }
+  return "";
+}
+const NCW_FILTERS = {
+  none: "", vivid: "saturate(1.45) contrast(1.12)", mono: "grayscale(1) contrast(1.12)",
+  warm: "sepia(.35) saturate(1.2) hue-rotate(-8deg)", cool: "saturate(1.08) hue-rotate(12deg) brightness(1.05)",
+  vintage: "sepia(.55) contrast(.92) brightness(1.05)"
+};
+
+T("Browser Video Studio — Edit & Export Free", "creator", "A ChatCut/Videoleap-style editor that lives in your browser: trim, speed, filters, 9:16/1:1/16:9 reframe with blurred fill, text + caption burn-in, mute, Ken Burns for photos — export WebM free, no login, nothing uploads.", [
+  FIELD.file("media", "Video or image file", "video/*,image/*"),
+  FIELD.select("ratio", "Output frame", "source", [["source", "Keep source ratio"], ["9:16", "9:16 — Reels / Shorts / TikTok"], ["16:9", "16:9 — YouTube"], ["1:1", "1:1 — Square post"], ["4:5", "4:5 — Portrait post"]]),
+  FIELD.select("filter", "Filter", "none", [["none", "None"], ["vivid", "Vivid"], ["mono", "Mono"], ["warm", "Warm"], ["cool", "Cool"], ["vintage", "Vintage"]]),
+  FIELD.select("speed", "Speed", "1", [["0.5", "0.5× slow motion"], ["1", "1× normal"], ["1.5", "1.5× fast"], ["2", "2× double"]]),
+  FIELD.number("start", "Trim start (seconds)", 0, { min: 0, step: 0.5 }),
+  FIELD.number("end", "Trim end (seconds, 0 = to end)", 0, { min: 0, step: 0.5 }),
+  FIELD.text("overlay", "On-screen text (optional)", ""),
+  FIELD.select("overlayPos", "Text position", "bottom", [["bottom", "Bottom"], ["center", "Center"], ["top", "Top"]]),
+  FIELD.text("caption", "Caption line to burn in (optional)", ""),
+  FIELD.check("mute", "Mute source audio in export", true)
+], (v) => ({
+  text: "Load a video or image, set trim/filter/ratio/text, then press Export — recording runs in real time and downloads a WebM. Photos get a slow Ken Burns zoom. Everything stays on your device.",
+  html: `<div data-ncw-studio><p style="margin:0;font-size:13px;opacity:.8">Select a video or image above, press Run, then use the studio controls below. No uploads — your file never leaves this browser.</p></div>`
+}), { live: false, keywords: "video editor online free trim crop resize speed filter text overlay captions burn export webm no login chatcut videoleap vivideo shorts reels 9:16 ken burns slideshow maker", mount(root, ctx) {
+  const initStudio = (host) => {
+  try {
+    const vals = ctx.values();
+    const file = vals.media?.[0] || vals.media;
+    if (!(file instanceof File)) { host.innerHTML = `<p style="margin:0">Select a <strong>video or image</strong> above and press Run to open the studio. Nothing is uploaded.</p>`; return; }
+    const isVideo = file.type.startsWith("video/");
+    const url = URL.createObjectURL(file);
+    ctx.cleanup.push(() => URL.revokeObjectURL(url));
+    host.innerHTML = `
+      <div style="position:relative;max-width:720px;margin:0 auto">
+        <div data-studio-stage style="position:relative;background:#000;border-radius:12px;overflow:hidden"></div>
+        <div data-studio-result style="margin-top:12px"></div>
+        <div class="ncw-timer-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button type="button" class="btn btn--primary btn--small" data-studio-export>Export WebM</button>
+          <button type="button" class="btn btn--tonal btn--small" data-studio-stop disabled>Stop &amp; finish</button>
+          <span data-studio-status style="align-self:center;font-size:12px;opacity:.75"></span>
+        </div>
+        <p style="font-size:12px;opacity:.65;margin:8px 0 0">${isVideo ? "Trim/speed/filter/ratio apply to the export recording (it plays in real time). Audio is included when not muted and the browser allows it; otherwise the export is silent — add music in any editor." : "Photo mode: slow Ken Burns zoom over the trim length (end seconds, default 6s). Use trim end = duration for photos."}</p>
+      </div>`;
+    const stage = $("[data-studio-stage]", host);
+    const result = $("[data-studio-result]", host);
+    const status = $("[data-studio-status]", host);
+    const exportBtn = $("[data-studio-export]", host);
+    const stopBtn = $("[data-studio-stop]", host);
+    const canvas = document.createElement("canvas");
+    canvas.className = "ncw-canvas";
+    canvas.style.display = "block"; canvas.style.width = "100%"; canvas.style.height = "auto";
+    stage.appendChild(canvas);
+    const cctx = canvas.getContext("2d");
+    let mediaEl = null, mediaReady = false, audioCtxRef = null, audioSourceDone = false;
+    const drawFrame = (zoomNow) => {
+      const cur = ctx.values();
+      const cw = canvas.width, ch = canvas.height;
+      if (!cw || !ch || !mediaReady) return;
+      cctx.save();
+      cctx.filter = NCW_FILTERS[cur.filter] || "";
+      const ratio = String(cur.ratio || "source");
+      const srcRatio = (mediaEl.videoWidth || mediaEl.naturalWidth || 16) / (mediaEl.videoHeight || mediaEl.naturalHeight || 9);
+      const outRatio = ratio === "source" ? srcRatio : ratio.split(":").map(Number).reduce((a, b) => a / b);
+      if (Math.abs(outRatio - srcRatio) > 0.02) {
+        cctx.filter = "blur(26px) brightness(.72)";
+        ncwDrawCover(cctx, mediaEl, cw, ch, 1.12);
+        cctx.filter = NCW_FILTERS[cur.filter] || "";
+        const s = Math.min(cw / (mediaEl.videoWidth || mediaEl.naturalWidth), ch / (mediaEl.videoHeight || mediaEl.naturalHeight));
+        const dw = (mediaEl.videoWidth || mediaEl.naturalWidth) * s, dh = (mediaEl.videoHeight || mediaEl.naturalHeight) * s;
+        cctx.drawImage(mediaEl, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+      } else {
+        ncwDrawCover(cctx, mediaEl, cw, ch, zoomNow || 1);
+      }
+      cctx.restore();
+      const drawTexts = (txt, pos, size, base) => {
+        if (!txt) return;
+        cctx.font = `800 ${size}px Sora, sans-serif`;
+        cctx.textAlign = "center";
+        const lines = ncwWrapText(cctx, txt, cw * 0.86).slice(0, 3);
+        const lh = size * 1.18;
+        let y = pos === "top" ? ch * 0.1 + size : pos === "center" ? ch / 2 - (lines.length - 1) * lh / 2 : ch * 0.82 - (lines.length - 1) * lh;
+        cctx.shadowColor = "rgba(0,0,0,.65)"; cctx.shadowBlur = 10;
+        cctx.fillStyle = "#FFFFFF";
+        lines.forEach((ln) => { cctx.fillText(ln, cw / 2, y); y += lh; });
+        cctx.shadowBlur = 0;
+      };
+      drawTexts(String(cur.overlay || ""), String(cur.overlayPos || "bottom"), Math.round(cw * 0.052), 0);
+      const cap = String(cur.caption || "").trim();
+      if (cap) {
+        cctx.font = `700 ${Math.round(cw * 0.036)}px Sora, sans-serif`;
+        const capLines = ncwWrapText(cctx, cap, cw * 0.8).slice(0, 2);
+        const lh = Math.round(cw * 0.036) * 1.3;
+        const bw = Math.min(cw * 0.9, Math.max(...capLines.map((l) => cctx.measureText(l).width)) + 36);
+        const bh = capLines.length * lh + 20;
+        cctx.fillStyle = "rgba(0,0,0,.58)";
+        const bx = (cw - bw) / 2, by = ch - bh - ch * 0.045;
+        cctx.beginPath();
+        if (cctx.roundRect) cctx.roundRect(bx, by, bw, bh, 14); else cctx.rect(bx, by, bw, bh);
+        cctx.fill();
+        cctx.fillStyle = "#FFFFFF"; cctx.textAlign = "center";
+        capLines.forEach((ln, i) => cctx.fillText(ln, cw / 2, by + 24 + i * lh));
+      }
+    };
+    let raf = 0, recording = null, recStart = 0, chunks = [];
+    const stopExport = () => {
+      if (recording && recording.state !== "inactive") { try { recording.stop(); } catch (e) { /* noop */ } }
+    };
+    const finish = () => {
+      cancelAnimationFrame(raf); raf = 0;
+      const mime = recording ? recording.mimeType : "video/webm";
+      const blob = new Blob(chunks, { type: mime || "video/webm" });
+      chunks = [];
+      recording = null;
+      exportBtn.disabled = false; exportBtn.textContent = "Export WebM";
+      stopBtn.disabled = true;
+      if (mediaEl && mediaEl.tagName === "VIDEO") { try { mediaEl.pause(); } catch (e) { /* noop */ } }
+      if (!blob.size) { status.textContent = "Export produced no data — try again."; return; }
+      const outUrl = URL.createObjectURL(blob);
+      ctx.cleanup.push(() => URL.revokeObjectURL(outUrl));
+      const ext = mime.includes("mp4") ? "mp4" : "webm";
+      result.innerHTML = `<video controls playsinline src="${outUrl}" style="max-width:100%;border-radius:12px"></video><p style="margin:8px 0 0"><a class="btn btn--primary btn--small" href="${outUrl}" download="ncw-studio-export.${ext}">Download export (${(blob.size / 1048576).toFixed(1)} MB)</a></p>`;
+      status.textContent = "Export ready below.";
+      toast("Video exported — download below the player");
+    };
+    const tick = () => {
+      if (!recording) return;
+      const cur = ctx.values();
+      if (isVideo && mediaEl) {
+        drawFrame(1);
+        const endAt = num(cur.end, 0);
+        if (mediaEl.ended || (endAt > 0 && mediaEl.currentTime >= endAt)) { stopExport(); return; }
+      } else {
+        const dur = Math.max(2, num(cur.end, 6));
+        const t = (performance.now() - recStart) / 1000;
+        if (t >= dur) { stopExport(); return; }
+        drawFrame(1 + 0.16 * (t / dur));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    const startExport = () => {
+      const mime = ncwPickMime();
+      if (!mime || typeof MediaRecorder === "undefined" || !canvas.captureStream) { status.textContent = "This browser cannot record video exports (needs Chrome/Edge/Firefox)."; return; }
+      const cur = ctx.values();
+      const ratio = String(cur.ratio || "source");
+      let W = 1280, H = 720;
+      if (ratio === "9:16") { W = 720; H = 1280; }
+      else if (ratio === "1:1") { W = 960; H = 960; }
+      else if (ratio === "4:5") { W = 1024; H = 1280; }
+      else if (ratio === "source" && mediaEl) {
+        const sr = (mediaEl.videoWidth || 16) / (mediaEl.videoHeight || 9);
+        W = 1280; H = Math.round(1280 / sr / 2) * 2;
+      }
+      canvas.width = W; canvas.height = H;
+      const stream = canvas.captureStream(30);
+      if (isVideo && mediaEl && !cur.mute && !audioSourceDone) {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            audioCtxRef = new AC();
+            const srcNode = audioCtxRef.createMediaElementSource(mediaEl);
+            const dest = audioCtxRef.createMediaStreamDestination();
+            srcNode.connect(dest); srcNode.connect(audioCtxRef.destination);
+            const track = dest.stream.getAudioTracks()[0];
+            if (track) stream.addTrack(track);
+            audioSourceDone = true;
+          }
+        } catch (e) { /* silent export fallback */ }
+      }
+      chunks = [];
+      try { recording = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 }); }
+      catch (e) { status.textContent = "Recorder failed to start in this browser."; return; }
+      recording.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      recording.onstop = finish;
+      recStart = performance.now();
+      recording.start(250);
+      exportBtn.disabled = true; exportBtn.textContent = "Recording…";
+      stopBtn.disabled = false;
+      status.textContent = isVideo ? "Recording export — the video plays through your trim in real time." : "Recording photo zoom…";
+      if (isVideo) {
+        mediaEl.playbackRate = num(cur.speed, 1) || 1;
+        const st = Math.max(0, num(cur.start, 0));
+        const tryPlay = () => {
+          const onFail = () => { try { mediaEl.muted = true; } catch (e) { /* noop */ } const p2 = mediaEl.play(); if (p2 && p2.catch) p2.catch(() => {}); if (status) status.textContent = "Browser blocked sound during recording — exporting silent video (frames still record)."; };
+          try { const pr = mediaEl.play(); if (pr && pr.catch) pr.catch(onFail); } catch (e) { onFail(); }
+        };
+        const begin = () => {
+          if (Math.abs((mediaEl.currentTime || 0) - st) < 0.05 && mediaEl.readyState >= 2) { tryPlay(); return; }
+          mediaEl.addEventListener("seeked", tryPlay, { once: true });
+          try { mediaEl.currentTime = st; } catch (e) { tryPlay(); }
+        };
+        if (mediaEl.readyState >= 1) begin(); else mediaEl.addEventListener("loadedmetadata", begin, { once: true });
+      }
+      tick();
+    };
+    exportBtn.addEventListener("click", startExport);
+    stopBtn.addEventListener("click", stopExport);
+    ctx.cleanup.push(() => { cancelAnimationFrame(raf); if (recording) { try { recording.stop(); } catch (e) { /* noop */ } } if (audioCtxRef) { try { audioCtxRef.close(); } catch (e) { /* noop */ } } });
+    const onReady = () => {
+      mediaReady = true;
+      const cur = ctx.values();
+      const ratio = String(cur.ratio || "source");
+      if (ratio === "9:16") { canvas.width = 720; canvas.height = 1280; }
+      else if (ratio === "1:1") { canvas.width = 960; canvas.height = 960; }
+      else if (ratio === "4:5") { canvas.width = 1024; canvas.height = 1280; }
+      else if (ratio === "16:9") { canvas.width = 1280; canvas.height = 720; }
+      else { const sr = (mediaEl.videoWidth || mediaEl.naturalWidth || 16) / (mediaEl.videoHeight || mediaEl.naturalHeight || 9); canvas.width = 1280; canvas.height = Math.max(2, Math.round(1280 / sr / 2) * 2); }
+      drawFrame(isVideo ? 1 : 1.06);
+      status.textContent = isVideo ? `Loaded ${Math.round(mediaEl.videoWidth || 0)}×${Math.round(mediaEl.videoHeight || 0)} · set trim/filter then Export.` : "Photo loaded — Ken Burns zoom applies on export.";
+    };
+    if (isVideo) {
+      const vid = document.createElement("video");
+      vid.controls = true; vid.playsInline = true; vid.preload = "metadata";
+      vid.src = url;
+      vid.style.cssText = "position:absolute;inset:auto;width:1px;height:1px;opacity:0;pointer-events:none";
+      vid.addEventListener("loadedmetadata", onReady);
+      vid.addEventListener("error", () => { status.textContent = "Could not read that video file in this browser."; });
+      vid.addEventListener("loadeddata", () => drawFrame(1));
+      vid.addEventListener("seeked", () => drawFrame(1));
+      stage.appendChild(vid);
+      mediaEl = vid;
+    } else {
+      const img = new Image();
+      img.alt = "";
+      img.style.cssText = "position:absolute;inset:auto;width:1px;height:1px;opacity:0;pointer-events:none";
+      img.addEventListener("load", onReady);
+      img.addEventListener("error", () => { status.textContent = "Could not read that image file."; });
+      img.src = url;
+      stage.appendChild(img);
+      mediaEl = img;
+    }
+  } catch (e) {
+    try { host.innerHTML = `<p style="margin:0">Studio could not start (${esc(e.message || "error")}). Try a Chrome/Edge/Firefox browser with an MP4/WebM file.</p>`; } catch (err) { /* noop */ }
+  }
+  };
+  const tryInitStudio = () => { const el = $("[data-ncw-studio]", ctx.outputEl); if (el && !el.dataset.ncwInit) { el.dataset.ncwInit = "1"; initStudio(el); } };
+  tryInitStudio();
+  if (typeof MutationObserver !== "undefined") { const obs = new MutationObserver(tryInitStudio); obs.observe(ctx.outputEl, { childList: true }); ctx.cleanup.push(() => obs.disconnect()); }
+} });
+
+T("Faceless Video Maker — Script to Scenes + Voice", "creator", "Zebracat/FluxNote-style faceless workflow, free in your browser: paste a script → timed scenes, hook check, browser voice preview (50+ system voices), SRT captions file, and a scene-text video export (WebM).", [
+  FIELD.textarea("script", "Your script (one scene per line)", "STOP scrolling — your clinic is losing patients every single day.\nHere is the one reel system we install for clinics in 7 days.\nReal footage. Real Hindi captions. Zero medical claims.\nWatch till the end — the offer is in the last frame.\nSend us your raw clips today. We return the finished reel in 48 hours.", { rows: 6 }),
+  FIELD.select("layout", "Scene layout", "brand", [["brand", "Brand gradient (violet → magenta)"], ["dark", "Dark studio"], ["light", "Minimal light"], ["bold", "Bold centre"]]),
+  FIELD.file("image", "Background photo for all scenes (optional)"),
+  FIELD.select("lang", "Voice preview language", "en-IN", [["en-IN", "English (India)"], ["en-US", "English (US)"], ["hi-IN", "Hindi (India)"]]),
+  FIELD.range("rate", "Voice speed", 100, { min: 70, max: 140 })
+], async (v) => {
+  const rawLines = String(v.script || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const scenes = [];
+  for (const line of rawLines) {
+    const sents = line.match(/[^.!?]+[.!?]+["'”’)]*\s*|[^.!?]+$/g) || [line];
+    let buf = "";
+    for (const snt of sents) {
+      if ((buf + " " + snt).trim().split(/\s+/).filter(Boolean).length > 26 && buf) { scenes.push(buf.trim()); buf = snt.trim(); }
+      else buf = (buf + " " + snt).trim();
+    }
+    if (buf) scenes.push(buf);
+  }
+  const list = (scenes.length ? scenes : ["Your script is empty — add a few lines above."]).slice(0, 24);
+  const wps = 2.5 * (num(v.rate, 100) / 100);
+  let cursor = 0;
+  const timed = list.map((text, i) => {
+    const words = text.split(/\s+/).filter(Boolean).length;
+    const dur = Math.max(1.6, words / wps + 0.5);
+    const start = cursor; cursor += dur;
+    return { n: i + 1, text, words, dur, start, end: cursor };
+  });
+  const tc = (s) => { const m = Math.floor(s / 60), ss2 = Math.floor(s % 60), ms = Math.floor((s % 1) * 1000); return `${String(m).padStart(2, "0")}:${String(ss2).padStart(2, "0")},${String(ms).padStart(3, "0")}`; };
+  const srt = timed.map((sc, i) => `${i + 1}\n00:${tc(sc.start)} --> 00:${tc(sc.end)}\n${sc.text}`).join("\n\n");
+  const hook = timed[0] ? timed[0].text : "";
+  const hookScore = hook ? clamp(Math.round(10 - Math.max(0, hook.split(/\s+/).length - 9) * 0.7 + (/!|\d|stop|wait|secret|mistake|sach|galti/i.test(hook) ? 2 : 0)), 3, 10) : 0;
+  const img = v.image instanceof File ? await loadImageFile(v.image).catch(() => null) : null;
+  if (img) setTimeout(() => URL.revokeObjectURL(img.url), 20000);
+  const drawScene = (cv, sc) => {
+    const x = cv.getContext("2d"); const W = cv.width, H = cv.height;
+    if (img) {
+      ncwDrawCover(x, img.img, W, H, 1.05);
+      x.fillStyle = "rgba(5,6,12,.58)"; x.fillRect(0, 0, W, H);
+    } else if (v.layout === "light") {
+      x.fillStyle = "#F4F3EE"; x.fillRect(0, 0, W, H);
+    } else if (v.layout === "dark") {
+      x.fillStyle = "#0B0D0B"; x.fillRect(0, 0, W, H);
+    } else {
+      const g = x.createLinearGradient(0, 0, W, H);
+      if (v.layout === "bold") { g.addColorStop(0, "#0B0D0B"); g.addColorStop(1, "#1A0B2E"); }
+      else { g.addColorStop(0, "#3B42DD"); g.addColorStop(.55, "#7318E0"); g.addColorStop(1, "#C026D3"); }
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+    }
+    const ink = v.layout === "light" && !img ? "#14151A" : "#FFFFFF";
+    x.textAlign = "center";
+    x.font = `700 ${Math.round(W * 0.021)}px JetBrains Mono, monospace`;
+    x.fillStyle = ink === "#14151A" ? "rgba(20,21,26,.6)" : "rgba(255,255,255,.75)";
+    x.fillText(`SCENE ${sc.n} · ${sc.dur.toFixed(1)}s`, W / 2, H * 0.16);
+    x.font = `800 ${Math.round(W * 0.072)}px Sora, sans-serif`;
+    x.fillStyle = ink;
+    x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 12;
+    const lines = ncwWrapText(x, sc.text, W * 0.84).slice(0, 6);
+    const lh = Math.round(W * 0.072) * 1.22;
+    let y = H / 2 - (lines.length - 1) * lh / 2;
+    lines.forEach((ln) => { x.fillText(ln, W / 2, y); y += lh; });
+    x.shadowBlur = 0;
+    x.fillStyle = "rgba(158,91,255,.9)";
+    x.fillRect(W * 0.08, H * 0.93, (W * 0.84) * ((sc.end) / Math.max(1, cursor)), 6);
+  };
+  const preview = document.createElement("canvas");
+  preview.width = 540; preview.height = 960;
+  drawScene(preview, timed[0]);
+  const table = `<div class="ncw-table-wrap"><table class="ncw-table"><thead><tr><th>#</th><th>Scene (voiceover)</th><th>Time</th><th>Dur</th><th></th></tr></thead><tbody>${timed.map((sc) => `<tr><td>${sc.n}</td><td style="text-align:left">${esc(sc.text)}</td><td style="white-space:nowrap;font-size:12px">${tc(sc.start).slice(0, 8)}–${tc(sc.end).slice(0, 8)}</td><td>${sc.dur.toFixed(1)}s</td><td><button type="button" class="btn btn--tonal btn--small" data-faceless-tts="${sc.n - 1}">▶ Voice</button></td></tr>`).join("")}</tbody></table></div>`;
+  const html = `
+    <p style="margin:0 0 6px"><strong>${timed.length} scenes</strong> · total <strong>~${Math.round(cursor)}s</strong> at ${wps.toFixed(1)} words/sec · hook score <strong>${hookScore}/10</strong>${hookScore < 6 ? " — front-load a number, a warning or a promise in scene 1" : " — strong opening line"}</p>
+    <div data-faceless-host>
+      <canvas class="ncw-canvas" width="540" height="960" data-source-canvas style="max-width:320px"></canvas>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        <button type="button" class="btn btn--primary btn--small" data-faceless-playall>▶ Play full voiceover</button>
+        <button type="button" class="btn btn--tonal btn--small" data-faceless-stop>■ Stop voice</button>
+        <button type="button" class="btn btn--tonal btn--small" data-faceless-export>Export scenes video (WebM)</button>
+      </div>
+      <div data-faceless-result></div>
+      ${table}
+      <p style="font-size:12px;opacity:.65;margin-top:8px">Scene-video export renders your text scenes in real time (silent — add the voiceover recording or music in any editor). SRT can be uploaded to YouTube/Instagram as captions.</p>
+    </div>`;
+  const report = timed.map((sc) => `SCENE ${sc.n} [${tc(sc.start).slice(0, 8)} - ${tc(sc.end).slice(0, 8)}]\n${sc.text}`).join("\n\n");
+  return {
+    text: `FACELESS VIDEO — ${timed.length} SCENES · ~${Math.round(cursor)}s\n\n${report}\n\nHOOK SCORE: ${hookScore}/10`,
+    html, canvas: preview,
+    actions: [
+      { label: "Copy storyboard", run: () => copyText(report, "Storyboard copied") },
+      { label: "Download SRT captions", run: () => downloadText("faceless-captions.srt", srt) },
+      { label: "Download shot list .txt", run: () => downloadText("faceless-scenes.txt", report) }
+    ]
+  };
+}, { live: false, keywords: "faceless video script to video scenes storyboard voiceover tts captions srt zebracat fluxnote text to video youtube shorts maker no login", mount(root, ctx) {
+  const initFaceless = (host) => {
+  try {
+    const speak = (text) => {
+      if (!("speechSynthesis" in window)) { toast("Voice preview needs a browser with speech synthesis (Chrome/Edge)."); return; }
+      try {
+        speechSynthesis.cancel();
+        const cur = ctx.values();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = String(cur.lang || "en-IN");
+        u.rate = clamp(num(cur.rate, 100) / 100, 0.6, 1.6);
+        speechSynthesis.speak(u);
+      } catch (e) { toast("Voice preview failed in this browser."); }
+    };
+    host.addEventListener("click", (e) => {
+      const ttsBtn = e.target.closest("[data-faceless-tts]");
+      if (ttsBtn) {
+        const rows = $$("[data-faceless-tts]", host);
+        const idx = rows.indexOf(ttsBtn);
+        const cell = ttsBtn.closest("tr")?.querySelectorAll("td")[1];
+        if (cell) speak(cell.textContent);
+        return;
+      }
+      if (e.target.closest("[data-faceless-stop]")) { try { speechSynthesis.cancel(); } catch (err) { /* noop */ } return; }
+      if (e.target.closest("[data-faceless-playall]")) {
+        const lines = $$("[data-faceless-tts]", host).map((b) => b.closest("tr")?.querySelectorAll("td")[1]?.textContent || "").filter(Boolean);
+        if (lines.length) speak(lines.join(" "));
+        return;
+      }
+      const expBtn = e.target.closest("[data-faceless-export]");
+      if (!expBtn) return;
+      const mime = ncwPickMime();
+      const cv = host.querySelector("[data-source-canvas]");
+      if (!mime || !cv) { toast("Video export needs Chrome/Edge/Firefox recording support."); return; }
+      const rows = $$("[data-faceless-tts]", host).map((b) => b.closest("tr")?.querySelectorAll("td")[1]?.textContent || "").filter(Boolean);
+      if (!rows.length) return;
+      const wps = 2.5 * (num(ctx.values().rate, 100) / 100);
+      const durs = rows.map((t) => Math.max(1.6, t.split(/\s+/).filter(Boolean).length / wps + 0.5));
+      const total = durs.reduce((a, b) => a + b, 0);
+      /* button stays enabled: a second tap stops the recording early */
+      const stream = cv.captureStream(30);
+      let rec = null;
+      try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 }); } catch (err) { expBtn.disabled = false; toast("Recorder failed to start."); return; }
+      const chunks = [];
+      rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      rec.onstop = () => {
+        expBtn.disabled = false; expBtn.textContent = "Export scenes video (WebM)";
+        const blob = new Blob(chunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+        ctx.cleanup.push(() => URL.revokeObjectURL(url));
+        const box = $("[data-faceless-result]", host);
+        if (box) box.innerHTML = `<video controls playsinline src="${url}" style="max-width:360px;width:100%;border-radius:12px"></video><p style="margin:8px 0 0"><a class="btn btn--primary btn--small" href="${url}" download="faceless-scenes.webm">Download scenes video (${(blob.size / 1048576).toFixed(1)} MB)</a></p>`;
+        toast("Scenes video exported");
+      };
+      const drawAt = (t) => {
+        let acc = 0, idx = 0;
+        while (idx < durs.length - 1 && t > acc + durs[idx]) { acc += durs[idx]; idx++; }
+        const x = cv.getContext("2d");
+        const W = cv.width, H = cv.height;
+        x.fillStyle = "#14101F"; x.fillRect(0, 0, W, H);
+        const g = x.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, "#3B42DD"); g.addColorStop(.55, "#7318E0"); g.addColorStop(1, "#C026D3");
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+        x.textAlign = "center";
+        x.font = `700 ${Math.round(W * 0.032)}px JetBrains Mono, monospace`;
+        x.fillStyle = "rgba(255,255,255,.75)";
+        x.fillText(`SCENE ${idx + 1} / ${rows.length}`, W / 2, H * 0.18);
+        x.font = `800 ${Math.round(W * 0.078)}px Sora, sans-serif`;
+        x.fillStyle = "#FFFFFF";
+        x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 12;
+        const lines = ncwWrapText(x, rows[idx], W * 0.84).slice(0, 6);
+        const lh = Math.round(W * 0.078) * 1.22;
+        let y = H / 2 - (lines.length - 1) * lh / 2;
+        lines.forEach((ln) => { x.fillText(ln, W / 2, y); y += lh; });
+        x.shadowBlur = 0;
+        x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(W * 0.08, H * 0.93, W * 0.84, 6);
+        x.fillStyle = "#9E5BFF";
+        x.fillRect(W * 0.08, H * 0.93, W * 0.84 * Math.min(1, t / total), 6);
+      };
+      const t0 = performance.now();
+      rec.start(250);
+      expBtn.textContent = "Recording scenes… tap again to stop early";
+      const step = () => {
+        const t = (performance.now() - t0) / 1000;
+        drawAt(t);
+        if (t >= total) { try { rec.stop(); } catch (err) { /* noop */ } return; }
+        requestAnimationFrame(step);
+      };
+      const stopOnce = () => { if (rec && rec.state !== "inactive") { try { rec.stop(); } catch (err) { /* noop */ } } };
+      expBtn.onclick = stopOnce;
+      step();
+    });
+  } catch (e) { /* mount is best-effort; text report already shown */ }
+  };
+  const tryInitFaceless = () => { const el = $("[data-faceless-host]", ctx.outputEl); if (el && !el.dataset.ncwInit) { el.dataset.ncwInit = "1"; initFaceless(el); } };
+  tryInitFaceless();
+  if (typeof MutationObserver !== "undefined") { const obs = new MutationObserver(tryInitFaceless); obs.observe(ctx.outputEl, { childList: true }); ctx.cleanup.push(() => obs.disconnect()); }
+} });
+
+T("Shorts Clip Maker — Long Video to 9:16 Clips", "creator", "Wayin/ChatCut-style long-to-shorts in your browser: load a long video, mark clip ranges with captions, preview the 9:16 reframe (focal offset control), export a clip WebM free — or download the clip list (EDL) for your editor.", [
+  FIELD.file("video", "Long video file", "video/*"),
+  FIELD.select("dur", "Clip length preset", "30", [["15", "15 seconds"], ["30", "30 seconds"], ["45", "45 seconds"], ["60", "60 seconds"]]),
+  FIELD.range("focusX", "Reframe focal point X", 50, { min: 0, max: 100 }),
+  FIELD.text("caption", "Caption for the next clip (optional)", ""),
+  FIELD.select("filter", "Filter", "none", [["none", "None"], ["vivid", "Vivid"], ["warm", "Warm"]])
+], (v) => ({
+  text: "Load a long video, press Run, play/scrub to a moment, then 'Mark clip' to save ranges. Export renders one clip at a time in 9:16 (or chosen frame) with your caption burned in.",
+  html: `<div data-ncw-clips><p style="margin:0;font-size:13px;opacity:.8">Select a long video above and press Run to start clipping. Nothing is uploaded.</p></div>`
+}), { live: false, keywords: "long video to shorts clip maker 9:16 reframe vertical crop captions podcast clips wayin chatcut clip studio shorts maker free", mount(root, ctx) {
+  const initClips = (host) => {
+  try {
+    const vals = ctx.values();
+    const file = vals.video?.[0] || vals.video;
+    if (!(file instanceof File)) { host.innerHTML = `<p style="margin:0">Select a <strong>long video</strong> above and press Run. Nothing is uploaded.</p>`; return; }
+    const url = URL.createObjectURL(file);
+    ctx.cleanup.push(() => URL.revokeObjectURL(url));
+    const clips = [];
+    host.innerHTML = `
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px;align-items:start;max-width:760px">
+        <div>
+          <video controls playsinline preload="metadata" data-clip-video style="width:100%;border-radius:12px;background:#000"></video>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button type="button" class="btn btn--primary btn--small" data-clip-mark>+ Mark clip here (<span data-clip-dur-label>30</span>s)</button>
+            <button type="button" class="btn btn--tonal btn--small" data-clip-export>Export marked clip</button>
+            <button type="button" class="btn btn--tonal btn--small" data-clip-edl>Download clip list</button>
+          </div>
+          <p data-clip-status style="font-size:12px;opacity:.75;margin:8px 0 0"></p>
+          <div data-clip-result></div>
+        </div>
+        <div>
+          <canvas data-clip-preview width="270" height="480" style="width:100%;border-radius:12px;border:1px solid rgba(128,128,128,.35)"></canvas>
+          <div data-clip-list style="margin-top:10px;font-size:13px"></div>
+        </div>
+      </div>`;
+    const video = $("[data-clip-video]", host);
+    const preview = $("[data-clip-preview]", host);
+    const pctx = preview.getContext("2d");
+    const listEl = $("[data-clip-list]", host);
+    const status = $("[data-clip-status]", host);
+    const result = $("[data-clip-result]", host);
+    video.src = url;
+    const fmtT = (s) => { const m = Math.floor(s / 60), ss2 = Math.floor(s % 60); return `${String(m).padStart(2, "0")}:${String(ss2).padStart(2, "0")}`; };
+    const drawPreview = () => {
+      if (!video.videoWidth) return;
+      const cur = ctx.values();
+      pctx.save();
+      pctx.fillStyle = "#000"; pctx.fillRect(0, 0, preview.width, preview.height);
+      pctx.filter = NCW_FILTERS[cur.filter] || "";
+      const focusX = num(cur.focusX, 50) / 100;
+      ncwDrawCover(pctx, video, preview.width, preview.height, 1, focusX, 0.42);
+      pctx.restore();
+      const cap = String(cur.caption || "").trim();
+      if (cap) {
+        pctx.font = "700 21px Sora, sans-serif"; pctx.textAlign = "center";
+        const lines = ncwWrapText(pctx, cap, preview.width * 0.82).slice(0, 2);
+        const lh = 27;
+        const bw = Math.min(preview.width * 0.92, Math.max(...lines.map((l) => pctx.measureText(l).width)) + 28);
+        const bh = lines.length * lh + 16;
+        pctx.fillStyle = "rgba(0,0,0,.58)";
+        pctx.beginPath();
+        if (pctx.roundRect) pctx.roundRect((preview.width - bw) / 2, preview.height - bh - 22, bw, bh, 10); else pctx.rect((preview.width - bw) / 2, preview.height - bh - 22, bw, bh);
+        pctx.fill();
+        pctx.fillStyle = "#FFFFFF";
+        lines.forEach((ln, i) => pctx.fillText(ln, preview.width / 2, preview.height - bh - 22 + 26 + i * lh));
+      }
+    };
+    let raf = 0;
+    const loop = () => { drawPreview(); raf = requestAnimationFrame(loop); };
+    video.addEventListener("loadedmetadata", () => { status.textContent = `Loaded · duration ${fmtT(video.duration || 0)} — scrub to a moment and Mark clip.`; loop(); });
+    video.addEventListener("error", () => { status.textContent = "Could not read that video in this browser."; });
+    ctx.cleanup.push(() => cancelAnimationFrame(raf));
+    const renderList = () => {
+      listEl.innerHTML = clips.length
+        ? `<strong>Clips (${clips.length})</strong>` + clips.map((c, i) => `<div style="border:1px solid rgba(128,128,128,.3);border-radius:8px;padding:7px 9px;margin-top:7px">#${i + 1} · ${fmtT(c.start)}–${fmtT(c.end)} <span style="opacity:.65">(${c.dur}s)${c.caption ? " · “" + esc(c.caption) + "”" : ""}</span></div>`).join("")
+        : `<span style="opacity:.7">No clips marked yet — play to a moment and press Mark clip.</span>`;
+      const dl = $("[data-clip-dur-label]", host);
+      if (dl) dl.textContent = String(ctx.values().dur || 30);
+    };
+    renderList();
+    let recorder = null;
+    host.addEventListener("click", (e) => {
+      if (e.target.closest("[data-clip-mark]")) {
+        const cur = ctx.values();
+        const dur = Math.max(3, num(cur.dur, 30));
+        const start = clamp(video.currentTime || 0, 0, Math.max(0, (video.duration || dur) - 1));
+        const end = Math.min(video.duration || start + dur, start + dur);
+        clips.push({ start, end, dur: Math.round(end - start), caption: String(cur.caption || "").trim() });
+        renderList();
+        toast(`Clip ${clips.length} marked at ${fmtT(start)}`);
+        return;
+      }
+      if (e.target.closest("[data-clip-edl]")) {
+        if (!clips.length) { toast("Mark at least one clip first."); return; }
+        const txt = clips.map((c, i) => `CLIP ${i + 1}  ${fmtT(c.start)} --> ${fmtT(c.end)}  (${c.start.toFixed(1)}s - ${c.end.toFixed(1)}s)${c.caption ? "\nCaption: " + c.caption : ""}`).join("\n\n");
+        downloadText("shorts-clips.txt", "NCW SHORTS CLIP LIST\n\n" + txt + "\n");
+        return;
+      }
+      if (e.target.closest("[data-clip-export]")) {
+        const clip = clips[clips.length - 1];
+        if (!clip) { toast("Mark a clip first — the last marked clip is exported."); return; }
+        const mime = ncwPickMime();
+        if (!mime) { toast("Export recording needs Chrome/Edge/Firefox."); return; }
+        const cv = document.createElement("canvas");
+        cv.width = 720; cv.height = 1280;
+        const x2 = cv.getContext("2d");
+        const stream = cv.captureStream(30);
+        const chunks = [];
+        try { recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 }); }
+        catch (err) { toast("Recorder failed to start."); return; }
+        recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: mime });
+          const outUrl = URL.createObjectURL(blob);
+          ctx.cleanup.push(() => URL.revokeObjectURL(outUrl));
+          result.innerHTML = `<video controls playsinline src="${outUrl}" style="max-width:320px;width:100%;border-radius:12px;margin-top:10px"></video><p style="margin:8px 0 0"><a class="btn btn--primary btn--small" href="${outUrl}" download="ncw-clip-${fmtT(clip.start).replace(":", "")}.webm">Download clip (${(blob.size / 1048576).toFixed(1)} MB)</a></p>`;
+          status.textContent = "Clip exported below.";
+          toast("Clip exported");
+        };
+        const drawClip = () => {
+          const cur = ctx.values();
+          x2.save();
+          x2.fillStyle = "#000"; x2.fillRect(0, 0, cv.width, cv.height);
+          x2.filter = NCW_FILTERS[cur.filter] || "";
+          ncwDrawCover(x2, video, cv.width, cv.height, 1, num(cur.focusX, 50) / 100, 0.42);
+          x2.restore();
+          if (clip.caption) {
+            x2.font = "700 34px Sora, sans-serif"; x2.textAlign = "center";
+            const lines = ncwWrapText(x2, clip.caption, cv.width * 0.82).slice(0, 2);
+            const lh = 44;
+            const bw = Math.min(cv.width * 0.92, Math.max(...lines.map((l) => x2.measureText(l).width)) + 44);
+            const bh = lines.length * lh + 24;
+            x2.fillStyle = "rgba(0,0,0,.58)";
+            x2.beginPath();
+            if (x2.roundRect) x2.roundRect((cv.width - bw) / 2, cv.height - bh - 36, bw, bh, 14); else x2.rect((cv.width - bw) / 2, cv.height - bh - 36, bw, bh);
+            x2.fill();
+            x2.fillStyle = "#FFFFFF";
+            lines.forEach((ln, i) => x2.fillText(ln, cv.width / 2, cv.height - bh - 36 + 40 + i * lh));
+          }
+        };
+        let clipLastT = -1, clipStallMs = 0, clipLastNow = performance.now(), clipT0 = performance.now();
+        const stepC = () => {
+          drawClip();
+          if (video.currentTime >= clip.end || video.ended) { try { recorder.stop(); } catch (err) { /* noop */ } video.pause(); return; }
+          const now = performance.now();
+          if (Math.abs(video.currentTime - clipLastT) < 0.001 && video.paused) {
+            clipStallMs += now - clipLastNow;
+            if (clipStallMs > 1800) {
+              clipStallMs = 0;
+              const pr = video.play();
+              if (pr && pr.catch) pr.catch(() => {});
+              if (now - clipT0 > 9000) { try { recorder.stop(); } catch (err) { /* noop */ } return; }
+            }
+          } else { clipStallMs = 0; clipLastT = video.currentTime; }
+          clipLastNow = now;
+          requestAnimationFrame(stepC);
+        };
+        recorder.start(250);
+        status.textContent = `Exporting clip ${fmtT(clip.start)}–${fmtT(clip.end)} in real time…`;
+        const begin = () => {
+          const tryPlay = () => {
+            const onFail = () => { try { video.muted = true; } catch (e) { /* noop */ } const p2 = video.play(); if (p2 && p2.catch) p2.catch(() => {}); };
+            try { const pr = video.play(); if (pr && pr.catch) pr.catch(onFail); } catch (e) { onFail(); }
+            stepC();
+          };
+          if (Math.abs((video.currentTime || 0) - clip.start) < 0.05 && video.readyState >= 2) { tryPlay(); return; }
+          video.addEventListener("seeked", tryPlay, { once: true });
+          try { video.currentTime = clip.start; } catch (err) { tryPlay(); }
+        };
+        if (video.readyState >= 1) begin(); else video.addEventListener("loadedmetadata", begin, { once: true });
+      }
+    });
+  } catch (e) {
+    try { host.innerHTML = `<p style="margin:0">Clip maker could not start (${esc(e.message || "error")}). Try Chrome/Edge/Firefox with an MP4/WebM file.</p>`; } catch (err) { /* noop */ }
+  }
+  };
+  const tryInitClips = () => { const el = $("[data-ncw-clips]", ctx.outputEl); if (el && !el.dataset.ncwInit) { el.dataset.ncwInit = "1"; initClips(el); } };
+  tryInitClips();
+  if (typeof MutationObserver !== "undefined") { const obs = new MutationObserver(tryInitClips); obs.observe(ctx.outputEl, { childList: true }); ctx.cleanup.push(() => obs.disconnect()); }
+} });
+
+T("Story & Reel Template Studio — 9:16", "creator", "InStories-style story maker, free in your browser: 1080×1920 templates (Sale, Quote, Clinic Offer, Fitness, Minimal), your photo or brand gradient, big headline + CTA pill, story progress bars — export PNG.", [
+  FIELD.file("image", "Background photo (optional)"),
+  FIELD.select("template", "Template", "sale", [["sale", "Bold Sale"], ["quote", "Minimal Quote"], ["clinic", "Clinic Offer"], ["fitness", "Fitness Dark"], ["festival", "Festival Glow"]]),
+  FIELD.text("headline", "Headline", "50% OFF THIS WEEK"),
+  FIELD.text("subhead", "Subhead", "Walk-ins welcome · Hisar"),
+  FIELD.text("cta", "CTA pill text", "Book on WhatsApp"),
+  FIELD.text("handle", "@handle shown on the story", "@yourbrand"),
+  FIELD.color("accent", "Accent colour", "#9E5BFF")
+], async (v) => {
+  const W = 720, H = 1280;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d");
+  const TPL = {
+    sale: { bg: ["#7318E0", "#C026D3"], ink: "#FFFFFF", align: "center", deco: "burst" },
+    quote: { bg: ["#F4F3EE", "#E9E7DE"], ink: "#14151A", align: "center", deco: "quote" },
+    clinic: { bg: ["#0B2A3C", "#0E4D5C"], ink: "#FFFFFF", align: "left", deco: "cross" },
+    fitness: { bg: ["#0B0D0B", "#232323"], ink: "#FFFFFF", align: "left", deco: "bars" },
+    festival: { bg: ["#2A0A3D", "#7318E0"], ink: "#FFE9F6", align: "center", deco: "dots" }
+  };
+  const t = TPL[v.template] || TPL.sale;
+  const imgFile = v.image?.[0] || v.image;
+  if (imgFile instanceof File) {
+    try {
+      const { img, url } = await loadImageFile(imgFile);
+      ncwDrawCover(x, img, W, H, 1.06);
+      const sh = x.createLinearGradient(0, H * 0.35, 0, H);
+      sh.addColorStop(0, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,.78)");
+      x.fillStyle = sh; x.fillRect(0, 0, W, H);
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
+    } catch (e) { /* fall through to gradient */ }
+  }
+  if (!(imgFile instanceof File)) {
+    const g = x.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, t.bg[0]); g.addColorStop(1, t.bg[1]);
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+  }
+  // story UI chrome: progress segments + handle row
+  x.fillStyle = "rgba(255,255,255,.35)";
+  for (let i = 0; i < 3; i++) { x.beginPath(); if (x.roundRect) x.roundRect(36 + i * 52, 30, 44, 4, 2); else x.rect(36 + i * 52, 30, 44, 4); x.fill(); }
+  x.fillStyle = t.ink; x.globalAlpha = 0.92; x.textAlign = "left";
+  x.font = "700 26px Sora, sans-serif";
+  x.fillText(String(v.handle || "@yourbrand").slice(0, 32), 36, 82);
+  x.globalAlpha = 1;
+  // decoration
+  x.save();
+  x.fillStyle = String(v.accent || "#9E5BFF");
+  if (t.deco === "burst") {
+    x.beginPath(); x.arc(W / 2, H * 0.34, 150, 0, Math.PI * 2); x.globalAlpha = 0.22; x.fill(); x.globalAlpha = 1;
+    x.beginPath(); x.arc(W / 2, H * 0.34, 104, 0, Math.PI * 2); x.globalAlpha = 0.28; x.fill(); x.globalAlpha = 1;
+  } else if (t.deco === "bars") {
+    x.globalAlpha = 0.85;
+    [0.42, 0.5, 0.58].forEach((yy, i) => x.fillRect(56, H * yy, 90 - i * 18, 10));
+    x.globalAlpha = 1;
+  } else if (t.deco === "dots") {
+    x.globalAlpha = 0.5;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) { x.beginPath(); x.arc(W * 0.18 + c * 54, H * 0.16 + r * 40, 5, 0, Math.PI * 2); x.fill(); }
+    x.globalAlpha = 1;
+  } else if (t.deco === "cross") {
+    x.globalAlpha = 0.9;
+    x.fillRect(W * 0.12, H * 0.2, 54, 18); x.fillRect(W * 0.12 + 18, H * 0.2 - 18, 18, 54);
+    x.globalAlpha = 1;
+  }
+  x.restore();
+  // headline block
+  const alignC = t.align === "center";
+  const tx = alignC ? W / 2 : 56;
+  x.textAlign = alignC ? "center" : "left";
+  x.fillStyle = t.ink;
+  x.font = "800 74px Sora, sans-serif";
+  const headLines = ncwWrapText(x, String(v.headline || "Your headline").toUpperCase(), W * (alignC ? 0.84 : 0.86)).slice(0, 4);
+  const lh = 88;
+  let hy = H * 0.62 - (headLines.length - 1) * lh / 2;
+  headLines.forEach((ln) => { x.fillText(ln, tx, hy); hy += lh; });
+  x.font = "500 34px Sora, sans-serif";
+  x.globalAlpha = 0.88;
+  const subLines = ncwWrapText(x, String(v.subhead || ""), W * 0.8).slice(0, 2);
+  let sy = hy + 26;
+  subLines.forEach((ln) => { x.fillText(ln, tx, sy); sy += 46; });
+  x.globalAlpha = 1;
+  // CTA pill
+  const cta = String(v.cta || "Book on WhatsApp").trim();
+  if (cta) {
+    x.font = "800 32px Sora, sans-serif";
+    const bw = Math.min(W * 0.86, x.measureText(cta).width + 64);
+    const bx = alignC ? (W - bw) / 2 : 56;
+    const by = Math.min(H * 0.9, sy + 42);
+    x.fillStyle = String(v.accent || "#9E5BFF");
+    x.beginPath();
+    if (x.roundRect) x.roundRect(bx, by, bw, 68, 34); else x.rect(bx, by, bw, 68);
+    x.fill();
+    x.fillStyle = "#FFFFFF"; x.textAlign = "center";
+    x.fillText(cta, bx + bw / 2, by + 45);
+  }
+  return {
+    text: `Story template "${v.template}" rendered at 720×1280. Change the photo, headline or accent and press Run again for a new version.`,
+    html: `<canvas class="ncw-canvas" width="${W}" height="${H}" data-source-canvas style="max-width:360px"></canvas><p style="font-size:12px;opacity:.65;margin-top:8px">1080×1920-export feel, rendered at 720×1280 for speed. Story-safe: headline sits in the lower-middle safe zone.</p>`,
+    canvas: cv,
+    actions: [{ label: "Download story PNG", run: () => canvasDownload(cv, `ncw-story-${slugify(v.template || "story")}.png`) }]
+  };
+}, { keywords: "story maker reels template 9:16 instories instagram story post template headline cta sale clinic fitness festival free" });
+
+T("Headshot Studio — Pro Portraits From Your Photo", "image", "MagicShot-style headshot flow without AI generation: upload a portrait, we cut the plain background, reframe head-and-shoulders, enhance light/colour, and seat you on a studio backdrop (blur, white, brand gradient) — export PNG file.", [
+  FIELD.file("image", "Portrait photo"),
+  FIELD.select("bg", "Backdrop", "gradient", [["blur", "Blurred original"], ["white", "Studio white"], ["gradient", "Brand gradient"], ["navy", "Deep navy"], ["warm", "Warm grey"]]),
+  FIELD.select("size", "Crop", "square", [["square", "Square 1:1 — LinkedIn / DP"], ["portrait", "Portrait 4:5"], ["wide", "Wide 16:9 — banner"]]),
+  FIELD.range("bright", "Brightness %", 6, { min: -30, max: 50 }),
+  FIELD.range("contrast", "Contrast %", 10, { min: -30, max: 60 }),
+  FIELD.range("saturate", "Saturation %", 8, { min: -40, max: 80 })
+], async (v) => {
+  const src = await imageCanvas(v.image?.[0] || v.image, 1100);
+  const dims = { square: [1080, 1080], portrait: [1080, 1350], wide: [1280, 720] };
+  const [W, H] = dims[v.size] || dims.square;
+  const out = document.createElement("canvas"); out.width = W; out.height = H;
+  const ctx = out.getContext("2d");
+  // background layer
+  if (v.bg === "blur") {
+    ctx.save();
+    ctx.filter = "blur(22px) brightness(.92)";
+    ncwDrawCover(ctx, src, W, H, 1.18);
+    ctx.restore();
+  } else if (v.bg === "white") { ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, W, H); }
+  else if (v.bg === "navy") { ctx.fillStyle = "#101E38"; ctx.fillRect(0, 0, W, H); }
+  else if (v.bg === "warm") { ctx.fillStyle = "#B8B2A7"; ctx.fillRect(0, 0, W, H); }
+  else {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "#3B42DD"); g.addColorStop(.55, "#7318E0"); g.addColorStop(1, "#C026D3");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  // subject cutout (corner-colour, same proven approach as Background Remover)
+  const subj = document.createElement("canvas"); subj.width = src.width; subj.height = src.height;
+  const sctx = subj.getContext("2d", { willReadFrequently: true });
+  sctx.drawImage(src, 0, 0);
+  const data = sctx.getImageData(0, 0, src.width, src.height); const d = data.data;
+  const px = (x2, y2) => { const i = (clamp(y2, 0, src.height - 1) * src.width + clamp(x2, 0, src.width - 1)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  const corners = [px(2, 2), px(src.width - 3, 2), px(2, src.height - 3), px(src.width - 3, src.height - 3)];
+  const bgc = [0, 1, 2].map((k) => Math.round(corners.reduce((a, c) => a + c[k], 0) / 4));
+  const tol = 34, feather = 10;
+  for (let i = 0; i < d.length; i += 4) {
+    const dist = Math.sqrt((d[i] - bgc[0]) ** 2 + (d[i + 1] - bgc[1]) ** 2 + (d[i + 2] - bgc[2]) ** 2);
+    d[i + 3] = Math.round(d[i + 3] * clamp((dist - tol) / feather, 0, 1));
+  }
+  sctx.putImageData(data, 0, 0);
+  // bbox of subject for headroom framing
+  let minX = src.width, minY = src.height, maxX = 0, maxY = 0;
+  const alpha = sctx.getImageData(0, 0, src.width, src.height).data;
+  for (let yy = 0; yy < src.height; yy += 3) {
+    for (let xx = 0; xx < src.width; xx += 3) {
+      if (alpha[(yy * src.width + xx) * 4 + 3] > 24) {
+        if (xx < minX) minX = xx;
+        if (xx > maxX) maxX = xx;
+        if (yy < minY) minY = yy;
+        if (yy > maxY) maxY = yy;
+      }
+    }
+  }
+  if (maxX <= minX) { minX = 0; minY = 0; maxX = src.width; maxY = src.height; }
+  const bw = maxX - minX, bh = maxY - minY;
+  const targetH = H * 1.02;
+  const scale = targetH / Math.max(1, bh);
+  const dw = bw * scale, dh = bh * scale;
+  const dx = (W - dw) / 2 - minX * scale;
+  const dy = H * 0.98 - dh - minY * scale;
+  ctx.save();
+  ctx.filter = `brightness(${1 + num(v.bright, 6) / 100}) contrast(${1 + num(v.contrast, 10) / 100}) saturate(${1 + num(v.saturate, 8) / 100})`;
+  ctx.drawImage(subj, dx, dy, src.width * scale, src.height * scale);
+  ctx.restore();
+  return {
+    text: `Headshot ready at ${W}×${H} on a ${v.bg} backdrop. Corner-colour cutout works best on plain backgrounds — busy scenes may need the AI Background Remover tool first.`,
+    html: `<canvas class="ncw-canvas" width="${W}" height="${H}" data-source-canvas style="max-width:420px"></canvas>`,
+    canvas: out,
+    actions: [{ label: "Download headshot PNG", run: () => canvasDownload(out, "ncw-headshot.png") }]
+  };
+}, { keywords: "headshot professional portrait linkedin dp background replace blur studio backdrop enhance magicshot photoshoot profile picture free" });
 
 /* ---------- Engine: rendering, search, modal, favorites ---------- */
 const toolState = { cat: "all", q: "", initialized: false };

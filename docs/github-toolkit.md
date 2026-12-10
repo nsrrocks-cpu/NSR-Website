@@ -77,3 +77,25 @@ adoption; only `access-control-allow-origin: *` endpoints shipped.
   (3 cells — skipped by the `cells.length < 5` guard).
 - frankfurter moved to `api.frankfurter.dev/v1`; AED is outside the ECB set and
   falls back to an approximated leg (flagged in the UI).
+
+---
+
+# Round 3 — AI video sites (2026-12-10)
+
+Zebracat, ChatCut, BudgetPixel, WayinVideo, Videoleap, MagicShot, FluxNote,
+Instories, Vivideo — all are server-side AI generation platforms (Veo/Kling/
+Seedance models, cloud rendering, credits, accounts). None of that can run
+free and login-free on a static site, so the studio adopted their
+*browser-feasible workflows* as five new Creator Lab tools (113 -> 118):
+
+| Tool | Inspired by | What it does (all client-side) |
+|---|---|---|
+| Browser Video Studio — Edit & Export Free | ChatCut, Videoleap, Vivideo editor | Trim/speed/filters, 9:16-1:1-16:9 reframe with blurred fill, text + caption burn-in, mute, Ken Burns photo zoom; WebM export via canvas + MediaRecorder |
+| Faceless Video Maker — Script to Scenes + Voice | Zebracat, FluxNote faceless | Script -> timed scenes, hook score, browser TTS voice preview, SRT download, scene-text WebM export |
+| Shorts Clip Maker — Long Video to 9:16 Clips | WayinVideo, ChatCut long-to-shorts, BudgetPixel Clip Studio | Mark ranges on a long video, focal-point 9:16 reframe preview, per-clip captions, WebM clip export + EDL clip list |
+| Story & Reel Template Studio — 9:16 | Instories | 720x1280 story templates (Sale/Quote/Clinic/Fitness/Festival), photo or gradient, headline/sub/CTA pill, story UI chrome, PNG export |
+| Headshot Studio — Pro Portraits From Your Photo | MagicShot photoshoot/headshots | Corner-colour cutout, headroom framing, backdrops (blur/white/brand gradient/navy/warm), enhance sliders, PNG export |
+
+Honest limits stated in each tool: no server AI generation (no Veo/Kling
+clips, avatars or voice cloning), export recording runs in real time, and
+scene-video export is silent (add voice/music in any editor).
