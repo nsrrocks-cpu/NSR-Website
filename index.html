@@ -18,8 +18,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..700&family=Sora:wght@300..800&family=Cormorant+Garamond:ital,wght@1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
-<link rel="stylesheet" href="css/styles.css?v=20261209n" />
-<link rel="stylesheet" href="css/cinematic.css?v=20261209s" />
+<link rel="stylesheet" href="css/styles.css?v=20261209o" />
+<link rel="stylesheet" href="css/cinematic.css?v=20261209t" />
 <title>Natwar Rathore Creative World — Brand, Film &amp; Reels</title>
 <script>document.documentElement.setAttribute("data-theme", (function(){try{return localStorage.getItem("cw-theme")==="light"?"light":"dark"}catch(e){return "dark"}})());document.documentElement.classList.add("js");</script>
 </head>
@@ -385,8 +385,14 @@
         </div>
       </div>
       <div class="scope-builder__row">
-        <input type="text" id="sc-name" placeholder="Your name / brand (optional)" aria-label="Your name or brand" autocomplete="organization" />
-        <input type="text" id="sc-city" placeholder="City (optional)" aria-label="City" />
+<div>
+          <label class="form-field__label" for="sc-name">Your name / brand</label>
+          <input type="text" id="sc-name" name="name" placeholder="e.g. GlowKart…" aria-label="Your name or brand" autocomplete="organization" spellcheck="false" />
+        </div>
+        <div>
+          <label class="form-field__label" for="sc-city">City</label>
+          <input type="text" id="sc-city" name="city" placeholder="e.g. Hisar…" aria-label="City" autocomplete="address-level2" />
+        </div>
       </div>
       <div class="scope-summary" id="scope-summary" aria-live="polite"><strong>Your scope appears here.</strong> Tap one or more crafts above — the recommendation, budget tier and turnaround update instantly.</div>
       <button type="button" class="btn btn--acid btn--large btn--magnet" id="scope-send" data-cursor="magnet" data-cursor-label="Send">Send This Scope on WhatsApp <span class="btn__arrow">&#8599;</span></button>
@@ -773,7 +779,7 @@
             <button type="button" data-grade-q="What does colour grading cost and how long does it take?">Cost &amp; turnaround</button>
           </div>
           <form class="grade-coach__form" id="grade-form">
-            <input type="text" id="grade-input" placeholder="Ask about colour for your brand… e.g. salon reels look dull" aria-label="Ask the Grade Coach" autocomplete="off" />
+            <input type="text" id="grade-input" name="grade-question" placeholder="Ask about colour for your brand… e.g. salon reels look dull" aria-label="Ask the Grade Coach" autocomplete="off" />
             <button type="submit" class="btn btn--acid btn--small">Ask</button>
           </form>
           <p class="grade-coach__live">Want a human? <a href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20want%20colour%20grading%20for%20my%20brand." target="_blank" rel="noopener">Talk to Natwar live on WhatsApp &#8599;</a></p>

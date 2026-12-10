@@ -1477,3 +1477,8 @@ html { scrollbar-color: #7318E0 #0B0D0B; }
 .lab::after { content: ""; position: absolute; inset: -6%; background: radial-gradient(42% 52% at 16% 28%, rgba(115, 24, 224, .20), transparent 70%), radial-gradient(38% 46% at 86% 72%, rgba(201, 38, 211, .15), transparent 70%); pointer-events: none; animation: orbDrift 14s ease-in-out infinite alternate; }
 @keyframes orbDrift { from { transform: translate(-1.5%, -1%) scale(1); } to { transform: translate(1.5%, 2%) scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .lab::after { animation: none; } .work-card__media img { transform: none; } }
+/* Web Interface Guidelines pass (vercel-labs web-design-guidelines skill) */
+html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
+section[id], div[id="configure"] { scroll-margin-top: 122px; }
+h1, h2 { text-wrap: balance; }
