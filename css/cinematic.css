@@ -1538,7 +1538,7 @@ html[data-theme="light"] .hero__bg-scrim { background: linear-gradient(180deg, r
 .work .work-card__media { border-radius: 170px 170px 10px 10px; }
 .work .work-card:hover .work-card__media img, .work .work-card:focus-visible .work-card__media img { filter: saturate(1.3) contrast(1.09); }
 .work .work-card__media img { filter: saturate(1.14) contrast(1.06); }
-.work .work-card__meta { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; margin: 0; padding: 58px 20px 18px; border-top: 0; background: linear-gradient(180deg, transparent, rgba(5, 6, 10, .86)); }
+.work .work-card__meta { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; margin: 0; padding: 58px 20px 18px; border-top: 0; align-items: flex-start; background: linear-gradient(180deg, rgba(5, 6, 10, 0) 0%, rgba(5, 6, 10, .42) 30%, rgba(5, 6, 10, .84) 65%, rgba(5, 6, 10, .95) 100%); }
 .work .work-card__title { color: #FFFFFF; }
 .work .work-card:hover .work-card__title { color: #FFFFFF; }
 .work .work-card__cat { display: inline-block; background: rgba(11, 13, 11, .55); border: 1px solid rgba(255, 255, 255, .3); color: #FFFFFF; padding: 5px 11px; border-radius: 999px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -1614,3 +1614,82 @@ html[data-theme="light"] .world-ticker .wt-sep { color: #7318E0; }
 html[data-theme="light"] .scrub__label,
 html[data-theme="light"] .scrub__tag { color: #F4F3EE; }
 html[data-theme="light"] .scrub__tc { color: #D9C6FF; }
+
+/* ==========================================================================
+   Pinterest-style masonry wall — Selected Work (2026-12-10)
+   Replaces the 2-column bento grid (one giant wide card per row, every
+   image 16:9, 54px gaps) with a dense 3-column multicol masonry. Card
+   heights follow each project's real format so the wall gets genuine
+   Pinterest rhythm: 4:5, 3:4, 1:1, 4:3, 16:9.
+   ========================================================================== */
+.work-grid {
+  display: block;                 /* multicol container — not a grid */
+  column-count: 3;
+  column-gap: clamp(14px, 1.6vw, 22px);
+  margin-top: clamp(28px, 3.6vw, 46px);
+}
+/* Filtered: at most 2 cards remain, so leave columns for a centred flex
+   row — a single remaining pin sits centred instead of stranded left. */
+.work-grid.is-filtered {
+  column-count: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  column-gap: clamp(14px, 1.6vw, 22px);
+  row-gap: clamp(14px, 1.6vw, 22px);
+}
+.work-grid.is-filtered .work-card { flex: 1 1 240px; max-width: calc(50% - 11px); margin: 0; }
+
+.work-card {
+  display: block;
+  position: relative;
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  page-break-inside: avoid;
+  margin: 0 0 clamp(14px, 1.6vw, 22px);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+/* Rounded pins — replaces the 170px arch top */
+.work .work-card__media { border-radius: 16px; }
+.work-card--portrait  .work-card__media { aspect-ratio: 4 / 5; }
+.work-card--tall      .work-card__media { aspect-ratio: 3 / 4; }
+.work-card--square    .work-card__media { aspect-ratio: 1 / 1; }
+.work-card--landscape .work-card__media { aspect-ratio: 4 / 3; }
+.work-card--cinema    .work-card__media { aspect-ratio: 16 / 9; }
+
+/* Elevation on hover — follows the pin's rounded corners */
+.work .work-card:hover .work-card__media,
+.work .work-card:focus-visible .work-card__media { box-shadow: 0 26px 50px -30px rgba(5, 6, 10, 0.6); }
+
+/* Corner badges sit inside the rounding instead of being clipped by it */
+.work .work-card__index { top: 12px; left: 12px; border-radius: 999px; }
+.work .work-card__cta { top: 12px; right: 12px; }
+
+@media (max-width: 1100px) {
+  .work-grid:not(.is-filtered) { column-count: 2; }
+}
+@media (max-width: 720px) {
+  .work-grid:not(.is-filtered) { column-count: 1; }
+  .work-grid.is-filtered .work-card { max-width: 100%; }
+  .work .work-card__meta { padding: 46px 16px 15px; }
+}
+
+/* Overlay copy legibility (measured, not assumed): the year sat in the
+   transparent top of the scrim as bare white text — 2.7:1 over bright
+   frames. Give it its own glass chip like the category pill, and lift
+   both chips off 9.3px so they stay readable at a glance. */
+.work .work-card__year {
+  background: rgba(5, 6, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.66rem;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.work .work-card__cat { font-size: 0.66rem; }
