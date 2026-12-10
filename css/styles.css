@@ -22,11 +22,11 @@
   --border-subtle: rgba(17, 18, 22, 0.22);
   --border-focus: rgba(40, 56, 255, 0.6);
 
-  --accent-tally: #2838FF;
+  --accent-tally: #3B42DD;
   --accent-tally-glow: rgba(40, 56, 255, 0.16);
-  --accent-amber: #B98A2F;
+  --accent-amber: #7318E0;
   --accent-emerald: #2F7D4F;
-  --accent-acid: #C6F535;
+  --accent-acid: #9E5BFF;
 
   --bg-void: #FAFAFB;
   --bg-stage: #FFFFFF;
@@ -99,11 +99,11 @@ html[data-theme="dark"] {
   --border-hairline: rgba(246, 243, 234, 0.12);
   --border-subtle: rgba(246, 243, 234, 0.22);
   --border-focus: rgba(91, 107, 255, 0.7);
-  --accent-tally: #5B6BFF;
+  --accent-tally: #3B42DD;
   --accent-tally-glow: rgba(91, 107, 255, 0.3);
-  --accent-amber: #C6F535;
+  --accent-amber: #9E5BFF;
   --accent-emerald: #34C98E;
-  --accent-acid: #C6F535;
+  --accent-acid: #9E5BFF;
 }
 
 /* ==========================================================================
@@ -201,7 +201,7 @@ body.has-custom-cursor, body.has-custom-cursor a, body.has-custom-cursor button,
 .btn--light { background: var(--cream); color: var(--ink); }
 .btn--light:hover { background: #fff; box-shadow: 0 20px 44px -20px rgba(0,0,0,0.7); }
 .btn--acid { background: var(--accent-acid); color: var(--ink); }
-.btn--acid:hover { background: #E2FF6E; box-shadow: 0 20px 44px -18px rgba(198,245,53,0.7); }
+.btn--acid:hover { background: #E2FF6E; box-shadow: 0 20px 44px -18px rgba(158,91,255,0.7); }
 .btn--ghost-light { border-color: rgba(246,243,234,0.35); color: var(--cream); }
 .btn--ghost-light:hover { border-color: var(--cream); background: rgba(246,243,234,0.08); }
 .btn--small { padding: 10px 18px; font-size: var(--text-sm); }
@@ -529,8 +529,8 @@ html.js .reveal.is-visible { opacity: 1; transform: none; }
 .director-card__hook { position: relative; color: rgba(246,243,234,0.72); font-size: var(--text-lg); line-height: 1.55; }
 .director-card__palette { position: relative; display: flex; flex-wrap: wrap; gap: 10px; }
 .director-swatch { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(246,243,234,0.28); }
-.director-swatch[data-hex="#2838FF"] { background: #2838FF; }
-.director-swatch[data-hex="#C6F535"] { background: #C6F535; }
+.director-swatch[data-hex="#3B42DD"] { background: #3B42DD; }
+.director-swatch[data-hex="#9E5BFF"] { background: #9E5BFF; }
 .director-swatch[data-hex="#0E0D0B"] { background: #0E0D0B; }
 .director-card__beats { position: relative; margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: beat; }
 .director-card__beats li { counter-increment: beat; display: flex; gap: 14px; align-items: baseline; color: rgba(246,243,234,0.72); font-size: var(--text-sm); line-height: 1.5; }
@@ -847,8 +847,8 @@ html[data-theme="dark"] .faq-item, html[data-theme="dark"] .testimonial, html[da
 .band.clients .marquee__row,
 .band.clients .marquee__row--b { color: #101116; font-weight: 500; }
 .band.clients .marquee__row--b { color: rgba(16, 17, 22, 0.48); }
-.band.clients .marquee__row em { color: #2838FF; }
-.band.clients .marquee__dot { color: #2838FF; }
+.band.clients .marquee__row em { color: #3B42DD; }
+.band.clients .marquee__dot { color: #3B42DD; }
 
 /* 2. Hero kinetic underline + colour blocks behind the portrait card */
 .hero__row--em em {
@@ -893,7 +893,7 @@ html[data-theme="dark"] .faq-item, html[data-theme="dark"] .testimonial, html[da
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #2838FF;
+  background: #3B42DD;
   box-shadow: 0 0 0 4px rgba(40, 56, 255, 0.18);
   animation: badgePulse 2.4s var(--ease-expo-out) infinite;
 }
@@ -914,8 +914,8 @@ html[data-theme="dark"] .hero__badge { background: var(--accent-acid); color: #1
 /* 4. Services: two colour-blocked bento tiles anchor the grid */
 @media (min-width: 980px) {
   .service-card:nth-child(1) {
-    background: #2838FF;
-    border-color: #2838FF;
+    background: #3B42DD;
+    border-color: #3B42DD;
     color: #fff;
     box-shadow: 0 34px 70px -46px rgba(40, 56, 255, 0.85);
   }
@@ -937,22 +937,22 @@ html[data-theme="dark"] .hero__badge { background: var(--accent-acid); color: #1
     background: var(--accent-acid);
     border-color: var(--accent-acid);
     color: #111216;
-    box-shadow: 0 34px 70px -48px rgba(198, 245, 53, 0.8);
+    box-shadow: 0 34px 70px -48px rgba(158, 91, 255, 0.8);
   }
   .service-card:nth-child(4) h3,
   .service-card:nth-child(4) .service-card__ideal { color: #111216; }
   .service-card:nth-child(4) p,
   .service-card:nth-child(4) .service-card__list li { color: rgba(17, 18, 22, 0.74); }
   .service-card:nth-child(4) .service-card__num,
-  .service-card:nth-child(4) .service-card__cta { color: #2838FF; }
+  .service-card:nth-child(4) .service-card__cta { color: #3B42DD; }
   .service-card:nth-child(4) .service-card__icon {
     background: rgba(17, 18, 22, 0.06);
     border-color: rgba(17, 18, 22, 0.22);
-    color: #2838FF;
+    color: #3B42DD;
   }
   .service-card:nth-child(4) .service-card__ideal,
   .service-card:nth-child(4) .service-card__list li { border-color: rgba(17, 18, 22, 0.26); }
-  .service-card:nth-child(4) .service-card__badge { color: #2838FF; border-color: #2838FF; }
+  .service-card:nth-child(4) .service-card__badge { color: #3B42DD; border-color: #3B42DD; }
 }
 
 /* 5. Process numerals carry the section */

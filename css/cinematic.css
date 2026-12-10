@@ -14,7 +14,7 @@
   --elev: #14171D;
   --bone: #F4F3EE;
   --acid: #9E5BFF;
-  --electric: #5B6BFF;
+  --electric: #3B42DD;
   --lab-bg: #2129C9;
   --block-ink: #0B0D0B;
   --accent: var(--acid);
@@ -101,7 +101,7 @@ html[data-theme="light"] {
   --stage: #F6F4ED;
   --elev: #E3DFD3;
   --bone: #0B0C0F;
-  --accent: #2838FF;
+  --accent: #3B42DD;
   --hair: rgba(11, 12, 15, 0.14);
   --hair-strong: rgba(11, 12, 15, 0.34);
   --muted-ink: #5C5E56;
@@ -126,7 +126,7 @@ html[data-theme="light"] {
   --border-subtle: var(--hair-strong);
   --accent-tally: var(--accent);
   --accent-tally-glow: rgba(40, 56, 255, 0.14);
-  --accent-amber: #2838FF;
+  --accent-amber: #3B42DD;
   --accent-emerald: #2F7D4F;
   --border-focus: rgba(40, 56, 255, 0.7);
 }
@@ -227,7 +227,7 @@ h3 em {
 .btn--primary:hover { background: var(--acid); color: var(--block-ink); box-shadow: none; }
 
 .btn--wa { background: var(--acid); color: var(--block-ink); box-shadow: none; }
-.btn--wa:hover { background: #E8FF8C; color: var(--block-ink); box-shadow: 0 18px 40px -24px rgba(158, 91, 255, 0.8); }
+.btn--wa:hover { background: #B388FF; color: var(--block-ink); box-shadow: 0 18px 40px -24px rgba(158, 91, 255, 0.8); }
 
 .btn--ghost { border-color: var(--hair-strong); color: var(--bone); }
 .btn--ghost:hover { border-color: var(--bone); background: rgba(244, 243, 238, 0.06); }
@@ -239,7 +239,7 @@ h3 em {
 .btn--light:hover { background: #fff; box-shadow: 0 22px 50px -26px #000; }
 
 .btn--acid { background: var(--acid); color: var(--block-ink); }
-.btn--acid:hover { background: #E8FF8C; box-shadow: 0 20px 48px -24px rgba(158, 91, 255, 0.75); }
+.btn--acid:hover { background: #B388FF; box-shadow: 0 20px 48px -24px rgba(158, 91, 255, 0.75); }
 
 .btn--ghost-light { border-color: rgba(244, 243, 238, 0.4); color: var(--bone); }
 .btn--ghost-light:hover { border-color: var(--bone); background: rgba(244, 243, 238, 0.1); }
@@ -1454,3 +1454,26 @@ html[data-theme="light"] .tstack-btns button { color: var(--ink); }
 .tstack-btns button:hover { border-color: var(--acid); color: var(--acid); }
 .band.clients { background: var(--stage); }
 .logo-tile img { filter: grayscale(0.55); opacity: 0.9; }
+
+/* Award polish batch 2026-12-10 — selection/scrollbar, button shine,
+   card spotlight, ghost section words, lab orbs, work parallax */
+::selection { background: #7318E0; color: #FFFFFF; }
+html { scrollbar-color: #7318E0 #0B0D0B; }
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: #0B0D0B; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #3B42DD, #7318E0, #C026D3); border-radius: 8px; border: 2px solid #0B0D0B; }
+.btn--acid, .btn--primary { position: relative; overflow: hidden; }
+.btn--acid::after, .btn--primary::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%); transform: translateX(-130%); transition: transform .7s cubic-bezier(.2,.8,.25,1); pointer-events: none; }
+.btn--acid:hover::after, .btn--primary:hover::after { transform: translateX(130%); }
+.service-card, .work-card { background-image: radial-gradient(440px circle at var(--mx, 50%) var(--my, 50%), rgba(158, 91, 255, .13), transparent 46%); }
+.work-card__media img { transform: scale(1.12); will-change: transform; }
+.work, .craft, .studio, .lab, .services { position: relative; }
+.work::before, .craft::before, .studio::before, .lab::before { position: absolute; top: 6px; right: 12px; z-index: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(4.5rem, 13vw, 11rem); line-height: .8; letter-spacing: .01em; color: transparent; -webkit-text-stroke: 1px rgba(158, 91, 255, .16); pointer-events: none; user-select: none; }
+.work::before { content: "WORK"; }
+.craft::before { content: "CRAFT"; }
+.studio::before { content: "STUDIO"; }
+.lab::before { content: "LAB"; }
+.work .wrap, .craft .wrap, .studio .wrap, .lab .lab__inner, .services .wrap { position: relative; z-index: 1; }
+.lab::after { content: ""; position: absolute; inset: -6%; background: radial-gradient(42% 52% at 16% 28%, rgba(115, 24, 224, .20), transparent 70%), radial-gradient(38% 46% at 86% 72%, rgba(201, 38, 211, .15), transparent 70%); pointer-events: none; animation: orbDrift 14s ease-in-out infinite alternate; }
+@keyframes orbDrift { from { transform: translate(-1.5%, -1%) scale(1); } to { transform: translate(1.5%, 2%) scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .lab::after { animation: none; } .work-card__media img { transform: none; } }

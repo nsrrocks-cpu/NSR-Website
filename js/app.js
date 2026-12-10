@@ -895,7 +895,7 @@ window.addEventListener("keydown", (e) => {
 function brandFallback(label = "Creative World") {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-label="${label}">
     <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2838FF"/><stop offset=".52" stop-color="#6C3CE9"/><stop offset="1" stop-color="#D41EE8"/>
+      <stop offset="0" stop-color="#3B42DD"/><stop offset=".52" stop-color="#6C3CE9"/><stop offset="1" stop-color="#D41EE8"/>
     </linearGradient></defs>
     <rect width="960" height="600" fill="url(#g)"/><circle cx="150" cy="110" r="120" fill="rgba(255,255,255,.10)"/>
     <circle cx="850" cy="520" r="180" fill="rgba(255,255,255,.08)"/>
@@ -1199,10 +1199,10 @@ const DIRECTOR_CATALOG = [
   },
 ];
 const DIRECTOR_PALETTES = {
-  Cinematic: ["#2838FF", "#C6F535", "#0E0D0B"],
-  Bold: ["#2838FF", "#FF3B1D", "#FAFAFB"],
-  Minimal: ["#111216", "#F6F3EA", "#2838FF"],
-  Playful: ["#C6F535", "#FF9D2E", "#111216"],
+  Cinematic: ["#3B42DD", "#9E5BFF", "#0E0D0B"],
+  Bold: ["#3B42DD", "#E93FD8", "#FAFAFB"],
+  Minimal: ["#111216", "#F6F3EA", "#3B42DD"],
+  Playful: ["#9E5BFF", "#C026D3", "#111216"],
 };
 function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; } return Math.abs(h); }
 const DIRECTOR_IND = {
@@ -1531,6 +1531,40 @@ function initTestimonialStack() {
   render();
 }
 
+/* Award polish — cursor spotlight on cards + gentle work-image parallax */
+function initSpotlight() {
+  if (!finePointer) return;
+  $$(".service-card, .work-card").forEach((card) => {
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${(((e.clientX - r.left) / Math.max(1, r.width)) * 100).toFixed(1)}%`);
+      card.style.setProperty("--my", `${(((e.clientY - r.top) / Math.max(1, r.height)) * 100).toFixed(1)}%`);
+    }, { passive: true });
+  });
+}
+function initParallax() {
+  if (prefersReduce) return;
+  const imgs = $$(".work-card__media img");
+  if (!imgs.length) return;
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const vh = window.innerHeight || 800;
+    imgs.forEach((img) => {
+      const fig = img.parentElement;
+      if (!fig) return;
+      const r = fig.getBoundingClientRect();
+      if (r.bottom < -80 || r.top > vh + 80) return;
+      const progress = (r.top + r.height / 2 - vh / 2) / vh;
+      img.style.transform = `scale(1.12) translateY(${(-progress * 18).toFixed(1)}px)`;
+    });
+  };
+  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll, { passive: true });
+  update();
+}
+
 /* ==========================================================================
    23. DOM ready wiring
    ========================================================================== */
@@ -1560,6 +1594,8 @@ function initAll() {
   initScopeBuilder();
   initWalkDemo();
   initTestimonialStack();
+  initSpotlight();
+  initParallax();
   renderSpecMatrix("brand");
 
   window.addEventListener("scroll", () => { onScroll(); }, { passive: true });
