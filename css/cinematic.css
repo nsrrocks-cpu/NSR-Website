@@ -1519,3 +1519,12 @@ html[data-theme="light"] .hero__bg-scrim { background: linear-gradient(180deg, r
 .hero__poster-frame { animation: heroKenBurns 18s ease-in-out infinite alternate; }
 @keyframes heroKenBurns { from { transform: scale(1.02); } to { transform: scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .hero__poster-frame { animation: none; } .hero__bg-video iframe { transition: none; } }
+
+/* Hero restructure 2026-12-10 — card removed, content up, full-width video */
+.hero { align-items: flex-start; padding-top: calc(74px + 30px); }
+@media (max-width: 1075px) { .hero { padding-top: calc(74px + 24px); } }
+.hero__inner { grid-template-columns: 1fr; align-items: start; }
+.hero__copy { max-width: 1000px; }
+.hero > .hero__orbit-badge { top: 118px; right: 26px; z-index: 3; }
+@media (max-width: 760px) { .hero > .hero__orbit-badge { top: 100px; right: 10px; } }
+.hero__avail { border: 1px solid var(--hair); border-radius: 999px; padding: 6px 12px; }

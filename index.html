@@ -19,7 +19,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
 <link rel="stylesheet" href="css/styles.css?v=20261209o" />
-<link rel="stylesheet" href="css/cinematic.css?v=20261209w" />
+<link rel="stylesheet" href="css/cinematic.css?v=20261209x" />
 <title>Natwar Rathore Creative World — Brand, Film &amp; Reels</title>
 <script>document.documentElement.setAttribute("data-theme", (function(){try{return localStorage.getItem("cw-theme")==="light"?"light":"dark"}catch(e){return "dark"}})());document.documentElement.classList.add("js");</script>
 </head>
@@ -89,11 +89,15 @@
   </div>
   <div class="hero__bg-scrim" aria-hidden="true"></div>
   <canvas id="hero-canvas" class="hero__canvas" aria-hidden="true"></canvas>
+  <a class="hero__orbit-badge" href="#work" aria-label="Scroll to selected work">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><defs><path id="orbit-path" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" /></defs><text><textPath href="#orbit-path">NATWAR CREATIVE WORLD • HISAR → WORLDWIDE • </textPath></text></svg>
+        <span class="hero__orbit-arrow" aria-hidden="true">&#8595;</span>
+      </a>
   <div class="hero__inner wrap">
     <div class="hero__copy">
       <div class="hero__topline reveal">
         <span class="tag">[ Independent creative studio ]</span>
-        <span class="tag tag--muted">Hisar, IN <span class="dot" aria-hidden="true"></span> Worldwide</span>
+        <span class="tag tag--muted">Hisar, IN <span class="dot" aria-hidden="true"></span> Worldwide</span><span class="tag hero__avail"><span class="dot" aria-hidden="true"></span> Available for select projects</span>
       </div>
 
       <h1 id="hero-heading" class="hero__title">
@@ -124,29 +128,7 @@
       </div>
     </div>
 
-    <div class="hero__visual reveal">
-      <figure class="hero__card" id="hero-card">
-        <img class="hero__media hero__poster-frame" src="/media/hero-poster.webp" alt="Natwar Rathore Creative World studio colour-grading suite" loading="eager" fetchpriority="high" decoding="async" width="960" height="540" />
-        <figcaption class="hero__caption">
-          <span>Studio film &mdash; playing in the hero background</span>
-          <span>India &rarr; Worldwide</span>
-        </figcaption>
-        <span class="hero__badge">Available for select projects &middot; India &amp; UAE</span>
-      </figure>
-      <div class="hero__orbit" aria-hidden="true">
-        <img class="hero__orbit-svg" src="/media/orbit-hero.svg" alt="" width="800" height="800" loading="eager" decoding="async" />
-        <!-- Blender render slot: drop a transparent render at media/hero-orb.webp (or .png) -->
-        <img class="hero__orb-render" src="/media/hero-orb.webp" alt="" width="1200" height="1200" loading="eager" decoding="async" onerror="if(this.dataset.fallback){var o=this.closest('.hero__orbit');this.remove();if(o)o.classList.remove('has-render')}else{this.dataset.fallback='1';this.src='/media/hero-orb.png'}" onload="var o=this.closest('.hero__orbit');if(o)o.classList.add('has-render')" />
-      </div>
-      <div class="hero__side" aria-hidden="true">
-        <span class="hero__side-line"></span>
-        <span class="hero__side-label">Scroll to explore</span>
-      </div>
-      <a class="hero__orbit-badge" href="#work" aria-label="Scroll to selected work">
-        <svg viewBox="0 0 120 120" aria-hidden="true"><defs><path id="orbit-path" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" /></defs><text><textPath href="#orbit-path">NATWAR CREATIVE WORLD • HISAR → WORLDWIDE • </textPath></text></svg>
-        <span class="hero__orbit-arrow" aria-hidden="true">&#8595;</span>
-      </a>
-    </div>
+    
   </div>
   </section>
 
