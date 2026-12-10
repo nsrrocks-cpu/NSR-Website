@@ -695,8 +695,8 @@ const PROJECTS = [
   {
     id: "fastfeed", title: "Fast Feed", client: "Fast Feed", year: "2025",
     category: "Commercial film", aspectRatio: "16:9",
-    poster: "/media/pf-video-editing.webp",
-    frames: ["/media/ad-18WTaCFPnW.webp", "/media/pf-graphic-design.webp", "/media/ad-1CKfWZo6aZ.webp"],
+    poster: "/media/pf-video-editing.webp?v=2",
+    frames: ["/media/ad-18WTaCFPnW.webp?v=2", "/media/pf-graphic-design.webp?v=2", "/media/pf-video-editing.webp?v=2"],
     challenge: "A seed-stage D2C brand needed a launch film that sold, not just looked good&mdash;cutting through social scroll fatigue in under three seconds.",
     direction: "Hook-first editorial: result in frame one, kinetic captions for mute viewing, warm-teal grade, and a loopable end frame engineered for shares.",
     deliverables: ["60s commercial film", "3 social cutdowns (9:16)", "Thumbnail & cover system", "Broadcast master"],
@@ -715,8 +715,8 @@ const PROJECTS = [
   {
     id: "fabricare", title: "Fabricare", client: "Fabricare", year: "2024",
     category: "Brand identity", aspectRatio: "1:1",
-    poster: "/media/cw_logo.webp",
-    frames: ["/media/cw_logo.webp", "/media/pf-brand-identity.webp", "/media/fabricare.webp"],
+    poster: "/media/cw_logo.webp?v=2",
+    frames: ["/media/cw_logo.webp?v=2", "/media/pf-brand-identity.webp", "/media/fabricare.webp?v=2"],
     challenge: "A laundry &amp; garment-care chain needed a single visual system that worked from storefront signage to Instagram thumbnails.",
     direction: "Aperture-based monogram (the studio DNA), warm hospitality palette, and a modular kit of parts&mdash;print-ready CMYK through to motion stinger.",
     deliverables: ["Logo & identity guide", "Packaging system", "Social kit", "Storefront signage"],
@@ -725,8 +725,8 @@ const PROJECTS = [
   {
     id: "healthcare", title: "Healthcare &amp; Doctors Engine", client: "Multispeciality clinic chain", year: "2025",
     category: "Retention editing", aspectRatio: "9:16",
-    poster: "/media/social-reels.webp",
-    frames: ["/media/social-reels.webp", "/media/cw_reels.webp", "/media/pf-reels.webp"],
+    poster: "/media/social-reels.webp?v=2",
+    frames: ["/media/social-reels.webp?v=2", "/media/cw_reels.webp?v=2", "/media/pf-reels.webp?v=2"],
     challenge: "Doctors needed high-retention Hindi/English Reels that educated without looking like a textbook&mdash;and passed medical compliance.",
     direction: "3-second hook engineering, bilingual burned-in captions, retention audio cuts, and disclaimer-safe lower-thirds built for a weekly batch system.",
     deliverables: ["12 reels (Hindi + English)", "Custom thumbnails", "Caption templates", "Compliance disclaimer kit"],
@@ -735,8 +735,8 @@ const PROJECTS = [
   {
     id: "realestate", title: "Real Estate & Architecture", client: "Singla Property", year: "2024",
     category: "AI & spatial", aspectRatio: "16:9",
-    poster: "/media/cw_grading.webp",
-    frames: ["/media/ad-1AZc3qdNWa.webp", "/media/phoenix-aeronova.webp", "/media/ad-1Hp1HeR9xH.webp"],
+    poster: "/media/cw_grading.webp?v=2",
+    frames: ["/media/ad-1AZc3qdNWa.webp", "/media/phoenix-aeronova.webp?v=2", "/media/ad-1Hp1HeR9xH.webp"],
     challenge: "A pre-launch residential project needed to sell before construction finished&mdash;buyers had no physical space to walk.",
     direction: "AI-enhanced interiors, cinematic walkthrough pacing, and warm golden-hour grading that sold the lifestyle before the first brick was laid.",
     deliverables: ["3D walkthrough film", "AI-enhanced interior stills", "Meta ad cutdowns", "Landing-page hero"],
@@ -745,8 +745,8 @@ const PROJECTS = [
   {
     id: "studio", title: "Studio Concept Series", client: "Self-initiated", year: "2024",
     category: "Art direction", aspectRatio: "1:1",
-    poster: "/media/cw_design.webp",
-    frames: ["/media/cw_design.webp", "/media/pf-social-media.webp", "/media/yt-qGCuP1K7X_M.webp"],
+    poster: "/media/cw_design.webp?v=2",
+    frames: ["/media/cw_design.webp?v=2", "/media/pf-social-media.webp", "/media/yt-qGCuP1K7X_M.webp"],
     challenge: "Pure craft with no client brief&mdash;an experiment in typography, key visuals, and motion systems for the studio's own identity.",
     direction: "Editorial typography, anamorphic warm accents, and a kinetic grid system that became the visual DNA behind this website.",
     deliverables: ["Key visual series", "Typography system", "Motion stinger", "Website design system"],
@@ -1420,7 +1420,7 @@ function initFaqCats() {
 const WALK_STEPS = [
   { img: "/media/ad-1AQfKMo8Jk.webp", title: "01 · The brief", desc: "Raw footage, references and a deadline on WhatsApp — the frame starts here." },
   { img: "/media/yt-0amYzGUm5x8.webp", title: "02 · Identity", desc: "Logo, colour and type locked into a system that survives every format." },
-  { img: "/media/yt-QuRs4wb9I7w.webp", title: "03 · The film cut", desc: "Hook-first edit, mastered grade and captions people actually finish." },
+  { img: "/media/yt-QuRs4wb9I7w.webp?v=2", title: "03 · The film cut", desc: "Hook-first edit, mastered grade and captions people actually finish." },
   { img: "/media/ad-1Hp1HeR9xH.webp", title: "04 · Launch", desc: "Masters delivered named, sized and ready to publish worldwide." }
 ];
 function initWalkDemo() {
