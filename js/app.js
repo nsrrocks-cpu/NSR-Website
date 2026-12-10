@@ -1545,7 +1545,8 @@ function initSpotlight() {
 function initParallax() {
   if (prefersReduce) return;
   const imgs = $$(".work-card__media img");
-  if (!imgs.length) return;
+  const ghosts = $$(".work, .craft, .studio, .lab");
+  if (!imgs.length && !ghosts.length) return;
   let ticking = false;
   const update = () => {
     ticking = false;
@@ -1558,11 +1559,40 @@ function initParallax() {
       const progress = (r.top + r.height / 2 - vh / 2) / vh;
       img.style.transform = `scale(1.12) translateY(${(-progress * 18).toFixed(1)}px)`;
     });
+    ghosts.forEach((sec) => {
+      const r = sec.getBoundingClientRect();
+      if (r.bottom < -100 || r.top > vh + 100) return;
+      const gp = (r.top + r.height / 2 - vh / 2) / vh;
+      sec.style.setProperty("--ghost-x", `${(-gp * 42).toFixed(1)}px`);
+    });
   };
   const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll, { passive: true });
   update();
+}
+
+/* Hero tagline text-scramble (award-site decode effect, reduced-motion safe) */
+function initScramble() {
+  const el = $(".hero__topline .tag");
+  if (!el || prefersReduce) return;
+  const finalText = el.textContent;
+  const CHARS = "!<>-_\\/[]{}=+*^?#";
+  const start = performance.now();
+  const DUR = 950;
+  const frame = (now) => {
+    const p = Math.min(1, (now - start) / DUR);
+    const resolved = Math.floor(p * finalText.length);
+    let out = finalText.slice(0, resolved);
+    for (let i = resolved; i < finalText.length; i++) {
+      const ch = finalText[i];
+      out += ch === " " || ch === "[" || ch === "]" ? ch : CHARS[Math.floor(Math.random() * CHARS.length)];
+    }
+    el.textContent = out;
+    if (p < 1) requestAnimationFrame(frame);
+    else el.textContent = finalText;
+  };
+  requestAnimationFrame(frame);
 }
 
 /* ==========================================================================
@@ -1596,6 +1626,7 @@ function initAll() {
   initTestimonialStack();
   initSpotlight();
   initParallax();
+  initScramble();
   renderSpecMatrix("brand");
 
   window.addEventListener("scroll", () => { onScroll(); }, { passive: true });
