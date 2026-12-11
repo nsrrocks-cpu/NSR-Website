@@ -74,17 +74,12 @@
 <!-- ============ EDITORIAL STUDIO HEADER ============ -->
 <header class="site-header" id="site-header" role="banner">
   <div class="header__wrap">
-    <!-- Magnetic NR logo / compact emblem -->
+        <!-- Brand logo (footer mark, upgraded for header) -->
     <a class="brand logo-magnetic logo-tilt" href="/" aria-label="Natwar Rathore Creative World home" data-ellipsis="Natwar Creative World">
       <span class="brand__logo-wrap">
-        <svg class="brand__logo brand__logo--full" viewBox="0 0 661 345" fill="none" aria-label="NR Natwar Rathore full logo" focusable="false">
-          <path class="logo-stroke" d="M330.5 172.5 C ...(complex NR logo path)..." stroke="var(--acid)" stroke-width="2" fill="none"/>
-        </svg>
-        <svg class="brand__logo brand__logo--compact" viewBox="0 0 120 120" fill="none" aria-label="NR compact emblem" focusable="false" >
-          <circle cx="60" cy="60" r="50" stroke="var(--acid)" stroke-width="3"/>
-          <text x="60" y="65" text-anchor="middle" fill="var(--bone)" font-family="Sora, sans-serif" font-size="48" font-weight=" bold">NR</text>
-        </svg>
+        <img class="brand__logo brand__logo--img" src="/media/nr-logo.webp" alt="Natwar Rathore Creative World logo" width="661" height="345" decoding="async" fetchpriority="high" data-fallback-src="/media/nr-logo.png" />
       </span>
+      <span class="brand__wordmark">Natwar <span class="brand__cw">Creative World</span></span>
     </a>
 
     <!-- Magnetic cursor spotlight (desktop fine pointers) -->
@@ -121,6 +116,28 @@
 <!-- ============ WORLD TIME TICKER (live clocks, always scrolling) ============ -->
 <div class="world-ticker" aria-hidden="true">
   <div class="world-ticker__row" id="world-ticker-row"></div>
+</div>
+<!-- ============ SIGNAL TICKER: design / video / 3D news + AI research ============ -->
+<div class="signal-ticker" aria-label="Design, video, 3D and AI research signals">
+  <div class="signal-ticker__row signal-ticker__row--news">
+    <span class="signal-ticker__label">LIVE SIGNALS</span>
+    <a class="signal-ticker__item" href="https://www.theverge.com/creative" target="_blank" rel="noopener noreferrer">Design &amp; Visual Culture <span>↗</span></a>
+    <a class="signal-ticker__item" href="https://www.premieregal.com/" target="_blank" rel="noopener noreferrer">Premiere Pro / Video Editing <span>↗</span></a>
+    <a class="signal-ticker__item" href="https://www.blender.org/news/" target="_blank" rel="noopener noreferrer">Blender 3D News <span>↗</span></a>
+    <a class="signal-ticker__item" href="https://motionographer.com/" target="_blank" rel="noopener noreferrer">Motion Design <span>↗</span></a>
+    <a class="signal-ticker__item" href="https://www.theverge.com/creative" target="_blank" rel="noopener noreferrer">Design &amp; Visual Culture <span>↗</span></a>
+    <a class="signal-ticker__item" href="https://www.blender.org/news/" target="_blank" rel="noopener noreferrer">Blender 3D News <span>↗</span></a>
+  </div>
+  <div class="signal-ticker__row signal-ticker__row--ai">
+    <span class="signal-ticker__label signal-ticker__label--ai">AI RESEARCH</span>
+    <a class="signal-ticker__item signal-ticker__item--ai" href="https://runwayml.com/research" target="_blank" rel="noopener noreferrer">Runway Research <span>↗</span></a>
+    <a class="signal-ticker__item signal-ticker__item--ai" href="https://openai.com/news/research/" target="_blank" rel="noopener noreferrer">OpenAI Research <span>↗</span></a>
+    <a class="signal-ticker__item signal-ticker__item--ai" href="https://ai.google/latest-news/" target="_blank" rel="noopener noreferrer">Google AI <span>↗</span></a>
+    <a class="signal-ticker__item signal-ticker__item--ai" href="https://www.nvidia.com/en-us/research/" target="_blank" rel="noopener noreferrer">NVIDIA Research <span>↗</span></a>
+    <a class="signal-ticker__item signal-ticker__item--ai" href="https://www.adobe.com/sensei/generative-ai.html" target="_blank" rel="noopener noreferrer">Adobe Firefly / Sensei <span>↗</span></a>
+    <a class="signal-ticker__item signal-ticker__item--ai" href="https://runwayml.com/research" target="_blank" rel="noopener noreferrer">Runway Research <span>↗</span></a>
+    <a class="signal-ticker__item signal-ticker__item--ai" href="https://openai.com/news/research/" target="_blank" rel="noopener noreferrer">OpenAI Research <span>↗</span></a>
+  </div>
 </div>
 
 <!-- Mobile menu drawer -->
@@ -170,6 +187,11 @@
 
       <!-- Features highlight section -->
       <div class="hero__features reveal" aria-label="Key strengths">
+        <div class="hero__features-bg" aria-hidden="true">
+          <span class="hero__features-orb hero__features-orb--a"></span>
+          <span class="hero__features-orb hero__features-orb--b"></span>
+          <span class="hero__features-gridlines"></span>
+        </div>
         <div class="hero__features-grid">
           <div class="hero__feature-card">
             <svg class="hero__feature-icon" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg>
@@ -273,7 +295,9 @@
 <section class="band clients" id="clients" aria-labelledby="clients-heading">
   <div class="band__wrap">
     <span class="band__eyebrow" id="clients-heading">Trusted by founders, clinics, fintech &amp; D2C brands across India &amp; globally</span>
-    <div class="logo-grid" role="list" aria-label="Client logos designed by the studio">
+    <div class="logo-marquee" aria-label="Client logos designed by the studio">
+      <div class="logo-marquee__track">
+        <div class="logo-marquee__group">
           <figure class="logo-tile" role="listitem"><img src="/media/clients/bluespro.webp" alt="Bluespro logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
           <figure class="logo-tile" role="listitem"><img src="/media/clients/intech-national.webp" alt="Intech National logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
           <figure class="logo-tile" role="listitem"><img src="/media/clients/ideal.webp" alt="Ideal logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
@@ -283,6 +307,18 @@
           <figure class="logo-tile" role="listitem"><img src="/media/clients/memorable.webp" alt="Memorable logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
           <a class="logo-tile logo-tile--cta" href="#configure" role="listitem"><span>Your brand next?</span><small>Start a project &#8599;</small></a>
         </div>
+        <div class="logo-marquee__group" aria-hidden="true">
+          <figure class="logo-tile"><img src="/media/clients/bluespro.webp" alt="" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile"><img src="/media/clients/intech-national.webp" alt="" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile"><img src="/media/clients/ideal.webp" alt="" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile"><img src="/media/clients/honestally.webp" alt="" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile"><img src="/media/clients/learn.webp" alt="" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile"><img src="/media/clients/dc-monogram.webp" alt="" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <figure class="logo-tile"><img src="/media/clients/memorable.webp" alt="" loading="lazy" decoding="async" width="480" height="360" /></figure>
+          <a class="logo-tile logo-tile--cta" href="#configure" tabindex="-1"><span>Your brand next?</span><small>Start a project &#8599;</small></a>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 

@@ -90,11 +90,35 @@
     }, 2600);
   }
 
+  /* Hero feature cards negative parallax background (scroll-driven). */
+  function initHeroParallax() {
+    if (prefersReduce) return;
+    var hero = document.getElementById('hero');
+    if (!hero) return;
+    var raf = 0;
+    function update() {
+      raf = 0;
+      var rect = hero.getBoundingClientRect();
+      var vh = window.innerHeight || 1;
+      var progress = (vh - rect.top) / (vh + rect.height);
+      var offset = Math.max(-1, Math.min(1, progress - 0.5)) * 90;
+      hero.style.setProperty('--hero-parallax', offset.toFixed(1) + 'px');
+    }
+    function onScroll() {
+      if (raf) return;
+      raf = window.requestAnimationFrame(update);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    update();
+  }
+
   function init() {
     buildFeaturedTools();
     buildMarquee();
     initMagneticLogo();
     initRotator();
+    initHeroParallax();
   }
 
   if (document.readyState === "loading") {
