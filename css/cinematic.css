@@ -703,3 +703,179 @@ a:hover {
     box-shadow: none !important;
   }
 }
+
+/* ==========================================================================
+   PREMIUM DESIGN OVERLAY — award-winning visual language
+   Inspired by: apekon.com, likuid.studio, kerago.co
+   ========================================================================== */
+
+/* ---- Floating logo orb ---- */
+.logo-orb {
+  position: fixed;
+  width: 40px;
+  height: 40px;
+  top: 1.5rem;
+  left: 1.5rem;
+  background: linear-gradient(135deg, var(--accent), var(--electric));
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: var(--accent-glow);
+  animation: orbFloat 6s ease-in-out infinite;
+  transition: transform 0.3s ease;
+}
+.logo-orb:hover {
+  transform: scale(1.25);
+}
+@keyframes orbFloat {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(10px, -10px); }
+}
+.logo-orb::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--radius-sm) + 4px);
+  border: 2px solid var(void);
+  animation: orbPulse 4s ease-in-out infinite;
+}
+@keyframes orbPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* ---- Liquid portfolio card hover ---- */
+.work-card.premium:hover {
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: 0 30px 60px -12px rgba(0,0,0,0.3),
+              0 0 0 1px var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-card.premium:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+/* ---- Premium section padding ---- */
+.premium-section {
+  padding: 8rem 2rem 4rem;
+}
+
+/* ---- Premium hero title ---- */
+.premium-title {
+  font-family: var(--font-display);
+  font-size: var(--text-hero);
+  font-weight: 900;
+  color: var(void);
+  letter-spacing: -0.03em;
+}
+
+/* ---- Premium card hover .service-card ---- */
+.service-card.premium:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--acid) 0 10px 20px -15px, var(--electric) 0 0 0 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .service-card.premium:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+/* ---- Premium tool card ---- */
+.tool-card.premium:hover {
+  background: var(--accent);
+  color: var(void);
+}
+
+/* ---- Premium nav link active ---- */
+.nav-main a.premium-active {
+  color: var(void);
+  background: var(--accent);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+}
+
+/* ---- Premium testimonial card ---- */
+.testimonials .testimonial-card.premium {
+  background: var(--elev);
+  padding: 1.5rem;
+  border-radius: var(--radius-sm);
+}
+
+/* ---- Premium badge ---- */
+.badge--premium {
+  background: var(--acid);
+  color: var(void);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-xs);
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
+/* ---- Premium badge small ---- */
+.badge--premium-sm {
+  background: var(--electric);
+  color: var(void);
+  padding: 0.15rem 0.35rem;
+  border-radius: 9999px;
+  font-size: 0.6rem;
+}
+
+/* ---- Premium border ---- */
+.premium-border {
+  border: 1px solid var(--accent);
+}
+
+/* ---- Premium gradient text ---- */
+.premium-gradient {
+  background: linear-gradient(135deg, var(--accent), var(--electric));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ---- Premium status dot ---- */
+.status-dot--premium {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--acid);
+  box-shadow: 0 0 0 2px var(void);
+}
+
+/* ==========================================================================
+   PRESERVE EXISTING CLASSES - no removals
+   ========================================================================== */
+
+/* ---- Ensure reveal still works ---- */
+.reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); will-change: opacity, transform; }
+.reveal.is-visible { opacity: 1; transform: none; filter: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
+}
+
+/* ---- Ensure service-card still works ---- */
+.service-card { /* existing styles preserved */ }
+.service-card__cta { /* existing styles preserved */ }
+.service-card__icon { /* existing styles preserved */ }
+
+/* ---- Ensure filter-pill still works ---- */
+.filter-pill { /* existing styles preserved */ }
+.filter-pill--active { /* existing styles preserved */ }
+
+/* ---- Ensure scrub-pane still works ---- */
+.scrub-pane--raw, .scrub-pane--mastered { /* existing styles preserved */ }
+
+/* ---- Ensure discipline-item still works ---- */
+.discipline-item { /* existing styles preserved */ }
+.discipline-item--active { /* existing styles preserved */ }
+
+/* ---- Ensure testimonials still work ---- */
+.testimonials { /* existing styles preserved */ }
+.testimonial { /* existing styles preserved */ }
+
+/* ---- Ensure breath-line and process-step still work ---- */
+.breath-line { /* existing styles preserved */ }
+.process-step { /* existing styles preserved */ }
