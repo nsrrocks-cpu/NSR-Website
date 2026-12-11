@@ -52,7 +52,7 @@
           <div class="side-card">
             <h3>Quick actions</h3>
             <button type="button" class="btn-secondary" id="btn-load-live">Load current site data</button>
-            <button type="button" class="btn-secondary" id="btn-save-local">Save draft locally</button>
+            <button type="button" class="btn-primary" id="btn-save-local">Save &amp; Publish</button>
             <button type="button" class="btn-secondary" id="btn-export">Export JSON</button>
             <button type="button" class="btn-secondary" id="btn-copy">Copy JSON</button>
             <label class="btn-secondary file-label">Import JSON<input type="file" id="import-file" accept="application/json"></label>
@@ -61,7 +61,7 @@
           <div class="side-card">
             <h3>Publish status</h3>
             <p id="save-status" class="status">No changes saved yet.</p>
-            <p class="admin-note small">Static-site note: “Save draft” stores in this browser. “Export JSON” gives the file to publish as <code>/js/site-content.json</code>.</p>
+            <p class="admin-note small">Dynamic mode: “Save &amp; Publish” saves to the live site (requires Cloudflare KV binding <code>SITE_KV</code>). Export JSON is your backup.</p>
           </div>
         </aside>
 

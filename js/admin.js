@@ -1,13 +1,13 @@
 (() => {
   "use strict";
 
-  // OWNER CREDENTIALS (client-side gate for a static site).
-  // Change these before sharing the admin URL.
-  const ADMIN_ID = "natwar";
-  const ADMIN_PASS = "nrworld2026";
+  // Dynamic admin: login + content save via Cloudflare Pages Functions (/api/*).
+  // Fallback: local draft/export still works even if server storage is unavailable.
   const SESSION_KEY = "nr_admin_session";
+  const TOKEN_KEY = "nr_admin_token";
   const DRAFT_KEY = "nr_admin_draft_v1";
-  const CONTENT_URL = "/js/site-content.json";
+  const CONTENT_URL = "/api/content";
+  const LOGIN_URL = "/api/admin-login";
 
   const $ = (s) => document.querySelector(s);
   const loginView = $("#login-view");
@@ -39,6 +39,7 @@
 
   function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
   function setStatus(msg) { statusEl.textContent = msg; }
+  function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ""; }
 
   function getData() {
     try {
@@ -90,6 +91,13 @@
     };
   }
 
+  async function loadLive() {
+    const res = await fetch(CONTENT_URL, { cache: "no-store" });
+    const data = await res.json();
+    if (data && data.content) return data;
+    throw new Error("No content");
+  }
+
   function showDashboard() {
     loginView.hidden = true;
     dashView.hidden = false;
@@ -99,31 +107,60 @@
     dashView.hidden = true;
     loginView.hidden = false;
   }
+  function isAuthed() { return sessionStorage.getItem(SESSION_KEY) === "1" && !!getToken(); }
 
-  function isAuthed() { return sessionStorage.getItem(SESSION_KEY) === "1"; }
-
-  loginForm.addEventListener("submit", (e) => {
+  loginForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    loginError.textContent = "";
     const id = $("#login-id").value.trim();
-    const pass = $("#login-password").value;
-    if (id === ADMIN_ID && pass === ADMIN_PASS) {
+    const password = $("#login-password").value;
+    try {
+      const res = await fetch(LOGIN_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, password })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.token) throw new Error(data.error || "Login failed");
       sessionStorage.setItem(SESSION_KEY, "1");
-      loginError.textContent = "";
+      sessionStorage.setItem(TOKEN_KEY, data.token);
       showDashboard();
-    } else {
-      loginError.textContent = "Incorrect login ID or password.";
+      setStatus("Signed in. Loading live content...");
+      try {
+        const live = await loadLive();
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(live.content));
+        fillForm(live.content);
+        setStatus("Loaded live content (" + (live.source || "server") + ").");
+      } catch (_) {
+        setStatus("Signed in. Using local draft/defaults (live content not available yet).");
+      }
+    } catch (err) {
+      loginError.textContent = err.message || "Login failed.";
     }
   });
 
   $("#btn-logout").addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
     showLogin();
   });
 
-  $("#btn-save-local").addEventListener("click", () => {
+  $("#btn-save-local").addEventListener("click", async () => {
     const data = readForm();
     localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
-    setStatus("Draft saved locally at " + new Date().toLocaleString() + ".");
+    setStatus("Saving to server...");
+    try {
+      const res = await fetch(CONTENT_URL, {
+        method: "PUT",
+        headers: { "content-type": "application/json", "authorization": "Bearer " + getToken() },
+        body: JSON.stringify({ content: data })
+      });
+      const out = await res.json();
+      if (!res.ok || !out.ok) throw new Error(out.error || "Save failed");
+      setStatus("Saved live to server at " + new Date().toLocaleString() + ".");
+    } catch (err) {
+      setStatus("Saved locally. Server save failed: " + (err.message || "unknown") + ". Use Export JSON as backup.");
+    }
   });
 
   $("#btn-export").addEventListener("click", () => {
@@ -135,7 +172,7 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setStatus("Exported site-content.json. Upload it to /js/site-content.json to publish.");
+    setStatus("Exported site-content.json.");
   });
 
   $("#btn-copy").addEventListener("click", async () => {
@@ -150,15 +187,13 @@
 
   $("#btn-load-live").addEventListener("click", async () => {
     try {
-      const res = await fetch(CONTENT_URL, { cache: "no-store" });
-      if (!res.ok) throw new Error("No live content file found");
-      const data = await res.json();
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
-      fillForm(data);
-      setStatus("Loaded current site data from " + CONTENT_URL + ".");
+      const live = await loadLive();
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(live.content));
+      fillForm(live.content);
+      setStatus("Loaded live content (" + (live.source || "server") + ").");
     } catch (err) {
       fillForm(defaults);
-      setStatus("No published site-content.json found yet. Loaded defaults.");
+      setStatus("Could not load live content. Loaded defaults.");
     }
   });
 
@@ -183,5 +218,6 @@
     e.target.value = "";
   });
 
-  if (isAuthed()) showDashboard(); else showLogin();
+  if (isAuthed()) { showDashboard(); loadLive().then((live)=>{ fillForm(live.content); setStatus("Loaded live content ("+(live.source||"server")+")."); }).catch(()=>{}); }
+  else showLogin();
 })();

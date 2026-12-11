@@ -113,12 +113,70 @@
     update();
   }
 
+  /* Dynamic content: apply values saved from /admin (Cloudflare KV). */
+  async function initDynamicContent() {
+    try {
+      var res = await fetch('/api/content', { cache: 'no-store' });
+      if (!res.ok) return;
+      var data = await res.json();
+      var c = data && data.content;
+      if (!c) return;
+
+      if (c.hero && c.hero.waNumber) {
+        var wa = String(c.hero.waNumber).replace(/[^\d]/g, '');
+        if (wa) {
+          document.querySelectorAll('a[href*="wa.me/"],a[href*="api.whatsapp.com/send"]').forEach(function (a) {
+            try {
+              var url = new URL(a.href);
+              if (url.hostname.indexOf('wa.me') !== -1) {
+                url.pathname = '/' + wa;
+              } else {
+                url.searchParams.set('phone', wa);
+              }
+              a.href = url.toString();
+            } catch (_) {}
+          });
+        }
+      }
+      if (c.contact && c.contact.email) {
+        document.querySelectorAll('a[href^="mailto:"]').forEach(function (a) {
+          a.href = 'mailto:' + c.contact.email;
+          if (a.textContent && a.textContent.indexOf('@') !== -1) a.textContent = c.contact.email;
+        });
+      }
+      if (Array.isArray(c.stats)) {
+        var statNums = document.querySelectorAll('.hero__stat-num');
+        var statLabels = document.querySelectorAll('.hero__stat-label');
+        c.stats.forEach(function (s, i) {
+          if (s.value && statNums[i]) statNums[i].textContent = s.value;
+          if (s.label && statLabels[i]) statLabels[i].textContent = s.label;
+        });
+      }
+      if (c.proof) {
+        var eyebrow = document.getElementById('clients-heading');
+        if (eyebrow) eyebrow.textContent = c.proof;
+      }
+      if (c.announce && c.announce.text) {
+        var top = document.querySelector('.world-ticker');
+        if (top && !document.getElementById('admin-announce')) {
+          var bar = document.createElement('a');
+          bar.id = 'admin-announce';
+          bar.className = 'admin-announce';
+          bar.href = c.announce.link || '/#configure';
+          bar.textContent = c.announce.text;
+          top.parentNode.insertBefore(bar, top.nextSibling);
+        }
+      }
+    } catch (_) { /* keep static content */ }
+  }
+
   function init() {
     buildFeaturedTools();
     buildMarquee();
     initMagneticLogo();
     initRotator();
     initHeroParallax();
+    initDynamicContent();
   }
 
   if (document.readyState === "loading") {

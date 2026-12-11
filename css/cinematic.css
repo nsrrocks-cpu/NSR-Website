@@ -3249,3 +3249,7 @@ html[data-theme="light"] .signal-ticker__row--ai { background: rgba(158,91,255,0
 html[data-theme="light"] .blog-ticker { background: #F5F2E9; }
 html[data-theme="light"] .blog-ticker__track span { color: #1A1917; border-color: rgba(10,10,10,0.1); background: #fff; }
 html[data-theme="light"] .blog-chip { color: #1A1917; background: #fff; }
+
+/* Admin-driven announcement bar */
+.admin-announce{display:block;position:sticky;top:calc(var(--nav-h,76px) + 34px);z-index:88;padding:10px 16px;text-align:center;background:linear-gradient(90deg,rgba(158,91,255,0.22),rgba(179,255,106,0.16));color:#F4F4F5;text-decoration:none;font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;border-bottom:1px solid rgba(255,255,255,0.1)}
+.admin-announce:hover{background:linear-gradient(90deg,rgba(158,91,255,0.3),rgba(179,255,106,0.22))}
