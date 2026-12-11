@@ -182,31 +182,39 @@
 
 
   <script>
-    // GSAP-inspired staggered reveal (opt-in, reduced-motion safe)
-    document.addEventListener('DOMContentLoaded', function() {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        document.querySelectorAll('.work-card.reveal').forEach(c => {
-          c.style.opacity = '1';
-          c.style.transform = 'none';
-          c.style.filter = 'none';
-        });
-        return;
-      }
-      const cards = document.querySelectorAll('.work-card.reveal:not(.is-visible)');
-      cards.forEach((card, index) => {
-        const delay = index * 0.08;
-        card.style.transitionDelay = delay + 's';
-        card.style.transitionTimingFunction = 'cubic-bezier(0.16, 1, 0.3, 1)';
+    <script>
+  // Hover lift and depth for work cards (GSAP-inspired cubic-bezier timing)
+  document.addEventListener('DOMContentLoaded', function() {
+    // Hover lift for regular work cards
+    const hoverCards = document.querySelectorAll('.work-card:not(.reveal)');
+    hoverCards.forEach(card => {
+      card.addEventListener('mouseenter', function() {
+        this.style.transform = 'translateY(-4px) scale(1.02)';
+        this.style.boxShadow = 'var(--acid) 0 20px 40px -10px, var(--electric) 0 0 0 1px';
+        this.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease';
+        this.style.willChange = 'transform, box-shadow';
       });
-      requestAnimationFrame(() => {
-        cards.forEach(card => {
-          card.style.opacity = '1';
-          card.style.transform = 'none';
-          card.style.filter = 'none';
-        });
+      card.addEventListener('mouseleave', function() {
+        this.style.transform = 'none';
+        this.style.boxShadow = 'none';
+        this.style.transition = 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease';
+        this.style.willChange = 'auto';
       });
     });
-  <\/script>
+    // Subtle lift for reveal cards on hover
+    const revealCards = document.querySelectorAll('.work-card.reveal:not(.is-visible)');
+    revealCards.forEach(card => {
+      card.addEventListener('mouseenter', function() {
+        this.style.transform = 'translateY(-2px) scale(1.01)';
+        this.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
+      });
+      card.addEventListener('mouseleave', function() {
+        this.style.transform = 'none';
+        this.style.transition = 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
+      });
+    });
+  });
+<\/script>
 
   <script>
     // GSAP-inspired hover effects for work cards

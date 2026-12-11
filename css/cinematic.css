@@ -1717,6 +1717,21 @@ html[data-theme="light"] .scrub__tc { color: #D9C6FF; }
 .hero__feature-icon { width: 32px; height: 32px; margin: 0 auto 0.75rem; stroke: var(--accent); }
 .hero__feature-title { font-size: 1rem; font-weight: 600; margin-bottom 0.25rem; }
 .hero__feature-desc { font-size: 0.83rem; color: var(--muted-ink); line-height: 1.4; }
+  /* Refined feature card styling */
+  .hero__feature-card {
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+    will-change: box-shadow, transform;
+  }
+  .hero__feature-card:hover {
+    box-shadow: var(--acid) 0 10px 20px -15px, var(--electric) 0 0 0 1px;
+    transform: translateY(-2px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero__feature-card:hover {
+      box-shadow: none !important;
+      transform: none !important;
+    }
+  }
 
 /* Work card meta-bottom + description */
 .work-card__meta-bottom { padding-top: 0.75rem; margin-top: 0.75rem; border-top: 1px solid var(--hair); }
@@ -1754,7 +1769,7 @@ html[data-theme="light"] .scrub__tc { color: #D9C6FF; }
     /* Hover effects for work cards (GSAP-inspired) */
     .work-card:hover:not(.is-visible) {
       transform: translateY(-4px) scale(1.02);
-      box-shadow: var(--acid) 0 20px 40px -10px, var(--electric) 0 0 0 1px;
+      box-shadow: var(--acid) 0 15px 35px -18px, var(--electric) 0 0 0 1px;
       transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
                     box-shadow 0.2s ease;
       will-change: transform, box-shadow;
