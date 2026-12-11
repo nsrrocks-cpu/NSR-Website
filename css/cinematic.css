@@ -57,6 +57,14 @@
   --accent-amber: var(--electric);
   --accent-emerald: #36d399;
   --radius: 2px;
+
+  /* ---- master overhaul additions ---- */
+  --magnetic-max: 8px;
+  --magnetic-elastic: 0.3;
+  --glow-strong: rgba(158, 91, 255, 0.4);
+  --glow-soft: rgba(158, 91, 255, 0.15);
+  --transition-fast: cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* Dark is the authored world; light is the paper edition of the same system */
@@ -2430,4 +2438,265 @@ img:hover {
 /* Improved hover-visible */
 a:hover, button:hover {
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==========================================================================
+   6. Master Overhaul — Magnetic, Marquee, Portfolio & Footer Animation
+   ========================================================================== */
+
+/* Magnetic cursor / spotlight follower (desktop pointer only) */
+.cursor-spotlight {
+  position: fixed;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), var(--acid), transparent 60%);
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%);
+  opacity: 0.6;
+  mix-blend-mode: overlay;
+  will-change: left, top, opacity;
+}
+
+.cursor-spotlight::after {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: var(--void);
+  border-radius: 50%;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* Reduced motion hides the spotlight */
+@media (prefers-reduced-motion: reduce) {
+  .cursor-spotlight { display: none !important; }
+}
+
+/* Interactive magnetic NR logo */
+.logo-magnetic {
+  position: relative;
+  display: inline-block;
+  will-change: transform;
+  user-select: none;
+}
+
+.logo-magnetic .logo-stroke {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 0.3s var(--transition-fast);
+}
+
+.logo-magnetic:hover .logo-stroke {
+  stroke-dashoffset: 0;
+}
+
+/* Desktop magnetic pull on pointer move */
+@media (pointer: fine) {
+  .logo-magnetic::after {
+    content: "";
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    top: 0; left: 0;
+    border: 1px solid var(--border-focus);
+    border-radius: var(--radius);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s var(--transition-fast);
+  }
+  
+  .logo-magnetic:hover::after {
+    opacity: 0.3;
+  }
+  
+  .logo-magnetic:active::after {
+    opacity: 0.5;
+  }
+  
+  /* Magnetic pull effect - moves logo towards pointer */
+  .logo-magnetic.magnetic-active {
+    transform: translate(
+      calc(var(--mouse-x, 50%) - 50%),
+      calc(var(--mouse-y, 50%) - 50%)
+    ) var(--magnetic-max, 8px) var(--magnetic-elastic, 0.3);
+  }
+}
+
+/* 3D tilt on hover */
+.logo-tilt {
+  perspective: 600px;
+  transition: transform 0.3s var(--transition-fast);
+}
+
+.logo-tilt:hover {
+  transform: perspective(600px) rotateX(8deg) rotateY(4deg);
+}
+
+/* Kinetic infinite marquee */
+.kinetic-marquee {
+  display: flex;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.kinetic-marquee__strip {
+  display: flex;
+  animation: marqueeVar 30s linear infinite;
+  will-change: transform;
+}
+
+@keyframes marqueeVar {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+/* Marquee slows on hover */
+.kinetic-marquee:hover .kinetic-marquee__strip {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kinetic-marquee__strip {
+    animation: none;
+  }
+  .kinetic-marquee__strip { transform: translateX(0%); }
+}
+
+/* Service accordion / bento matrix */
+.service-accordion .service-card__head {
+  cursor: pointer;
+  transition: color 0.2s var(--transition-fast);
+}
+
+.service-accordion .service-card__head:hover {
+  color: var(--acid);
+}
+
+/* Portfolio filter pills */
+.filter-pill {
+  position: relative;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius);
+  font-size: clamp(0.75rem, 1.2vw, 0.875rem);
+  font-weight: 500;
+  color: var(--muted-ink);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.2s var(--transition-fast);
+  white-space: nowrap;
+}
+
+.filter-pill:hover {
+  border-color: var(--acid);
+  color: var(--acid);
+}
+
+.filter-pill--active {
+  border-color: var(--acid);
+  color: var(--acid);
+  background: rgba(158, 91, 255, 0.08);
+}
+
+.filter-pill--active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 2px;
+  background: var(--acid);
+  transition: width 0.2s var(--transition-fast);
+}
+
+.filter-pill--active::after { width: 100%; }
+
+/* Reduced motion adjusts marquee speed */
+@media (prefers-reduced-motion: reduce) {
+  .kinetic-marquee__strip {
+    animation-duration: 60s;
+  }
+}
+
+/* Gallery grid entrance animation */
+.gallery-grid.reveal { 
+  transition: opacity 0.6s var(--transition-fast), transform 0.6s var(--transition-fast); 
+  opacity: 0; 
+  transform: translateY(20px); 
+}
+
+.gallery-grid.reveal.is-visible { 
+  opacity: 1; 
+  transform: translateY(0); 
+}
+
+/* Footer giant logo animation */
+.footer-logo-giant {
+  width: 92vw;
+  margin: 0 auto;
+  display: block;
+  will-change: transform;
+}
+
+.footer-logo-giant .logo-letter {
+  transform: translateY(100%);
+  transform-origin: 50% 100%;
+  will-change: transform;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.footer-logo-giant .logo-letter:hover {
+  fill: var(--acid);
+  filter: drop-shadow(0 0 12px var(--accent-glow));
+}
+
+@keyframes footerLetterRise {
+  to { transform: translateY(0) !important; }
+}
+
+.footer-logo-giant .logo-letter { animation: footerLetterRise 0.8s var(--transition-spring) forwards; }
+
+.footer-logo-giant .logo-letter.stagger-1 { animation-delay: 0s; }
+.footer-logo-giant .logo-letter.stagger-2 { animation-delay: 0.1s; }
+.footer-logo-giant .logo-letter.stagger-3 { animation-delay: 0.2s; }
+.footer-logo-giant .logo-letter.stagger-4 { animation-delay: 0.3s; }
+.footer-logo-giant .logo-letter.stagger-5 { animation-delay: 0.4s; }
+.footer-logo-giant .logo-letter.stagger-6 { animation-delay: 0.5s; }
+
+/* Magnetic CTA button */
+.btn--magnet {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn--magnet::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: linear-gradient(135deg, transparent, rgba(255,255,255,0.2), transparent);
+  transform: translateX(-100%);
+  transition: transform 0.5s var(--transition-fast);
+}
+
+.btn--magnet:hover::before {
+  transform: translateX(100%);
+}
+
+/* Reduced motion: disable all complex animations */
+@media (prefers-reduced-motion: reduce) {
+  .magnetic-active { transform: none !important; }
+  .logo-tilt:hover { transform: none !important; }
+  .kinetic-marquee__strip { animation: none !important; transform: translateX(0) !important; }
+  .footer-logo-giant .logo-letter { animation: none !important; transform: translateY(0) !important; }
+  .btn--magnet::before { display: none !important; }
+  .gallery-grid.reveal { transition: opacity 0.01s instant !important; transform: none !important; }
+  .reveal { transition: opacity 0.01s instant !important; transform: none !important; }
 }
