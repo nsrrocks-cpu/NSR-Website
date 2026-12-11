@@ -113,6 +113,22 @@
 <link rel="manifest" href="/site.webmanifest">
 <meta name="msapplication-TileImage" content="/media/msapplication-270x270.png">
 <meta name="msapplication-TileColor" content="#060910">
+
+<!-- Skip link focus enhancement -->
+<style>
+  .skip-link:focus {
+    left: 1rem;
+    top: 1rem;
+    width: auto;
+    height: auto;
+    background: var(--void);
+    color: var(--accent);
+    padding: 1rem 1.5rem;
+    z-index: 1000;
+    border-radius: var(--radius);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+</style>
 </head>
 <body class="home">
 
@@ -1196,6 +1212,31 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 });
+</script>
+
+<script>
+  // Text-to-speech for accessibility
+  function speakText(text) {
+    if ('speechSynthesis' in window) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1;
+      utterance.pitch = 1;
+      speechSynthesis.speak(utterance);
+    }
+  }
+  
+  // Auto-speak on page load for key information (respecting reduced motion)
+  document.addEventListener('DOMContentLoaded', function() {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Speak headline after a brief delay
+      setTimeout(() => {
+        const headline = document.querySelector('#hero-heading');
+        if (headline) {
+          speakText(headline.innerText);
+        }
+      }, 3000);
+    }
+  });
 </script>
 </body>
 </html>
