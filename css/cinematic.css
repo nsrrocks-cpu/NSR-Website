@@ -3101,3 +3101,42 @@ section[id], .scope-builder[id], footer[id], main [id="configure"] { scroll-marg
 .faq-cat-panel[hidden] { display: none; }
 .faq-cat-panel--active { display: block; }
 .footer__logo-group text { fill: none; }
+
+/* P1 (IMP-013): enforce >=44px tap targets on key interactive controls */
+.brand { min-height: 44px; display: inline-flex; align-items: center; }
+.nav-list a { min-height: 44px; display: inline-flex; align-items: center; }
+.filter-pill { min-height: 44px; padding-block: 10px; }
+.faq-q { min-height: 48px; }
+.sound-btn { min-height: 44px; min-width: 44px; }
+.theme-toggle { min-width: 44px; min-height: 44px; }
+.footer__col a, .footer__contact a, .footer__legal a { display: inline-flex; align-items: center; min-height: 44px; }
+.modal__close, .nav-btn { min-width: 44px; min-height: 44px; }
+
+/* P1 (IMP-017): Studio pipeline & stack band */
+.studio__arsenal { margin-top: clamp(28px, 4vw, 44px); border: 1px solid var(--hair, rgba(255,255,255,0.12)); border-radius: 16px; padding: clamp(20px, 3vw, 32px); background: var(--elev, rgba(255,255,255,0.03)); display: grid; gap: 20px; }
+.studio__arsenal-head { display: grid; gap: 10px; max-width: 760px; }
+.studio__arsenal-note { margin: 0; color: var(--muted, rgba(244,244,245,0.72)); font-size: var(--text-sm, 0.95rem); line-height: 1.6; }
+.studio__arsenal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.arsenal-group { display: grid; gap: 10px; align-content: start; }
+.arsenal-group__label { font-family: var(--font-mono); font-size: var(--text-xs, 0.75rem); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted, rgba(244,244,245,0.62)); }
+.arsenal-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.arsenal-pills span { display: inline-flex; align-items: center; min-height: 36px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--hair-strong, rgba(255,255,255,0.18)); color: var(--ink, #F4F4F5); font-size: var(--text-sm, 0.9rem); background: rgba(255,255,255,0.02); }
+@media (max-width: 900px) { .studio__arsenal-grid { grid-template-columns: 1fr; } }
+
+/* P1 tap-target follow-up */
+.brand { min-width: 44px; justify-content: center; }
+.service-card__cta, .service__select { min-height: 44px; display: inline-flex; align-items: center; padding-block: 10px; }
+.chip { min-height: 44px; }
+.walk-demo__step { min-height: 44px; }
+.t-card__dot { width: 12px; height: 12px; } /* visual dot, wrapper button sized below */
+.t-dot { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.nav-list a { min-height: 44px !important; display: inline-flex !important; align-items: center !important; }
+.header__cta, #header-cta { min-height: 44px; }
+
+/* P1 tap-target follow-up 2 */
+.nav-list > li > a, .nav-list a { min-height: 44px !important; padding-block: 10px; }
+.director-card__wa { min-height: 44px; padding-block: 10px; }
+.walk__link { min-height: 44px; padding-block: 10px; }
+#ai-director-brand { min-height: 44px; }
+.director-field select { min-height: 44px; }
+.scope-builder input[type="text"] { min-height: 44px; }
