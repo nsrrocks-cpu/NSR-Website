@@ -199,6 +199,33 @@ const BLOG_CATEGORIES = {
     checklist: ["Story locked before effects","Audio leveled and clean","Color consistent across shots","Captions readable and safe-zone checked","Correct aspect ratio/export settings","Final watched on phone"],
     metrics: ["average watch time","audience retention","export error rate","edit turnaround time"],
     tools: ["timecode-calculator","frame-to-second-converter","video-bitrate-file-size-estimator","subtitle-timestamp-shifter-formatter","voiceover-word-count-to-seconds","chapter-timestamp-generator","youtube-reels-thumbnail-previewer","b-roll-shot-list-storyboard-builder"]
+  },
+  hiring: {
+    label: "Hiring Creative Pros — Video Editors, Designers & Services", short: "Hiring", count: 100, hue: "#00A67D",
+    topics: [
+      "freelance video editor","YouTube video editing services","Instagram Reels editor","graphic designer for businesses","logo designer","video editing service",
+      "hire a video editor","YouTube editor for creators","Reels editor for brands","short-form video editor","podcast video editor","wedding video editor",
+      "ecommerce video editing service","real estate video editing service","ads video editing service","UGC video editing service","corporate video editing service",
+      "brand identity designer","social media graphic designer","packaging designer for small business","ad creative designer","thumbnail designer for YouTube",
+      "local graphic designer near me","remote graphic designer","affordable logo designer for startups","business logo redesign","custom logo design service",
+      "video editing agency vs freelancer","monthly video editing retainer","video editor for coaches","video editor for clinics","video editor for D2C brands"
+    ],
+    angles: ["Buyer’s Guide","Pricing & Packages","Hiring Checklist","Portfolio Evaluation","Scope & Briefing","ROI-Focused Selection","Red Flags to Avoid","Agency vs Freelancer","Turnaround & Workflow","Quality Benchmarks"],
+    audiences: ["small businesses","startups","YouTube creators","D2C brands","clinics and doctors","real estate teams","coaches and consultants","marketing managers","founders","ecommerce sellers"],
+    outcomes: ["better hires","faster turnaround","fewer revisions","clearer pricing","higher conversion creatives","consistent brand quality","measurable ROI","less production stress"],
+    problems: ["Most buyers search for 'video editor' but mix tool intent with hiring intent, which makes choosing a service confusing.","Cheap editing often costs more after missed deadlines, weak hooks and endless revisions.","Without a clear brief, even a good editor or designer delivers the wrong outcome."],
+    steps: [
+      "Define the job before you hire: platform, format, volume, style references, deadline and the business outcome (leads, sales, watch time, trust).",
+      "Review proof, not promises: ask for niche-relevant samples, raw-to-final examples, and how they handle hooks, captions, color and sound.",
+      "Set scope in writing: deliverables, aspect ratios, revision rounds, turnaround, source files, and who owns the final assets.",
+      "Start with a paid test project (one reel/video or one design) to validate communication, quality and speed before a retainer.",
+      "Use a simple feedback loop: one consolidated comment list, clear timestamps, and approval milestones to avoid revision chaos.",
+      "Track results after delivery (CTR, retention, leads, CPA, brand consistency) and keep the specialist who moves the metric that matters."
+    ],
+    mistakes: ["Hiring on price alone.","No test project before a monthly retainer.","Vague briefs like 'make it viral'.","No revision or usage-rights terms.","Judging only views instead of business outcomes."],
+    checklist: ["Clear brief and references","Niche-relevant portfolio checked","Test project completed","Scope, timeline and revisions written","File formats and ownership confirmed","Success metric agreed"],
+    metrics: ["cost per deliverable","turnaround time","revision count","CTR/retention or lead rate"],
+    tools: ["freelance-project-quote-retainer-estimator","creative-brief-generator","contract-scope-payment-milestone-planner","client-onboarding-questionnaire-builder","video-editing-rate-card-builder","delivery-package-manifest-builder"]
   }
 };
 
