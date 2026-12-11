@@ -8,10 +8,10 @@
 
   /* ---- Featured tools wheel: link to real Creator Lab tools ---- */
   var FEATURED_TOOLS = [
+    { id: "video-editor", name: "Quick Video Editor (VEED-style)", cat: "Video & Reels", href: "/tools/video-editor/" },
     { id: "ai-photo-enhancer", name: "AI Photo Enhancer", cat: "AI & Smart Media" },
     { id: "ai-background-remover-cutout", name: "AI Background Remover & Cutout", cat: "AI & Smart Media" },
-    { id: "ai-caption-hashtag-generator", name: "AI Caption & Hashtag Generator", cat: "AI & Smart Media" },
-    { id: "on-page-seo-html-auditor", name: "On-Page SEO HTML Auditor", cat: "SEO & Web Developer" }
+    { id: "ai-caption-hashtag-generator", name: "AI Caption & Hashtag Generator", cat: "AI & Smart Media" }
   ];
 
   function buildFeaturedTools() {
@@ -20,7 +20,7 @@
     FEATURED_TOOLS.forEach(function (tool) {
       var card = document.createElement("a");
       card.className = "tool-card";
-      card.href = "/tools/?tool=" + encodeURIComponent(tool.id);
+      card.href = tool.href || ("/tools/?tool=" + encodeURIComponent(tool.id));
       var name = document.createElement("strong");
       name.className = "tool-name";
       name.textContent = tool.name;

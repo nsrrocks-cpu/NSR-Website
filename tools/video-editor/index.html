@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick Video Editor — Trim, Crop, Caption & Export | NR Creator Lab</title>
+<meta name="description" content="Free browser-based video editor: trim clips, switch aspect ratios (9:16, 1:1, 16:9, 4:5), add text overlays, and export. No uploads, no watermark, runs on your device.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/styles.css?v=20261211b">
+<link rel="stylesheet" href="/css/tools.css?v=20261211a">
+<link rel="stylesheet" href="/css/video-editor.css?v=20261211a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body class="tools-page ve-page">
+  <a class="skip-link" href="#ve-main">Skip to editor</a>
+  <header class="site-header" id="site-header">
+    <div class="header__wrap">
+      <a class="brand" href="/" aria-label="Natwar Rathore Creative World home">
+        <span class="brand__logo-wrap"><img class="brand__logo brand__logo--img" src="/media/nr-logo.webp" alt="NR logo" width="661" height="345" decoding="async"></span>
+        <span class="brand__wordmark">Natwar <span class="brand__cw">Creative World</span></span>
+      </a>
+      <div class="tools-head__actions">
+        <a class="btn btn--ghost" href="/tools/">← Creator Lab</a>
+        <a class="btn btn--primary" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20used%20your%20Quick%20Video%20Editor%20and%20want%20help%20with%20a%20video%20project." target="_blank" rel="noopener">Start a project ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="ve-main" class="ve-main">
+    <section class="ve-hero wrap">
+      <span class="eyebrow">[ CREATOR LAB · BROWSER VIDEO EDITOR ]</span>
+      <h1 class="display">Quick Video Editor.<br><em>No uploads. No watermark.</em></h1>
+      <p class="lead">Trim, resize for Reels/Shorts/Ads, add text overlays, and export — right on your device. Built for creators who need speed without handing footage to a server.</p>
+      <div class="ve-trust">
+        <span>On-device</span><span>9:16 / 1:1 / 16:9 / 4:5</span><span>Text overlays</span><span>WebM export</span>
+      </div>
+    </section>
+
+    <section class="ve-app wrap" aria-label="Video editor workspace">
+      <div class="ve-workspace">
+        <div class="ve-preview-card">
+          <div class="ve-preview-top">
+            <span class="ve-badge" id="ve-status">Load a video to begin</span>
+            <span class="ve-meta" id="ve-meta">No file loaded</span>
+          </div>
+          <div class="ve-stage" id="ve-stage">
+            <div class="ve-canvas-wrap" id="ve-canvas-wrap">
+              <canvas id="ve-canvas" width="1280" height="720" aria-label="Video preview canvas"></canvas>
+              <div class="ve-empty" id="ve-empty">
+                <div class="ve-empty__icon">▶</div>
+                <p>Drop a video here or choose a file</p>
+                <small>MP4 / WebM / MOV · stays on your device</small>
+              </div>
+            </div>
+          </div>
+          <div class="ve-playback">
+            <button type="button" class="btn btn--ghost ve-btn" id="ve-play">Play</button>
+            <button type="button" class="btn btn--ghost ve-btn" id="ve-pause">Pause</button>
+            <label class="ve-time">Time <output id="ve-time">0:00 / 0:00</output></label>
+            <label class="ve-time">Speed
+              <select id="ve-speed" class="ve-select">
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2x</option>
+              </select>
+            </label>
+          </div>
+          <div class="ve-scrub">
+            <label class="ve-label" for="ve-seek">Preview</label>
+            <input id="ve-seek" type="range" min="0" max="1000" value="0" class="ve-range">
+          </div>
+        </div>
+
+        <div class="ve-controls">
+          <div class="ve-panel">
+            <h2 class="ve-panel__title">1. Media</h2>
+            <label class="ve-file">
+              <input id="ve-file" type="file" accept="video/*">
+              <span class="btn btn--primary ve-file__btn">Choose video</span>
+            </label>
+            <p class="ve-help">Your video never leaves this browser tab.</p>
+          </div>
+
+          <div class="ve-panel">
+            <h2 class="ve-panel__title">2. Aspect ratio</h2>
+            <div class="ve-chips" id="ve-ratio-chips">
+              <button type="button" class="chip chip--active" data-ratio="16:9">16:9 Landscape</button>
+              <button type="button" class="chip" data-ratio="9:16">9:16 Reels/Shorts</button>
+              <button type="button" class="chip" data-ratio="1:1">1:1 Square</button>
+              <button type="button" class="chip" data-ratio="4:5">4:5 Feed</button>
+            </div>
+          </div>
+
+          <div class="ve-panel">
+            <h2 class="ve-panel__title">3. Trim</h2>
+            <label class="ve-label" for="ve-start">Start <output id="ve-start-out">0.0s</output></label>
+            <input id="ve-start" type="range" min="0" max="0" value="0" step="0.1" class="ve-range">
+            <label class="ve-label" for="ve-end">End <output id="ve-end-out">0.0s</output></label>
+            <input id="ve-end" type="range" min="0" max="0" value="0" step="0.1" class="ve-range">
+          </div>
+
+          <div class="ve-panel">
+            <h2 class="ve-panel__title">4. Text overlay</h2>
+            <label class="ve-label" for="ve-text">Caption / headline</label>
+            <input id="ve-text" class="ve-input" type="text" maxlength="80" placeholder="e.g. Your hook goes here">
+            <div class="ve-row">
+              <label class="ve-label">Size
+                <select id="ve-text-size" class="ve-select">
+                  <option value="42">Small</option>
+                  <option value="64" selected>Medium</option>
+                  <option value="88">Large</option>
+                </select>
+              </label>
+              <label class="ve-label">Position
+                <select id="ve-text-pos" class="ve-select">
+                  <option value="bottom" selected>Bottom</option>
+                  <option value="center">Center</option>
+                  <option value="top">Top</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="ve-panel ve-panel--actions">
+            <h2 class="ve-panel__title">5. Export</h2>
+            <p class="ve-help">Exports the visible frame area with your text overlay as a WebM video (browser-based). For pro color/mastering, send the cut to Natwar.</p>
+            <div class="ve-actions">
+              <button type="button" class="btn btn--acid" id="ve-export">Export WebM</button>
+              <button type="button" class="btn btn--ghost" id="ve-reset">Reset</button>
+            </div>
+            <p class="ve-statusline" id="ve-export-status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ve-notes wrap">
+      <div class="ve-note">
+        <h3>Made for fast creator workflows</h3>
+        <p>Trim a hook, switch to 9:16 for Reels/Shorts, add a headline, and export without uploading your footage to random servers.</p>
+      </div>
+      <div class="ve-note">
+        <h3>Need the pro finish?</h3>
+        <p>Natwar’s studio handles retention editing, color grading, captions, sound design and ad creatives. <a href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20used%20the%20Quick%20Video%20Editor%20and%20want%20a%20pro%20edit." target="_blank" rel="noopener">Send the brief on WhatsApp ↗</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer tools-footer">
+    <div class="wrap footer__bottom">
+      <p>© Natwar Rathore Creative World · Quick Video Editor runs on-device.</p>
+      <a href="/tools/">Back to Creator Lab</a>
+    </div>
+  </footer>
+
+  <script src="/js/video-editor.js?v=20261211a" defer></script>
+</body>
+</html>
