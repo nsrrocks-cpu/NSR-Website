@@ -28,6 +28,31 @@
 <link rel="stylesheet" href="css/cinematic.css?v=20261209ai" />
 <title>Natwar Rathore Creative World — Brand, Film &amp; Reels</title>
 <script>document.documentElement.setAttribute("data-theme", (function(){try{return localStorage.getItem("cw-theme")==="light"?"light":"dark"}catch(e){return "dark"}})());document.documentElement.classList.add("js");</script>
+<!-- Preconnect & Resource Hints for High Traffic -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="dns-prefetch" href="https://www.google-analytics.com">
+<link rel="preload" href="/css/cinematic.css" as="style">
+<link rel="preload" href="/js/app.js" as="script">
+<link rel="preload" href="/css/styles.css" as="style">
+<!-- Instant Navigation Prefetch -->
+<link rel="prefetch" href="/tools/">
+<!-- Critical CSS for Instant Above-the-Fold Rendering -->
+<style>
+  /* Hero section minimum styles */
+  .hero { min-height: 100vh; position: relative; overflow: hidden; }
+  .hero__bg-video { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+  .hero__scrim { position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(6,9,16,0) 0%, rgba(6,9,16,0.7) 100%); }
+  .hero__inner { position: relative; z-index: 2; padding: 2rem; text-align: center; color: var(--bone); }
+  .hero__title { margin: 2rem 0; font-size: clamp(3.2rem, 1.5rem + 7.4vw, 9rem); font-weight: 900; line-height: 1.1; color: var(--bone); }
+  .hero__subtitle { font-size: 1.25rem; color: var(--accent); letter-spacing: 0.05em; margin-bottom: 2rem; }
+  .hero__cta-group { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 2rem; }
+  .btn--wa { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; border-radius: 2px; font-weight: 600; font-size: 0.875rem; cursor: pointer; border: none; transition: all 0.2s ease; }
+  .btn--wa:hover { background: #b388ff; box-shadow: #9F7AEA 0 10px 20px -15px, #7C3AED 0 0 0 1px; color: #060910; }
+  .btn--ghost { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; border-radius: 2px; font-weight: 600; font-size: 0.875rem; cursor: pointer; border: 1px solid rgba(244,244,245,0.15); color: var(--bone); background: transparent; }
+  .btn--ghost:hover { background: var(--elev); }
+  .skip-link { position: absolute; left: -999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+  .skip-link:focus { left: 1rem; top: 1rem; width: auto; height: auto; background: var(--void); color: var(--accent); padding: 1rem; z-index: 1000; }
+</style>
 </head>
 <body class="home">
 

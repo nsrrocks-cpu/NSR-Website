@@ -1793,3 +1793,214 @@ body::after {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   EXTRA VISUAL STUNNING ENHANCEMENTS
+   Deep aesthetic polish for "wow factor"
+   ========================================================================== */
+
+/* ---- Magic particle background ---- */
+.particle {
+  position: fixed;
+  width: 4px;
+  height: 4px;
+  background: var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 999;
+  animation: floatParticle 8s ease-in-out infinite;
+}
+
+@keyframes floatParticle {
+  0%, 100% { transform: translateY(100vh) scale(1); opacity: 0.5; }
+  50% { transform: translateY(-100px) scale(2); opacity: 1; }
+}
+
+/* Reduced motion: hide particles */
+@media (prefers-reduced-motion: reduce) {
+  .particle { display: none !important; }
+}
+
+/* ---- Enhanced glassmorphism with neon glow ---- */
+.glass-neon {
+  background: var(--elev);
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 30px rgba(158, 91, 255, 0.1);
+  border-radius: var(--radius);
+}
+
+/* ---- Hover glow expansion ---- */
+.work-card.glow-expand:hover {
+  transform: translateY(-8px) scale(1.03);
+  box-shadow: 0 40px 80px -12px rgba(0,0,0,0.4),
+              0 0 0 1px var(--accent),
+              0 0 50px rgba(158, 91, 255, 0.2);
+}
+
+/* ---- Gradient text on headings ---- */
+.stunning-title {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -0.02em;
+  font-weight: 900;
+}
+
+/* ---- Animated gradient border ---- */
+.border-animated {
+  position: relative;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.border-animated::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  animation: borderShift 3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes borderShift {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* ---- Staggered hover cascade ---- */
+.hover-cascade > *:not(:last-child) {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.hover-cascade > *:hover {
+  transform: translateY(-4px);
+  opacity: 0.8;
+}
+
+/* ---- Subtle morph on focus ---- */
+.input-focus:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  outline: none;
+}
+
+/* ---- Neon pulse on CTA ---- */
+.neon-cta {
+  position: relative;
+  color: var(--void);
+}
+
+.neon-cta::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--radius) + 4px);
+  border: 2px solid var(--accent);
+  opacity: 0;
+  animation: neonPulse 2s ease-in-out infinite;
+}
+
+.neon-cta:hover::after {
+  opacity: 0.3;
+}
+
+@keyframes neonPulse {
+  0%, 100% { box-shadow: 0 0 20px var(--accent); }
+  50% { box-shadow: 0 0 40px var(--accent), 0 0 60px var(--electric); }
+}
+
+/* ---- Shadow blur enhancement ---- */
+.shadow-strong {
+  box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3),
+              0 0 0 1px rgba(158, 91, 255, 0.1);
+}
+
+/* ---- Depth-aware navbar ---- */
+.navbar-depth {
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.navbar-depth.scrolled {
+  background: rgba(10, 14, 23, 0.95) !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3) !important;
+}
+
+/* ---- Floating decorative elements ---- */
+.decorative-float {
+  animation: floatEase 4s ease-in-out infinite;
+}
+
+@keyframes floatEase {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  33% { transform: translate(20px, -20px) rotate(5deg); }
+  66% { transform: translate(-20px, 20px) rotate(-5deg); }
+}
+
+/* ---- Improved focus-visible with glow ---- */
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 6px;
+  background: var(--elev);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+/* ---- Smooth page transition ---- */
+html {
+  transition: background-color 0.3s ease,
+              color 0.3s ease;
+}
+
+/* ---- High contrast skip focus ---- */
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  width: auto;
+  height: auto;
+  background: var(--void);
+  color: var(--accent);
+  padding: 1rem 1.5rem;
+  z-index: 1000;
+  border-radius: var(--radius);
+}
+
+/* ---- Hover ripple effect ---- */
+.ripple-effect {
+  position: relative;
+  overflow: hidden;
+}
+
+.ripple-effect::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
+  transform: scale(10);
+  opacity: 0;
+  transition: transform 0.4s ease, opacity 0.4s ease;
+}
+
+.ripple-effect:active::after {
+  transform: scale(1);
+  opacity: 1;
+  transition: 0s;
+}
+
+/* ---- Reduced motion safe on all new effects ---- */
+@media (prefers-reduced-motion: reduce) {
+  .work-card.glow-expand:hover {
+    transform: none;
+    box-shadow: none;
+  }
+  .neon-cta::after { display: none; }
+  .ripple-effect:active::after { transition: 0s; }
+  .border-animated::after { animation: none; opacity: 1; }
+}
