@@ -209,9 +209,11 @@ function updateScrollProgress() {
   const p = max > 0 ? (window.scrollY || document.documentElement.scrollTop) / max : 0;
   scrollProgress.style.width = `${clamp(p, 0, 1) * 100}%`;
 }
+const backTopBtn = $("#btn-backtop");
 function onScroll() {
   const y = window.scrollY || document.documentElement.scrollTop;
   if (siteHeader) siteHeader.classList.toggle("is-scrolled", y > 24);
+  if (backTopBtn) backTopBtn.classList.toggle("visible", y > 400);
   updateScrollProgress();
 }
 
@@ -238,7 +240,7 @@ function updateRail() {
   if (!rail) return;
   const maxScroll = document.documentElement.scrollHeight - document.documentElement.clientHeight;
   const scrollY = window.scrollY || document.documentElement.scrollTop;
-  if (railTime) railTime.textContent = frameCode(scrollY, maxScroll) + " / " + frameCode(0, maxScroll);
+  if (railTime) railTime.textContent = frameCode(scrollY, maxScroll) + " / " + frameCode(maxScroll, maxScroll);
   let active = "hero";
   const now = scrollY + document.documentElement.clientHeight / 3;
   for (const [id, sel] of Object.entries(chapterMap)) {
@@ -288,8 +290,16 @@ function initReveals() {
         io.unobserve(ent.target);
       }
     });
-  }, { threshold: 0.09, rootMargin: "0px 0px -80px 0px" });
+  }, { threshold: 0.05, rootMargin: "0px 0px -40px 0px" });
   $$(".reveal").forEach((el) => io.observe(el));
+  /* Safety net: anything already in view after load must never stay invisible. */
+  setTimeout(() => {
+    const vh = window.innerHeight || 800;
+    $$(".reveal:not(.is-visible)").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.top < vh * 1.15 && r.bottom > 0) el.classList.add("is-visible");
+    });
+  }, 1800);
 }
 
 /* ==========================================================================
@@ -442,6 +452,8 @@ function initWorkFilters() {
   if (!grid) return;
   const pills = $$(".filter-pill");
   const cards = $$(".work-card");
+  const allPill = pills.find((p) => p.dataset.filter === "all");
+  if (allPill) allPill.textContent = `All Work (${cards.length})`;
   const apply = (cat) => {
     pills.forEach((pill) => pill.classList.toggle("filter-pill--active", pill.dataset.filter === cat));
     let show = 0;
@@ -943,7 +955,13 @@ function brandFallback(label = "Creative World") {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 function applyImageFallback(img) {
-  if (!img || img.tagName !== "IMG" || img.dataset.fallbackApplied === "1") return;
+  if (!img || img.tagName !== "IMG") return;
+  if (img.dataset.fallbackSrc && img.dataset.fallbackStage !== "1") {
+    img.dataset.fallbackStage = "1";
+    img.src = img.dataset.fallbackSrc;
+    return;
+  }
+  if (img.dataset.fallbackApplied === "1") return;
   img.dataset.fallbackApplied = "1";
   const label = img.dataset.fallbackLabel || img.alt || "Creative World";
   img.src = brandFallback(label.slice(0, 64));
@@ -1121,8 +1139,24 @@ function initMobileNav() {
    "Watch on YouTube" button still links out.)
    ========================================================================== */
 function initFeaturedFilm() {
-  const mount = $("#film-iframe");
-  if (mount) mount.remove();
+  const media = $("#film-media");
+  const playBtn = $("#film-play");
+  if (!media || !playBtn) return;
+  playBtn.addEventListener("click", () => {
+    if (media.querySelector(".film__iframe")) return;
+    const frame = document.createElement("iframe");
+    frame.className = "film__iframe";
+    frame.src = "https://www.youtube-nocookie.com/embed/lGnm84B0OEY?autoplay=1&rel=0&modestbranding=1&playsinline=1";
+    frame.title = "Featured portfolio film — 3D identity in motion";
+    frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    media.prepend(frame);
+    const poster = media.querySelector(".film__poster");
+    if (poster) poster.style.display = "none";
+    playBtn.textContent = "Now playing";
+    playBtn.disabled = true;
+  });
 }
 
 /* ==========================================================================
@@ -1136,15 +1170,16 @@ function initBreathLines() {
     if (!text) return;
     line.textContent = "";
     const words = text.split(/\s+/).filter(Boolean);
-    words.forEach((word, wi) => {
+    let globalChar = 0;
+    words.forEach((word) => {
       const wd = document.createElement("span");
       wd.className = "wd";
-      wd.style.setProperty("--wi", String(wi));
-      [...word].forEach((ch, ci) => {
+      [...word].forEach((ch) => {
         const s = document.createElement("span");
         s.className = "ch";
         s.textContent = ch;
-        s.style.setProperty("--wi", String(ci));
+        s.style.setProperty("--wi", String(globalChar));
+        globalChar++;
         wd.appendChild(s);
       });
       line.appendChild(wd);
@@ -1154,8 +1189,10 @@ function initBreathLines() {
       entries.forEach((ent) => {
         if (ent.isIntersecting) { ent.target.classList.add("in"); io.unobserve(ent.target); }
       });
-    }, { threshold: 0.3 });
+    }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
     io.observe(line);
+    /* Fallback: never leave a headline half-faded if the observer/animation stalls. */
+    setTimeout(() => line.classList.add("in"), 1600);
   });
 }
 
@@ -1293,7 +1330,7 @@ function initAiDirector() {
   const wa = $("#director-wa");
   if (gen) gen.addEventListener("click", () => renderDirector());
   if (wa) wa.addEventListener("click", (e) => { e.preventDefault(); sendDirectorToWhatsApp(buildDirector()); });
-  $$("#ai-director-controls select").forEach((sel) => sel.addEventListener("change", renderDirector));
+  $$(".lab__director-controls select").forEach((sel) => sel.addEventListener("change", renderDirector));
   const brandInput = $("#ai-director-brand");
   if (brandInput) brandInput.addEventListener("input", renderDirector);
   renderDirector();
@@ -1455,9 +1492,9 @@ function initFaqCats() {
 /* Walkthrough — interactive step preview (click or auto-advance in view) */
 const WALK_STEPS = [
   { img: "/media/ad-1AQfKMo8Jk.webp", title: "01 · The brief", desc: "Raw footage, references and a deadline on WhatsApp — the frame starts here." },
-  { img: "/media/yt-0amYzGUm5x8.webp", title: "02 · Identity", desc: "Logo, colour and type locked into a system that survives every format." },
-  { img: "/media/yt-QuRs4wb9I7w.webp?v=2", title: "03 · The film cut", desc: "Hook-first edit, mastered grade and captions people actually finish." },
-  { img: "/media/ad-1Hp1HeR9xH.webp", title: "04 · Launch", desc: "Masters delivered named, sized and ready to publish worldwide." }
+  { img: "/media/cw_design.webp", title: "02 · Identity", desc: "Logo, colour and type locked into a system that survives every format." },
+  { img: "/media/ad-18WTaCFPnW.webp", title: "03 · The film cut", desc: "Hook-first edit, mastered grade and captions people actually finish." },
+  { img: "/media/cw_reels.webp", title: "04 · Launch", desc: "Masters delivered named, sized and ready to publish worldwide." }
 ];
 function initWalkDemo() {
   const wrap = $("#walk-demo");
@@ -1519,8 +1556,8 @@ function initTestimonialStack() {
       card.classList.toggle("is-behind", depth > 0);
       card.style.zIndex = String(cards.length - depth);
       card.style.transform = depth === 0 ? "" : `translateY(${depth * 12}px) scale(${1 - depth * 0.04})`;
-      card.style.opacity = depth === 0 ? "" : String(1 - depth * 0.32);
-      card.setAttribute("aria-hidden", String(depth > 0));
+      card.style.opacity = depth === 0 ? "" : String(Math.max(0.82, 1 - depth * 0.09));
+      if (depth > 0) card.setAttribute("aria-hidden", "true"); else card.removeAttribute("aria-hidden");
     });
     if (counter) counter.textContent = `// note ${pad(order[0] + 1)} of ${pad(cards.length)} — drag the top note away`;
   };
@@ -1628,7 +1665,8 @@ function initScramble() {
     if (p < 1) requestAnimationFrame(frame);
     else el.textContent = finalText;
   };
-  requestAnimationFrame(frame);
+  const raf = requestAnimationFrame(frame);
+  setTimeout(() => { cancelAnimationFrame(raf); el.textContent = finalText; }, DUR + 350);
 }
 
 /* Hero background video — muted autoplaying YouTube loop behind the hero,

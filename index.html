@@ -7,16 +7,15 @@
 <meta name="description" content="Natwar Rathore Creative World — an independent creative studio for brand identity, commercial ad films, high-retention Reels &amp; YouTube storytelling, and AI visual production. 10+ years of craft in Hisar, India &rarr; worldwide." /><!-- Enhanced Meta Tags for Social & Search -->
 <meta name="author" content="Natwar Singh Rathore">
 <meta name="keywords" content="brand identity, commercial ad films, Reels, YouTube storytelling, AI video production, creative studio">
-<meta="reply-to" content="nsrrocks@gmail.com">
-<meta="contact" content="nsrrocks@gmail.com">
-<meta="publisher" content="Natwar Rathore Creative World">
-<meta="built-by" content="Two Years Development">
-<meta="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+<meta name="reply-to" content="nsrrocks@gmail.com">
+<meta name="contact" content="nsrrocks@gmail.com">
+<meta name="publisher" content="Natwar Rathore Creative World">
+<meta name="built-by" content="Two Years Development">
 
 <!-- Open Graph - Enhanced -->
 <meta property="og:site_name" content="Natwar Creative World">
 <meta property="og:locale" content="en_IN">
-<meta property="og:type" website">
+<meta property="og:type" content="website" />
 <meta property="article:author" content="Natwar Singh Rathore">
 <meta property="article:published_time" content="2024-01-01">
 <meta property="article:modified_time" content="2026-12-11">
@@ -45,10 +44,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..700&family=Sora:wght@300..800&family=Cormorant+Garamond:ital,wght@1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
-<link rel="stylesheet" href="css/styles.css?v=20261209p" />
-<link rel="stylesheet" href="css/cinematic.css?v=20261209ai" />
+<link rel="stylesheet" href="css/styles.css?v=20261211b" />
+<link rel="stylesheet" href="css/cinematic.css?v=20261211b" />
 <title>Natwar Rathore Creative World — Brand, Film &amp; Reels</title>
-<script>document.documentElement.setAttribute("data-theme", (function(){try{return localStorage.getItem("cw-theme")==="light"?"light":"dark"}catch(e){return "dark"}})());document.documentElement.classList.add("js");</script>
+<script src="/js/theme-init.js?v=20261211a"></script>
 <!-- Preconnect & Resource Hints for High Traffic -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.google-analytics.com">
@@ -57,55 +56,6 @@
 <link rel="preload" href="/css/styles.css" as="style">
 <!-- Instant Navigation Prefetch -->
 <link rel="prefetch" href="/tools/">
-<!-- Critical CSS for Instant Above-the-Fold Rendering -->
-<style>
-  /* Hero section minimum styles */
-  .hero { min-height: 100vh; position: relative; overflow: hidden; }
-  .hero__bg-video { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
-  .hero__scrim { position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(6,9,16,0) 0%, rgba(6,9,16,0.7) 100%); }
-  .hero__inner { position: relative; z-index: 2; padding: 2rem; text-align: center; color: var(--bone); }
-  .hero__title { margin: 2rem 0; font-size: clamp(3.2rem, 1.5rem + 7.4vw, 9rem); font-weight: 900; line-height: 1.1; color: var(--bone); }
-  .hero__subtitle { font-size: 1.25rem; color: var(--accent); letter-spacing: 0.05em; margin-bottom: 2rem; }
-  .hero__cta-group { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 2rem; }
-  .btn--wa { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; border-radius: 2px; font-weight: 600; font-size: 0.875rem; cursor: pointer; border: none; transition: all 0.2s ease; }
-  .btn--wa:hover { background: #b388ff; box-shadow: #9F7AEA 0 10px 20px -15px, #7C3AED 0 0 0 1px; color: #060910; }
-  .btn--ghost { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; border-radius: 2px; font-weight: 600; font-size: 0.875rem; cursor: pointer; border: 1px solid rgba(244,244,245,0.15); color: var(--bone); background: transparent; }
-  .btn--ghost:hover { background: var(--elev); }
-  .skip-link { position: absolute; left: -999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
-  .skip-link:focus { left: 1rem; top: 1rem; width: auto; height: auto; background: var(--void); color: var(--accent); padding: 1rem; z-index: 1000; }
-</style>
-
-<!-- Page transition styles -->
-<style>
-  .page-loader {
-    position: fixed;
-    inset: 0;
-    background: var(--void);
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: opacity 0.3s ease;
-  }
-  .page-loader.hide {
-    opacity: 0;
-    visibility: hidden;
-  }
-  .spinner {
-    width: 40px;
-    height: 40px;
-    border: 4px solid var(--elev);
-    border-top: 4px solid var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to { transform: rotate(360deg); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spinner { animation: none; border-color: transparent; }
-  }
-</style>
 <!-- Favicon Pack for All Devices -->
 <link rel="icon" sizes="192x192" href="/media/favicon-192.png" type="image/png">
 <link rel="icon" sizes="512x512" href="/media/favicon-512.png" type="image/png">
@@ -114,21 +64,6 @@
 <meta name="msapplication-TileImage" content="/media/msapplication-270x270.png">
 <meta name="msapplication-TileColor" content="#060910">
 
-<!-- Skip link focus enhancement -->
-<style>
-  .skip-link:focus {
-    left: 1rem;
-    top: 1rem;
-    width: auto;
-    height: auto;
-    background: var(--void);
-    color: var(--accent);
-    padding: 1rem 1.5rem;
-    z-index: 1000;
-    border-radius: var(--radius);
-    box-shadow: 0 0 0 3px var(--accent-glow);
-  }
-</style>
 </head>
 <body class="home">
 
@@ -157,11 +92,11 @@
 
     <nav class="nav-menu" id="nav-menu" aria-label="Main navigation">
       <ul class="nav-links">
-        <li><a href="#work"><span class="nav-num">01</span>Work</a></li>
-        <li><a href="#craft"><span class="nav-num">02</span>Craft</a></li>
-        <li><a href="#studio"><span class="nav-num">03</span>Studio</a></li>
-        <li><a href="/tools/"><span class="nav-num">04</span>Lab <span class="nav-count">118</span></a></li>
-        <li><a href="#faq"><span class="nav-num">05</span>FAQ</a></li>
+        <li><a href="#work"><span class="nav-num">02</span>Work</a></li>
+        <li><a href="#craft"><span class="nav-num">03</span>Craft</a></li>
+        <li><a href="#studio"><span class="nav-num">04</span>Studio</a></li>
+        <li><a href="/tools/"><span class="nav-num">05</span>Lab <span class="nav-count">119</span></a></li>
+        <li><a href="#faq"><span class="nav-num">06</span>FAQ</a></li>
       </ul>
     </nav>
 
@@ -193,11 +128,11 @@
   <button type="button" class="drawer-close" id="drawer-close" aria-label="Close menu">&#215;</button>
   <div class="drawer-clock"><span id="drawer-ist">--:-- IST</span><span>India &middot; Worldwide</span></div>
   <ul class="drawer-links">
-    <li><a href="#work"><span>01</span>Work</a></li>
-    <li><a href="#craft"><span>02</span>Craft</a></li>
-    <li><a href="#studio"><span>03</span>Studio</a></li>
-    <li><a href="/tools/"><span>04</span>Lab [118]</a></li>
-    <li><a href="#faq"><span>05</span>FAQ</a></li>
+    <li><a href="#work"><span>02</span>Work</a></li>
+    <li><a href="#craft"><span>03</span>Craft</a></li>
+    <li><a href="#studio"><span>04</span>Studio</a></li>
+    <li><a href="/tools/"><span>05</span>Lab [119]</a></li>
+    <li><a href="#faq"><span>06</span>FAQ</a></li>
     <li><a href="#configure" class="drawer-cta">Start a project <span>&#8599;</span></a></li>
   </ul>
 </div>
@@ -224,13 +159,12 @@
 
       <h1 id="hero-heading" class="hero__title">
         <!-- 3D Cylindrical Perspective Word Rotator (locked height, CLS=0) -->
-        <span class="ncw-rotator-stage" aria-live="polite">
+        <span class="visually-hidden">Visual Identities, Viral Reels, High-Speed Sites and Meta Ad Creatives </span><span class="ncw-rotator-stage" aria-hidden="true">
           <span class="ncw-rotator-word is-active">Visual Identities</span>
           <span class="ncw-rotator-word">Viral Reels</span>
           <span class="ncw-rotator-word">High-Speed Sites</span>
           <span class="ncw-rotator-word">Meta Ad Creatives</span>
         </span>
-        <br />
         that stop the scroll &amp; convert.
       </h1>
 
@@ -238,22 +172,22 @@
       <div class="hero__features reveal" aria-label="Key strengths">
         <div class="hero__features-grid">
           <div class="hero__feature-card">
-            <svg class="hero__feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg>
+            <svg class="hero__feature-icon" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg>
             <h3 class="hero__feature-title">Brand Strategy</h3>
             <p class="hero__feature-desc">Crafting distinctive identities that resonate across platforms and endure over time.</p>
           </div>
           <div class="hero__feature-card">
-            <svg class="hero__feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3V7c0-6 8-2 8-10s-8-4-8-10V5l-8 3 8 3v7zM2 12l10 5 10-5" /></svg>
+            <svg class="hero__feature-icon" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3V7c0-6 8-2 8-10s-8-4-8-10V5l-8 3 8 3v7zM2 12l10 5 10-5" /></svg>
             <h3 class="hero__feature-title">Ad Films</h3>
             <p class="hero__feature-desc">High-retention commercial films engineered to capture attention in under 3 seconds.</p>
           </div>
           <div class="hero__feature-card">
-            <svg class="hero__feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l8 4-8 4 8 4V6zm7.5-5.5c0-3.38-2.72-6.5-6-6.5S6 2.62 6 5.5s2.72 6.5 6 6.5zM12 22s-8 4-8 10v2h16v-2z" /></svg>
+            <svg class="hero__feature-icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9.2l-4.2 1.6L12 15.4l-1.8-4.6L6 9.2l4.2-1.6z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/><path d="M5 16l.7 1.8L7.5 18.5l-1.8.7L5 21l-.7-1.8L2.5 18.5l1.8-.7z"/></svg>
             <h3 class="hero__feature-title">AI Production</h3>
             <p class="hero__feature-desc">AI-aided visual production workflow reducing time-from-concept to publish.</p>
           </div>
           <div class="hero__feature-card">
-            <svg class="hero__feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l8 4-8 4 8 4V6zm7.5-5.5c0-3.38-2.72-6.5-6-6.5S6 2.62 6 5.5s2.72 6.5 6 6.5zM12 22s-8 4-8 10v2h16v-2z" /></svg>
+            <svg class="hero__feature-icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M2.5 6l2-2.5h13L21.5 6M7 3.5L5 6M12 3.5L10 6M17 3.5L15 6"/><path d="M10 9.8v4.4l4-2.2z" fill="currentColor" stroke="none"/></svg>
             <h3 class="hero__feature-title">Reels & Stories</h3>
             <p class="hero__feature-desc">High-retention short-form content optimized for Instagram, Facebook, and beyond.</p>
           </div>
@@ -303,17 +237,6 @@
         </button>
       </div>
 
-      <!-- Bottom CTA bar (sticky on scroll) -->
-      <div class="hero__bottom-cta reveal" aria-label="Get in touch">
-        <a class="btn btn--wa btn--small" href="https://wa.me/919241111191" target="_blank" rel="noopener">Say Hello <span class="btn__arrow">&#8599;</span></a>
-      </div>
-
-      <ul class="hero__proof reveal" aria-label="Studio proof">
-        <li><strong>100+</strong> projects delivered</li>
-        <li><strong>10 yrs</strong> solo craft</li>
-        <li><strong>24&ndash;48h</strong> Reels turnaround</li>
-      </ul>
-
       <div class="hero__stats reveal" aria-label="Studio at a glance">
         <div class="stat"><span class="stat__num" data-count="10" data-suffix="+">10+</span><span class="stat__label">Years of craft</span></div>
         <div class="stat"><span class="stat__num" data-count="100" data-suffix="+">100+</span><span class="stat__label">Projects delivered</span></div>
@@ -338,124 +261,16 @@
 </section>
 
 <!-- 21st.dev Tools Wheel — client-side showcase of featured Creator Lab tools -->
-<section class="tools-wheel" aria-label="Featured creator lab tools" class="tools-section">
-  <div class="wheel-container" class="wheel-container">
-    <h2 class="wheel-heading" class="wheel-heading">Featured Tools</h2>
-    <div class="wheel-grid" class="wheel-grid">
+<section class="tools-wheel" aria-label="Featured creator lab tools">
+  <div class="wheel-container">
+    <h2 class="wheel-heading">Featured Tools</h2>
+    <div class="wheel-grid" id="featured-tools-grid">
       <!-- Tool cards dynamically populated -->
     </div>
-    <p class="wheel-caption" class="wheel-caption">118 tools • Client-side only • No login • No API required</p>
+    <p class="wheel-caption">119 tools • Client-side only • No login • No API required</p>
   </div>
 </section>
-
-
-  <script>
-    <script>
-  // Hover lift and depth for work cards (GSAP-inspired cubic-bezier timing)
-  document.addEventListener('DOMContentLoaded', function() {
-    // Hover lift for regular work cards
-    const hoverCards = document.querySelectorAll('.work-card:not(.reveal)');
-    hoverCards.forEach(card => {
-      card.addEventListener('mouseenter', function() {
-        this.style.transform = 'translateY(-4px) scale(1.02)';
-        this.style.boxShadow = 'var(--acid) 0 20px 40px -10px, var(--electric) 0 0 0 1px';
-        this.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease';
-        this.style.willChange = 'transform, box-shadow';
-      });
-      card.addEventListener('mouseleave', function() {
-        this.style.transform = 'none';
-        this.style.boxShadow = 'none';
-        this.style.transition = 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease';
-        this.style.willChange = 'auto';
-      });
-    });
-    // Subtle lift for reveal cards on hover
-    const revealCards = document.querySelectorAll('.work-card.reveal:not(.is-visible)');
-    revealCards.forEach(card => {
-      card.addEventListener('mouseenter', function() {
-        this.style.transform = 'translateY(-2px) scale(1.01)';
-        this.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
-      });
-      card.addEventListener('mouseleave', function() {
-        this.style.transform = 'none';
-        this.style.transition = 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
-      });
-    });
-  });
-<\/script>
-
-  <script>
-    // GSAP-inspired hover effects for work cards
-    document.addEventListener('DOMContentLoaded', function() {
-      const cards = document.querySelectorAll('.work-card:not(.reveal)');
-      cards.forEach(card => {
-        card.addEventListener('mouseenter', function() {
-          this.style.transform = 'translateY(-4px) scale(1.02)';
-          this.style.boxShadow = 'var(--acid) 0 20px 40px -10px, var(--electric) 0 0 0 1px';
-        });
-        card.addEventListener('mouseleave', function() {
-          this.style.transform = 'none';
-          this.style.boxShadow = 'none';
-        });
-      });
-      /* Also apply to reveal cards on hover */
-      const revealCards = document.querySelectorAll('.work-card.reveal:not(.is-visible)');
-      revealCards.forEach(card => {
-        card.addEventListener('mouseenter', function() {
-          this.style.transform = 'translateY(-2px) scale(1.01)';
-          this.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
-        });
-        card.addEventListener('mouseleave', function() {
-          this.style.transform = 'none';
-          this.style.transition = 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
-        });
-      });
-    });
-  <\/script>
-<!-- ============ CLIENT MARQUEE ============ -->
-<!-- ============ KINETIC MARQUEE (insert.gr style) ============ -->
-<section class="kinetic-marquee" aria-label="Studio disciplines">
-  <div class="marquee__strip" id="marquee-strip">
-    <div class="marquee__item">BRAND IDENTITY</div>
-    <div class="marquee__item">SHORT-FORM REELS</div>
-    <div class="marquee__item">META ADS</div>
-    <div class="marquee__item">WORDPRESS SPEED</div>
-    <div class="marquee__item">CUSTOM WEB TOOLS</div>
-  </div>
-</section>
-<script>
-  // Kinetic marquee initialization (insert.gr style)
-  document.addEventListener("DOMContentLoaded", function() {
-    const strip = document.querySelector("#marquee-strip");
-    if (!strip) return;
-    const items = strip.querySelectorAll(".marquee__item");
-    const totalWidth = items[0].offsetWidth + 20;
-    const stripWidth = strip.offsetWidth;
-    let prevX = 0;
-    items.forEach((item, i) => {
-      item.style.width = `${totalWidth}px`;
-      item.style.marginLeft = `${i === 0 ? 0 : totalWidth}px`;
-    });
-    const animate = function() {
-      prevX = (prevX - 1) % totalWidth;
-      strip.style.transform = `translateX(${prevX}px)`;
-      requestAnimationFrame(animate);
-    };
-    // Reset when paused by hover
-    const marquee = strip.parentElement;
-    if (marquee) {
-      marquee.addEventListener("mouseenter", function() {
-        strip.style.transition = "transform 0s";
-      });
-      marquee.addEventListener("mouseleave", function() {
-        strip.style.transition = "";
-      });
-    }
-    animate();
-  });
-</script>
-<section class="band clients" <script>(function(){const featuredTools=[{id:"fastfeed",name:"Fast Feed",cat:"Commercial Film"},{id:"zuflo",name:"Zuflo Coin",cat:"Fintech / Motion"},{id:"healthcare",name:"Healthcare & Doctors Engine",cat:"Retention / Reels"},{id:"realestate",name:"Real Estate & Architecture",cat:"AI / Spatial"},{id:"studio",name:"Studio Concept Series",cat:"Art Direction"}];const grid=document.querySelector(".wheel-grid");if(!grid)return;featuredTools.forEach(t=>{const c=document.createElement("div");c.className="tool-card";c.title=t.name;c.innerHTML="<strong class="tool-name">"+t.name+"</strong><span class="tool-desc">"+t.cat+"</span>";grid.appendChild(c);});})()</script>
-id="clients" aria-labelledby="clients-heading">
+<section class="band clients" id="clients" aria-labelledby="clients-heading">
   <div class="band__wrap">
     <span class="band__eyebrow" id="clients-heading">Trusted by founders, clinics, fintech &amp; D2C brands across India &amp; globally</span>
     <div class="logo-grid" role="list" aria-label="Client logos designed by the studio">
@@ -466,7 +281,7 @@ id="clients" aria-labelledby="clients-heading">
           <figure class="logo-tile" role="listitem"><img src="/media/clients/learn.webp" alt="Learn logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
           <figure class="logo-tile" role="listitem"><img src="/media/clients/dc-monogram.webp" alt="DC monogram logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
           <figure class="logo-tile" role="listitem"><img src="/media/clients/memorable.webp" alt="Memorable logo designed by Natwar Creative World" loading="lazy" decoding="async" width="480" height="360" /></figure>
-          <a class="logo-tile logo-tile--cta" href="#configure" role="listitem"><span>Your brand here</span><small>Start a project &#8599;</small></a>
+          <a class="logo-tile logo-tile--cta" href="#configure" role="listitem"><span>Your brand next?</span><small>Start a project &#8599;</small></a>
         </div>
   </div>
 </section>
@@ -481,7 +296,7 @@ id="clients" aria-labelledby="clients-heading">
     <div class="work__head-right">
       <p class="lead">Cinema-grade brand identity, commercial films, and retention-edited Reels. Each case opens inside the site&mdash;no detours, no dead ends.</p>
       <div class="filter-bar" role="tablist" aria-label="Filter work by category">
-        <button type="button" class="filter-pill filter-pill--active" data-filter="all">All Work (04)</button>
+        <button type="button" class="filter-pill filter-pill--active" data-filter="all">All Work (06)</button>
         <button type="button" class="filter-pill" data-filter="ad-films">Ad films</button>
         <button type="button" class="filter-pill" data-filter="brand-identity">Brand &amp; Graphic Design</button>
         <button type="button" class="filter-pill" data-filter="reels-youtube">Video Editing &amp; Reels</button>
@@ -506,7 +321,7 @@ id="clients" aria-labelledby="clients-heading">
                 <span class="cap-line cap-2">Launch Film</span>
               </div>
               <div class="reel-wave" aria-hidden="true">
-                <i></i><i></i><i></i><i></i></i><i></i><i></i><i></i><i></i>
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
               </div>
             </div>
           </div>
@@ -516,7 +331,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="work-card__meta">
           <div class="work-card__meta-bottom">
             <span class="work-card__cat">Commercial Film</span>
-            <h3 class="work-card__title">Fast Feed</h3><span class="badge--premium-sm" >1</span>
+            <h3 class="work-card__title">Fast Feed</h3>
           </div>
           <p class="work-card__desc">A seed-stage D2C brand needed a launch film that sold, not just looked good—cutting through social scroll fatigue in under three seconds.</p>
         </div>
@@ -532,7 +347,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="work-card__meta">
           <div class="work-card__meta-bottom">
             <span class="work-card__cat">Fintech / Motion</span>
-            <h3 class="work-card__title">Zuflo Coin</h3><span class="badge--premium-sm" >2</span>
+            <h3 class="work-card__title">Zuflo Coin</h3>
           </div>
           <p class="work-card__desc">A fintech company needed a coin-based motion piece for investor onboarding and social teasers.</p>
         </div>
@@ -546,12 +361,13 @@ id="clients" aria-labelledby="clients-heading">
           <span class="work-card__cta">View case <span>&#8599;</span></span>
         </figure>
         <div class="work-card__meta">
-          <div>
+          <div class="work-card__meta-bottom">
             <span class="work-card__cat">Brand Identity</span>
-            <h3 class="work-card__title">Fabricare</h3><span class="badge--premium-sm" >3</span>
+            <h3 class="work-card__title">Fabricare</h3>
           </div>
-          <span class="work-card__year">2024</span>
+          <p class="work-card__desc">A laundry &amp; garment-care chain needed one visual system that worked from storefront signage to Instagram thumbnails.</p>
         </div>
+        <span class="work-card__year">2024</span>
       </article>
 
       <article class="work-card work-card--tall reveal" data-category="reels-youtube" data-id="healthcare" data-cursor="case" data-cursor-label="Open case" role="button" tabindex="0" aria-label="Open Healthcare and Doctors Engine case study">
@@ -563,7 +379,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="work-card__meta">
           <div class="work-card__meta-bottom">
             <span class="work-card__cat">Retention / Reels</span>
-            <h3 class="work-card__title">Healthcare & Doctors Engine</h3><span class="badge--premium-sm" >4</span>
+            <h3 class="work-card__title">Healthcare & Doctors Engine</h3>
           </div>
           <p class="work-card__desc">A multi-specialty healthcare group needed vertical-retain optimized Reels and social edits to reduce drop-off and increase appointment bookings.</p>
         </div>
@@ -579,7 +395,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="work-card__meta">
           <div class="work-card__meta-bottom">
             <span class="work-card__cat">AI / Spatial</span>
-            <h3 class="work-card__title">Real Estate & Architecture</h3><span class="badge--premium-sm" >5</span>
+            <h3 class="work-card__title">Real Estate & Architecture</h3>
           </div>
           <p class="work-card__desc">An architecture studio required AI-rendered walkthrough frames and retention-edited social clips to showcase developments and attract pre-sales inquiries.</p>
         </div>
@@ -623,14 +439,11 @@ id="clients" aria-labelledby="clients-heading">
         <span><b>Status</b> Studio study</span>
       </div>
       <div class="film__actions">
-        <a class="btn btn--light" href="https://www.youtube.com/watch?v=lGnm84B0OEY" target="_blank" rel="noopener">Watch on YouTube <span class="btn__arrow">&#8599;</span></a>
-        <span class="film__note">Static keyframe &middot; No autoplay video</span>
+        <button type="button" class="btn btn--light" id="film-play" aria-label="Play the featured portfolio film">Play film <span class="btn__arrow">&#9654;</span></button>
+        <a class="btn btn--ghost-light" href="https://www.youtube.com/watch?v=lGnm84B0OEY" target="_blank" rel="noopener">Watch on YouTube <span class="btn__arrow">&#8599;</span></a>
+        <span class="film__note">3D logo identity film &middot; 0:45 &middot; Watch with sound</span>
       </div>
     </div>
-    <!-- Blender render slot: drop a transparent render at media/reel-frame.webp (or .png) -->
-    <figure class="film__render" aria-hidden="true">
-      <img src="/media/reel-frame.webp" alt="" width="1600" height="1000" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.closest('.film__render').remove()}else{this.dataset.fallback='1';this.src='/media/reel-frame.png'}" />
-    </figure>
   </div>
 </section>
 
@@ -651,7 +464,7 @@ id="clients" aria-labelledby="clients-heading">
         <h3>Brand Identity &amp; Logo Design</h3>
         <p>Minimalist monograms, commercial logos, and full visual identity kits built around one aperture mark.</p>
         <span class="service-card__ideal">Ideal for: new brands &amp; rebrands</span>
-        <ul class="service-card__list"><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Logo kit</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Brand guide</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Social kit</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Packaging</li></ul>
+        <ul class="service-card__list"><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Logo kit</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Brand guide</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Social kit</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Packaging</li></ul>
         <button type="button" class="service-card__cta" data-service="Logo &amp; Brand Identity">Select brand identity <span aria-hidden="true">&#8599;</span></button>
       </article>
       <article class="service-card reveal" tabindex="0" role="button" aria-pressed="false" data-craft="social" aria-label="Toggle craft in your scope">
@@ -662,7 +475,7 @@ id="clients" aria-labelledby="clients-heading">
         <h3>Social Media &amp; Performance Ad Creatives</h3>
         <p>High-converting Instagram / Facebook carousels, posters, and campaign visuals engineered for the scroll.</p>
         <span class="service-card__ideal">Ideal for: D2C &amp; local services</span>
-        <ul class="service-card__list"><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Carousel ad sets</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Static ads</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Hook art</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Thumbnails</li></ul>
+        <ul class="service-card__list"><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Carousel ad sets</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Static ads</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Hook art</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Thumbnails</li></ul>
         <button type="button" class="service-card__cta" data-service="Social Media &amp; Ad Creatives">Select ad creatives <span aria-hidden="true">&#8599;</span></button>
       </article>
       <article class="service-card reveal" tabindex="0" role="button" aria-pressed="false" data-craft="reels" aria-label="Toggle craft in your scope">
@@ -673,7 +486,7 @@ id="clients" aria-labelledby="clients-heading">
         <h3>Short-Form Video Ads &amp; Reels <span class="service-card__badge">9:16</span></h3>
         <p>Commercial ad scripts, AI-enhanced B-roll, retention-first editing, and Hinglish / English voiceovers.</p>
         <span class="service-card__ideal">Ideal for: clinics, D2C, SaaS</span>
-        <ul class="service-card__list"><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Commercial ad films</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Retention Reels</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>YouTube storytelling</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Captions</li></ul>
+        <ul class="service-card__list"><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Commercial ad films</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Retention Reels</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>YouTube storytelling</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Captions</li></ul>
         <button type="button" class="service-card__cta" data-service="Reels / Shorts">Select reels <span aria-hidden="true">&#8599;</span></button>
       </article>
       <article class="service-card reveal" tabindex="0" role="button" aria-pressed="false" data-craft="web" aria-label="Toggle craft in your scope">
@@ -684,7 +497,7 @@ id="clients" aria-labelledby="clients-heading">
         <h3>High-Speed Websites &amp; Local SEO</h3>
         <p>Conversion-focused websites, Core Web Vitals speed work, Google Business Profile and local search ranking.</p>
         <span class="service-card__ideal">Ideal for: local businesses in Hisar / Agroha</span>
-        <ul class="service-card__list"><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Landing pages</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Speed audits</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>GBP setup</li><li><svg class="svc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Content plans</li></ul>
+        <ul class="service-card__list"><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Landing pages</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Speed audits</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>GBP setup</li><li><svg class="svc-icon svg-icon-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Content plans</li></ul>
         <button type="button" class="service-card__cta" data-service="High-Speed Website &amp; SEO">Select your website <span aria-hidden="true">&#8599;</span></button>
       </article>
     </div>
@@ -729,7 +542,6 @@ id="clients" aria-labelledby="clients-heading">
       <p class="scope-note">Everything stays on this page — no pop-ups. Natwar replies within one business day with a fixed quote.</p>
     </div>
     </div>
-  </div>
 </section>
 
 <!-- ============ 3-STEP PROCESS ============ -->
@@ -751,17 +563,17 @@ id="clients" aria-labelledby="clients-heading">
     </div>
     <ol class="process__steps">
       <li class="process-step reveal">
-        <svg class="step-icon" viewBox="0 0 72 52" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="44" height="30" rx="8"/><path d="M18 36v9l13-9"/><path d="M16 24v-4M23 24v-8M30 24v-2M37 24v-10M44 24v-6"/></svg><span class="process-step__kick">Step 01</span>
+        <svg class="step-icon svg-icon-lg" viewBox="0 0 72 52" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="44" height="30" rx="8"/><path d="M18 36v9l13-9"/><path d="M16 24v-4M23 24v-8M30 24v-2M37 24v-10M44 24v-6"/></svg><span class="process-step__kick">Step 01</span>
         <h3>Share the brief on WhatsApp</h3>
         <p>Tell Natwar the goal, references and deadline. A 60-second brief is enough to start.</p>
       </li>
       <li class="process-step reveal">
-        <svg class="step-icon" viewBox="0 0 72 52" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 38h64"/><path d="M12 38V26M24 38V18M36 38V28M48 38V14"/><path d="M56 8l10 12-10 12z"/></svg><span class="process-step__kick">Step 02</span>
+        <svg class="step-icon svg-icon-lg" viewBox="0 0 72 52" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 38h64"/><path d="M12 38V26M24 38V18M36 38V28M48 38V14"/><path d="M56 8l10 12-10 12z"/></svg><span class="process-step__kick">Step 02</span>
         <h3>Fast creative execution</h3>
         <p>Designs, cuts and edits land in fixed timelines — logos in days, Reels in 24–48h, films on quote.</p>
       </li>
       <li class="process-step reveal">
-        <svg class="step-icon" viewBox="0 0 72 52" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 46h60"/><path d="M14 46V32M25 46V24M36 46V30M47 46V16"/><path d="M10 32l14-9 12 5 18-18"/><path d="M46 10h8v8"/></svg><span class="process-step__kick">Step 03</span>
+        <svg class="step-icon svg-icon-lg" viewBox="0 0 72 52" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 46h60"/><path d="M14 46V32M25 46V24M36 46V30M47 46V16"/><path d="M10 32l14-9 12 5 18-18"/><path d="M46 10h8v8"/></svg><span class="process-step__kick">Step 03</span>
         <h3>Launch &amp; grow</h3>
         <p>Deliverables go live in your channels; we measure, iterate and scale what works.</p>
       </li>
@@ -774,14 +586,10 @@ id="clients" aria-labelledby="clients-heading">
   <div class="wrap">
     <div class="section-head craft__head">
       <div class="craft__head-copy">
-        <span class="eyebrow">[ 02 &middot; The craft ]</span>
+        <span class="eyebrow">[ 03 &middot; The craft ]</span>
         <h2 id="craft-heading" class="display">Raw footage becomes<br />a <em>mastered</em> cut.</h2>
         <p class="lead">Every discipline below is a specialist discipline&mdash;not a template. Drag the line to see the difference between a brief and a finished frame.</p>
       </div>
-      <!-- Blender render slot: drop a transparent render at media/lens-prism.webp (or .png) -->
-      <figure class="craft__render" aria-hidden="true">
-        <img src="/media/lens-prism.webp" alt="" width="1200" height="1200" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.closest('.craft__render').remove()}else{this.dataset.fallback='1';this.src='/media/lens-prism.png'}" />
-      </figure>
     </div>
 
     <div class="scrub-wrap">
@@ -826,10 +634,6 @@ id="clients" aria-labelledby="clients-heading">
         <div class="spec__formats"><span class="spec__label">Formats</span><span class="spec__value">SVG, AI, PNG, CMYK PDF</span></div>
         <div class="spec__deliverables"><span class="spec__label">Deliverables matrix</span><div class="spec__matrix" id="spec-matrix" role="list" aria-live="polite"></div></div>
         <button type="button" class="btn btn--outline btn--small spec__cta" data-service="Brand &amp; Graphic Identity">Request this service <span class="btn__arrow">&#8594;</span></button>
-        <!-- Blender render slot: drop a transparent render at media/nr-mark-3d.webp (or .png) -->
-        <figure class="spec__render" aria-hidden="true">
-          <img src="/media/nr-mark-3d.webp" alt="" width="1200" height="1200" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.closest('.spec__render').remove()}else{this.dataset.fallback='1';this.src='/media/nr-mark-3d.png'}" />
-        </figure>
       </div>
     </div>
   </div>
@@ -840,7 +644,7 @@ id="clients" aria-labelledby="clients-heading">
   <div class="wrap">
     <div class="section-head section-head--split">
       <div>
-        <span class="eyebrow">[ 03 &middot; The studio ]</span>
+        <span class="eyebrow">[ 04 &middot; The studio ]</span>
         <h2 id="studio-heading" class="display">One brief. Six disciplines,<br /><em>one</em> person.</h2>
       </div>
       <p class="lead">Six disciplines, one person, one channel. Remote delivery, frame-accurate, across time zones.</p>
@@ -874,7 +678,7 @@ id="clients" aria-labelledby="clients-heading">
 <section class="lab" id="lab" aria-labelledby="lab-heading">
   <div class="wrap lab__inner">
     <div class="lab__copy">
-      <span class="eyebrow eyebrow--light">[ 04 &middot; R&amp;D // 118 free browser tools ]</span>
+      <span class="eyebrow eyebrow--light">[ 05 &middot; R&amp;D // 119 free browser tools ]</span>
       <h2 id="lab-heading" class="display display--light">The Creator &amp; Developer Arsenal — 100+ Free Browser Tools, Zero Sign-Up.</h2>
       <p class="lead lead--light">On-device Whisper AI captions, AI photo upscaling, instant SEO audits and creator generators&mdash;crafted in-house. Zero uploads, zero sign-ups, zero waiting.</p>
       <div class="lab__chips">
@@ -890,15 +694,11 @@ id="clients" aria-labelledby="clients-heading">
     </div>
     <div class="lab__visual" aria-hidden="true">
       <div class="lab__stats">
-        <div class="lab__stat"><span class="lab__stat-num">118</span><span class="lab__stat-label">Tools</span></div>
+        <div class="lab__stat"><span class="lab__stat-num">119</span><span class="lab__stat-label">Tools</span></div>
         <div class="lab__stat"><span class="lab__stat-num">09</span><span class="lab__stat-label">Categories</span></div>
         <div class="lab__stat"><span class="lab__stat-num">00</span><span class="lab__stat-label">Uploads</span></div>
         <div class="lab__stat"><span class="lab__stat-num">100%</span><span class="lab__stat-label">Browser-side</span></div>
       </div>
-      <!-- Blender render slot: drop a transparent render at media/lab-badge.webp (or .png) -->
-      <figure class="lab__render" id="lab-render">
-        <img src="/media/lab-badge.webp" alt="" width="1200" height="1200" loading="lazy" decoding="async" onerror="if(this.dataset.fallback){this.closest('.lab__render').remove()}else{this.dataset.fallback='1';this.src='/media/lab-badge.png'}" />
-      </figure>
     </div>
 
     <div class="lab__director reveal" id="ai-director" aria-labelledby="ai-director-heading">
@@ -968,7 +768,7 @@ id="clients" aria-labelledby="clients-heading">
           <p class="director-card__type" id="director-type"></p>
           <h4 class="director-card__sub">Story beats</h4>
           <ol class="director-card__beats" id="director-beats"></ol>
-          <a class="director-card__wa" id="director-wa" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20visited%20Natwar%20Creative%20World%20and%20want%20to%20discuss%20a%20project.">Send this direction to Natwar <span class="btn__arrow">&#8599;</span></a>
+          <a class="director-card__wa" id="director-wa" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20visited%20Natwar%20Creative%20World%20and%20want%20to%20discuss%20a%20project." target="_blank" rel="noopener">Send this direction to Natwar <span class="btn__arrow">&#8599;</span></a>
         </div>
       </div>
     </div>
@@ -980,7 +780,7 @@ id="clients" aria-labelledby="clients-heading">
   <div class="wrap">
     <div class="section-head section-head--split">
       <div>
-        <span class="eyebrow">[ 05 &middot; Client proof ]</span>
+        <span class="eyebrow">[ 06 &middot; Client proof ]</span>
         <h2 id="faq-heading" class="display">Straight answers,<br /><em>real</em> outcomes.</h2>
       </div>
       <p class="lead">Real outcomes across healthcare, fintech and D2C&mdash;and the questions buyers actually ask.</p>
@@ -991,19 +791,19 @@ id="clients" aria-labelledby="clients-heading">
         <span class="testimonial__mark" aria-hidden="true">&ldquo;</span>
         <p class="t__quote">Our clinic reels went from zero bookings to a waitlist in 21 days. Hindi scripting made it feel local — never translated.</p>
         <span class="t__metric">Booked-out clinic · 21 days</span>
-        <p class="t__who"><strong>Dr. S. Mehta</strong><span>Multispeciality Hospital, Hisar</span><span class="t__verified"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> Verified client</span></p>
+        <p class="t__who"><strong>Dr. S. Mehta</strong><span>Multispeciality Hospital, Hisar</span><span class="t__verified"><svg class="svg-icon-xs" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> Verified client</span></p>
       </article>
       <article class="testimonial reveal">
         <span class="testimonial__mark" aria-hidden="true">&ldquo;</span>
         <p class="t__quote">The launch film landed us CNBC coverage. That promo cut still outperforms every other asset we have ever run.</p>
         <span class="t__metric">CNBC feature · #1 performing asset</span>
-        <p class="t__who"><strong>Zuflo Coin</strong><span>Founder · Fintech</span><span class="t__verified"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> Verified client</span></p>
+        <p class="t__who"><strong>Zuflo Coin</strong><span>Founder · Fintech</span><span class="t__verified"><svg class="svg-icon-xs" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> Verified client</span></p>
       </article>
       <article class="testimonial reveal">
         <span class="testimonial__mark" aria-hidden="true">&ldquo;</span>
         <p class="t__quote">Fast Feed gave us a launch film that actually sells — not just looks good. Frame-accurate, on time, zero wasted revision rounds.</p>
         <span class="t__metric">3&times; engagement lift · 14 assets shipped</span>
-        <p class="t__who"><strong>Fast Feed</strong><span>Brand Owner · D2C</span><span class="t__verified"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> Verified client</span></p>
+        <p class="t__who"><strong>Fast Feed</strong><span>Brand Owner · D2C</span><span class="t__verified"><svg class="svg-icon-xs" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> Verified client</span></p>
       </article>
     </div>
 
@@ -1078,7 +878,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="walk-card glass reveal">
           <span class="walk-card__num">03</span>
           <h3>Lab</h3>
-          <p>118 free browser tools for the unglamorous middle of the work&mdash;captions, cleanup, SEO, formats and maths.</p>
+          <p>119 free browser tools for the unglamorous middle of the work&mdash;captions, cleanup, SEO, formats and maths.</p>
           <ul><li>Whisper AI captions</li><li>Image &amp; PDF utilities</li><li>SEO &amp; GST calculators</li></ul>
         </div>
       </div>
@@ -1148,7 +948,7 @@ id="clients" aria-labelledby="clients-heading">
   <div class="wrap footer__grid">
     <div class="footer__col footer__col--studio">
       <div class="footer__brand">
-        <img class="footer__logo" src="/media/nr-logo.webp" alt="NR Natwar Rathore logo" width="661" height="345" onerror="if(this.dataset.f){this.remove()}else{this.dataset.f='1';this.src='/media/nr-logo.png'}" loading="lazy" decoding="async" />
+        <img class="footer__logo" src="/media/nr-logo.webp" alt="NR Natwar Rathore logo" width="661" height="345" data-fallback-src="/media/nr-logo.png" loading="lazy" decoding="async" />
         <span class="footer__tagline">Natwar Creative World — Solo Creative &amp; Digital Studio (Hisar, India &bull; Worldwide)</span>
       </div>
       <div class="footer__ist-clock">
@@ -1183,7 +983,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="footer__subcol">
           <span class="footer__col-title">Creator Lab</span>
       <ul>
-        <li><a href="/tools/">All 118 free tools</a></li>
+        <li><a href="/tools/">All 119 free tools</a></li>
         <li><a href="/seo-tools">12 SEO tools</a></li>
         <li><a href="/tools/">AI photo enhancer</a></li>
         <li><a href="/tools/">Whisper captions</a></li>
@@ -1211,28 +1011,15 @@ id="clients" aria-labelledby="clients-heading">
     <div class="footer__giant-logo" aria-label="Natwar Creative World monumental logo">
       <svg class="footer__logo-svg" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true">
         <defs>
-          <path id="footer-text-path" d="M0,100 C500,0 700,200 1200,100" text-on>
-            <textFont size="140" fill="none" stroke="var(--acid)" stroke-width="3" stroke-linecap="round">
-              <textPath href="#footer-text-path" startOffset="0" text-anchor="middle" letter-spacing="2">
-                NATWAR CREATIVE WORLD
-              </textPath>
-            </textFont>
-          </path>
-          <path id="nr-path" d="M600,100 C600,0 600,200 600,100" text-on>
-            <textFont size="100" fill="none" stroke="var(--acid)" stroke-width="2" stroke-linecap="round">
-              <textPath href="#nr-path" startOffset="0" text-anchor="middle">NR</textPath>
-            </textFont>
-          </path>
+          <path id="footer-text-path" d="M12,96 H1188" />
         </defs>
         <g class="footer__logo-group">
-          <text>
-            <textPath href="#footer-text-path" startOffset="0" text-anchor="middle" letter-spacing="2">
+          <text fill="none" stroke="var(--acid)" stroke-width="2.5" stroke-linecap="round" font-family="Fraunces, Georgia, serif" font-size="88" letter-spacing="4">
+            <textPath href="#footer-text-path" startOffset="50%" text-anchor="middle">
               NATWAR CREATIVE WORLD
             </textPath>
           </text>
-          <text>
-            <textPath href="#nr-path" startOffset="0" text-anchor="middle">NR</textPath>
-          </text>
+          <text x="600" y="172" text-anchor="middle" fill="var(--acid)" font-family="Fraunces, Georgia, serif" font-size="40" letter-spacing="10">NR</text>
         </g>
       </svg>
       <div class="footer__logo-proximity" aria-hidden="true"></div>
@@ -1315,7 +1102,7 @@ id="clients" aria-labelledby="clients-heading">
     <button type="button" class="rail__chap" data-chap="craft"><span>03</span>Craft</button>
     <button type="button" class="rail__chap" data-chap="studio"><span>04</span>Studio</button>
     <button type="button" class="rail__chap" data-chap="lab"><span>05</span>Lab</button>
-    <button type="button" class="rail__chap" data-chap="faq"><span>06</span>Brief</button>
+    <button type="button" class="rail__chap" data-chap="faq"><span>06</span>FAQ</button>
     <button type="button" class="rail__chap" data-chap="walk"><span>07</span>Walk</button>
   </div>
 </div>
@@ -1327,528 +1114,7 @@ id="clients" aria-labelledby="clients-heading">
 </div>
 
 <div id="cursor-glow" aria-hidden="true"></div>
-<script type="module" src="js/app.js?v=20261209q"></script>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-    anchor.addEventListener('click', function (e) {
-      e.preventDefault();
-      const target = document.querySelector(this.getAttribute('href'));
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    });
-  });
-  
-  const header = document.querySelector('#site-header');
-  if (header) {
-    let ticking = false;
-    window.addEventListener('scroll', function() {
-      if (!ticking) {
-        window.requestAnimationFrame(function() {
-          if (window.scrollY > 100) {
-            header.classList.add('scrolled');
-          } else {
-            header.classList.remove('scrolled');
-          }
-          ticking = false;
-        });
-      }
-      ticking = true;
-    });
-  }
-});
-</script>
-
-<script>
-  // Text-to-speech for accessibility
-  function speakText(text) {
-    if ('speechSynthesis' in window) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1;
-      utterance.pitch = 1;
-      speechSynthesis.speak(utterance);
-    }
-  }
-  
-  // Auto-speak on page load for key information (respecting reduced motion)
-  document.addEventListener('DOMContentLoaded', function() {
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      // Speak headline after a brief delay
-      setTimeout(() => {
-        const headline = document.querySelector('#hero-heading');
-        if (headline) {
-          speakText(headline.innerText);
-        }
-      }, 3000);
-    }
-  });
-</script>
-
-<script>
-  // Magnetic NR logo — pointer move pull + 3D tilt + stroke reveal
-  document.addEventListener('DOMContentLoaded', function() {
-    const logoFull = document.querySelector('.brand__logo--full');
-    const logoCompact = document.querySelector('.brand__logo--compact');
-    const header = document.querySelector('#site-header');
-    let lunarY = 0;
-
-    // Pointer move magnetic effect
-    document.addEventListener('pointermove', function(e) {
-      const docRect = document.documentElement.getBoundingClientRect();
-      const mouseX = e.clientX / docRect.width * 100;
-      const mouseY = e.clientY / docRect.height * 100;
-
-      if (logoFull) {
-        logoFull.style.setProperty('--mouse-x', mouseX + '%');
-        logoFull.style.setProperty('--mouse-y', mouseY + '%');
-        logoFull.classList.add('magnetic-active');
-      }
-      if (logoCompact) {
-        logoCompact.style.setProperty('--mouse-x', mouseX + '%');
-        logoCompact.style.setProperty('--mouse-y', mouseY + '%');
-      }
-    });
-
-    // Mouse leave — return to center
-    const logoWrapper = document.querySelector('.brand__logo-wrap');
-    if (logoWrapper) {
-      logoWrapper.addEventListener('mouseleave', function() {
-        if (logoFull) {
-          logoFull.classList.remove('magnetic-active');
-        }
-      });
-    }
-
-    // 3D tilt on hover (fine pointers only)
-    if (logoFull) {
-      logoFull.addEventListener('mouseenter', function() {
-        if (window.matchMedia('(pointer: fine)').matches) {
-          logoFull.style.transform = 'perspective(600px) rotateX(8deg) rotateY(4deg)';
-        }
-      });
-      logoFull.addEventListener('mouseleave', function() {
-        logoFull.style.transform = '';
-      });
-    }
-
-    // Scroll collapse: full wordmark -> compact NR emblem past 120px
-    if (header) {
-      let scrolled = false;
-      const updateEmblem = function() {
-        if (window.scrollY > 120) {
-          if (!scrolled) {
-            if (logoFull) logoFull.style.display = 'none';
-            if (logoCompact) logoCompact.style.display = 'block';
-            scrolled = true;
-          }
-        } else {
-          if (scrolled) {
-            if (logoFull) logoFull.style.display = 'block';
-            if (logoCompact) logoCompact.style.display = 'none';
-            scrolled = false;
-          }
-        }
-      };
-
-      window.addEventListener('scroll', updateEmblem);
-      updateEmblem();
-    }
-
-    // Status pulse dot visibility
-    const pulseDot = document.querySelector('.status-pulse-dot');
-    if (pulseDot) {
-      const togglePulse = function() {
-        if (window.scrollY > 300) {
-          pulseDot.style.opacity = '0.4';
-        } else {
-          pulseDot.style.opacity = '0';
-        }
-      };
-      window.addEventListener('scroll', togglePulse);
-      togglePulse();
-    }
-  });
-</script>
-
-<script>
-  // Non-blocking kerago.co-style hero intro choreography
-  // Runs on top of visible content, completes within 1.2s
-  document.addEventListener('DOMContentLoaded', function() {
-    const hero = document.querySelector('.hero');
-    if (!hero) return;
-
-    // Honor prefers-reduced-motion entirely
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      // Just ensure the headline is visible immediately
-      const title = document.querySelector('#hero-heading');
-      if (title) title.style.opacity = '1';
-      return;
-    }
-
-    // Delay each hero component by staggered timeout
-    const headline = document.querySelector('#hero-heading');
-    const topLine = document.querySelector('.hero__topline');
-    const ctaWa = document.querySelector('#hero-wa-cta');
-    const ctaWork = document.querySelector('.hero__foot a:last-child');
-
-    // Start immediately — hero content already rendered
-    if (topLine) {
-      topLine.style.transition = 'opacity 0.4s var(--transition-fast), transform 0.4s var(--transition-fast)';
-      topLine.style.opacity = '1';
-      topLine.style.transform = 'translateY(0)';
-    }
-    if (headline) {
-      headline.style.opacity = '1';
-      // Split title into lines already marked up; just ensure visibility
-    }
-
-    // CTA buttons fade in
-    if (ctaWa) {
-      setTimeout(() => { ctaWa.style.opacity = '1'; ctaWa.style.transform = 'translateY(0)'; }, 200);
-    }
-    if (ctaWork) {
-      setTimeout(() => { ctaWork.style.opacity = '1'; ctaWork.style.transform = 'translateY(0)'; }, 400);
-    }
-
-    // Orbit badge — subtle pulse (not blocking)
-    const orbitBadge = document.querySelector('.hero__orbit-badge');
-    if (orbitBadge) {
-      setTimeout(() => { orbitBadge.style.opacity = '0.6'; }, 500);
-    }
-  });
-</script>
-
-<script>
-  // Hero intro entrance: immediate masked line reveal + staggered fade
-  // Runs non-blockingly within 1.2s so page is never hidden
-  document.addEventListener('DOMContentLoaded', function() {
-<script>
-  // Portfolio filter & case study drawer (likuid.studio style)
-  document.addEventListener("DOMContentLoaded", function() {
-    const filterPills = document.querySelectorAll(".filter-pill");
-    const workCards = document.querySelectorAll(".work-card");
-    const workGrid = document.querySelector("#bento-grid");
-    const workEmpty = document.querySelector("#bento-empty");
-
-    // Filter functionality
-    filterPills.forEach(pill => {
-      pill.addEventListener("click", function() {
-        const filter = this.getAttribute("data-filter");
-
-        // Update active state
-        filterPills.forEach(p => p.classList.remove("filter-pill--active"));
-        this.classList.add("filter-pill--active");
-
-        // Show/hide work cards
-        let matching = 0;
-        workCards.forEach(card => {
-          const categories = card.getAttribute("data-category").split(" ");
-          const matches = filter === "all" || categories.includes(filter);
-          card.style.display = matches ? "block" : "none";
-          if (matches) matching++;
-        });
-
-        // Show empty state if no matches
-        if (workEmpty) {
-          workEmpty.hidden = matching > 0;
-        }
-      });
-    });
-
-    // Case study drawer initialization
-    const caseCards = document.querySelectorAll(".work-card[data-cursor="case"]);
-
-    caseCards.forEach(card => {
-      const cta = card.querySelector(".work-card__cta");
-      if (!cta) return;
-
-      cta.addEventListener("click", function(e) {
-        e.stopPropagation();
-        const caseId = card.getAttribute("data-id");
-
-        // Create case study drawer
-        const drawer = document.createElement("div");
-        drawer.className = "case-drawer";
-        drawer.setAttribute("role", "dialog");
-        drawer.setAttribute("aria-modal", "true");
-        drawer.setAttribute("aria-labelledby", "case-drawer-title");
-        drawer.innerHTML = `
-          <div class="case-drawer__header">
-            <h2 id="case-drawer-title">Case Study</h2>
-            <button class="case-drawer__close" aria-label="Close case study">×</button>
-          </div>
-          <div class="case-drawer__content">
-            <p class="case-drawer__loading">Loading case study for <strong>${caseId}</strong>...</p>
-          </div>
-        `;
-        document.body.appendChild(drawer);
-
-        // Show drawer with animation
-        setTimeout(() => {
-          drawer.style.opacity = "1";
-          drawer.style.transform = "translateY(0)";
-        }, 100);
-
-        // Close on overlay click
-        const overlay = function() {
-          drawer.style.opacity = "0";
-          drawer.style.transform = "translateY(20px)";
-          setTimeout(() => drawer.remove(), 300);
-        };
-        drawer.addEventListener("click", function(e) {
-          if (e.target === drawer || e.target.classList.contains("case-drawer__close")) {
-            overlay();
-          }
-        });
-
-        // Pre-fill WhatsApp CTA with case reference
-        const waLink = drawer.querySelector(".case-drawer__wa-link");
-        if (waLink) {
-          waLink.href = `https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20saw%20your%20%22${caseId}%22%20case%20study%20and%20want%20similar%20results.%20";
-        }
-      });
-    });
-  });
-</script>
-    // Already visible — just ensure no blocking preloader
-    // The masked reveal is handled by CSS clip-path animation below
-    // KS: hero intro runs on visible content, completes in < 1.2s
-  });
-
-  // Service accordino / bento matrix expansion (inacionakiti.com style)
-  // Clicking or hovering each studio discipline expands visual previews, deliverables,
-  // turnaround time, and a "Book This Service" CTA that pre-fills the scope estimator
-  // or WhatsApp message
-  document.addEventListener('DOMContentLoaded', function() {
-    const serviceCards = document.querySelectorAll('.service-card');
-
-    serviceCards.forEach(card => {
-      const head = card.querySelector('.service-card__head');
-      const ctaBtn = card.querySelector('.service-card__cta');
-
-      if (!head || !ctaBtn) return;
-
-      const expandCard = function() {
-        card.style.transform = 'translateY(-4px) scale(1.02)';
-        card.style.boxShadow = 'var(--acid) 0 25px 50px -15px, var(--electric) 0 0 0 1px';
-        card.style.transition = 'transform 0.3s var(--transition-fast), box-shadow 0.3s ease';
-        card.style.zIndex = '10';
-      };
-
-      const collapseCard = function() {
-        card.style.transform = 'none';
-        card.style.boxShadow = 'none';
-        card.style.transition = 'transform 0.4s var(--transition-fast), box-shadow 0.2s ease';
-        card.style.zIndex: 'auto';
-      };
-
-      // Hover expansion
-      head.addEventListener('mouseenter', expandCard);
-      head.addEventListener('mouseleave', collapseCard);
-
-      // Click expansion with scope pre-fill
-      head.addEventListener('click', function(e) {
-        e.stopPropagation();
-        // Pre-fill scope builder with this craft
-        const craftMap = {
-          identity: 'Brand Identity & Logo Design',
-          social: 'Social Media & Performance Ad Creatives',
-          reels: 'Short-Form Video Ads & Reels',
-          web: 'High-Speed Websites & Local SEO'
-        };
-
-        const craftName = craftMap[card.dataset.craft] || 'Brand Identity & Logo Design';
-
-        // Pre-fill the scope builder
-        const goalInput = document.querySelector('input[name="sc-goal"]');
-        if (goalInput) {
-          // Set a default goal related to the selected craft
-          const defaultGoals = {
-            identity: 'Brand Re-Design',
-            social: 'High-Converting Ad Creatives',
-            reels: 'Viral Reels & Retention',
-            web: 'Google Local Ranking & Speed'
-          };
-          // Find and check the matching goal
-          const goals = document.querySelectorAll('input[name="sc-goal"]');
-          goals.forEach(g => {
-            if (g.value === defaultGoals[card.dataset.craft]) {
-              g.checked = true;
-            }
-          });
-        }
-
-        // Scroll to scope builder
-        const scopeSection = document.querySelector('#configure');
-        if (scopeSection) {
-          scopeSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      });
-    });
-  });
-</script>
-<script>
-  // GSAP ScrollTrigger footer giant logo animation (apekon.com style)
-  // Only run if GSAP is available
-  if (typeof window.GSAP !== "undefined") {
-    document.addEventListener("DOMContentLoaded", function() {
-      const logoSVG = document.querySelector(".footer__logo-svg");
-      const logoGroup = document.querySelector(".footer__logo-group");
-      const proximityDiv = document.querySelector(".footer__logo-proximity");
-      if (!logoSVG || !logoGroup) return;
-
-      // Stagger letter rise on ScrollTrigger scroll
-      GSAP.registerPlugin(ScrollTrigger);
-
-      const letters = logoGroup.querySelectorAll("text textPath");
-      if (letters.length === 0) return;
-
-      // Create GSAP timeline for letter rise
-      const letterTimeline = GSAP.timeline({
-        scrollTrigger: {
-          trigger: "footer",
-          start: "top 80%",
-          end: "bottom 20%",
-          scrub: 1,
-          toggleActions: "play reverse play reverse"
-        }
-      });
-
-      letters.forEach((letter, i) => {
-        const textEl = letter.parentElement;
-        const originalY = parseFloat(letter.getAttribute("start")) || 0;
-        // Animate the text along the path as scroll progresses
-        letterTimeline.to(letter, {
-          startOffset: 100,
-          duration: 2,
-        });
-      });
-
-      // Pointer / drag proximity magnetic glow effect
-      const proximityDiv = document.querySelector(".footer__logo-proximity");
-      if (proximityDiv) {
-        const logoRect = logoSVG.getBoundingClientRect();
-        let mouseX = logoRect.left + logoRect.width / 2;
-        let mouseY = logoRect.top + logoRect.height / 2;
-        let targetX = mouseX;
-        let targetY = mouseY;
-
-        document.addEventListener("mousemove", function(e) {
-          mouseX = e.clientX;
-          mouseY = e.clientY;
-        });
-
-        const animateProximity = function() {
-          const dx = mouseX - targetX;
-          const dy = mouseY - targetY;
-          targetX += dx * 0.1;
-          targetY += dy * 0.1;
-
-          // Update proximity divider
-          if (proximityDiv) {
-            proximityDiv.style.left = `${targetX - logoRect.left}px`;
-            proximityDiv.style.top = `${targetY - logoRect.top}px`;
-          }
-
-          // Apply magnetic glow to each letter
-          letters.forEach((letter, i) => {
-            const rect = letter.getBBox();
-            const dist = Math.hypot(
-              targetX - (rect.x + rect.width / 2),
-              targetY - (rect.y + rect.height / 2)
-            );
-            const maxDist = 200;
-            const strength = Math.max(0, 1 - dist / maxDist);
-
-            // Elevation and glow
-            letter.style.setProperty("--elevation", `${strength * 5}px`);
-            letter.style.setProperty("--glow-intensity", `${strength * 0.5}`);
-          });
-
-          requestAnimationFrame(animateProximity);
-        };
-
-        animateProximity();
-      }
-    });
-  }
-<script>
-  // Hero orbital spinning SVG badge interaction
-  document.addEventListener("DOMContentLoaded", function() {
-    const orbitBtn = document.getElementById("ncw-orbit-trigger");
-    const orbitSvg = document.getElementById("ncw-orbit-svg");
-
-    if (!orbitBtn || !orbitSvg) return;
-
-    // Click opens selected work section
-    orbitBtn.addEventListener("click", function() {
-      const target = document.getElementById("work");
-      if (target) {
-        target.scrollIntoView({ behavior: "smooth" });
-      }
-    });
-
-    // Hover accelerates/reverses spin
-    orbitBtn.addEventListener("mouseenter", function() {
-      if (window.gsap && orbitSvg.classList.contains("css-fallback")) {
-        gsap.to(orbitSvg, { timeScale: -2.2, duration: 0.45, ease: "power2.out" });
-        orbitSvg.classList.remove("css-fallback");
-      }
-    });
-    orbitBtn.addEventListener("mouseleave", function() {
-      if (orbitSvg.classList.contains("css-fallback")) {
-        gsap.to(orbitSvg, { timeScale: 1, duration: 0.6, ease: "power2.out" });
-      } else {
-        orbitSvg.style.animationPlayState = "paused";
-        orbitSvg.offsetHeight;
-        orbitSvg.style.animationPlayState = "running";
-      }
-    });
-  });
-</script>
-</script>
-<script>
-  // Custom cursor follower (desktop pointer only) — morphs into magnetic pill on hover
-  document.addEventListener("DOMContentLoaded", function() {
-    if (window.matchMedia("(pointer: fine)").matches) {
-      const follower = document.createElement("span");
-      follower.className = "ncw-cursor-follower";
-      follower.setAttribute("aria-hidden", "true");
-      document.body.appendChild(follower);
-
-      const pill = document.createElement("span");
-      pill.className = "ncw-pill-morph";
-      pill.setAttribute("aria-hidden", "true");
-      document.body.appendChild(pill);
-
-      const updatePosition = function(e) {
-        const x = e.clientX;
-        const y = e.clientY;
-        follower.style.left = `${x}px`;
-        follower.style.top = `${y}px`;
-      };
-
-      document.addEventListener("mousemove", updatePosition);
-
-      // Morph into pill on hover over interactive cards
-      const cards = document.querySelectorAll(".work-card:not(.hidden)");
-      cards.forEach(card => {
-        card.addEventListener("mouseenter", function() {
-          follower.style.opacity = "0";
-          pill.style.opacity = "1";
-          pill.style.left = `${event.clientX}px`;
-          pill.style.top = `${event.clientY}px`;
-          pill.textContent = "WATCH & INSPECT";
-        });
-        card.addEventListener("mouseleave", function() {
-          follower.style.opacity = "1";
-          pill.style.opacity = "0";
-        });
-      });
-    }
-  });
-</script>
+<script type="module" src="js/app.js?v=20261211b"></script>
+<script src="/js/home-effects.js?v=20261211a" defer></script>
 </body>
 </html>

@@ -167,8 +167,8 @@ body.has-custom-cursor, body.has-custom-cursor a, body.has-custom-cursor button,
 /* ==========================================================================
    Skip link, grain, scroll progress
    ========================================================================== */
-.skip-link { position: fixed; top: 84px; left: 16px; z-index: 900; background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: var(--radius-pill); font-weight: 600; transform: translateY(-200%); transition: transform var(--dur-fast) var(--ease-expo-out); }
-.skip-link:focus { transform: none; }
+.skip-link { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+.skip-link:focus-visible { position: fixed; top: calc(var(--nav-h) + 10px); left: 16px; width: auto; height: auto; margin: 0; clip: auto; clip-path: none; z-index: 900; background: #111216; color: #F6F3EA; padding: 12px 18px; border-radius: var(--radius-pill); font-weight: 600; box-shadow: 0 14px 34px -14px rgba(0,0,0,0.5); }
 
 .page-grain {
   position: fixed; inset: -50%; width: 200%; height: 200%; pointer-events: none; z-index: 40;
@@ -448,7 +448,7 @@ html.js .reveal.is-visible { opacity: 1; transform: none; }
 .scrub__visual--raw { background-image: url("/media/cw_grading.webp?v=2"); filter: grayscale(0.92) sepia(0.28) contrast(0.58) brightness(1.12); }
 .scrub__visual--mastered { background-image: url("/media/cw_grading.webp?v=2"); filter: saturate(1.5) contrast(1.16) brightness(1.03); }
 .scrub__label { position: absolute; top: 16px; left: 18px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); background: rgba(246,243,234,0.85); padding: 8px 12px; border-radius: var(--radius-pill); }
-.scrub__tag { position: absolute; left: 18px; bottom: 16px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.08em; color: var(--ink); background: rgba(246,243,234,0.85); padding: 8px 12px; border-radius: var(--radius-pill); }
+.scrub__tag { position: absolute; left: 18px; bottom: 16px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.08em; color: var(--bone); background: rgba(0,0,0,0.75); padding: 8px 12px; border-radius: var(--radius-pill); }
 .scrub-divider { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent-tally); z-index: 2; pointer-events: none; }
 .scrub-divider span { position: absolute; top: 0; bottom: 0; left: -3px; width: 7px; background: var(--accent-tally); }
 .scrub-slider { width: 100%; appearance: none; -webkit-appearance: none; height: 34px; background: transparent; position: relative; z-index: 3; }
@@ -592,6 +592,7 @@ html.js .reveal.is-visible { opacity: 1; transform: none; }
 @keyframes breathin { from { opacity: 0; transform: translateY(0.7em) rotate(2deg); } to { opacity: 1; transform: none; } }
 .walk-panel--cta .breath-line { color: var(--cream); }
 .walk-panel--cta .breath-line .ch { color: var(--accent-acid); }
+
 .walk__cue { display: inline-flex; align-items: center; gap: 12px; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); margin-top: 10px; }
 
 .walk-cards { display: grid; gap: 18px; grid-template-columns: 1fr; margin-top: clamp(20px, 3vw, 36px); width: 100%; }
@@ -767,8 +768,10 @@ html[data-theme="dark"] .faq-item, html[data-theme="dark"] .testimonial, html[da
 /* ==========================================================================
    BACK TO TOP
    ========================================================================== */
-.btn-backtop { position: fixed; right: 26px; bottom: 26px; z-index: 70; width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: var(--cream); border: 0; display: grid; place-items: center; font-size: 1.2rem; transition: transform var(--dur-fast) var(--ease-spring), background var(--dur-fast); }
+.btn-backtop { position: fixed; right: 26px; bottom: 26px; z-index: 70; width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: var(--cream); border: 0; display: grid; place-items: center; font-size: 1.2rem; transition: transform var(--dur-fast) var(--ease-spring), background var(--dur-fast); opacity: 0; visibility: hidden; }
 .btn-backtop:hover { transform: translateY(-4px); background: var(--ink-2); }
+.btn-backtop.visible { opacity: 1; visibility: visible; }
+
 
 /* ==========================================================================
    RESPONSIVE

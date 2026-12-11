@@ -23,6 +23,14 @@
     if (attempt < 25) setTimeout(function () { applyRouteFilter(attempt + 1); }, 80);
   }
 
+  /* CSP-safe image fallback: data-fallback-src swaps once on error. */
+  document.addEventListener("error", function (event) {
+    var img = event.target;
+    if (!img || img.tagName !== "IMG" || !img.dataset.fallbackSrc || img.dataset.fallbackStage === "1") return;
+    img.dataset.fallbackStage = "1";
+    img.src = img.dataset.fallbackSrc;
+  }, true);
+
   function boot() {
     applyRouteFilter(0);
 
