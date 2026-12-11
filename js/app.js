@@ -1036,8 +1036,10 @@ function renderScope() {
   const { amt, label } = scopeBudget();
   const el = $("#scope-summary");
   if (el) {
-    if (!crafts.length) {
+    if (!crafts.length && !goals.length) {
       el.innerHTML = "<strong>Your scope appears here.</strong> Tap one or more crafts above — the recommendation, budget tier and turnaround update instantly.";
+    } else if (!crafts.length) {
+      el.innerHTML = `<strong>Goals selected · ${esc(scopeTier(amt))}</strong><br><span>Goals: <b>${esc(goals.join(", "))}</b></span><br><span>Budget: <b>${esc(label)}</b> · Pick one or more crafts above and we’ll map the exact deliverables on WhatsApp.</span>`;
     } else {
       const recs = crafts.map((c) => `• <b>${esc(c.name)}</b> — ${esc(CRAFT_REC[c.key] || "")}`).join("<br>");
       el.innerHTML = `<strong>Recommended scope · ${esc(scopeTier(amt))}</strong><br>${recs}<br><span>Budget: <b>${esc(label)}</b> · Goals: ${goals.length ? esc(goals.join(", ")) : "add a goal below"} · Fixed quote confirmed on WhatsApp before work starts.</span>`;
