@@ -1514,3 +1514,282 @@ body {
     color: CanvasText !important;
   }
 }
+
+/* ==========================================================================
+   VISUAL POLISH ENHANCEMENTS — aesthetic refinements for "wow factor"
+   ========================================================================== */
+
+/* ---- Enhanced glassmorphism on work cards ---- */
+.work-card.premium-glass {
+  background: var(--elev);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+/* ---- Hover state with enhanced depth ---- */
+.work-card.premium-glass:hover {
+  transform: translateY(-6px) scale(1.01);
+  box-shadow: 0 40px 80px -12px rgba(0,0,0,0.4),
+              0 0 0 1px var(--accent),
+              0 0 30px rgba(158, 91, 255, 0.15);
+}
+
+/* ---- Reduced motion safe ---- */
+@media (prefers-reduced-motion: reduce) {
+  .work-card.premium-glass:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+/* ---- Enhanced hero subtitle glow ---- */
+.hero__subtitle {
+  position: relative;
+  background: linear-gradient(135deg, var(--accent), var(--electric));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 0.05em;
+}
+
+/* ---- Subtle gradient border on focus elements ---- */
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 4px;
+  background: var(--elev);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+/* ---- Staggered reveal with perspective ---- */
+.work-card.reveal.perspective-entrance {
+  perspective: 800px;
+  transform-style: preserve-3d;
+}
+
+.work-card.reveal.perspective-entrance:not(.is-visible) {
+  opacity: 0;
+  transform: rotateX(15deg) translateY(40px);
+  transform-origin: top center;
+  filter: blur(6px);
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.work-card.reveal.perspective-entrance.is-visible {
+  opacity: 1;
+  transform: rotateX(0deg) translateY(0);
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-card.reveal.perspective-entrance:not(.is-visible) {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---- Enhanced CTA button with gradient background ---- */
+.btn--premium {
+  position: relative;
+  overflow: hidden;
+  padding: 0.875rem 2rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  letter-spacing: 0.02em;
+}
+
+.btn--premium::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--accent), var(--electric));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  z-index: -1;
+}
+
+.btn--premium:hover::before {
+  opacity: 0.1;
+}
+
+.btn--premium:hover {
+  color: var(--void);
+}
+
+.btn--premium:active {
+  background: var(--electric);
+  color: var(--void);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn--premium::before { display: none; }
+  .btn--premium:hover { transition: none; }
+  .btn--premium:active { transition: none; }
+}
+
+/* ---- Premium section divider with animation ---- */
+.section__divider {
+  width: 80px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--electric), var(--accent));
+  margin: 4rem auto 0;
+  background-size: 200% 100%;
+  animation: dividerShift 3s ease-in-out infinite;
+}
+
+@keyframes dividerShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ---- Enhanced scroll progress with color transition ---- */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--electric), var(--muted-soft));
+  z-index: 9999;
+  width: 0%;
+  transition: width 0.1s linear;
+}
+
+/* ---- Pulse animation for active section indicator ---- */
+.section-active {
+  animation: sectionPulse 2s ease-out;
+}
+
+@keyframes sectionPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* ---- Floating elements with subtle drift ---- */
+.premium-float {
+  animation: floatDrift 6s ease-in-out infinite;
+}
+
+@keyframes floatDrift {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  33% { transform: translate(10px, -10px) rotate(5deg); }
+  66% { transform: translate(-10px, 10px) rotate(-5deg); }
+}
+
+/* ---- Enhanced navigation link hover ---- */
+.nav-main a {
+  position: relative;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.875rem;
+  text-decoration: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-main a::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--accent);
+  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-main a:hover {
+  color: var(--accent);
+  background: var(--accent-glow);
+}
+
+.nav-main a:hover::after {
+  width: 100%;
+}
+
+.nav-main a.active {
+  color: var(--void);
+  background: var(--accent);
+  padding: 0.25rem 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-main a:hover {
+    transition: none;
+  }
+  .nav-main a::after {
+    display: none;
+  }
+}
+
+/* ---- Improved card media overlay ---- */
+.work-card__overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(10, 14, 23, 0.8) 0%, transparent 60%);
+  opacity: 0;
+  transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.work-card:hover .work-card__overlay {
+  opacity: 1;
+}
+
+/* ---- Tool card enhanced hover ---- */
+.tool-card.premium-hover:hover {
+  background: linear-gradient(135deg, var(--accent), var(--electric));
+  color: var(--void);
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 20px 40px -12px rgba(0,0,0,0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-card.premium-hover:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+/* ---- Enhanced body background with subtle pattern ---- */
+body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: radial-gradient(ellipse at 20% 20%, rgba(158, 91, 255, 0.03) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* ---- Improved heading animation ---- */
+.premium-title {
+  background: linear-gradient(135deg, var(--void), var(--accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -0.02em;
+}
+
+/* ---- Subtle morph on card press ---- */
+.work-card:active {
+  transform: scale(0.98);
+  transition: transform 0.1s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-card:active {
+    transform: none;
+    transition: none;
+  }
+}
