@@ -2004,3 +2004,217 @@ html {
   .ripple-effect:active::after { transition: 0s; }
   .border-animated::after { animation: none; opacity: 1; }
 }
+
+/* ==========================================================================
+   TWO-YEAR POLISH REFINEMENTS
+   Detailed micro-interactions and aesthetic touches
+   ========================================================================== */
+
+/* ---- Focus-visible improvements ---- */
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 8px;
+  background: var(--elev);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  transition: outline-offset 0.2s ease;
+}
+
+/* Focus-visible on interactive elements */
+a:focus-visible, button:focus-visible {
+  background: var(--elev);
+  padding: 0.1rem 0.2rem;
+}
+
+/* ---- Hover intent delay prevention ---- */
+button, a, .work-card, .tool-card {
+  -webkit-tap-highlight-color: transparent;
+  tap-highlight-color: transparent;
+}
+
+/* ---- Subtle motion reduction ---- */
+@media (prefers-reduced-motion: reduce) {
+  :focus-visible {
+    outline-offset: 4px;
+    box-shadow: none;
+  }
+  button, a, .work-card, .tool-card {
+    transition: none;
+  }
+}
+
+/* ---- Improved section transitions ---- */
+.section {
+  opacity: 0;
+  animation: sectionIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.section.visible {
+  opacity: 1;
+}
+
+@keyframes sectionIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section {
+    animation: none;
+    transition: opacity 0.01s instant;
+  }
+  .section.visible {
+    opacity: 1;
+  }
+}
+
+/* ---- Staggered section appearance ---- */
+.section__delay-1 { animation-delay: 0.1s; }
+.section__delay-2 { animation-delay: 0.2s; }
+.section__delay-3 { animation-delay: 0.3s; }
+
+/* ---- Enhanced navbar background transition ---- */
+.navbar-depth {
+  transition: background 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.navbar-depth.scrolled {
+  background: rgba(10, 14, 23, 0.96) !important;
+  box-shadow: 0 4px 30px rgba(0,0,0,0.4) !important;
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+/* ---- Work card hover with multiple dimensions ---- */
+.work-card.polish:hover {
+  transform: translateY(-6px) scale(1.02) !important;
+  box-shadow: 0 40px 80px -12px rgba(0,0,0,0.35),
+              0 0 0 1px var(--accent),
+              0 0 40px rgba(158, 91, 255, 0.15) !important;
+}
+
+/* ---- Tool card enhanced states ---- */
+.tool-card. premium {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tool-card.premium:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3);
+}
+
+/* ---- Improved image quality ---- */
+img {
+  image-rendering: high-quality;
+  image-rendering: -webkit-optimize-contrast;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+img:hover {
+  transform: scale(1.02);
+}
+
+/* ---- Link underline animation ---- */
+.underline-on-hover {
+  position: relative;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.underline-on-hover::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--accent);
+  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.underline-on-hover:hover::after {
+  width: 100%;
+}
+
+/* ---- Button ripple effect ---- */
+.btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(45deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
+  transform: translateX(-100%);
+  transition: transform 0.5s ease;
+}
+
+.btn:active::after {
+  transform: translateX(100%);
+}
+
+/* ---- Reduced motion for all transitions ---- */
+@media (prefers-reduced-motion: reduce) {
+  :focus-visible { outline-offset: 4px; }
+  .work-card.polish:hover { transform: none; box-shadow: none; }
+  .tool-card.premium:hover { transform: none; }
+  img { transition: none; }
+  .underline-on-hover::after { display: none; }
+  .btn::after { display: none; }
+  .section { animation: none; transition: none; }
+}
+
+/* ---- Improved grid gallery ---- */
+.gallery-grid {
+  gap: 1rem;
+  opacity: 0;
+  animation: galleryIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes galleryIn {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-grid { animation: none; transition: opacity 0.01s instant; }
+  .gallery-grid img { transition: none; }
+}
+
+/* ---- Improved typography scaling ---- */
+.type-scale-1 { font-size: clamp(2rem, 5vw, 3rem); }
+.type-scale-2 { font-size: clamp(1.5rem, 4vw, 2rem); }
+.type-scale-3 { font-size: clamp(1.25rem, 3vw, 1.5rem); }
+.type-scale-4 { font-size: clamp(1rem, 2vw, 1.1rem); }
+
+/* ---- Selection color ---- */
+::selection {
+  background: var(--accent);
+  color: var(--void);
+}
+
+/* ---- Scrollbar styling ---- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--elev);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--muted);
+  border-radius: 4px;
+  transition: background 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-soft);
+}
