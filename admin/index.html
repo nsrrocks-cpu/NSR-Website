@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natwar Creative World — Admin Dashboard</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/admin.css?v=20261211a">
+</head>
+<body>
+  <div class="admin-bg" aria-hidden="true"></div>
+  <main class="admin-shell">
+    <section class="admin-card admin-login" id="login-view">
+      <div class="admin-brand">
+        <img src="/media/nr-logo.webp" alt="NR logo" class="admin-logo" width="661" height="345">
+        <p class="admin-eyebrow">NATWAR CREATIVE WORLD</p>
+        <h1>Admin Dashboard</h1>
+        <p class="admin-sub">Sign in to manage website content, offers, and publishing data.</p>
+      </div>
+      <form id="login-form" class="admin-form" autocomplete="off">
+        <label class="field">
+          <span>Login ID</span>
+          <input id="login-id" name="login-id" type="text" required placeholder="Enter login ID">
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="login-password" name="login-password" type="password" required placeholder="Enter password">
+        </label>
+        <p class="admin-error" id="login-error" aria-live="polite"></p>
+        <button type="submit" class="btn-primary">Sign in securely</button>
+      </form>
+      <p class="admin-note">Owner access only. This dashboard edits local content data for export/publish.</p>
+    </section>
+
+    <section class="admin-dashboard" id="dashboard-view" hidden>
+      <header class="dash-top">
+        <div>
+          <p class="admin-eyebrow">CONTENT CONTROL CENTER</p>
+          <h2>Manage what your website says and sells.</h2>
+          <p class="admin-sub">Update high-impact copy, offers, and links. Export the JSON and publish it to your site.</p>
+        </div>
+        <div class="dash-actions">
+          <button type="button" class="btn-ghost" id="btn-logout">Log out</button>
+        </div>
+      </header>
+
+      <div class="dash-grid">
+        <aside class="dash-side">
+          <div class="side-card">
+            <h3>Quick actions</h3>
+            <button type="button" class="btn-secondary" id="btn-load-live">Load current site data</button>
+            <button type="button" class="btn-secondary" id="btn-save-local">Save draft locally</button>
+            <button type="button" class="btn-secondary" id="btn-export">Export JSON</button>
+            <button type="button" class="btn-secondary" id="btn-copy">Copy JSON</button>
+            <label class="btn-secondary file-label">Import JSON<input type="file" id="import-file" accept="application/json"></label>
+            <button type="button" class="btn-ghost-danger" id="btn-reset">Reset draft</button>
+          </div>
+          <div class="side-card">
+            <h3>Publish status</h3>
+            <p id="save-status" class="status">No changes saved yet.</p>
+            <p class="admin-note small">Static-site note: “Save draft” stores in this browser. “Export JSON” gives the file to publish as <code>/js/site-content.json</code>.</p>
+          </div>
+        </aside>
+
+        <div class="dash-main">
+          <div class="panel">
+            <h3>Hero (first impression)</h3>
+            <label class="field"><span>Badge</span><input id="hero-badge" type="text"></label>
+            <label class="field"><span>Main headline</span><textarea id="hero-headline" rows="2"></textarea></label>
+            <label class="field"><span>Subheadline (benefit-led)</span><textarea id="hero-sub" rows="3"></textarea></label>
+            <label class="field"><span>Primary CTA label</span><input id="hero-cta" type="text"></label>
+            <label class="field"><span>WhatsApp number (with country code)</span><input id="wa-number" type="text" placeholder="919241111191"></label>
+          </div>
+
+          <div class="panel">
+            <h3>Trust stats</h3>
+            <div class="fields-2">
+              <label class="field"><span>Stat 1 value</span><input id="stat1v" type="text"></label>
+              <label class="field"><span>Stat 1 label</span><input id="stat1l" type="text"></label>
+              <label class="field"><span>Stat 2 value</span><input id="stat2v" type="text"></label>
+              <label class="field"><span>Stat 2 label</span><input id="stat2l" type="text"></label>
+              <label class="field"><span>Stat 3 value</span><input id="stat3v" type="text"></label>
+              <label class="field"><span>Stat 3 label</span><input id="stat3l" type="text"></label>
+              <label class="field"><span>Stat 4 value</span><input id="stat4v" type="text"></label>
+              <label class="field"><span>Stat 4 label</span><input id="stat4l" type="text"></label>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>Services (what you sell)</h3>
+            <label class="field"><span>Service 1</span><input id="svc1" type="text"></label>
+            <label class="field"><span>Service 2</span><input id="svc2" type="text"></label>
+            <label class="field"><span>Service 3</span><input id="svc3" type="text"></label>
+            <label class="field"><span>Service 4</span><input id="svc4" type="text"></label>
+          </div>
+
+          <div class="panel">
+            <h3>Announcement / offer bar (conversion)</h3>
+            <label class="field"><span>Announcement text</span><input id="announce" type="text" placeholder="Limited slots this week — get a free 10-min quote"></label>
+            <label class="field"><span>Announcement link</span><input id="announce-link" type="text" placeholder="/#configure"></label>
+          </div>
+
+          <div class="panel">
+            <h3>Contact & social proof</h3>
+            <label class="field"><span>Email</span><input id="email" type="text"></label>
+            <label class="field"><span>Location line</span><input id="location" type="text"></label>
+            <label class="field"><span>Testimonial / proof highlight</span><textarea id="proof" rows="3"></textarea></label>
+          </div>
+
+          <div class="panel">
+            <h3>Notes / content draft (copywriting)</h3>
+            <p class="admin-note small">Use PAS: Problem → Agitation → Solution. Lead with outcome, add proof, end with one clear CTA.</p>
+            <label class="field"><span>Freeform draft</span><textarea id="draft" rows="6" placeholder="Write your next headline, offer, or post here..."></textarea></label>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/js/admin.js?v=20261211a" defer></script>
+</body>
+</html>

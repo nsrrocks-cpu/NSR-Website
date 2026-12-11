@@ -1,0 +1,31 @@
+{
+  "hero": {
+    "badge": "Independent creative studio",
+    "headline": "Visual Identities, Viral Reels, High-Speed Sites and Meta Ad Creatives that stop the scroll & convert.",
+    "sub": "Ten years shaping brand identities, high-retention Reels, commercial ad films, YouTube storytelling, and AI visual worlds—built in India for ambitious brands worldwide.",
+    "cta": "Start a Project on WhatsApp",
+    "waNumber": "919241111191"
+  },
+  "stats": [
+    { "value": "10+", "label": "Years of craft" },
+    { "value": "100+", "label": "Projects delivered" },
+    { "value": "11+", "label": "Industries served" },
+    { "value": "24-48h", "label": "Reels turnaround" }
+  ],
+  "services": [
+    "Brand Strategy",
+    "Ad Films",
+    "AI Production",
+    "Reels & Stories"
+  ],
+  "announce": {
+    "text": "Limited slots this week — get a free 10-min quote",
+    "link": "/#configure"
+  },
+  "contact": {
+    "email": "nsrrocks@gmail.com",
+    "location": "Hisar, India · Serving worldwide"
+  },
+  "proof": "Trusted by founders, clinics, fintech & D2C brands across India & globally.",
+  "draft": ""
+}
