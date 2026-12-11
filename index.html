@@ -175,13 +175,13 @@
   </section>
 
 <!-- 21st.dev Tools Wheel — client-side showcase of featured Creator Lab tools -->
-<section class="tools-wheel" aria-label="Featured creator lab tools" style="background: var(--void); padding: 3rem 1rem 2rem;">
-  <div class="wheel-container" style="max-width: 1200px; margin: 0 auto;">
-    <h2 class="wheel-heading" style="text-align: center; margin-bottom: 1.5rem; color: var(--bone); font-family: var(--font-display);">Featured Tools</h2>
-    <div class="wheel-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.75rem; justify-items: center;">
+<section class="tools-wheel" aria-label="Featured creator lab tools" class="tools-section">
+  <div class="wheel-container" class="wheel-container">
+    <h2 class="wheel-heading" class="wheel-heading">Featured Tools</h2>
+    <div class="wheel-grid" class="wheel-grid">
       <!-- Tool cards dynamically populated -->
     </div>
-    <p class="wheel-caption" style="text-align: center; margin-top: 0.75rem; font-size: 0.75rem; color: var(--muted-ink);">118 tools • Client-side only • No login • No API required</p>
+    <p class="wheel-caption" class="wheel-caption">118 tools • Client-side only • No login • No API required</p>
   </div>
 </section>
 
@@ -250,7 +250,7 @@
     });
   <\/script>
 <!-- ============ CLIENT MARQUEE ============ -->
-<section class="band clients" <script>(function(){const featuredTools=[{id:"fastfeed",name:"Fast Feed",cat:"Commercial Film"},{id:"zuflo",name:"Zuflo Coin",cat:"Fintech / Motion"},{id:"healthcare",name:"Healthcare & Doctors Engine",cat:"Retention / Reels"},{id:"realestate",name:"Real Estate & Architecture",cat:"AI / Spatial"},{id:"studio",name:"Studio Concept Series",cat:"Art Direction"}];const grid=document.querySelector(".wheel-grid");if(!grid)return;featuredTools.forEach(t=>{const c=document.createElement("div");c.className="tool-card";c.title=t.name;c.innerHTML="<strong style=font-size:0.75rem;color:var(--acid)>"+t.name+"</strong><span style=font-size:0.65rem;color:var(--muted-ink)>"+t.cat+"</span>";grid.appendChild(c);});})()</script>
+<section class="band clients" <script>(function(){const featuredTools=[{id:"fastfeed",name:"Fast Feed",cat:"Commercial Film"},{id:"zuflo",name:"Zuflo Coin",cat:"Fintech / Motion"},{id:"healthcare",name:"Healthcare & Doctors Engine",cat:"Retention / Reels"},{id:"realestate",name:"Real Estate & Architecture",cat:"AI / Spatial"},{id:"studio",name:"Studio Concept Series",cat:"Art Direction"}];const grid=document.querySelector(".wheel-grid");if(!grid)return;featuredTools.forEach(t=>{const c=document.createElement("div");c.className="tool-card";c.title=t.name;c.innerHTML="<strong class="tool-name">"+t.name+"</strong><span class="tool-desc">"+t.cat+"</span>";grid.appendChild(c);});})()</script>
 id="clients" aria-labelledby="clients-heading">
   <div class="band__wrap">
     <span class="band__eyebrow" id="clients-heading">Trusted by founders, clinics, fintech &amp; D2C brands across India &amp; globally</span>

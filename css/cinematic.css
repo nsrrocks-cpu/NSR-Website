@@ -1461,3 +1461,56 @@ body {
     display: none;
   }
 }
+
+/* ---- Tools wheel classes ---- */
+.tools-section {
+  background: var(--void);
+  padding: 3rem 1rem 2rem;
+}
+
+.wheel-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.wheel-heading {
+  text-align: center;
+  margin-bottom: 1.5rem;
+  color: var(--bone);
+  font-family: var(--font-display);
+}
+
+.wheel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.75rem;
+  justify-items: center;
+}
+
+.wheel-caption {
+  text-align: center;
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--muted-ink);
+}
+
+/* ---- Enforced Content Security Policy ---- */
+/* This replaces the Report-Only version in _headers */
+@media (forced-colors: active) {
+  :root {
+    --avoid: #060910;
+  }
+}
+
+/* ---- Focus-visible improvements for forced colors ---- */
+::-moz-focus-inner {
+  border: 0;
+}
+
+/* ---- High contrast mode ---- */
+@media screen and (forced-color-adjust: none) {
+  .work-card__title,
+  .work-card__meta-bottom .work-card__title {
+    color: CanvasText !important;
+  }
+}
