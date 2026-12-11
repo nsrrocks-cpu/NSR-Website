@@ -175,6 +175,30 @@ const BLOG_CATEGORIES = {
     checklist: ["Written quote approved", "Advance/milestone agreed", "Revision rounds defined", "File naming followed", "Delivery manifest sent", "Testimonial requested"],
     metrics: ["quote-to-close rate", "hours per project", "late delivery count"],
     tools: ["freelance-project-quote-retainer-estimator", "gst-invoice-tax-split-calculator", "video-editing-rate-card-builder", "creative-brief-generator", "contract-scope-payment-milestone-planner", "delivery-package-manifest-builder", "client-onboarding-questionnaire-builder"]
+  },
+  videoediting: {
+    label: "Video Editing Mastery — Premiere, DaVinci, CapCut & Shorts", short: "Video Editing", count: 500, hue: "#FF5A3D",
+    topics: [
+      "Premiere Pro editing workflow","DaVinci Resolve color grading","CapCut Reels editing","YouTube video editing","short-form video editing","podcast video editing","wedding video editing","travel vlog editing","gaming montage editing","real estate video editing","product video editing","talking head editing","documentary editing","music video editing","Instagram Reels editing","YouTube Shorts editing","TikTok video editing","corporate video editing","course video editing","faceless YouTube editing",
+      "video transitions","J-cuts and L-cuts","color correction basics","color grading LUTs","audio cleanup for video","background music mixing","subtitle and caption editing","green screen editing","speed ramping","slow motion editing","multicam editing","vertical video repurposing","thumbnail-friendly video hooks","storytelling in edits","B-roll editing","jump cut editing","text animation for videos","motion graphics for editors","video export settings","4K video editing",
+      "mobile video editing","laptop video editing setup","video editing for beginners","freelance video editing","video editing portfolio","client video revisions","wedding highlight reels","event aftermovie editing","fitness video editing","food video editing","fashion reel editing","beauty video editing","educational video editing","news style editing","testimonial video editing","ad creative editing","UGC video editing","before after edit breakdowns","cinematic video editing","viral video editing"
+    ],
+    angles: ["Beginner-to-Pro Workflow","Retention-First Editing","Color & Mood Craft","Audio-First Polish","Speed & Shortcut System","Client-Ready Delivery","Mobile-to-Desktop Pipeline","Story Structure","Hook & Pacing","Export & Quality Control","Trend-Aware Editing","Portfolio-Building Practice"],
+    audiences: ["beginner editors","YouTube creators","Reels creators","freelance video editors","wedding filmmakers","coaches and educators","small businesses","social media managers","podcasters","D2C brands"],
+    outcomes: ["faster edits","cleaner audio","higher retention","better color consistency","professional exports","more client approvals","stronger portfolios","more views and watch time"],
+    problems: ["Most edits feel slow because the workflow has no structure.","Great footage gets ignored when the hook and pacing are weak.","Bad audio and messy exports make good videos look amateur."],
+    steps: [
+      "Define the viewer and the one outcome before opening the timeline. Label footage, sync audio, and build a rough cut that tells the story without effects.",
+      "Tighten pacing: remove pauses, use J/L cuts for natural flow, and place pattern interrupts every few seconds for short-form or every 20–45 seconds for long-form.",
+      "Fix audio first (noise, levels, music ducking), then color correct for consistency and color grade for mood. Captions and on-screen text come after the story is locked.",
+      "Add motion, transitions and graphics only where they clarify meaning. Keep branding, fonts and safe zones consistent across the whole video.",
+      "Export with the right codec, bitrate and aspect ratio for the platform. Watch the final file on a phone before publishing or sending to a client.",
+      "Review retention and feedback, then save presets/templates for hooks, captions, color and exports so the next edit is faster."
+    ],
+    mistakes: ["Adding effects before the story works.","Ignoring audio quality.","Overusing transitions and presets.","Exporting with wrong aspect ratio or bitrate.","Editing without a clear hook or CTA."],
+    checklist: ["Story locked before effects","Audio leveled and clean","Color consistent across shots","Captions readable and safe-zone checked","Correct aspect ratio/export settings","Final watched on phone"],
+    metrics: ["average watch time","audience retention","export error rate","edit turnaround time"],
+    tools: ["timecode-calculator","frame-to-second-converter","video-bitrate-file-size-estimator","subtitle-timestamp-shifter-formatter","voiceover-word-count-to-seconds","chapter-timestamp-generator","youtube-reels-thumbnail-previewer","b-roll-shot-list-storyboard-builder"]
   }
 };
 
