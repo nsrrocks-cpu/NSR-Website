@@ -9,19 +9,19 @@
    1. Tokens
    -------------------------------------------------------------------------- */
 :root {
-  --void: #0B0D0B;
-  --stage: #0D0F13;
-  --elev: #14171D;
-  --bone: #F4F3EE;
-  --acid: #9E5BFF;
-  --electric: #3B42DD;
-  --lab-bg: #2129C9;
+  --void: #060910;
+  --stage: #0D1117;
+  --elev: #161B22;
+  --bone: #F4F4F5;
+  --acid: #9F7AEA;
+  --electric: #7C3AED;
+  --lab-bg: #1E293B;
   --block-ink: #0B0D0B;
   --accent: var(--acid);
 
   --hair: rgba(244, 243, 238, 0.13);
   --hair-strong: rgba(244, 243, 238, 0.3);
-  --muted-ink: #9BA0AB;
+  --muted-ink: #A0A4A8;
 
   /* ---- type ---- */
   --font-display: "Fraunces", Georgia, serif;
@@ -63,14 +63,14 @@
 
 /* Dark is the authored world; light is the paper edition of the same system */
 html[data-theme="dark"] {
-  --void: #0B0D0B;
-  --stage: #0D0F13;
-  --elev: #14171D;
-  --bone: #F4F3EE;
+  --void: #060910;
+  --stage: #0D1117;
+  --elev: #161B22;
+  --bone: #F4F4F5;
   --accent: var(--acid);
   --hair: rgba(244, 243, 238, 0.13);
   --hair-strong: rgba(244, 243, 238, 0.3);
-  --muted-ink: #9BA0AB;
+  --muted-ink: #A0A4A8;
 
   --bg-void: var(--void);
   --bg-stage: var(--stage);
@@ -1583,9 +1583,9 @@ html[data-theme="light"] .site-footer,
 html[data-theme="light"] .film,
 html[data-theme="light"] .director-card,
 html[data-theme="light"] .lab {
-  --bone: #F4F3EE;
+  --bone: #F4F4F5;
   --ink: #F4F3EE;
-  --muted-ink: #9BA0AB;
+  --muted-ink: #A0A4A8;
   --muted: #9BA0AB;
   --text-silver: #C9CCD4;
   --text-ash: #A8ACB5;
