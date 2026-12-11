@@ -1269,3 +1269,195 @@ body {
 .work-card { /* existing styles preserved */ }
 
 /* ---- All existing CSS classes preserved ---- */
+
+/* ---- Premium badge system ---- */
+.badge--premium {
+  background: var(--acid);
+  color: var(--void);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-xs);
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
+.badge--premium-sm {
+  background: var(--electric);
+  color: var(--void);
+  padding: 0.15rem 0.35rem;
+  border-radius: 9999px;
+  font-size: 0.6rem;
+  font-weight: 600;
+}
+
+/* ---- Work card base styles (moved from inline styles) ---- */
+.work-card {
+  background: var(--elev);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.2s ease,
+              filter 0.2s ease;
+  will-change: transform, box-shadow;
+  position: relative;
+}
+
+.work-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--acid) 0 20px 40px -10px, var(--electric) 0 0 0 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-card:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ---- Work card media ---- */
+.work-card__media {
+  height: 200px;
+  background: var(--void);
+  overflow: hidden;
+}
+
+.work-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.work-card:hover .work-card__media img {
+  transform: scale(1.05);
+}
+
+/* ---- Work card meta ---- */
+.work-card__meta {
+  padding: 1rem;
+}
+
+.work-card__meta-bottom {
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--hair);
+}
+
+.work-card__meta-bottom .work-card__cat {
+  font-size: 0.75rem;
+  color: var(--acid);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.25rem;
+}
+
+.work-card__meta-bottom .work-card__title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--bone);
+}
+
+.work-card__meta-bottom .work-card__desc {
+  font-size: 0.75rem;
+  color: var(--muted-ink);
+  line-height: 1.4;
+  margin-top: 0.25rem;
+}
+
+.work-card__year {
+  font-size: 0.65rem;
+  color: var(--muted-ink);
+  opacity: 0.7;
+  margin-top: 0.25rem;
+  display: block;
+}
+
+/* ---- Enhanced focus-visible ---- */
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 4px;
+  background: var(--elev);
+  border-radius: var(--radius);
+}
+
+/* ---- Tool wheel inline styles to CSS ---- */
+.tool-card {
+  background: var(--elev);
+  border-radius: var(--radius-sm);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  transition: all 0.3s ease;
+}
+
+.tool-card:hover {
+  background: var(--accent);
+  color: var(--void);
+}
+
+/* ---- Hero CTA entrance animations ---- */
+.hero__wa-cta.delay-1,
+.hero__wa-cta.delay-2 {
+  animation: fadeSlideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.delay-1 { animation-delay: 0.1s; }
+.delay-2 { animation-delay: 0.2s; }
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- Section divider ---- */
+.section__divider {
+  width: 60px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--accent), var(--electric));
+  margin: 3rem auto 0;
+}
+
+/* ---- Scroll progress ---- */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--electric));
+  z-index: 9999;
+  width: 0%;
+  transition: width 0.1s linear;
+}
+
+/* ---- Focus-visible improvements ---- */
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 4px;
+  background: var(--elev);
+  border-radius: var(--radius);
+}
+
+/* ---- Reduced motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+  .work-card:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+  .hero__feature-card:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+  .cursor-orb {
+    display: none !important;
+  }
+  .scroll-progress {
+    display: none;
+  }
+}
