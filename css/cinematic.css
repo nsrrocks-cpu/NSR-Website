@@ -1709,3 +1709,19 @@ html[data-theme="light"] .scrub__tc { color: #D9C6FF; }
   filter: none !important;
   transition: none !important;
 }
+
+/* Hero features section */
+.hero__features { margin-top: 2rem; }
+.hero__features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap 1rem; }
+.hero__feature-card { padding: 1rem; background: var(--ink); border-radius: 8px; text-align: center; }
+.hero__feature-icon { width: 32px; height: 32px; margin: 0 auto 0.75rem; stroke: var(--accent); }
+.hero__feature-title { font-size: 1rem; font-weight: 600; margin-bottom 0.25rem; }
+.hero__feature-desc { font-size: 0.83rem; color: var(--muted-ink); line-height: 1.4; }
+
+/* Work card meta-bottom + description */
+.work-card__meta-bottom { padding-top: 0.75rem; margin-top: 0.75rem; border-top: 1px solid var(--hair); }
+.work-card__desc { font-size: 0.83rem; color: var(--muted-ink); line-height: 1.4; margin-top 0.5rem; }
+
+/* Bottom CTA bar */
+.hero__bottom-cta { position: sticky; top: 0; background: var(--void); padding: 0.5rem 0; margin-top: 1rem; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.hero__bottom-cta .btn--small { padding: 0.4rem 0.75rem; font-size: 0.75rem; }
