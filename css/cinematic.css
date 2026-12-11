@@ -879,3 +879,213 @@ a:hover {
 /* ---- Ensure breath-line and process-step still work ---- */
 .breath-line { /* existing styles preserved */ }
 .process-step { /* existing styles preserved */ }
+
+/* ==========================================================================
+   EFFECTS FROM REFERENCED SITES
+   ========================================================================== */
+
+/* ---- From inacionakiti.com / insert.gr: glitch & neon effects ---- */
+@keyframes glitch {
+  0% { transform: translate(0); }
+  10% { transform: translate(-5px, 5px); }
+  20% { translate: translate(5px, -5px); }
+  30% { transform: translate(-3px, 3px); }
+  40% { transform: translate(3px, -3px); }
+  50% { transform: translate(-5px, 5px); }
+  60% { transform: translate(5px, -5px); }
+  70% { transform: translate(-3px, 3px); }
+  80% { transform: translate(5px, -5px); }
+  90% { transform: translate(-5px, 5px); }
+  100% { transform: translate(0); }
+}
+
+.glass-effect {
+  background: var(--elev);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--void);
+}
+
+/* ---- From kerago.co: opening intro entrance animations ---- */
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.intro-element {
+  animation: fadeSlideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.delay-1 { animation-delay: 0.1s; }
+.delay-2 { animation-delay: 0.2s; }
+.delay-3 { animation-delay: 0.3s; }
+.delay-4 { animation-delay: 0.4s; }
+.delay-5 { animation-delay: 0.5s; }
+
+/* ---- From likuid.studio: liquid portfolio card transitions ---- */
+.work-card.liquid {
+  --_ck: var(--elev);
+  --_g1: var(--accent);
+  --_g2: var(--electric);
+  --_c: #0000;
+  overflow: hidden;
+  border-radius: 0;
+}
+.work-card.liquid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--_g1);
+  -webkit-mask: linear-gradient(var(--_c) 0 0) padding-box, linear-gradient(var(--_g2) 0 0);
+          mask: linear-gradient(var(--_c) 0 0) padding-box, linear-gradient(var(--_g2) 0 0);
+  -webkit-mask-size: 0 100%;
+          mask-size: 0 100%;
+  -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+  animation: fill 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.work-card.liquid:hover {
+  transform: translateY(-8px) scale(1.02);
+}
+@keyframes fill {
+  to { -webkit-mask-size: 100% 100%;
+         mask-size: 100% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-card.liquid::before { animation: none; }
+}
+
+/* ---- From aerukart.com: website style refinements ---- */
+.premium-nav a {
+  position: relative;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.875rem;
+  text-decoration: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
+}
+.premium-nav a::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+.premium-nav a:hover {
+  color: var(--accent);
+  background: var(--accent-glow);
+}
+.premium-nav a::after {
+  width: 100%;
+}
+.premium-nav a.active {
+  color: var(--void);
+  background: var(--accent);
+}
+
+/* ---- From apekon.com: font logo animation ---- */
+.logo-orb {
+  position: fixed;
+  width: 40px;
+  height: 40px;
+  top: 1.5rem;
+  left: 1.5rem;
+  background: linear-gradient(135deg, var(--accent), var(--electric));
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: var(--accent-glow);
+  animation: orbFloat 6s ease-in-out infinite;
+  transition: transform 0.3s ease;
+  -webkit-font-smoothing: antialiased;
+}
+.logo-orb span {
+  font-family: var(--font-display);
+  font-weight: 900;
+  color: var(void);
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+.logo-orb::after {
+  content: "NR";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 900;
+  color: var(void);
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+@keyframes orbFloat {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(10px, -10px); }
+}
+
+/* ---- Premium section headers ---- */
+.section-premium {
+  padding: 8rem 2rem 4rem;
+}
+.section-premium .section__title {
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: var(--void);
+  letter-spacing: -0.02em;
+  margin-bottom: 1rem;
+}
+.section-premium .section__subtitle {
+  font-size: 1rem;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+}
+
+/* ---- Premium badge system ---- */
+.badge--premium {
+  background: var(--acid);
+  color: var(void);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-xs);
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+.badge--premium-sm {
+  background: var(--electric);
+  color: var(void);
+  padding: 0.15rem 0.35rem;
+  border-radius: 9999px;
+  font-size: 0.6rem;
+  font-weight: 600;
+}
+
+/* ---- Scroll progress indicator ---- */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--electric));
+  z-index: 9999;
+  width: 0%;
+  transition: width 0.1s linear;
+}
+
+/* ---- Animated counter ---- */
+@keyframes counter-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.counter-animate {
+  animation: counter-up 0.5s ease-out forwards;
+}
+
+/* ==========================================================================
+   PRESERVE EXISTING CLASSES - no removals
+   ========================================================================== */

@@ -37,7 +37,9 @@
 
 <!-- ============ EDITORIAL STUDIO HEADER ============ -->
 <header class="site-header" id="site-header" role="banner">
-  <div class="header__wrap">
+  <div class="header__wrap">    <!-- Floating logo orb (apekon.com style) -->
+    <span class="logo-orb" aria-hidden="true"><span>NR</span></span>
+
     <a class="brand" href="/" aria-label="Natwar Rathore Creative World home">
       <span class="brand__logo-wrap"><img class="brand__logo" src="/media/nr-logo.webp" alt="NR Natwar Rathore logo" width="661" height="345" onerror="if(this.dataset.f){this.remove()}else{this.dataset.f='1';this.src='/media/nr-logo.png'}" decoding="async" fetchpriority="high" /></span>
       <!-- Floating logo orb (apekon.com style) -->
@@ -143,8 +145,9 @@
       <div class="hero__foot">
         <p class="hero__sub reveal">Ten years shaping brand identities, high-retention Reels, commercial ad films, YouTube storytelling, and AI visual worlds&mdash;built in India for ambitious brands worldwide.</p>
         <div class="hero__ctas reveal">
-          <a class="btn btn--wa btn--large" id="hero-wa-cta" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20visited%20Natwar%20Creative%20World%20and%20want%20to%20discuss%20a%20project." target="_blank" rel="noopener">Start a Project on WhatsApp <span class="btn__arrow">&#8599;</span></a>
-          <a href="#work" class="btn btn--ghost btn--large">Explore Selected Work <span class="btn__arrow">&#8595;</span></a>
+          <!-- intro entrance animations (kerago.co style) -->
+          <a class="btn btn--wa hero__wa-cta delay-1" id="hero-wa-cta" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20visited%20Natwar%20Creative%20World%20and%20want%20to%20discuss%20a%20project." target="_blank" rel="noopener">Start a Project on WhatsApp <span class="btn__arrow">&#8599;</span></a>
+          <a class="btn btn--ghost delay-2" href="#work">Explore Selected Work <span class="btn__arrow">&#8595;</span></a>
         </div>
       </div>
 
@@ -294,7 +297,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="work-card__meta">
           <div class="work-card__meta-bottom">
             <span class="work-card__cat">Commercial Film</span>
-            <h3 class="work-card__title">Fast Feed</h3>
+            <h3 class="work-card__title">Fast Feed</h3><span class="badge--premium-sm" style="background: var(--electric); color: var(void); padding: 0.15rem 0.35rem; border-radius: 9999px; font-size: 0.6rem; font-weight: 600;">1</span>
           </div>
           <p class="work-card__desc">A seed-stage D2C brand needed a launch film that sold, not just looked good—cutting through social scroll fatigue in under three seconds.</p>
         </div>
@@ -310,7 +313,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="work-card__meta">
           <div class="work-card__meta-bottom">
             <span class="work-card__cat">Fintech / Motion</span>
-            <h3 class="work-card__title">Zuflo Coin</h3>
+            <h3 class="work-card__title">Zuflo Coin</h3><span class="badge--premium-sm" style="background: var(--electric); color: var(void); padding: 0.15rem 0.35rem; border-radius: 9999px; font-size: 0.6rem; font-weight: 600;">2</span>
           </div>
           <p class="work-card__desc">A fintech company needed a coin-based motion piece for investor onboarding and social teasers.</p>
         </div>
@@ -326,7 +329,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="work-card__meta">
           <div>
             <span class="work-card__cat">Brand Identity</span>
-            <h3 class="work-card__title">Fabricare</h3>
+            <h3 class="work-card__title">Fabricare</h3><span class="badge--premium-sm" style="background: var(--electric); color: var(void); padding: 0.15rem 0.35rem; border-radius: 9999px; font-size: 0.6rem; font-weight: 600;">3</span>
           </div>
           <span class="work-card__year">2024</span>
         </div>
@@ -341,7 +344,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="work-card__meta">
           <div class="work-card__meta-bottom">
             <span class="work-card__cat">Retention / Reels</span>
-            <h3 class="work-card__title">Healthcare & Doctors Engine</h3>
+            <h3 class="work-card__title">Healthcare & Doctors Engine</h3><span class="badge--premium-sm" style="background: var(--electric); color: var(void); padding: 0.15rem 0.35rem; border-radius: 9999px; font-size: 0.6rem; font-weight: 600;">4</span>
           </div>
           <p class="work-card__desc">A multi-specialty healthcare group needed vertical-retain optimized Reels and social edits to reduce drop-off and increase appointment bookings.</p>
         </div>
@@ -357,7 +360,7 @@ id="clients" aria-labelledby="clients-heading">
         <div class="work-card__meta">
           <div class="work-card__meta-bottom">
             <span class="work-card__cat">AI / Spatial</span>
-            <h3 class="work-card__title">Real Estate & Architecture</h3>
+            <h3 class="work-card__title">Real Estate & Architecture</h3><span class="badge--premium-sm" style="background: var(--electric); color: var(void); padding: 0.15rem 0.35rem; border-radius: 9999px; font-size: 0.6rem; font-weight: 600;">5</span>
           </div>
           <p class="work-card__desc">An architecture studio required AI-rendered walkthrough frames and retention-edited social clips to showcase developments and attract pre-sales inquiries.</p>
         </div>
@@ -548,7 +551,7 @@ id="clients" aria-labelledby="clients-heading">
 </section>
 
 <!-- ============ CRAFT ============ -->
-<section class="craft" id="craft" aria-labelledby="craft-heading">
+<section class="section-premium craft" id="craft" aria-labelledby="craft-heading">
   <div class="wrap">
     <div class="section-head craft__head">
       <div class="craft__head-copy">
@@ -614,7 +617,7 @@ id="clients" aria-labelledby="clients-heading">
 </section>
 
 <!-- ============ STUDIO ============ -->
-<section class="studio" id="studio" aria-labelledby="studio-heading">
+<section class="section-premium studio" id="studio" aria-labelledby="studio-heading">
   <div class="wrap">
     <div class="section-head section-head--split">
       <div>
