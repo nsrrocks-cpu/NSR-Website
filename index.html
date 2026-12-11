@@ -180,6 +180,62 @@
   </div>
 </section>
 
+
+  <script>
+    // GSAP-inspired staggered reveal (opt-in, reduced-motion safe)
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.querySelectorAll('.work-card.reveal').forEach(c => {
+          c.style.opacity = '1';
+          c.style.transform = 'none';
+          c.style.filter = 'none';
+        });
+        return;
+      }
+      const cards = document.querySelectorAll('.work-card.reveal:not(.is-visible)');
+      cards.forEach((card, index) => {
+        const delay = index * 0.08;
+        card.style.transitionDelay = delay + 's';
+        card.style.transitionTimingFunction = 'cubic-bezier(0.16, 1, 0.3, 1)';
+      });
+      requestAnimationFrame(() => {
+        cards.forEach(card => {
+          card.style.opacity = '1';
+          card.style.transform = 'none';
+          card.style.filter = 'none';
+        });
+      });
+    });
+  <\/script>
+
+  <script>
+    // GSAP-inspired hover effects for work cards
+    document.addEventListener('DOMContentLoaded', function() {
+      const cards = document.querySelectorAll('.work-card:not(.reveal)');
+      cards.forEach(card => {
+        card.addEventListener('mouseenter', function() {
+          this.style.transform = 'translateY(-4px) scale(1.02)';
+          this.style.boxShadow = 'var(--acid) 0 20px 40px -10px, var(--electric) 0 0 0 1px';
+        });
+        card.addEventListener('mouseleave', function() {
+          this.style.transform = 'none';
+          this.style.boxShadow = 'none';
+        });
+      });
+      /* Also apply to reveal cards on hover */
+      const revealCards = document.querySelectorAll('.work-card.reveal:not(.is-visible)');
+      revealCards.forEach(card => {
+        card.addEventListener('mouseenter', function() {
+          this.style.transform = 'translateY(-2px) scale(1.01)';
+          this.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
+        });
+        card.addEventListener('mouseleave', function() {
+          this.style.transform = 'none';
+          this.style.transition = 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
+        });
+      });
+    });
+  <\/script>
 <!-- ============ CLIENT MARQUEE ============ -->
 <section class="band clients" <script>(function(){const featuredTools=[{id:"fastfeed",name:"Fast Feed",cat:"Commercial Film"},{id:"zuflo",name:"Zuflo Coin",cat:"Fintech / Motion"},{id:"healthcare",name:"Healthcare & Doctors Engine",cat:"Retention / Reels"},{id:"realestate",name:"Real Estate & Architecture",cat:"AI / Spatial"},{id:"studio",name:"Studio Concept Series",cat:"Art Direction"}];const grid=document.querySelector(".wheel-grid");if(!grid)return;featuredTools.forEach(t=>{const c=document.createElement("div");c.style.cssText="background:var(--elev);padding:0.75rem;border-radius:var(--radius);text-align:center;transition:transform .2s";c.title=t.name;c.innerHTML="<strong style=font-size:0.75rem;color:var(--acid)>"+t.name+"</strong><span style=font-size:0.65rem;color:var(--muted-ink)>"+t.cat+"</span>";c.onmouseover=()=>c.style.transform="translateY(-2px)";c.onmouseout=()=>c.style.transform="translateY(0)";grid.appendChild(c);});})()</script>
 id="clients" aria-labelledby="clients-heading">
