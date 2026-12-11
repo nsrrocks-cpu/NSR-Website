@@ -3233,6 +3233,124 @@ function initTools() {
   const hashTool = location.hash.startsWith("#tool-") ? location.hash.slice(6) : "";
   if (hashTool) setTimeout(() => openTool(hashTool), 250);
 }
+
+  /* Drag & Drop Image Analysis Tool */
+  T("Drag & Drop Image Analysis", "AI & Smart Media", "Upload and analyze images with drag & drop, get insights on dimensions, format, colors, and more", [], async function() {
+    // Handle drag and drop
+    const droppedFiles = window.__ncw_last_dropped_files || [];
+    if (droppedFiles.length === 0) {
+      return { html: `<div class="ncw-empty-state"><p>Drag an image here to analyze</p><p>Supported: JPG, PNG, WebP up to 10MB</p></div>` };
+    }
+    
+    const file = droppedFiles[0];
+    if (!file) return { html: "No file dropped" };
+    
+    // Validate file type and size
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    
+    if (!allowedTypes.includes(file.type)) {
+      return { html: `<p>Unsupported file type. Please use JPG, PNG, or WebP.</p>` };
+    }
+    
+    if (file.size > maxSize) {
+      return { html: `<p>File too large. Maximum size: 10MB.</p>` };
+    }
+    
+    // Read and analyze the image
+    const reader = new FileReader();
+    const result = await new Promise((resolve, reject) => {
+      reader.onload = (e) => resolve(e.target.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    
+    const img = new Image();
+    const imgResult = await new Promise((resolve, reject) => {
+      img.onload = () => resolve({ img, src: reader.result });
+      img.onerror = reject;
+      img.src = reader.result;
+    });
+    
+    // Get image info
+    const width = imgResult.img.naturalWidth;
+    const height = imgResult.img.naturalHeight;
+    const format = file.type.split("/")[1].toUpperCase();
+    
+    // Get dominant colors (simple palette)
+    const canvas = document.createElement("canvas");
+    canvas.width = 500;
+    canvas.height = 500;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(imgResult.img, 0, 0, 500, 500);
+    const imageData = ctx.getImageData(0, 0, 500, 500);
+    const pixels = imageData.data;
+    const colorCounts = {};
+    
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i];
+      const g = pixels[i + 1];
+      const b = pixels[i + 2];
+      const key = `${r},${g},${b}`;
+      colorCounts[key] = (colorCounts[key] || 0) + 1;
+    }
+    
+    // Get top 3 colors
+    const sortedColors = Object.entries(colorCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const topColors = sortedColors.map(([rgb]) => rgbToHex(rgb));
+    
+    function rgbToHex(rgb) {
+      return "#" + rgb.split(",").map(x => parseInt(x).toString(16).padStart(2, "0")).join("");
+    }
+    
+    return {
+      html: `
+        <div class="ncw-analysis-results">
+          <div class="ncw-analysis-header">
+            <h3>Image Analysis</h3>
+            <div class="ncw-image-preview">
+              <img src="${reader.result}" alt=" dropped image" style="max-width: 100%; border-radius: 4px;">
+            </div>
+          </div>
+          <div class="ncw-analysis-details">
+            <p><strong>Dimensions:</strong> ${width} × ${height} pixels</p>
+            <p><strong>Format:</strong> ${format}</p>
+            <p><strong>File size:</strong> ${(file.size / 1024).toFixed(1)} KB</p>
+            <p><strong>Top colors:</strong></p>
+            <div class="ncw-color-swatches">
+              ${topColors.map(c => `<span class="ncw-color" style="background:${rgb}; title:${rgb}">${rgb}</span>`).join("")}
+            </div>
+            <p><strong>File:</strong> ${file.name}</p>
+          </div>
+        </div>`
+    };
+  }, {
+    actions: [{ label: "Download Analysis", run: () => { /* Could trigger download of analysis data */ } }],
+    mount: function() {
+      // Set up drag and drop handling
+      const workspace = document.querySelector('.ncw-workspace');
+      if (workspace) {
+        workspace.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          workspace.classList.add('drag-over');
+        });
+        workspace.addEventListener('dragleave', () => {
+          workspace.classList.remove('drag-over');
+        });
+        workspace.addEventListener('drop', (e) => {
+          e.preventDefault();
+          workspace.classList.remove('drag-over');
+          const files = e.dataTransfer.files;
+          if (files.length > 0) {
+            window.__ncw_last_dropped_files = Array.from(files);
+            // Trigger the tool run again
+            const toolRun = document.querySelector('.ncw-tool-run');
+            if (toolRun) toolRun.click();
+          }
+        });
+      }
+    }
+  }');
 window.NCW_TOOLS = TOOLS;
 window.CWTools = { tools: TOOLS, categories: NCW_CATEGORIES, openTool, closeTool, findTool, filterTools, renderTools, popular: [...NCW_POPULAR], iconSvg: toolIconSvg };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTools, { once: true }); else initTools();
