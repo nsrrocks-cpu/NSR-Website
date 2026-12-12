@@ -2,7 +2,7 @@
    No full article bodies are copied. Source attribution is preserved in every card. */
 import { writeFileSync, mkdirSync } from 'node:fs';
 
-const PAGES = 5;
+const PAGES = 10;
 const PER = 100;
 const out = [];
 
