@@ -323,7 +323,7 @@ function initTheme() {
     });
   }
 }
-let soundEnabled = true;
+let soundEnabled = false;
 let musicGain = null;
 let musicTimer = null;
 let musicOscs = [];
@@ -405,7 +405,7 @@ function initSound() {
   if (!soundToggle) return;
   let saved = null;
   try { saved = localStorage.getItem("cw-sound"); } catch (e) { /* storage unavailable */ }
-  soundEnabled = saved !== "off";
+  soundEnabled = saved === "on";
   applySoundUI(soundEnabled);
   soundToggle.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
@@ -1209,17 +1209,17 @@ function initCounters() {
     const target = parseInt(el.dataset.count, 10);
     const suffix = el.dataset.suffix || "+";
     if (Number.isNaN(target)) return;
-    el.textContent = `${target}${suffix}`;
+    /* Static HTML already holds the final value; do not touch it until scroll. */
     if (prefersReduce) return;
     const observer = new IntersectionObserver((entries, obs) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
-        let start = 0;
+        const start = Math.max(1, Math.floor(target * 0.6));
         const duration = 900;
         const startTime = performance.now();
         function tick(now) {
           const progress = Math.min((now - startTime) / duration, 1);
-          const current = Math.max(1, Math.floor(progress * target));
+          const current = Math.min(target, start + Math.floor(progress * (target - start)));
           el.textContent = `${current}${suffix}`;
           if (progress < 1) { rafId = requestAnimationFrame(tick); }
           else { el.textContent = `${target}${suffix}`; }

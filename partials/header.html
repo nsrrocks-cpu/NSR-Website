@@ -1,0 +1,24 @@
+<!-- Canonical shared header source. Live pages keep their scoped CSS classes;
+     js/site-data.js normalises every [data-nav] / [data-wa] link from data/site.json. -->
+<header class="site-header" role="banner">
+  <div class="header__wrap">
+    <a class="brand logo-magnetic" href="/" aria-label="Natwar Rathore Creative World home">
+      <span class="brand__logo-wrap"><img class="brand__logo brand__logo--img" src="/media/nr-logo.webp" alt="NR logo" width="661" height="345" /></span>
+      <span class="brand__wordmark">Natwar <span class="brand__cw">Creative World</span></span>
+    </a>
+    <nav class="nav-menu" aria-label="Main navigation">
+      <ul class="nav-links">
+        <li><a href="/#work" data-nav="work">Work</a></li>
+        <li><a href="/#craft" data-nav="craft">Craft</a></li>
+        <li><a href="/#studio" data-nav="studio">Studio</a></li>
+        <li><a href="/tools/" data-nav="tools">Free Tools</a></li>
+        <li><a href="/blog/" data-nav="blog">Blog</a></li>
+      </ul>
+    </nav>
+    <div class="nav-actions">
+      <button type="button" class="theme-toggle" aria-label="Switch colour theme">◐</button>
+      <button type="button" class="sound-btn" aria-pressed="false" aria-label="Studio audio off">Sound off</button>
+      <a href="/#configure" class="btn btn--primary" data-nav="contact">Get a Quote ↗</a>
+    </div>
+  </div>
+</header>

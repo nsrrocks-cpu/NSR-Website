@@ -3269,3 +3269,6 @@ html[data-theme="light"] .blog-featured-card p { color: #4A4844; }
 html[data-theme="light"] .blog-featured-card__tag { color: #6A3AB8; }
 @media (max-width: 980px) { .blog-featured-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .blog-featured-grid { grid-template-columns: 1fr; } }
+
+/* Phase 1: blog ticker head spacing */
+.blog-ticker__head { display: block; }
