@@ -319,12 +319,22 @@ const BLOG_PHOTOS = {
 };
 const BLOG_PHOTO_LIBRARY = [...new Set(Object.values(BLOG_PHOTOS).flat())];
 const BLOG_FORMATS = { reels: "REEL", youtube: "VIDEO", branding: "BRAND", ai: "AI FILM", local: "LOCAL", design: "DESIGN", seo: "SEO", freelance: "GUIDE" };
-function blogPhoto(article, w = 900) {
+function blogPhoto(article, w = 900, offset = 0) {
   const affinity = BLOG_PHOTOS[article.category] || BLOG_PHOTOS.design;
   const pool = [...affinity, ...BLOG_PHOTO_LIBRARY.filter((id) => !affinity.includes(id))];
   const idx = Math.max(0, NCW_BLOG_ARTICLES.indexOf(article));
-  const id = pool[idx % pool.length];
+  const id = pool[(idx + offset * 3) % pool.length];
   return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=78`;
+}
+/* 3-5 contextual images for every article (distinct pool offsets). */
+function articleGallery(article) {
+  const captions = [
+    `Planning ${article.topic} for ${article.audience}`,
+    `Editing timeline: hooks, pacing and cut rhythm`,
+    `Colour, captions and sound polish`,
+    `Final export and publishing checklist`
+  ];
+  return `<div class="ncw-gallery"><h3>Related visuals</h3><div class="ncw-gallery-grid">${captions.map((cap, i) => `<figure class="ncw-gallery-item"><img src="${blogPhoto(article, 900, i + 1)}" alt="${esc(article.topic)} — ${esc(cap)}" loading="eager" decoding="async" width="900" height="520" data-blog-fallback="1" /><figcaption>${esc(cap)}</figcaption></figure>`).join("")}</div></div>`;
 }
 function articleCover(article, large = false) {
   const cat = BLOG_CATEGORIES[article.category] || BLOG_CATEGORIES.reels;
@@ -436,7 +446,7 @@ function renderBlogPagination(pages) {
   wrap.innerHTML = `<button type="button" data-page="${blogState.page - 1}" ${blogState.page === 1 ? "disabled" : ""}>← Prev</button>${buttons.join("")}<button type="button" data-page="${blogState.page + 1}" ${blogState.page === pages ? "disabled" : ""}>Next →</button>`;
   $$("[data-page]", wrap).forEach((b) => b.addEventListener("click", () => { blogState.page = clamp(Number(b.dataset.page), 1, pages); renderBlogGrid(); $("#blog")?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
 }
-function toolNameById(id) { const t = (window.CWTools?.tools || []).find((x) => x.id === id); return t ? t.name : id; }
+function toolNameById(id) { const t = (window.CWTools?.tools || []).find((x) => x.id === id); return t ? t.name : String(id).replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); }
 function openArticle(articleOrId) {
   const article = typeof articleOrId === "object" ? articleOrId : NCW_BLOG_ARTICLES.find((a) => a.id === articleOrId || slugify(a.title) === slugify(String(articleOrId)));
   const modal = $("#blog-modal"), body = $("#blog-modal-body"); if (!article || !modal || !body) return false;
@@ -451,7 +461,8 @@ function openArticle(articleOrId) {
     <div class="blog-takeaways"><h4>Key takeaways</h4><ul>${article.takeaways.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
     ${article.sections.map((s) => `<h3>${esc(s.heading)}</h3><p>${esc(s.body)}</p>`).join("")}
     <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-    <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${article.tools.map((id) => `<a class="chip" href="?tool=${esc(id)}" data-open-tool="${esc(id)}">${esc(toolNameById(id))}</a>`).join("")}</div></div>
+    ${articleGallery(article)}
+    <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${article.tools.map((id) => `<a class="chip" href="/tools/?tool=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(toolNameById(id))} ↗</a>`).join("")}</div></div>
     <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn btn--primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${article.title}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp</a></div>
     ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(r.title)}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";
@@ -494,6 +505,11 @@ function initBlogs() {
   $("#blog-modal-close")?.addEventListener("click", closeArticle);
   $(".blog-modal__backdrop")?.addEventListener("click", closeArticle);
   $("#blog-modal-body")?.addEventListener("click", (e) => {
+    const copy = e.target.closest("[data-copy]");
+    if (copy) {
+      try { navigator.clipboard?.writeText(copy.dataset.copy || "").then(() => { const old = copy.textContent; copy.textContent = "✓ Copied"; setTimeout(() => { copy.textContent = old; }, 1600); }); } catch (_) {}
+      return;
+    }
     const pin = e.target.closest("[data-pin-article]"); if (pin) { togglePinArticle(pin.dataset.pinArticle); return; }
     const toggle = e.target.closest("[data-preview-toggle]");
     if (toggle) { const svg = $(".ncw-article-svg", e.currentTarget.parentElement) || $(".ncw-article-svg", $("#blog-modal-body")); const rootSvg = $("[data-preview-toggle]", $("#blog-modal-body"))?.closest(".ncw-article-preview")?.querySelector("svg") || svg; if (rootSvg?.pauseAnimations) { const paused = rootSvg.animationsPaused?.(); if (paused) { rootSvg.unpauseAnimations(); toggle.textContent = "Pause motion preview"; } else { rootSvg.pauseAnimations(); toggle.textContent = "Play motion preview"; } } return; }
@@ -506,7 +522,18 @@ function initBlogs() {
     const searchParams = new URL(location.href).searchParams;
     const deepArticle = searchParams.get("article");
     if (deepArticle && !searchParams.get("tool")) setTimeout(() => openArticle(deepArticle), 220);
+    const catParam = searchParams.get("cat");
+    if (catParam) filterBlogs(catParam);
   } catch (e) { /* ignore malformed URLs */ }
 }
+/* Broken-image fallback (no inline handlers, CSP-safe). */
+document.addEventListener("error", (event) => {
+  const img = event.target;
+  if (!img || img.tagName !== "IMG" || img.dataset.blogFallbackApplied === "1") return;
+  img.dataset.blogFallbackApplied = "1";
+  img.src = "/media/nr-logo.webp";
+  img.removeAttribute("srcset");
+}, true);
+
 window.CWBlogs = { articles: NCW_BLOG_ARTICLES, categories: BLOG_CATEGORIES, openArticle, closeArticle, findArticle, filterBlogs, renderBlogGrid, cover: articleCover, photo: blogPhoto };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initBlogs, { once: true }); else initBlogs();
