@@ -1,0 +1,334 @@
+/* ==========================================================================
+   FX LAYER — original effects adapted for Natwar Creative World
+   Loaded after styles.css / cinematic.css. No layout ownership: purely visual.
+   ========================================================================== */
+
+:root {
+  --fx-violet: #9E5BFF;
+  --fx-acid: #B3FF6A;
+  --fx-ember: #FF7A3D;
+  --fx-grad: linear-gradient(92deg, #C9A6FF 0%, #9E5BFF 42%, #B3FF6A 100%);
+  --fx-grad-soft: linear-gradient(92deg, rgba(158, 91, 255, 0.9), rgba(179, 255, 106, 0.85));
+  --fx-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-theme="light"] {
+  --fx-grad: linear-gradient(92deg, #5B21B6 0%, #7C3AED 45%, #3F7A1F 100%);
+  --fx-grad-soft: linear-gradient(92deg, rgba(91, 33, 182, 0.9), rgba(63, 122, 31, 0.85));
+}
+
+/* --- 1. Gradient display word (Thanor-style "expensive" headline) --------- */
+.hero__title .ncw-rotator-word.is-active {
+  background: var(--fx-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.fx-gradient-text,
+.display em.fx-gradient-text {
+  background: var(--fx-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/* --- 2. Shimmer sweep on primary calls to action -------------------------- */
+.btn--acid,
+.btn--wa,
+.btn-primary,
+.motion-cta,
+.fx-btn--solid {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn--acid::after,
+.btn--wa::after,
+.btn-primary::after,
+.motion-cta::after,
+.fx-btn--solid::after {
+  content: "";
+  position: absolute;
+  inset: -30% auto -30% -10%;
+  width: 46%;
+  transform: translateX(-160%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.46), transparent);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.btn--acid:hover::after,
+.btn--wa:hover::after,
+.btn-primary:hover::after,
+.motion-cta:hover::after,
+.fx-btn--solid:hover::after {
+  opacity: 1;
+  transform: translateX(320%) skewX(-18deg);
+  transition: transform 0.85s var(--fx-ease), opacity 0.2s linear;
+}
+
+.btn--acid > *,
+.btn--wa > *,
+.motion-cta > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* --- 3. Section bloom behind the work rail -------------------------------- */
+@supports (background: radial-gradient(circle, red, blue)) {
+  .work {
+    position: relative;
+  }
+  .work::after {
+    content: "";
+    position: absolute;
+    inset: 12% -8% auto;
+    height: 46%;
+    background:
+      radial-gradient(48% 60% at 18% 20%, rgba(158, 91, 255, 0.16), transparent 70%),
+      radial-gradient(42% 54% at 82% 70%, rgba(179, 255, 106, 0.1), transparent 72%);
+    filter: blur(30px);
+    opacity: 0.75;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .work > * {
+    position: relative;
+    z-index: 1;
+  }
+  html[data-theme="light"] .work::after { opacity: 0.4; }
+}
+
+/* --- 4. Magazine-grade hover on journal cards ---------------------------- */
+.blog-featured-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.blog-featured-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--fx-grad-soft);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.35s var(--fx-ease);
+  pointer-events: none;
+}
+
+.blog-featured-card:hover::before,
+.blog-featured-card:focus-visible::before {
+  opacity: 0.85;
+}
+
+.blog-featured-card:hover {
+  box-shadow:
+    0 28px 60px -30px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(158, 91, 255, 0.18);
+}
+
+/* --- 5. Scroll reveal for injected / opt-in blocks ------------------------ */
+.fx-reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.7s var(--fx-ease), transform 0.7s var(--fx-ease);
+}
+
+.fx-reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.fx-reveal[data-delay="1"] { transition-delay: 0.06s; }
+.fx-reveal[data-delay="2"] { transition-delay: 0.12s; }
+.fx-reveal[data-delay="3"] { transition-delay: 0.18s; }
+.fx-reveal[data-delay="4"] { transition-delay: 0.24s; }
+
+/* --- 6. Homepage "Visual Directions" teaser (injected by site-effects.js) -- */
+.fx-directions {
+  position: relative;
+  padding: clamp(56px, 8vw, 96px) 0;
+  background: var(--bg-void, #0B0D12);
+  color: var(--ink, #F4F4F5);
+  overflow: hidden;
+}
+
+.fx-directions::before {
+  content: "";
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 70%;
+  background:
+    radial-gradient(40% 60% at 22% 30%, rgba(158, 91, 255, 0.2), transparent 70%),
+    radial-gradient(38% 56% at 78% 60%, rgba(179, 255, 106, 0.12), transparent 72%);
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+html[data-theme="light"] .fx-directions {
+  background: var(--paper, #F6F5F0);
+  color: var(--ink, #17161B);
+}
+
+.fx-directions__head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+  position: relative;
+}
+
+.fx-directions__head h2 {
+  font-family: var(--font-display, "Fraunces", serif);
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  line-height: 1.05;
+  margin: 8px 0 0;
+  letter-spacing: -0.02em;
+  max-width: 20ch;
+}
+
+.fx-directions__head p {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--ink-3, #A8ADB7);
+  line-height: 1.65;
+  font-size: 0.95rem;
+}
+
+.fx-directions__eyebrow {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-acid, #9E5BFF);
+}
+
+.fx-directions__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  position: relative;
+}
+
+.fx-dir-card {
+  display: grid;
+  gap: 0;
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid var(--border-hairline, rgba(255, 255, 255, 0.12));
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--bg-stage, #141720);
+  transition: transform 0.45s var(--fx-ease), border-color 0.3s ease, box-shadow 0.45s var(--fx-ease);
+}
+
+.fx-dir-card:hover,
+.fx-dir-card:focus-visible {
+  transform: translateY(-6px);
+  border-color: rgba(158, 91, 255, 0.55);
+  box-shadow: 0 30px 70px -34px rgba(0, 0, 0, 0.75);
+  outline: none;
+}
+
+.fx-dir-card__media {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #0A0B10;
+}
+
+.fx-dir-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.01);
+  transition: transform 0.9s var(--fx-ease), filter 0.5s ease;
+}
+
+.fx-dir-card:hover .fx-dir-card__media img,
+.fx-dir-card:focus-visible .fx-dir-card__media img {
+  transform: scale(1.07);
+  filter: saturate(1.12) contrast(1.04);
+}
+
+.fx-dir-card__body {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px 16px;
+  position: relative;
+}
+
+.fx-dir-card__meta {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-acid, #9E5BFF);
+}
+
+.fx-dir-card__title {
+  font-family: var(--font-display, "Fraunces", serif);
+  font-size: 1.05rem;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.fx-dir-card__cta {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--ink-3, #A8ADB7);
+  margin-top: 2px;
+}
+
+.fx-dir-card:hover .fx-dir-card__cta {
+  color: var(--ink, #F4F4F5);
+}
+
+@media (max-width: 1000px) {
+  .fx-directions__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .fx-directions__grid { grid-template-columns: 1fr; }
+  .fx-directions__head p { font-size: 0.9rem; }
+}
+
+/* --- 7. Page transition (progressive enhancement) ------------------------- */
+@view-transition {
+  navigation: auto;
+}
+
+/* --- 8. Motion-safe defaults --------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .fx-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .btn--acid::after,
+  .btn--wa::after,
+  .btn-primary::after,
+  .motion-cta::after,
+  .fx-btn--solid::after {
+    display: none;
+  }
+  .fx-dir-card,
+  .fx-dir-card__media img,
+  .work::after {
+    transition: none;
+  }
+  .fx-dir-card:hover { transform: none; }
+  .fx-dir-card:hover .fx-dir-card__media img { transform: none; }
+}
