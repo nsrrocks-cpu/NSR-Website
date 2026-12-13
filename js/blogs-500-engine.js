@@ -11,6 +11,70 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const slugify = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const pad2 = (n) => String(n).padStart(2, "0");
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* Canonical origin for article metadata. The live custom domain is the
+   canonical host; the .pages.dev deployment remains a preview. */
+const SEO_ORIGIN = "https://natwarrathore.in";
+const BLOG_SEO = {
+  title: document.title,
+  description: document.querySelector('meta[name="description"]')?.getAttribute("content") || "",
+  canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") || `${SEO_ORIGIN}/blog/`,
+  robots: "index, follow, max-image-preview:large, max-snippet:-1",
+  ogTitle: document.querySelector('meta[property="og:title"]')?.getAttribute("content") || document.title,
+  ogDescription: document.querySelector('meta[property="og:description"]')?.getAttribute("content") || "",
+  ogType: "website",
+  ogUrl: `${SEO_ORIGIN}/blog/`,
+  ogImage: `${SEO_ORIGIN}/media/og-cover.jpg`,
+  twitterTitle: document.querySelector('meta[name="twitter:title"]')?.getAttribute("content") || document.title,
+  twitterDescription: document.querySelector('meta[name="twitter:description"]')?.getAttribute("content") || "",
+  twitterImage: `${SEO_ORIGIN}/media/og-cover.jpg`
+};
+function setHead(selector, attr, value) {
+  const el = document.head.querySelector(selector);
+  if (el && value != null) el.setAttribute(attr, value);
+}
+function upsertMeta(attr, key, content) {
+  let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+  if (!el) { el = document.createElement("meta"); el.setAttribute(attr, key); document.head.appendChild(el); }
+  el.setAttribute("content", content);
+}
+function articleCanonical(article) {
+  return `${SEO_ORIGIN}/blog/?article=${encodeURIComponent(article.id)}`;
+}
+function setArticleSeo(article) {
+  const url = articleCanonical(article);
+  document.title = `${article.title} | Natwar Rathore Creative World`;
+  setHead('meta[name="description"]', "content", article.excerpt);
+  setHead('meta[name="robots"]', "content", BLOG_SEO.robots);
+  setHead('link[rel="canonical"]', "href", url);
+  setHead('meta[property="og:title"]', "content", article.title);
+  setHead('meta[property="og:description"]', "content", article.excerpt);
+  setHead('meta[property="og:url"]', "content", url);
+  setHead('meta[property="og:type"]', "content", "article");
+  setHead('meta[property="og:image"]', "content", BLOG_SEO.ogImage);
+  setHead('meta[name="twitter:title"]', "content", article.title);
+  setHead('meta[name="twitter:description"]', "content", article.excerpt);
+  setHead('meta[name="twitter:image"]', "content", BLOG_SEO.twitterImage);
+  upsertMeta("property", "article:published_time", article.date);
+  upsertMeta("property", "article:modified_time", article.date);
+  upsertMeta("property", "article:section", article.categoryLabel);
+  upsertMeta("property", "article:tag", article.tags.join(", "));
+}
+function resetArticleSeo() {
+  document.title = BLOG_SEO.title;
+  setHead('meta[name="description"]', "content", BLOG_SEO.description);
+  setHead('meta[name="robots"]', "content", BLOG_SEO.robots);
+  setHead('link[rel="canonical"]', "href", BLOG_SEO.canonical);
+  setHead('meta[property="og:title"]', "content", BLOG_SEO.ogTitle);
+  setHead('meta[property="og:description"]', "content", BLOG_SEO.ogDescription);
+  setHead('meta[property="og:url"]', "content", BLOG_SEO.ogUrl);
+  setHead('meta[property="og:type"]', "content", BLOG_SEO.ogType);
+  setHead('meta[property="og:image"]', "content", BLOG_SEO.ogImage);
+  setHead('meta[name="twitter:title"]', "content", BLOG_SEO.twitterTitle);
+  setHead('meta[name="twitter:description"]', "content", BLOG_SEO.twitterDescription);
+  setHead('meta[name="twitter:image"]', "content", BLOG_SEO.twitterImage);
+  document.head.querySelectorAll('meta[property^="article:"]').forEach((el) => el.remove());
+}
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return Math.abs(h); }
 function seeded(seed) { let x = (hashStr(seed) || 1) >>> 0; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; }
 function fill(template, vars) { return String(template).replaceAll("{topic}", vars.topic).replaceAll("{audience}", vars.audience).replaceAll("{angle}", vars.angle).replaceAll("{outcome}", vars.outcome).replaceAll("{metric}", vars.metric); }
@@ -451,7 +515,7 @@ function openArticle(articleOrId) {
   const article = typeof articleOrId === "object" ? articleOrId : NCW_BLOG_ARTICLES.find((a) => a.id === articleOrId || slugify(a.title) === slugify(String(articleOrId)));
   const modal = $("#blog-modal"), body = $("#blog-modal-body"); if (!article || !modal || !body) return false;
   const related = NCW_BLOG_ARTICLES.filter((a) => a.category === article.category && a.id !== article.id).slice(0, 3);
-  const articleUrl = `${location.origin}${location.pathname}?article=${article.id}`;
+  const articleUrl = articleCanonical(article);
   body.innerHTML = `
     <div class="reader-progress" aria-hidden="true"><i></i></div>
     <div class="ncw-article-preview">${articleCover(article, true)}</div>
@@ -469,10 +533,24 @@ function openArticle(articleOrId) {
   const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — NR Visual Studio\n${articleUrl}`)}`;
   document.querySelector("#ncw-blog-schema")?.remove();
   const script = document.createElement("script"); script.type = "application/ld+json"; script.id = "ncw-blog-schema";
-  script.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: article.title, description: article.excerpt, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "NR Visual Studio" }, datePublished: article.date, dateModified: article.date, mainEntityOfPage: articleUrl, keywords: article.tags.join(", ") });
+  script.textContent = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: article.title,
+    description: article.excerpt,
+    image: BLOG_SEO.ogImage,
+    author: { "@type": "Person", "@id": `${SEO_ORIGIN}/#person`, name: "Natwar Singh Rathore", url: SEO_ORIGIN + "/" },
+    publisher: { "@type": "Organization", "@id": `${SEO_ORIGIN}/#business`, name: "Natwar Rathore Creative World", logo: { "@type": "ImageObject", url: `${SEO_ORIGIN}/media/nr-logo.webp` } },
+    datePublished: article.date,
+    dateModified: article.date,
+    mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl },
+    articleSection: article.categoryLabel,
+    inLanguage: "en-IN",
+    keywords: article.tags.join(", ")
+  });
   document.head.appendChild(script);
+  setArticleSeo(article);
   history.replaceState(null, "", "?article=" + article.id);
-  window.CWMeta?.set(`${article.title} | NR Visual Studio`, article.excerpt);
   setTimeout(() => $("#blog-modal-close")?.focus({ preventScroll: true }), 30);
   body.scrollTop = 0;
   return true;
@@ -482,7 +560,7 @@ function closeArticle() {
   document.body.style.overflow = "";
   document.querySelector("#ncw-blog-schema")?.remove();
   history.replaceState(null, "", location.pathname + "#blog");
-  window.CWMeta?.reset();
+  resetArticleSeo();
 }
 function findArticle(query) {
   if (!query) return null; const q = String(query).toLowerCase();

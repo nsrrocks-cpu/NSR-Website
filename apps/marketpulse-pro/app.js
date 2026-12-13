@@ -2257,7 +2257,7 @@ function applyTheme(t) {
 function applyBrand() {
   var b = S.settings.brand || 'MarketPulse';
   $('brandName').textContent = b;
-  document.title = b + ' Pro — Stock & Crypto Analyzer';
+  document.title = b + ' Pro — Free Stock & Crypto Analyzer | Natwar Rathore';
   var f = $('footBrand'); if (f) f.textContent = b + ' Pro';
 }
 

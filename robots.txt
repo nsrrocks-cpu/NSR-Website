@@ -1,5 +1,11 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://natwar-creative-world.pages.dev/sitemap.xml
+# Internal, duplicate and draft surfaces
 Disallow: /admin/
+Disallow: /home/
+Disallow: /studio/
+Disallow: /blog/drafts/
+Disallow: /index.html
+
+Sitemap: https://natwarrathore.in/sitemap.xml

@@ -21,3 +21,16 @@
 
 /media/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Keep duplicate/internal surfaces out of search results.
+/index.html
+  X-Robots-Tag: noindex, follow
+
+/studio/*
+  X-Robots-Tag: noindex, follow
+
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+
+/blog/drafts/*
+  X-Robots-Tag: noindex, nofollow
