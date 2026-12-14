@@ -3133,14 +3133,57 @@ section[id], .scope-builder[id], footer[id], main [id="configure"] { scroll-marg
 .brand__logo-wrap { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width: 720px) { .brand__logo--img { height: 38px; max-width: 180px; } .brand__wordmark { display: none; } }
 
-/* Trust logos: infinite marquee */
-.logo-marquee { overflow: hidden; position: relative; margin-top: 18px; }
-.logo-marquee__track { display: flex; width: max-content; gap: 18px; animation: logo-marquee 34s linear infinite; align-items: stretch; }
-.logo-marquee__group { display: flex; gap: 18px; align-items: stretch; }
-.logo-marquee .logo-tile { flex: 0 0 clamp(160px, 18vw, 240px); }
+/* Trust logos: infinite marquee autoslider (fade-edged, pause on hover) */
+.logo-marquee { position: relative; margin-top: 18px; overflow: hidden; }
+.logo-marquee::before,
+.logo-marquee::after {
+  content: "";
+  position: absolute; top: 0; bottom: 0; width: 90px; z-index: 2;
+  pointer-events: none;
+}
+.logo-marquee::before { left: 0; }
+.logo-marquee::after { right: 0; }
+html:not([data-theme="dark"]) .logo-marquee::before {
+  background: linear-gradient(to right, var(--bg-canvas), transparent);
+}
+html:not([data-theme="dark"]) .logo-marquee::after {
+  background: linear-gradient(to left, var(--bg-canvas), transparent);
+}
+html[data-theme="dark"] .logo-marquee::before {
+  background: linear-gradient(to right, #09090B, transparent);
+}
+html[data-theme="dark"] .logo-marquee::after {
+  background: linear-gradient(to left, #09090B, transparent);
+}
+.logo-marquee__track {
+  display: flex; width: max-content; gap: 22px;
+  animation: logo-marquee 48s linear infinite;
+  align-items: center; padding: 6px 0;
+}
+.logo-marquee__group { display: flex; gap: 22px; align-items: center; height: clamp(130px, 18vw, 200px); }
+.logo-marquee .logo-tile {
+  flex: 0 0 auto; width: clamp(150px, 17vw, 210px);
+  opacity: 0.55; filter: grayscale(1) contrast(0.9);
+  transition: opacity var(--dur-med), filter var(--dur-med), transform var(--dur-med);
+  will-change: opacity, filter;
+}
+.logo-marquee .logo-tile:hover,
+.logo-marquee .logo-tile:focus-visible {
+  opacity: 1; filter: grayscale(0) contrast(1); transform: scale(1.06);
+  z-index: 3;
+}
+.logo-marquee .logo-tile img { display: block; width: 100%; height: auto; }
 .logo-marquee:hover .logo-marquee__track { animation-play-state: paused; }
-@keyframes logo-marquee { from { transform: translateX(0); } to { transform: translateX(calc(-50% - 9px)); } }
-@media (prefers-reduced-motion: reduce) { .logo-marquee__track { animation: none; flex-wrap: wrap; width: auto; } .logo-marquee__group[aria-hidden="true"] { display: none; } }
+@keyframes logo-marquee { from { transform: translateX(0); } to { transform: translateX(calc(-50% - 11px)); } }
+@media (prefers-reduced-motion: reduce) {
+  .logo-marquee__track { animation: none; flex-wrap: wrap; width: auto; justify-content: center; gap: 22px; }
+  .logo-marquee__group[aria-hidden="true"] { display: none; }
+  .logo-marquee .logo-tile { opacity: 1; filter: none; }
+}
+@media (max-width: 760px) {
+  .logo-marquee__track { gap: 16px; }
+  .logo-marquee .logo-tile { width: clamp(130px, 40vw, 170px); }
+}
 
 /* Hero feature cards: parallax negative background */
 .hero__features { position: relative; isolation: isolate; }
