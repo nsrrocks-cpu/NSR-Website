@@ -1058,6 +1058,9 @@ function initBriefBuilder() {
     playTone("success");
   });
   renderBrief();
+/* ==========================================================================
+   Voice slider — testimonials carousel
+   ========================================================================== */
 }
 
 /* ==========================================================================
@@ -1726,6 +1729,43 @@ function initCursorGlow() {
 /* ==========================================================================
    23. DOM ready wiring
    ========================================================================== */
+
+function initVoiceSlider() {
+  const track = $(".voices-track");
+  const slides = $$(".voice-slide");
+  const dots = $$(".voice__dot");
+  const prev = $(".voice__nav--prev");
+  const next = $(".voice__nav--next");
+  if (!track || !slides.length) return;
+  let index = 0;
+  const total = slides.length;
+  let raf = 0;
+  const set = (i) => {
+    index = ((i % total) + total) % total;
+    track.style.transform = `translateX(${-(index * 100)}%)`;
+    slides.forEach((s, k) => { s.setAttribute("aria-hidden", String(k !== index)); });
+    dots.forEach((d, k) => {
+      d.classList.toggle("voice__dot--active", k === index);
+      d.setAttribute("aria-current", k === index ? "true" : "false");
+    });
+  };
+  const nextSlide = () => set(index + 1);
+  const prevSlide = () => set(index - 1);
+  next?.addEventListener("click", () => { cancelAnimationFrame(raf); nextSlide(); start(); });
+  prev?.addEventListener("click", () => { cancelAnimationFrame(raf); prevSlide(); start(); });
+  dots.forEach((d, k) => d.addEventListener("click", () => { cancelAnimationFrame(raf); set(k); start(); }));
+  set(0);
+  // autoplay, paused on hover
+  const slider = $(".voices-slider");
+  let auto = true;
+  const start = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); };
+  const tick = () => { if (auto) nextSlide(); raf = requestAnimationFrame(tick); };
+  slider?.addEventListener("mouseenter", () => { auto = false; cancelAnimationFrame(raf); });
+  slider?.addEventListener("mouseleave", () => { auto = true; raf = requestAnimationFrame(tick); });
+  slider?.addEventListener("mouseleave", start);
+  start();
+}
+
 function initAll() {
   startHeroCanvas();
   initCursor();
@@ -1750,6 +1790,7 @@ function initAll() {
   initProcessTimeline();
   initFaqCats();
   initBriefBuilder();
+  initVoiceSlider();
   initWalkDemo();
   initTestimonialStack();
   initSpotlight();

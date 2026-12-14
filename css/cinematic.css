@@ -3495,3 +3495,64 @@ html[data-theme="dark"] .hero__glow { opacity: 0.34; }
 @keyframes sr-ring { 0%{box-shadow:0 0 0 0 rgba(212,175,55,0.55);} 70%{box-shadow:0 0 0 26px rgba(212,175,55,0);} 100%{box-shadow:0 0 0 0 rgba(212,175,55,0);} }
 .showreel__meta { text-align: center; margin-top: 20px; }
 .showreel__meta .eyebrow { color: var(--accent-primary); }
+
+/* ==========================================================================
+   WHAT CLIENTS SAY — testimonial slider (thought-provoking, restrained)
+   ========================================================================== */
+.client-voices { padding-block: clamp(60px, 9vw, 110px) 0; }
+.client-voices .section-head { max-width: 720px; margin: 0 auto 40px; text-align: center; }
+.client-voices .lead { font-size: var(--text-lg); line-height: 1.6; color: var(--text-secondary); margin: 0 auto; }
+
+.voices-slider { position: relative; overflow: hidden; padding: 0 20px; max-width: 900px; margin: 0 auto; }
+.voices-track { display: flex; width: 100%; height: 100%; transition: transform var(--dur-slow) var(--ease-cinema); will-change: transform; }
+.voice-slide {
+  flex: 0 0 100%; display: grid; align-items: center; justify-items: center;
+  padding: 0 clamp(20px, 6vw, 60px); text-align: center; opacity: 0; pointer-events: none;
+  transition: opacity var(--dur-med) var(--ease-expo-out);
+}
+.voice-slide[aria-hidden="false"] { opacity: 1; pointer-events: auto; }
+.voice__quote {
+  font-family: var(--font-display); font-size: clamp(1.7rem, 2.6vw, 2.4rem);
+  line-height: 1.35; letter-spacing: -0.01em; color: var(--ink);
+  margin: 0 0 22px; max-width: 62ch;
+}
+.voice__quote::before { content: "\201C"; }
+.voice__quote::after { content: "\201D"; }
+.voice__who { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.voice__who strong { font-family: var(--font-display); font-weight: 600; color: var(--ink); font-size: var(--text-lg); }
+.voice__who span { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+
+.voice__nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--border-hairline); background: var(--bg-surface);
+  color: var(--ink); cursor: pointer; z-index: 4;
+  display: grid; place-items: center; font-size: 16px; line-height: 1;
+  transition: background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
+}
+.voice__nav:hover { background: var(--bg-surface-muted); border-color: var(--border-strong); transform: translateY(-50%) scale(1.05); }
+.voice__nav--prev { left: -14px; }
+.voice__nav--next { right: -14px; }
+@media (max-width: 640px) {
+  .voice__nav--prev { left: 4px; }
+  .voice__nav--next { right: 4px; }
+  .voice__nav { width: 40px; height: 40px; font-size: 14px; }
+}
+
+.voice__dots { display: flex; gap: 10px; justify-content: center; margin-top: 26px; }
+.voice__dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  border: none; background: var(--border-hairline); cursor: pointer;
+  transition: background var(--dur-fast), transform var(--dur-fast), width var(--dur-fast);
+  padding: 0;
+}
+.voice__dot:hover { background: var(--text-muted); }
+.voice__dot--active { background: var(--accent-primary); width: 24px; }
+html[data-theme="dark"] .voice__dot--active { background: var(--accent-primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .voices-track { transition: none; }
+  .voice-slide { transition: none; position: relative; left: 0; opacity: 1; pointer-events: auto; }
+  .voice__nav { display: none; }
+  .voice__dots { display: none; }
+}

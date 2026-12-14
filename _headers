@@ -38,3 +38,9 @@
 
 /blog/drafts/*
   X-Robots-Tag: noindex, nofollow
+
+/home/*
+  X-Robots-Tag: noindex, follow
+
+/partials/*
+  X-Robots-Tag: noindex, nofollow
