@@ -1091,3 +1091,43 @@ html[data-theme="dark"] .hero__badge { background: var(--accent-acid); color: #1
   display: grid;
   gap: 8px;
 }
+
+/* ==========================================================================
+   BUILD YOUR BRIEF — configurator (Editorial Paper / Cinema Obsidian)
+   ========================================================================== */
+.scope-builder { position: relative; }
+.brief-lede { font-family: var(--font-sans); font-size: var(--text-lg); color: var(--text-secondary); max-width: 46ch; margin: 10px 0 24px; line-height: 1.55; }
+.brief-toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.brief-toggle {
+  display: flex; flex-direction: column; gap: 8px;
+  align-items: flex-start; padding: 16px 18px; border: 1px solid var(--border-hairline);
+  border-radius: 14px; background: var(--bg-surface); color: var(--text-primary);
+  cursor: pointer; text-align: left; transition: border-color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast), transform var(--dur-fast);
+  font-family: var(--font-sans); font-size: var(--text-base);
+}
+.brief-toggle:hover { border-color: var(--border-strong); background: var(--bg-surface-muted); }
+.brief-toggle--active { border-color: var(--accent-primary); background: rgba(27, 67, 50, 0.06); box-shadow: 0 0 0 4px rgba(27, 67, 50, 0.10); }
+html[data-theme="dark"] .brief-toggle--active { background: rgba(52, 211, 153, 0.08); box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.12); }
+.brief-toggle__name { font-weight: 600; letter-spacing: -0.01em; }
+.brief-toggle__tau { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.brief-toggle--active .brief-toggle__tau { color: var(--accent-primary); }
+html[data-theme="dark"] .brief-toggle--active .brief-toggle__tau { color: var(--accent-primary); }
+
+.brief-turnaround { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.brief-label { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.brief-turn-btn {
+  padding: 9px 16px; border-radius: 999px; border: 1px solid var(--border-hairline);
+  background: var(--bg-surface); color: var(--text-secondary); cursor: pointer;
+  font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 500;
+  transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+}
+.brief-turn-btn:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.brief-turn-btn--active { border-color: var(--accent-primary); background: var(--accent-primary); color: #fff; }
+
+.brief-summary { margin-bottom: 20px; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--border-hairline); background: var(--bg-surface); color: var(--text-primary); font-size: var(--text-sm); line-height: 1.55; }
+.brief-summary b { color: var(--ink); }
+.brief-note { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin: 0; }
+
+@media (max-width: 560px) {
+  .brief-toggles { grid-template-columns: 1fr; }
+}

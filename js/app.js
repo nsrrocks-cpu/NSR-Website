@@ -981,108 +981,83 @@ setTimeout(() => { $$("img").forEach((img) => { if (img.complete && img.naturalW
 /* ==========================================================================
    15. Inline scope builder — Four Crafts configurator (no overlay)
    ========================================================================== */
-const CRAFT_REC = {
-  identity: "Logo suite (SVG/AI) + brand book + 12-template social kit",
-  social: "Meta ad creative kit + festive campaign set + hook art",
-  reels: "Retention reels pack — hook edits, bilingual captions, covers (24–48h)",
-  web: "High-speed website (95+ PageSpeed) + Google Business Profile + local SEO"
-};
-const BUDGET_CFG = {
-  inr: { min: 5000, max: 100000, step: 5000, value: 15000, sym: "₹" },
-  usd: { min: 75, max: 3000, step: 25, value: 250, sym: "$" }
-};
-let scopeCurrency = "inr";
-function openDrawer() {
-  playTone("tick");
-  const target = document.querySelector("#configure");
-  if (target) target.scrollIntoView({ behavior: prefersReduce ? "auto" : "smooth", block: "start" });
-  setTimeout(() => { try { $("#sc-name")?.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, prefersReduce ? 60 : 700);
+const BRIEF_CRAFTS = [
+  { key: "identity", name: "Logo & Brand Kit", tau: "3–5 Days" },
+  { key: "reels", name: "Instagram Reels Pack", tau: "24–48 Hours" },
+  { key: "video", name: "YouTube Edit", tau: "2–4 Days" },
+  { key: "health", name: "Doctor/Clinic Content", tau: "48–72 Hours" },
+  { key: "ai", name: "3D / AI Commercial", tau: "2–4 Days" },
+  { key: "web", name: "Website Design", tau: "5–10 Days" },
+];
+let briefSelected = new Set();
+let briefTurnaround = "standard";
+
+function briefSelectedDetails() {
+  return Array.from(briefSelected).map((k) => BRIEF_CRAFTS.find((c) => c.key === k) || null).filter(Boolean);
 }
-function closeDrawer() {
-  /* Inline configurator stays on the page — nothing to slide away. */
-}
-$$("[href='#configure'], #header-cta").forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); openDrawer(); }));
-function scopeSelectedCrafts() {
-  return $$(".service-card.is-selected").map((c) => ({
-    key: c.dataset.craft || "",
-    name: (c.querySelector("h3")?.textContent || "Craft").replace(/\s*9:16\s*$/, "").trim()
-  }));
-}
-function scopeBudget() {
-  const range = $("#sc-budget-range");
-  const cfg = BUDGET_CFG[scopeCurrency] || BUDGET_CFG.inr;
-  const amt = range ? Number(range.value) || cfg.value : cfg.value;
-  return { amt, label: `${cfg.sym}${amt.toLocaleString("en-IN")}` };
-}
-function scopeTier(amt) {
-  if (scopeCurrency === "inr") return amt < 15000 ? "Starter Sprint" : amt < 50000 ? "Growth Pack" : "Flagship Retainer";
-  return amt < 250 ? "Starter Sprint" : amt < 1000 ? "Growth Pack" : "Flagship Retainer";
-}
-function buildScopeText(crafts, budgetLabel, goals) {
-  const name = ($("#sc-name")?.value || "").trim();
-  const city = ($("#sc-city")?.value || "").trim();
-  const lines = [`Hi Natwar${name ? `, I'm ${name}` : ""} — I built my scope on your site:`];
-  lines.push("", `Crafts: ${crafts.length ? crafts.map((c) => c.name).join(", ") : "(will discuss)"}`);
-  crafts.forEach((c) => lines.push(`• ${c.name}: ${CRAFT_REC[c.key] || ""}`));
-  lines.push("", `Budget: ${budgetLabel} (${scopeTier(scopeBudget().amt)})`);
-  lines.push(`Goals: ${goals.length ? goals.join(", ") : "Not specified yet"}`);
-  if (city) lines.push(`City: ${city}`);
+
+function buildBriefText() {
+  const chosen = briefSelectedDetails();
+  const turn = briefTurnaround === "express" ? "Express 48h" : "Standard";
+  const lines = ["Hi Natwar — I built my brief on your site:"];
+  lines.push("", "Deliverables:");
+  if (chosen.length) {
+    chosen.forEach((c) => lines.push(`• ${c.name} (${c.tau})`));
+  } else {
+    lines.push("• (will discuss — I'll confirm on WhatsApp)");
+  }
+  lines.push("", `Turnaround: ${turn}`);
   lines.push("", "Please confirm a fixed quote before we start.");
   return lines.join("\n");
 }
-function renderScope() {
-  const crafts = scopeSelectedCrafts();
-  const goals = $$("input[name='sc-goal']:checked").map((i) => i.value);
-  const { amt, label } = scopeBudget();
-  const el = $("#scope-summary");
+
+function renderBrief() {
+  const chosen = briefSelectedDetails();
+  const turn = briefTurnaround === "express" ? "Express 48h" : "Standard";
+  const el = $("#brief-summary");
   if (el) {
-    if (!crafts.length && !goals.length) {
-      el.innerHTML = "<strong>Your scope appears here.</strong> Tap one or more crafts above — the recommendation, budget tier and turnaround update instantly.";
-    } else if (!crafts.length) {
-      el.innerHTML = `<strong>Goals selected · ${esc(scopeTier(amt))}</strong><br><span>Goals: <b>${esc(goals.join(", "))}</b></span><br><span>Budget: <b>${esc(label)}</b> · Pick one or more crafts above and we’ll map the exact deliverables on WhatsApp.</span>`;
+    if (!chosen.length) {
+      el.innerHTML = "<strong>Choose deliverables above.</strong> Your summary and WhatsApp brief appear here.";
     } else {
-      const recs = crafts.map((c) => `• <b>${esc(c.name)}</b> — ${esc(CRAFT_REC[c.key] || "")}`).join("<br>");
-      el.innerHTML = `<strong>Recommended scope · ${esc(scopeTier(amt))}</strong><br>${recs}<br><span>Budget: <b>${esc(label)}</b> · Goals: ${goals.length ? esc(goals.join(", ")) : "add a goal below"} · Fixed quote confirmed on WhatsApp before work starts.</span>`;
+      const list = chosen.map((c) => `• <b>${esc(c.name)}</b> — ${c.tau}`).join("<br>");
+      el.innerHTML = `<strong>Your brief · ${turn}</strong><br>${list}<br><span>Tap “Send Brief on WhatsApp” to get a fixed quote.</span>`;
     }
   }
-  const send = $("#scope-send");
-  if (send) send.dataset.scopeText = buildScopeText(crafts, label, goals);
+  const send = $("#brief-send");
+  if (send) send.dataset.briefText = buildBriefText();
 }
-function syncScopeBudget() {
-  const cfg = BUDGET_CFG[scopeCurrency] || BUDGET_CFG.inr;
-  const range = $("#sc-budget-range");
-  if (range) {
-    range.min = String(cfg.min);
-    range.max = String(cfg.max);
-    range.step = String(cfg.step);
-    const v = Number(range.value);
-    if (!(v >= cfg.min && v <= cfg.max)) range.value = String(cfg.value);
-  }
-  const labelEl = $("#sc-budget-label");
-  if (labelEl) labelEl.textContent = scopeBudget().label;
-}
-function initScopeBuilder() {
-  const range = $("#sc-budget-range");
-  if (!range && !$("#scope-summary")) return;
-  range?.addEventListener("input", () => { syncScopeBudget(); renderScope(); });
-  $$("#sc-currency-chips .chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      $$("#sc-currency-chips .chip").forEach((c) => c.classList.remove("chip--active"));
-      chip.classList.add("chip--active");
-      scopeCurrency = chip.dataset.curr === "usd" ? "usd" : "inr";
-      syncScopeBudget();
-      renderScope();
+
+function initBriefBuilder() {
+  $$(".brief-toggle").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.craft;
+      if (briefSelected.has(key)) briefSelected.delete(key);
+      else briefSelected.add(key);
+      $$(".brief-toggle").forEach((b) => {
+        const active = briefSelected.has(b.dataset.craft);
+        b.classList.toggle("brief-toggle--active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      renderBrief();
     });
   });
-  $$("input[name='sc-goal']").forEach((el) => el.addEventListener("change", renderScope));
-  $$("#sc-name, #sc-city").forEach((el) => el.addEventListener("input", renderScope));
-  $("#scope-send")?.addEventListener("click", () => {
-    const text = $("#scope-send").dataset.scopeText || buildScopeText(scopeSelectedCrafts(), scopeBudget().label, $$("input[name='sc-goal']:checked").map((i) => i.value));
+  $$(".brief-turn-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$(".brief-turn-btn").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("brief-turn-btn--active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      briefTurnaround = btn.dataset.turn || "standard";
+      renderBrief();
+    });
+  });
+  $("#brief-send")?.addEventListener("click", () => {
+    const text = $("#brief-send").dataset.briefText || buildBriefText();
     window.open(`https://wa.me/919241111191?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     playTone("success");
   });
-  syncScopeBudget();
-  renderScope();
+  renderBrief();
 }
 
 /* ==========================================================================
@@ -1774,7 +1749,7 @@ function initAll() {
   initGradeCoach();
   initProcessTimeline();
   initFaqCats();
-  initScopeBuilder();
+  initBriefBuilder();
   initWalkDemo();
   initTestimonialStack();
   initSpotlight();

@@ -232,7 +232,7 @@
 <link rel="icon" href="/favicon.svg?v=20261214" type="image/svg+xml" sizes="any" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261214" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest" />
-<link rel="stylesheet" href="css/styles.css?v=20261214b" />
+<link rel="stylesheet" href="css/styles.css?v=20261214c" />
 <link rel="stylesheet" href="css/cinematic.css?v=20261214b" />
 <link rel="stylesheet" href="/css/home-pointer.css?v=20261214" />
 <title>Natwar Rathore Creative World | Brand Identity, Video Editing & AI Ad Studio</title>
@@ -242,7 +242,7 @@
 <link rel="dns-prefetch" href="https://www.google-analytics.com">
 <link rel="preload" href="/css/cinematic.css?v=20261214b" as="style">
 <link rel="preload" href="/js/app.js?v=20261214" as="script" crossorigin />
-<link rel="preload" href="/css/styles.css?v=20261214b" as="style">
+<link rel="preload" href="/css/styles.css?v=20261214c" as="style">
 <!-- Instant Navigation Prefetch -->
 <link rel="prefetch" href="/tools/">
 <meta name="msapplication-TileImage" content="/favicon-512.png?v=20261214">
@@ -643,46 +643,47 @@
     </div>
     <div class="scope-builder" id="configure">
       <div>
-        <span class="eyebrow">[ Build your scope — no overlay, no forms ]</span>
-        <h3 class="scope-builder__title">Instant Project Estimator — Configure Your Deliverables &amp; Timeline.</h3>
+        <span class="eyebrow">[ Build your brief ]</span>
+        <h3 class="scope-builder__title">Build Your Brief</h3>
+        <p class="brief-lede">Pick the deliverables you need and your turnaround — we’ll scope it and send a fixed quote on WhatsApp.</p>
       </div>
-      <div class="scope-builder__grid">
-        <div class="scope-field">
-          <span class="form-field__label" id="sc-goals-label">What helps grow your business?</span>
-          <div class="goal-checks" role="group" aria-labelledby="sc-goals-label">
-            <label class="goal-check"><input type="checkbox" name="sc-goal" value="More Leads &amp; WhatsApp Inquiries" /> More Leads &amp; WhatsApp Inquiries</label>
-            <label class="goal-check"><input type="checkbox" name="sc-goal" value="High-Converting Ad Creatives" /> High-Converting Ad Creatives</label>
-            <label class="goal-check"><input type="checkbox" name="sc-goal" value="Viral Reels &amp; Retention" /> Viral Reels &amp; Retention</label>
-            <label class="goal-check"><input type="checkbox" name="sc-goal" value="Brand Re-Design" /> Brand Re-Design</label>
-            <label class="goal-check"><input type="checkbox" name="sc-goal" value="Google Local Ranking &amp; Speed" /> Google Local Ranking &amp; Speed</label>
-          </div>
-        </div>
-        <div class="scope-field">
-          <label for="sc-budget-range">Budget</label>
-          <div class="chip-row" id="sc-currency-chips">
-            <button type="button" class="chip chip--active" data-curr="inr">&#8377; INR</button>
-            <button type="button" class="chip" data-curr="usd">$ USD</button>
-          </div>
-          <input type="range" id="sc-budget-range" min="5000" max="100000" step="5000" value="15000" aria-label="Budget amount" />
-          <div class="budget-readout"><span id="sc-budget-label">&#8377;15,000</span><span class="budget-hint">fixed quote confirmed before work starts</span></div>
-        </div>
+      <div class="brief-toggles" role="group" aria-label="Choose deliverables">
+        <button type="button" class="brief-toggle" data-craft="identity" data-tau="3–5 Days" aria-pressed="false">
+          <span class="brief-toggle__name">Logo &amp; Brand Kit</span>
+          <span class="brief-toggle__tau">3–5 Days</span>
+        </button>
+        <button type="button" class="brief-toggle" data-craft="reels" data-tau="24–48 Hours" aria-pressed="false">
+          <span class="brief-toggle__name">Instagram Reels Pack</span>
+          <span class="brief-toggle__tau">24–48 Hours</span>
+        </button>
+        <button type="button" class="brief-toggle" data-craft="video" data-tau="2–4 Days" aria-pressed="false">
+          <span class="brief-toggle__name">YouTube Edit</span>
+          <span class="brief-toggle__tau">2–4 Days</span>
+        </button>
+        <button type="button" class="brief-toggle" data-craft="health" data-tau="48–72 Hours" aria-pressed="false">
+          <span class="brief-toggle__name">Doctor/Clinic Content</span>
+          <span class="brief-toggle__tau">48–72 Hours</span>
+        </button>
+        <button type="button" class="brief-toggle" data-craft="ai" data-tau="2–4 Days" aria-pressed="false">
+          <span class="brief-toggle__name">3D / AI Commercial</span>
+          <span class="brief-toggle__tau">2–4 Days</span>
+        </button>
+        <button type="button" class="brief-toggle" data-craft="web" data-tau="5–10 Days" aria-pressed="false">
+          <span class="brief-toggle__name">Website Design</span>
+          <span class="brief-toggle__tau">5–10 Days</span>
+        </button>
       </div>
-      <div class="scope-builder__row">
-<div>
-          <label class="form-field__label" for="sc-name">Your name / brand</label>
-          <input type="text" id="sc-name" name="name" placeholder="e.g. GlowKart…" aria-label="Your name or brand" autocomplete="organization" spellcheck="false" />
-        </div>
-        <div>
-          <label class="form-field__label" for="sc-city">City</label>
-          <input type="text" id="sc-city" name="city" placeholder="e.g. Hisar…" aria-label="City" autocomplete="address-level2" />
-        </div>
+      <div class="brief-turnaround">
+        <span class="brief-label">Turnaround</span>
+        <button type="button" class="brief-turn-btn brief-turn-btn--active" data-turn="standard" aria-pressed="true">Standard</button>
+        <button type="button" class="brief-turn-btn" data-turn="express" aria-pressed="false">Express 48h</button>
       </div>
-      <div class="scope-summary" id="scope-summary" aria-live="polite"><strong>Your scope appears here.</strong> Tap one or more crafts above — the recommendation, budget tier and turnaround update instantly.</div>
-      <button type="button" class="btn btn--acid btn--large btn--magnet" id="scope-send" data-cursor="magnet" data-cursor-label="Send">Get a Custom Quote on WhatsApp <span class="btn__arrow">&#8599;</span></button>
-      <p class="scope-note">Everything stays on this page — no pop-ups. Natwar replies within one business day with a fixed quote.</p>
+      <div class="brief-summary" id="brief-summary" aria-live="polite">
+        <strong>Choose deliverables above.</strong> Your summary and WhatsApp brief appear here.
+      </div>
+      <button type="button" class="btn btn--primary btn--large btn--magnet" id="brief-send" data-cursor="magnet" data-cursor-label="Send">Send Brief on WhatsApp <span class="btn__arrow">&#8599;</span></button>
+      <p class="brief-note">Replies in &lt; 2 hrs · Fixed quote before work starts · No sign-up</p>
     </div>
-    </div>
-</section>
 
 <!-- ============ 3-STEP PROCESS ============ -->
 <section class="process" id="process" aria-labelledby="process-heading">
