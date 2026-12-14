@@ -1721,23 +1721,31 @@ function initHeroBgVideo() {
   });
 }
 
-/* Cursor glow — soft violet halo following the pointer (fine pointers only) */
+/* Cursor glow — soft violet halo following the pointer (fine pointers only).
+   Runs on demand: the loop parks itself once the halo has caught up, so an
+   idle pointer costs nothing instead of holding a frame callback forever. */
 function initCursorGlow() {
   if (!finePointer || prefersReduce) return;
   const glow = $("#cursor-glow");
   if (!glow) return;
-  let tx = window.innerWidth / 2, ty = window.innerHeight / 2, x = tx, y = ty, shown = false;
-  window.addEventListener("pointermove", (e) => {
-    tx = e.clientX; ty = e.clientY;
-    if (!shown) { shown = true; glow.classList.add("is-on"); }
-  }, { passive: true });
+  let tx = window.innerWidth / 2, ty = window.innerHeight / 2, x = tx, y = ty, shown = false, raf = 0;
+  const settle = () => {
+    x = tx; y = ty;
+    glow.style.transform = `translate(${x}px, ${y}px)`;
+    raf = 0;
+  };
   const loop = () => {
     x += (tx - x) * 0.08;
     y += (ty - y) * 0.08;
+    if (Math.abs(tx - x) < 0.3 && Math.abs(ty - y) < 0.3) { settle(); return; }
     glow.style.transform = `translate(${x}px, ${y}px)`;
-    requestAnimationFrame(loop);
+    raf = requestAnimationFrame(loop);
   };
-  requestAnimationFrame(loop);
+  window.addEventListener("pointermove", (e) => {
+    tx = e.clientX; ty = e.clientY;
+    if (!shown) { shown = true; x = tx; y = ty; glow.style.transform = `translate(${x}px, ${y}px)`; glow.classList.add("is-on"); }
+    if (!raf) raf = requestAnimationFrame(loop);
+  }, { passive: true });
 }
 
 /* ==========================================================================

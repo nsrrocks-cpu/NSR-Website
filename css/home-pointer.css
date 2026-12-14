@@ -1,0 +1,178 @@
+/* ==========================================================================
+   POINTER & TOUCH LAYER — natwarrathore.in home page
+   Loaded only by index.html, after styles.css / cinematic.css / effects.css.
+   No layout ownership: everything here is transform, opacity or paint.
+
+   The page answers the pointer: a halo rides behind the document, a light pool
+   opens under card copy, a glare travels across the case-study stills, the
+   hero scrim lifts where the pointer rests, and client logos lean toward the
+   cursor. Touch gets press states only — nothing tracks a finger, so scrolling
+   is never fought.
+
+   Every moving value is a custom property written by js/home-pointer.js; this
+   file is the only thing that decides how it looks. Nothing animates while the
+   pointer is still, and the whole layer never wakes up for reduced motion or
+   coarse pointers.
+   ========================================================================== */
+
+:root {
+  --ptr-pool: rgba(255, 255, 255, 0.05);
+  --ptr-pool-hot: rgba(255, 255, 255, 0.13);
+  --ptr-glare: rgba(255, 255, 255, 0.16);
+  --ptr-hero: rgba(158, 91, 255, 0.17);
+  --ptr-halo: rgba(158, 91, 255, 0.3);
+}
+
+html[data-theme="light"] {
+  --ptr-pool: rgba(17, 18, 22, 0.03);
+  --ptr-pool-hot: rgba(17, 18, 22, 0.08);
+  --ptr-hero: rgba(91, 33, 182, 0.13);
+  --ptr-halo: rgba(91, 33, 182, 0.16);
+}
+
+/* --- 1. Cursor halo — js/app.js moves it; it had no skin until now ------- */
+#cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 46vmax;
+  height: 46vmax;
+  margin: -23vmax 0 0 -23vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, var(--ptr-halo), transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+#cursor-glow.is-on { opacity: 0.85; }
+
+html[data-theme="light"] #cursor-glow { mix-blend-mode: multiply; }
+
+/* --- 2. Hero light — the scrim opens a pool where the pointer rests ------ */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  background: radial-gradient(
+    circle 38vmax at var(--px, 50%) var(--py, 45%),
+    rgba(255, 255, 255, 0.05) 0%,
+    var(--ptr-hero) 30%,
+    transparent 66%
+  );
+}
+
+.hero.is-lit::after { opacity: 1; }
+
+/* --- 3. Card light: a pool behind the copy, a glare across the still ----- */
+.work-card::before,
+.service-card::before,
+.faq-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle 320px at var(--mx, 50%) var(--my, 50%),
+    var(--ptr-pool-hot),
+    var(--ptr-pool) 42%,
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.work-card:hover::before,
+.work-card:focus-visible::before,
+.service-card:hover::before,
+.service-card:focus-visible::before,
+.faq-card:hover::before {
+  opacity: 1;
+}
+
+.work-card__media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle 260px at var(--mx, 50%) var(--my, 50%),
+    var(--ptr-glare),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.work-card:hover .work-card__media::after,
+.work-card:focus-visible .work-card__media::after {
+  opacity: 1;
+}
+
+/* --- 4. Depth: the still leans inside its frame, logos lean to the cursor - */
+.work-card__media img {
+  translate: var(--ix, 0px) var(--iy, 0px);
+  transition: translate 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    transform var(--dur-slow) var(--ease-expo-out);
+}
+
+.logo-tile img {
+  translate: var(--lx, 0px) var(--ly, 0px);
+  transition: translate 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* --- 5. Press — the touch half of the conversation ----------------------- */
+.faq-card {
+  position: relative;
+  transition: transform var(--dur-fast) cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.filter-pill {
+  transition: background-color var(--dur-fast), border-color var(--dur-fast),
+    color var(--dur-fast), transform var(--dur-fast) cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.service-card:active,
+.service-card.reveal.is-visible:active,
+.faq-card:active,
+.blog-featured-card:active {
+  transform: scale(0.985);
+}
+
+.filter-pill:active {
+  transform: scale(0.95);
+}
+
+/* --- 6. Reduced motion: the layer simply never wakes up ------------------- */
+@media (prefers-reduced-motion: reduce) {
+  #cursor-glow,
+  .hero::after,
+  .work-card::before,
+  .service-card::before,
+  .faq-card::before,
+  .work-card__media::after {
+    display: none;
+  }
+
+  .work-card__media img,
+  .logo-tile img {
+    translate: none;
+    transition: none;
+  }
+
+  .service-card:active,
+  .service-card.reveal.is-visible:active,
+  .faq-card:active,
+  .blog-featured-card:active,
+  .filter-pill:active {
+    transform: none;
+  }
+}

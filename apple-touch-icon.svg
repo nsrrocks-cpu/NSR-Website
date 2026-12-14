@@ -1,4 +1,4 @@
-<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NR — NR Visual Studio">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="NR — Natwar Rathore Creative World">
   <defs>
     <linearGradient id="nr-bg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#141C36"/>
@@ -9,14 +9,11 @@
       <stop offset="50%" stop-color="#6C3CE9"/>
       <stop offset="100%" stop-color="#D41EE8"/>
     </linearGradient>
-    <filter id="nr-glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#6C3CE9" flood-opacity="0.5"/>
-    </filter>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#nr-bg)"/>
-  <circle cx="96" cy="96" r="130" fill="rgba(30,120,255,.14)"/>
-  <circle cx="430" cy="430" r="160" fill="rgba(212,30,232,.12)"/>
-  <g transform="translate(104 134) scale(5.1)" filter="url(#nr-glow)" fill="none" stroke="url(#nr-grad)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round">
+    <rect width="512" height="512" fill="url(#nr-bg)"/>
+  <circle cx="96" cy="96" r="130" fill="#1E78FF" opacity=".14"/>
+    <circle cx="430" cy="430" r="160" fill="#D41EE8" opacity=".12"/>
+  <g transform="translate(66.1 73.6) scale(7.6)" fill="none" stroke="url(#nr-grad)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round">
     <g transform="skewX(-9)">
       <path d="M12 38 V10 L30 38 V10"/>
       <path d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38"/>

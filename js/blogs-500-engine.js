@@ -371,23 +371,50 @@ const NCW_BLOG_ARTICLES = buildArticles();
 window.NCW_BLOG_ARTICLES = NCW_BLOG_ARTICLES;
 
 /* ---------- Editorial photography pools (53 verified Unsplash assets) ---------- */
+/* Photography pools, one curated set per category.
+   Two rules govern these lists:
+   1. Every frame has to be plausible for the category — a "restaurant reels"
+      guide used to open on a mountain landscape because the old code picked by
+      global article index, which ignored the category pool entirely.
+   2. `reels` is exactly 12 long and ordered to match `BLOG_CATEGORIES.reels.topics`
+      (see buildArticles: topic = topics[(n + salt) % len], salt 0 on the first
+      pass), so article n of the reels category always lands on the photo that
+      matches its topic. scripts/audit.mjs also requires >=10 distinct photos
+      across the first 12 reels covers. */
 const BLOG_PHOTOS = {
-  reels: ["photo-1611162617213-7d7a39e9b1d7", "photo-1611162616305-c69b3fa7fbe0", "photo-1516280440614-37939bbacd81", "photo-1492684223066-81342ee5ff30", "photo-1524504388940-b1c1722653e1", "photo-1574717024653-61fd2cf4d44d", "photo-1492691527719-9d1e07e534b4", "photo-1542291026-7eec264c27ff"],
-  youtube: ["photo-1611162616475-46b635cb6868", "photo-1598488035139-bdbb2231ce04", "photo-1542744173-8e7e53415bb0", "photo-1497366811353-6870744d04b2", "photo-1523275335684-37898b6baf30", "photo-1509062522246-3755977927d7", "photo-1521737604893-d14cc237f11d", "photo-1552664730-d307ca884978"],
-  branding: ["photo-1561070791-2526d30994b5", "photo-1626785774573-4b799315345d", "photo-1558655146-9f40138edfeb", "photo-1522542550221-31fd19575a2d", "photo-1541462608143-67571c6738dd", "photo-1497366216548-37526070297c", "photo-1531297484001-80022131f5a1", "photo-1524758631624-e2822e304c36"],
-  ai: ["photo-1620641788421-7a1c342ea42e", "photo-1618005182384-a83a8bd57fbe", "photo-1634017839464-5c339ebe3cb4", "photo-1550745165-9bc0b252726f", "photo-1551288049-bebda4e38f71", "photo-1504868584819-f8e8b4b6d7e3"],
-  local: ["photo-1441986300917-64674bd600d8", "photo-1555396273-367ea4eb4db5", "photo-1504674900247-0877df9cc836", "photo-1414235077428-338989a2e8c0", "photo-1517248135467-4c7edcad34c4", "photo-1560518883-ce09059eeffa", "photo-1564013799919-ab600027ffc6", "photo-1600585154340-be6161a56a0c", "photo-1555244162-803834f70033"],
-  design: ["photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d", "photo-1552664730-d307ca884978", "photo-1556761175-b413da4baf72", "photo-1522071820081-009f0129c71c", "photo-1533750349088-cd871a92f312", "photo-1504868584819-f8e8b4b6d7e3", "photo-1551288049-bebda4e38f71"],
-  seo: ["photo-1460925895917-afdab827c52f", "photo-1551288049-bebda4e38f71", "photo-1504868584819-f8e8b4b6d7e3", "photo-1533750349088-cd871a92f312", "photo-1486312338219-ce68d2c6f44d", "photo-1521737604893-d14cc237f11d", "photo-1499750310107-5fef28a66643"],
-  freelance: ["photo-1521737604893-d14cc237f11d", "photo-1522071820081-009f0129c71c", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d", "photo-1556761175-b413da4baf72", "photo-1552664730-d307ca884978", "photo-1497366811353-6870744d04b2", "photo-1542744173-8e7e53415bb0"]
+  reels: ["photo-1631217868264-e5b90bb7e133", "photo-1414235077428-338989a2e8c0", "photo-1564013799919-ab600027ffc6", "photo-1509062522246-3755977927d7", "photo-1542291026-7eec264c27ff", "photo-1522337360788-8b13dee7a37e", "photo-1576091160399-112ba8d25d1d", "photo-1492684223066-81342ee5ff30", "photo-1600585154340-be6161a56a0c", "photo-1571019613454-1cb2f99b2d8b", "photo-1555396273-367ea4eb4db5", "photo-1441986300917-64674bd600d8"],
+  youtube: ["photo-1598488035139-bdbb2231ce04", "photo-1611162616475-46b635cb6868", "photo-1552664730-d307ca884978", "photo-1521737604893-d14cc237f11d", "photo-1497366811353-6870744d04b2", "photo-1556761175-b413da4baf72", "photo-1522071820081-009f0129c71c", "photo-1533750349088-cd871a92f312", "photo-1460925895917-afdab827c52f", "photo-1551288049-bebda4e38f71", "photo-1499750310107-5fef28a66643", "photo-1509062522246-3755977927d7"],
+  branding: ["photo-1561070791-2526d30994b5", "photo-1626785774573-4b799315345d", "photo-1558655146-9f40138edfeb", "photo-1522542550221-31fd19575a2d", "photo-1541462608143-67571c6738dd", "photo-1533750349088-cd871a92f312", "photo-1620641788421-7a1c342ea42e", "photo-1618005182384-a83a8bd57fbe", "photo-1634017839464-5c339ebe3cb4", "photo-1531297484001-80022131f5a1", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d"],
+  ai: ["photo-1620641788421-7a1c342ea42e", "photo-1618005182384-a83a8bd57fbe", "photo-1634017839464-5c339ebe3cb4", "photo-1550745165-9bc0b252726f", "photo-1551288049-bebda4e38f71", "photo-1504868584819-f8e8b4b6d7e3", "photo-1460925895917-afdab827c52f", "photo-1486312338219-ce68d2c6f44d", "photo-1531297484001-80022131f5a1", "photo-1558655146-9f40138edfeb", "photo-1611162617213-7d7a39e9b1d7", "photo-1611162616305-c69b3fa7fbe0"],
+  local: ["photo-1555396273-367ea4eb4db5", "photo-1414235077428-338989a2e8c0", "photo-1517248135467-4c7edcad34c4", "photo-1441986300917-64674bd600d8", "photo-1504674900247-0877df9cc836", "photo-1555244162-803834f70033", "photo-1560518883-ce09059eeffa", "photo-1564013799919-ab600027ffc6", "photo-1600585154340-be6161a56a0c", "photo-1524758631624-e2822e304c36", "photo-1497366811353-6870744d04b2", "photo-1556761175-b413da4baf72"],
+  design: ["photo-1522542550221-31fd19575a2d", "photo-1561070791-2526d30994b5", "photo-1541462608143-67571c6738dd", "photo-1533750349088-cd871a92f312", "photo-1558655146-9f40138edfeb", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d", "photo-1556761175-b413da4baf72", "photo-1522071820081-009f0129c71c", "photo-1460925895917-afdab827c52f", "photo-1618005182384-a83a8bd57fbe", "photo-1620641788421-7a1c342ea42e"],
+  seo: ["photo-1460925895917-afdab827c52f", "photo-1551288049-bebda4e38f71", "photo-1504868584819-f8e8b4b6d7e3", "photo-1533750349088-cd871a92f312", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d", "photo-1552664730-d307ca884978", "photo-1521737604893-d14cc237f11d", "photo-1497366811353-6870744d04b2", "photo-1556761175-b413da4baf72", "photo-1522071820081-009f0129c71c", "photo-1531297484001-80022131f5a1"],
+  freelance: ["photo-1556761175-b413da4baf72", "photo-1522071820081-009f0129c71c", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d", "photo-1521737604893-d14cc237f11d", "photo-1552664730-d307ca884978", "photo-1541462608143-67571c6738dd", "photo-1533750349088-cd871a92f312", "photo-1509062522246-3755977927d7", "photo-1460925895917-afdab827c52f", "photo-1497366811353-6870744d04b2", "photo-1561070791-2526d30994b5"],
+  /* editing bays, cameras, mics, timelines — the craft of the cut */
+  videoediting: ["photo-1598488035139-bdbb2231ce04", "photo-1574717024653-61fd2cf4d44d", "photo-1492691527719-9d1e07e534b4", "photo-1516280440614-37939bbacd81", "photo-1611162617213-7d7a39e9b1d7", "photo-1611162616305-c69b3fa7fbe0", "photo-1611162616475-46b635cb6868", "photo-1492684223066-81342ee5ff30", "photo-1550745165-9bc0b252726f", "photo-1542291026-7eec264c27ff", "photo-1509062522246-3755977927d7", "photo-1524504388940-b1c1722653e1"],
+  /* people, desks, interviews — hiring is a human frame, never a landscape */
+  hiring: ["photo-1521737604893-d14cc237f11d", "photo-1522071820081-009f0129c71c", "photo-1556761175-b413da4baf72", "photo-1552664730-d307ca884978", "photo-1497366811353-6870744d04b2", "photo-1497366216548-37526070297c", "photo-1524758631624-e2822e304c36", "photo-1531297484001-80022131f5a1", "photo-1504868584819-f8e8b4b6d7e3", "photo-1551288049-bebda4e38f71", "photo-1460925895917-afdab827c52f", "photo-1486312338219-ce68d2c6f44d"]
 };
-const BLOG_PHOTO_LIBRARY = [...new Set(Object.values(BLOG_PHOTOS).flat())];
 const BLOG_FORMATS = { reels: "REEL", youtube: "VIDEO", branding: "BRAND", ai: "AI FILM", local: "LOCAL", design: "DESIGN", seo: "SEO", freelance: "GUIDE" };
+
+/* Position of each article inside its own category (0, 1, 2 …). The old code
+   used the global article index, so a category's pool was only ever hit by the
+   first few articles and everything after them fell through to whatever the
+   global position happened to line up with. */
+const BLOG_CAT_POSITION = new Map();
+(function indexByCategory() {
+  const counter = Object.create(null);
+  NCW_BLOG_ARTICLES.forEach((a) => {
+    counter[a.category] = counter[a.category] || 0;
+    if (!BLOG_CAT_POSITION.has(a.category)) BLOG_CAT_POSITION.set(a.category, new Map());
+    BLOG_CAT_POSITION.get(a.category).set(a.id, counter[a.category]++);
+  });
+})();
+
 function blogPhoto(article, w = 900, offset = 0) {
-  const affinity = BLOG_PHOTOS[article.category] || BLOG_PHOTOS.design;
-  const pool = [...affinity, ...BLOG_PHOTO_LIBRARY.filter((id) => !affinity.includes(id))];
-  const idx = Math.max(0, NCW_BLOG_ARTICLES.indexOf(article));
-  const id = pool[(idx + offset * 3) % pool.length];
+  const pool = BLOG_PHOTOS[article.category] || BLOG_PHOTOS.design;
+  const position = (BLOG_CAT_POSITION.get(article.category) || new Map()).get(article.id) || 0;
+  const id = pool[(position + offset * 3) % pool.length];
   return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=78`;
 }
 /* 3-5 contextual images for every article (distinct pool offsets). */
@@ -400,19 +427,23 @@ function articleGallery(article) {
   ];
   return `<div class="ncw-gallery"><h3>Related visuals</h3><div class="ncw-gallery-grid">${captions.map((cap, i) => `<figure class="ncw-gallery-item"><img src="${blogPhoto(article, 900, i + 1)}" alt="${esc(article.topic)} — ${esc(cap)}" loading="eager" decoding="async" width="900" height="520" data-blog-fallback="1" /><figcaption>${esc(cap)}</figcaption></figure>`).join("")}</div></div>`;
 }
-function articleCover(article, large = false) {
+function articleCover(article, large = false, wide = false) {
   const cat = BLOG_CATEGORIES[article.category] || BLOG_CATEGORIES.reels;
   const fmt = BLOG_FORMATS[article.category] || "GUIDE";
   const playable = article.category === "reels" || article.category === "youtube" || article.category === "ai";
-  return `<div class="article-cover${large ? " article-cover--lg" : ""}">
-    <img src="${blogPhoto(article, large ? 1600 : 900)}" alt="${esc(article.topic)} for ${esc(article.audience)}" loading="${large ? "eager" : "lazy"}" width="${large ? 1600 : 900}" height="${large ? 900 : 520}" data-fallback-label="${esc(article.short)}" />
+  /* the feature card spans two columns, so it needs a wider source than the
+     standard card — otherwise a 900px asset is upscaled to ~1140px and softens */
+  const w = large ? 1600 : wide ? 1400 : 900;
+  const h = Math.round(w * 9 / 16);
+  const eager = large || wide;
+  return `<div class="article-cover${large ? " article-cover--lg" : ""}${wide ? " article-cover--wide" : ""}" style="--pill:${cat.hue}">
+    <img src="${blogPhoto(article, w)}" alt="${esc(article.topic)} for ${esc(article.audience)}" loading="${eager ? "eager" : "lazy"}" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
     <span class="article-cover__shade"></span>
     <span class="article-cover__grid" aria-hidden="true"></span>
     <span class="article-cover__scan" aria-hidden="true"></span>
     <span class="article-cat-pill" style="--pill:${cat.hue}">${esc(cat.short)}</span>
     <span class="article-format-pill">${fmt}</span>
-    <span class="article-cover__angle">${esc(article.title)}</span>
-    <span class="article-cover__read">${article.readMins} MIN READ</span>
+    <span class="article-cover__angle">${esc(article.angle)}</span>
     <span class="article-play${playable ? " article-play--on" : ""}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>
   </div>`;
 }
@@ -495,8 +526,8 @@ function renderBlogGrid() {
   const list = filteredArticles(); const pages = Math.max(1, Math.ceil(list.length / blogState.pageSize)); blogState.page = clamp(blogState.page, 1, pages);
   const start = (blogState.page - 1) * blogState.pageSize; const pageItems = list.slice(start, start + blogState.pageSize);
   const countEl = $("[data-blog-result-count]"); if (countEl) countEl.textContent = `${list.length} articles`;
-  grid.innerHTML = pageItems.length ? pageItems.map((a) => `<article class="article-card" tabindex="0" role="button" data-article-id="${esc(a.id)}" aria-label="Read: ${esc(a.title)}">
-    ${articleCover(a)}
+  grid.innerHTML = pageItems.length ? pageItems.map((a, i) => `<article class="article-card${i === 0 ? " article-card--feature" : ""}" tabindex="0" role="button" data-article-id="${esc(a.id)}" aria-label="Read: ${esc(a.title)}">
+    ${articleCover(a, false, i === 0)}
     <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min</span></div><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read article →</span></div>
   </article>`).join("") : `<div class="ncw-empty">No articles match that search. Try “reels”, “logo”, “SEO” or “pricing”.</div>`;
   renderBlogPagination(pages);
@@ -604,14 +635,55 @@ function initBlogs() {
     if (catParam) filterBlogs(catParam);
   } catch (e) { /* ignore malformed URLs */ }
 }
-/* Broken-image fallback (no inline handlers, CSP-safe). */
+/* Broken-image fallback (no inline handlers, CSP-safe).
+   A failed cover must not become a hole or a stray logo — it becomes an
+   on-brand editorial plate: a deterministic gradient in the category hue with
+   the label set in the site's own type, so the grid never breaks rhythm. */
+function coverPlate(label, hue) {
+  const a = hue || "#6C3CE9";
+  const safe = String(label || "NR").replace(/[<>&"']/g, "").slice(0, 46);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="${safe}">
+    <defs>
+      <linearGradient id="p" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="${a}"/><stop offset=".55" stop-color="#171A24"/><stop offset="1" stop-color="#0B0C12"/>
+      </linearGradient>
+      <pattern id="g" width="48" height="48" patternUnits="userSpaceOnUse">
+        <path d="M48 0H0v48" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="960" height="540" fill="url(#p)"/>
+    <rect width="960" height="540" fill="url(#g)"/>
+    <circle cx="838" cy="96" r="150" fill="rgba(255,255,255,.06)"/>
+    <rect x="56" y="60" width="46" height="3" fill="rgba(255,255,255,.55)"/>
+    <text x="56" y="300" fill="#fff" font-family="Sora,Arial,sans-serif" font-size="40" font-weight="700">${safe}</text>
+    <text x="56" y="344" fill="rgba(255,255,255,.62)" font-family="ui-monospace,Menlo,monospace" font-size="17" letter-spacing="5">NR VISUAL STUDIO · HISAR</text>
+  </svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
 document.addEventListener("error", (event) => {
   const img = event.target;
   if (!img || img.tagName !== "IMG" || img.dataset.blogFallbackApplied === "1") return;
   img.dataset.blogFallbackApplied = "1";
-  img.src = "/media/nr-logo.webp";
+  const cover = img.closest(".article-cover");
+  const hue = cover ? getComputedStyle(cover).getPropertyValue("--pill").trim() : "";
+  const label = img.dataset.fallbackLabel || img.alt || "NR Visual Studio";
+  img.src = coverPlate(label, hue);
   img.removeAttribute("srcset");
 }, true);
+function sweepBlogImages(scope = document) {
+  scope.querySelectorAll("img").forEach((img) => {
+    if (img.complete && img.naturalWidth === 0 && img.dataset.blogFallbackApplied !== "1") {
+      img.dataset.blogFallbackApplied = "1";
+      const cover = img.closest(".article-cover");
+      const hue = cover ? getComputedStyle(cover).getPropertyValue("--pill").trim() : "";
+      img.src = coverPlate(img.dataset.fallbackLabel || img.alt || "NR Visual Studio", hue);
+      img.removeAttribute("srcset");
+    }
+  });
+}
+document.addEventListener("DOMContentLoaded", () => sweepBlogImages(), { once: true });
+window.addEventListener("load", () => sweepBlogImages(), { once: true });
+setTimeout(() => sweepBlogImages(), 2500);
 
 window.CWBlogs = { articles: NCW_BLOG_ARTICLES, categories: BLOG_CATEGORIES, openArticle, closeArticle, findArticle, filterBlogs, renderBlogGrid, cover: articleCover, photo: blogPhoto };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initBlogs, { once: true }); else initBlogs();

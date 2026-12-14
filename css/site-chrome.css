@@ -1,0 +1,406 @@
+/* ==========================================================================
+   site-chrome.css — shared chrome for the five content pages
+   (/tools/ /blog/ /frames/ /motion/ /privacy/)
+
+   1. Mobile navigation. Every one of these pages hides its <nav> on phones
+      (720/860/640/980px) and none of them had a menu button, so mobile
+      visitors could not move between pages at all. js/site-nav.js builds a
+      drawer from each header's own <nav>; this file styles the burger and
+      the drawer, and switches the burger on exactly where that page's nav
+      switches off.
+   2. A canonical header for text-only pages (privacy had no header at all).
+   3. Site-wide focus, hover and reduced-motion polish.
+
+   Loaded LAST on each page so these rules win at equal specificity.
+   ========================================================================== */
+
+:root {
+  --nc-violet: #9E5BFF;
+  --nc-lime: #B3FF6A;
+  --nc-ink: #0B0D12;
+  --nc-ink-soft: #141720;
+  --nc-paper: #F4F4F5;
+  --nc-muted: #A8ADB7;
+  --nc-line: rgba(255, 255, 255, 0.18);
+}
+
+/* Violet and muted grey both drop below 4.5:1 on the light surfaces, so the
+   chrome owns light-theme values instead of inheriting the page's accents. */
+html[data-theme="light"] {
+  --nc-violet: #6D28D9;
+  --nc-muted: #5B616E;
+  --nc-line: rgba(10, 10, 15, 0.2);
+}
+
+/* --------------------------------------------------------------------------
+   Focus (AGENTS.md: 2px solid, 8px offset, accent glow) + hover polish
+   -------------------------------------------------------------------------- */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--border-focus, var(--nc-violet));
+  outline-offset: 8px;
+  box-shadow: 0 0 0 4px var(--accent-glow, rgba(158, 91, 255, 0.3));
+}
+
+:where(a, button):active {
+  transform: translateY(1px);
+}
+
+/* --------------------------------------------------------------------------
+   Burger — hidden until the page's own nav collapses
+   -------------------------------------------------------------------------- */
+.site-burger {
+  display: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--nc-line);
+  border-radius: 50%;
+  background: var(--surface, rgba(255, 255, 255, 0.06));
+  color: var(--text, inherit);
+  cursor: pointer;
+}
+
+.site-burger span {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 1.5px;
+  background: currentColor;
+  transition: transform 0.28s ease, top 0.28s ease;
+}
+
+.site-burger span:nth-child(1) { top: 17px; }
+.site-burger span:nth-child(2) { top: 25px; }
+
+.site-burger[aria-expanded="true"] span:nth-child(1) { top: 21px; transform: rotate(45deg); }
+.site-burger[aria-expanded="true"] span:nth-child(2) { top: 21px; transform: rotate(-45deg); }
+
+/* One breakpoint per page, matching where that page already hides its nav:
+   tools 980 (styles.css), frames 860, blog 720, privacy 720, motion 640.
+   NOTE: kept near the end of the file on purpose — it must outrank the
+   component rules above it (same specificity, later source order wins). */
+.js-nav .site-header .site-burger { display: none; }
+@media (max-width: 980px) {
+  .js-nav .site-header .site-burger { display: block; }
+}
+@media (max-width: 860px) {
+  .js-nav .fr-header .site-burger { display: block; }
+}
+@media (max-width: 720px) {
+  .js-nav .blog-header .site-burger { display: block; }
+  .js-nav .site-chrome .site-burger { display: block; }
+}
+@media (max-width: 640px) {
+  .js-nav .motion-header .site-burger { display: block; }
+}
+
+/* --------------------------------------------------------------------------
+   Drawer
+   -------------------------------------------------------------------------- */
+.site-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+}
+
+.site-drawer[hidden] { display: none; }
+
+.site-drawer__scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: rgba(6, 7, 10, 0.62);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+
+.site-drawer__panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  width: min(90vw, 380px);
+  height: 100%;
+  padding: 16px 16px 24px;
+  overflow-y: auto;
+  background: var(--nc-ink);
+  color: var(--nc-paper);
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.45);
+  animation: nc-drawer-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="light"] .site-drawer__panel {
+  background: #FFFFFF;
+  color: #17161B;
+  border-left-color: rgba(10, 10, 15, 0.12);
+  box-shadow: -24px 0 60px rgba(20, 18, 14, 0.18);
+}
+
+@keyframes nc-drawer-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.site-drawer__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="light"] .site-drawer__top { border-bottom-color: rgba(10, 10, 15, 0.12); }
+
+.site-drawer__title {
+  font-family: var(--font-display, "Sora", system-ui, sans-serif);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.site-drawer__close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+html[data-theme="light"] .site-drawer__close { border-color: rgba(10, 10, 15, 0.16); }
+
+.site-drawer__eyebrow {
+  margin: 16px 0 4px;
+  font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nc-violet);
+}
+
+.site-drawer__nav {
+  display: grid;
+  gap: 2px;
+}
+
+.site-drawer__nav a {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.site-drawer__nav a:hover { background: rgba(255, 255, 255, 0.07); }
+html[data-theme="light"] .site-drawer__nav a:hover { background: rgba(10, 10, 15, 0.05); }
+
+.site-drawer__nav a[aria-current="page"] { color: var(--nc-violet); }
+
+.site-drawer__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  margin-top: 18px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--nc-lime);
+  color: #111;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+}
+
+.site-drawer__meta {
+  margin-top: 16px;
+  font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(244, 244, 245, 0.6);
+}
+
+html[data-theme="light"] .site-drawer__meta { color: rgba(23, 22, 27, 0.6); }
+
+body.nav-open { overflow: hidden; }
+
+/* --------------------------------------------------------------------------
+   Canonical header (privacy) — same shape as motion/blog: sticky bar with
+   brand, nav, theme-independent CTA.
+   -------------------------------------------------------------------------- */
+.site-chrome {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  background: rgba(11, 13, 18, 0.9);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="light"] .site-chrome {
+  background: rgba(246, 245, 240, 0.92);
+  border-bottom-color: rgba(10, 10, 15, 0.12);
+}
+
+.site-chrome__wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 70px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 22px;
+}
+
+.site-chrome__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  font-family: var(--font-display, "Sora", system-ui, sans-serif);
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.site-chrome__brand img { width: 40px; height: 40px; object-fit: contain; }
+.site-chrome__brand b { color: var(--nc-violet); }
+
+.site-chrome nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+/* Must live after the rule above: same specificity, later source order wins. */
+@media (max-width: 720px) {
+  .site-chrome nav { display: none; }
+}
+
+.site-chrome nav a {
+  color: var(--nc-muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.site-chrome nav a:hover,
+.site-chrome nav a[aria-current="page"] { color: var(--nc-violet); }
+
+.site-chrome__cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--nc-lime);
+  color: #111;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.site-chrome__cta:hover { filter: brightness(1.05); }
+
+/* Privacy had no skip link; scope so it cannot clobber the other pages'. */
+.privacy-page .skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.privacy-page .skip-link:focus-visible {
+  position: fixed;
+  top: 10px;
+  left: 16px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+  clip-path: none;
+  z-index: 999;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--nc-lime);
+  color: #111;
+  font-weight: 600;
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.5);
+}
+
+/* --------------------------------------------------------------------------
+   Tools brand wordmark: tools/ never sets data-theme, so styles.css still
+   resolves --ink to its dark default (#111216) and the wordmark would render
+   near-black on the dark lab background. Pin it to the lab's own ink.
+   -------------------------------------------------------------------------- */
+.tools-page .brand__wordmark { color: #F6F3EA; }
+.tools-page .brand__cw { color: rgba(246, 243, 234, 0.7); }
+
+/* --------------------------------------------------------------------------
+   Narrow phones (≤560px): the drawer already carries the primary CTA, so the
+   header keeps only brand + burger. Without this the brand, theme toggle,
+   CTA and burger overflowed a 390px viewport on /blog/ and /frames/.
+   -------------------------------------------------------------------------- */
+@media (max-width: 560px) {
+  .blog-header__actions .btn-primary,
+  .fr-header__cta,
+  .motion-cta,
+  .site-chrome__cta { display: none; }
+
+  .blog-header__wrap,
+  .fr-header__inner,
+  .motion-header__wrap,
+  .site-chrome__wrap { gap: 10px; }
+
+  .blog-brand,
+  .fr-brand,
+  .motion-brand,
+  .site-chrome__brand { gap: 8px; font-size: 0.94rem; }
+
+  .blog-brand img,
+  .fr-brand img,
+  .motion-brand img,
+  .site-chrome__brand img { width: 36px; height: 36px; }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion — AGENTS.md: disable ALL animation and transition
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

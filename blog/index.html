@@ -33,12 +33,16 @@
 {"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://natwarrathore.in/"},{"@type":"ListItem","position":2,"name":"Journal","item":"https://natwarrathore.in/blog/"}]}
 ]}
 </script>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon.svg?v=20261214" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261214" sizes="180x180">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/blog.css?v=20261212a">
 <link rel="stylesheet" href="/css/effects.css?v=20261212a">
+<link rel="stylesheet" href="/css/site-chrome.css?v=20261213a">
 <script src="/js/theme-init.js?v=20261211a"></script>
 </head>
 <body>
@@ -50,12 +54,11 @@
       <span>Natwar <b>Creative World</b></span>
     </a>
     <nav class="blog-nav" aria-label="Main">
-      <a href="/#work" data-nav="work">Work</a><a href="/#craft" data-nav="craft">Craft</a><a href="/tools/" data-nav="tools">Lab [119]</a><a href="/blog/" aria-current="page" data-nav="blog">Blog</a>
-      <a href="/motion/">Motion Signals</a><a href="/frames/">Frames</a>
+      <a href="/#work" data-nav="work">Work</a><a href="/blog/" aria-current="page" data-nav="blog">Journal</a><a href="/motion/">Motion Signals</a><a href="/frames/">Frames</a><a href="/tools/" data-nav="tools">Free Tools</a>
     </nav>
     <div class="blog-header__actions">
       <button type="button" class="blog-icon-btn" id="blog-theme" aria-label="Toggle colour theme">◐</button>
-      <a class="btn-primary" href="/#configure">Start a project ↗</a>
+      <a class="btn-primary" href="/#configure" data-site-cta>Start a project ↗</a>
     </div>
   </div>
 </header>
@@ -103,5 +106,6 @@
 <script src="/js/site-data.js?v=20261212a" defer></script>
 <script src="/js/blogs-500-engine.js?v=20261212a" defer></script>
 <script src="/js/blog-page.js?v=20261212a" defer></script>
+<script src="/js/site-nav.js?v=20261213a" defer></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 :root{--bg:#0B0D12;--surface:#141720;--text:#F4F4F5;--muted:#A8ADB7;--line:rgba(255,255,255,.1);--acid:#B3FF6A;--violet:#9E5BFF;--font-display:"Bricolage Grotesque",sans-serif;--font-mono:"IBM Plex Mono",monospace}
-html[data-theme="light"]{--bg:#F6F5F0;--surface:#FFFFFF;--text:#17161B;--muted:#4A4844;--line:rgba(10,10,15,.12)}
+html[data-theme="light"]{--bg:#F6F5F0;--surface:#FFFFFF;--text:#17161B;--muted:#4A4844;--line:rgba(10,10,15,.12);--violet:#6D28D9}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"DM Sans",system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
 a{color:inherit}.wrap{max-width:1240px;margin:0 auto;padding:0 22px}
 .skip-link{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -45,3 +45,18 @@ html[data-theme="light"] .motion-card__link{color:var(--violet)}
 .motion-footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:13px}
 .motion-footer .wrap{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}
 .motion-footer a{margin-left:14px;text-decoration:none;color:var(--muted)}
+
+/* --------------------------------------------------------------------------
+   Interaction polish — motion was the only card page with no hover or focus
+   feedback at all. Matches the lift used on /blog/ and /frames/.
+   -------------------------------------------------------------------------- */
+.motion-card{transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
+.motion-card:hover{transform:translateY(-4px);border-color:rgba(158,91,255,.5);box-shadow:0 18px 44px rgba(0,0,0,.25)}
+html[data-theme="light"] .motion-card:hover{box-shadow:0 18px 44px rgba(20,18,14,.12)}
+.motion-chips button{transition:background .2s ease,border-color .2s ease,color .2s ease,transform .2s ease}
+.motion-chips button:hover{border-color:var(--violet)}
+.motion-chips button:active{transform:translateY(1px)}
+.motion-search input{transition:border-color .2s ease,box-shadow .2s ease}
+.motion-search input:focus-visible{border-color:var(--violet);box-shadow:0 0 0 4px rgba(158,91,255,.22)}
+.motion-more button{transition:transform .2s ease,border-color .2s ease}
+.motion-more button:hover{transform:translateY(-2px);border-color:var(--violet)}

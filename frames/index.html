@@ -33,14 +33,17 @@
 {"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://natwarrathore.in/"},{"@type":"ListItem","position":2,"name":"Frames","item":"https://natwarrathore.in/frames/"}]}
 ]}
 </script>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.svg">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon.svg?v=20261214" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261214" sizes="180x180">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="/media/art/01-liquid-chrome.webp" imagesrcset="/media/art/01-liquid-chrome.webp" imagesizes="(max-width: 860px) 100vw, 60vw">
 <link rel="stylesheet" href="/css/frames.css?v=20261212a">
 <link rel="stylesheet" href="/css/effects.css?v=20261212a">
+<link rel="stylesheet" href="/css/site-chrome.css?v=20261213a">
 <script src="/js/theme-init.js?v=20261211a"></script>
 </head>
 <body>
@@ -53,18 +56,18 @@
       <span>Natwar <b>Creative World</b></span>
     </a>
     <nav class="fr-nav" aria-label="Main">
-      <a href="/">Work</a>
+      <a href="/#work">Work</a>
       <a href="/blog/">Journal</a>
-      <a href="/motion/">Motion</a>
-      <a href="/tools/">Tools</a>
+      <a href="/motion/">Motion Signals</a>
       <a href="/frames/" aria-current="page">Frames</a>
+      <a href="/tools/">Free Tools</a>
     </nav>
     <div class="fr-header__actions">
       <button type="button" class="fr-theme" id="fr-theme" aria-pressed="false" aria-label="Switch colour theme">
         <svg class="sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
         <svg class="moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       </button>
-      <a class="fr-header__cta" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20want%20to%20brief%20a%20project%20inspired%20by%20your%20Frames%20library." target="_blank" rel="noopener noreferrer">Start a project</a>
+      <a class="fr-header__cta" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20want%20to%20brief%20a%20project%20inspired%20by%20your%20Frames%20library." target="_blank" rel="noopener noreferrer" data-site-cta>Start a project ↗</a>
     </div>
   </div>
 </header>
@@ -378,5 +381,6 @@
 
 <script src="/js/site-effects.js?v=20261212a" defer></script>
 <script src="/js/frames.js?v=20261212a" defer></script>
+<script src="/js/site-nav.js?v=20261213a" defer></script>
 </body>
 </html>

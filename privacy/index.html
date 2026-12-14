@@ -8,6 +8,10 @@
 <meta name="author" content="Natwar Singh Rathore" />
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://natwarrathore.in/privacy/" />
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+<link rel="icon" href="/favicon.svg?v=20261214" type="image/svg+xml" sizes="any" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261214" sizes="180x180" />
+<link rel="manifest" href="/manifest.webmanifest" />
 <meta property="og:site_name" content="Natwar Rathore Creative World" />
 <meta property="og:locale" content="en_IN" />
 <meta property="og:title" content="Privacy Policy — Natwar Rathore Creative World" />
@@ -37,23 +41,45 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--paper);font-family:"Sora",system-ui,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
 a{color:var(--acid)}
-a:focus-visible{outline:2px solid var(--acid);outline-offset:2px}
+a:focus-visible{outline:2px solid var(--border-focus,var(--acid));outline-offset:8px;box-shadow:0 0 0 4px var(--accent-glow,rgba(158,91,255,.3))}
 .wrap{max-width:760px;margin:0 auto;padding:48px 22px 90px}
 .back{font-family:"JetBrains Mono",monospace;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none}
 h1{font-family:"Fraunces",Georgia,serif;font-size:clamp(2rem,6vw,3rem);font-weight:600;line-height:1.1;margin:18px 0 8px}
 .updated{font-family:"JetBrains Mono",monospace;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-h2{font-family:"Fraunces",Georgia,serif;font-size:1.45rem;font-weight:600;margin:38px 0 10px}
+h2{font-family:"Fraunces",Georgia,serif;font-size:1.45rem;font-weight:600;margin:38px 0 10px;scroll-margin-top:96px}
 p,li{font-size:.98rem;color:#E7E6DF}
 ul{padding-left:22px}
 li{margin:6px 0}
 code{font-family:"JetBrains Mono",monospace;font-size:.82em;background:rgba(244,243,238,.08);padding:1px 6px;border-radius:4px}
 hr{border:0;border-top:1px solid var(--hair);margin:44px 0 18px}
+/* Light theme — privacy was dark-only, so the header chrome added in
+   site-chrome.css would have rendered light-on-light if data-theme flipped. */
+html[data-theme="light"]{--bg:#FFFFFF;--paper:#17161B;--acid:#6D28D9;--muted:#5B616E;--hair:rgba(10,10,15,.14)}
+html[data-theme="light"] p,html[data-theme="light"] li{color:#2A2930}
+html[data-theme="light"] code{background:rgba(10,10,15,.06)}
 .small{font-size:.85rem;color:var(--muted)}
 </style>
+<link rel="stylesheet" href="/css/site-chrome.css?v=20261213a" />
 </head>
-<body>
-<main class="wrap">
-<a class="back" href="/">&larr; Back to Natwar Creative World</a>
+<body class="privacy-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-chrome">
+  <div class="site-chrome__wrap">
+    <a class="site-chrome__brand" href="/" aria-label="Natwar Creative World home">
+      <img src="/media/nr-logo.webp" alt="NR logo" width="661" height="345" decoding="async" />
+      <span>Natwar <b>Creative World</b></span>
+    </a>
+    <nav aria-label="Main">
+      <a href="/#work">Work</a>
+      <a href="/blog/">Journal</a>
+      <a href="/motion/">Motion Signals</a>
+      <a href="/frames/">Frames</a>
+      <a href="/tools/">Free Tools</a>
+    </nav>
+    <a class="site-chrome__cta" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20want%20to%20brief%20a%20project." target="_blank" rel="noopener noreferrer" data-site-cta>Start a project ↗</a>
+  </div>
+</header>
+<main class="wrap" id="main">
 <h1>Privacy Policy</h1>
 <p class="updated">Last updated: 10 December 2026</p>
 
@@ -101,6 +127,7 @@ hr{border:0;border-top:1px solid var(--hair);margin:44px 0 18px}
 <p class="small">Natwar Rathore Creative World · Hisar, India → Worldwide · <a href="https://wa.me/919241111191">WhatsApp +91 92411 11191</a> · <a href="mailto:nsrrocks@gmail.com">nsrrocks@gmail.com</a></p>
 </main>
 <script src="/js/site-data.js?v=20261212a" defer></script>
+<script src="/js/site-nav.js?v=20261213a" defer></script>
 </body>
 </html>
 <!-- Owner note (not visible): template drafted 2026-12-10 from verified site behaviour. Have it reviewed for compliance with Indian DPDP Act requirements before relying on it legally. -->
