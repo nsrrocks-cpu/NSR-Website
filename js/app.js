@@ -453,7 +453,7 @@ function initWorkFilters() {
   const pills = $$(".filter-pill");
   const cards = $$(".work-card");
   const allPill = pills.find((p) => p.dataset.filter === "all");
-  if (allPill) allPill.textContent = `All Work (${cards.length})`;
+  if (allPill) allPill.textContent = `All`;
   const apply = (cat) => {
     pills.forEach((pill) => pill.classList.toggle("filter-pill--active", pill.dataset.filter === cat));
     let show = 0;
