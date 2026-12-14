@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NR Visual Studio — 118 Tool Data & Engine
+   NR Visual Studio — 119 Tool Data & Engine
    Every tool runs locally in the browser: canvas, SVG, DOM, regex and math.
    Registry entries use: name, category, description, keyword list, form
    fields and a real run/mount implementation.
@@ -107,7 +107,7 @@ const FIELD = {
 };
 
 
-/* ---------- Shared helpers for the 118-tool registry ---------- */
+/* ---------- Shared helpers for the 119-tool registry ---------- */
 let qrLibPromise = null;
 function loadQrLibrary() {
   if (window.qrcode) return Promise.resolve(window.qrcode);
@@ -2102,7 +2102,7 @@ ${hits.map((e, i) => `${i + 1}. ${e.name} — ${e.desc.slice(0, 120)}\n   Auth: 
 
 
 /* ==========================================================================
-   AI Video Studio suite (adds 5 tools -> 118-tool registry)
+   AI Video Studio suite (adds 5 tools -> 119-tool registry)
    Free, no-login, browser-only equivalents of the workflows in Zebracat,
    ChatCut, BudgetPixel, WayinVideo, Videoleap, MagicShot, FluxNote,
    Instories and Vivideo: canvas video editing + MediaRecorder export,

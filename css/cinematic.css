@@ -57,6 +57,14 @@
   --accent-amber: var(--electric);
   --accent-emerald: #36d399;
   --radius: 2px;
+  /* WhatsApp conversion green (bright for icons/glow, strong for AA-passing button bg) */
+  --wa: #25D366;
+  --wa-strong: #0F766E;
+  --wa-hover: #115E59;
+  /* Airbnb-style soft portfolio cards */
+  --radius-card: 20px;
+  /* Clarity alias: --accent-amber actually holds violet in this system */
+  --accent-violet: var(--accent-amber);
 
   /* ---- master overhaul additions ---- */
   --magnetic-max: 8px;
@@ -139,12 +147,12 @@ a:hover {
   white-space: nowrap;
 }
 .btn--wa {
-  background: var(--acid);
-  color: var(--block-ink);
+  background: var(--wa-strong);
+  color: #fff;
 }
 .btn--wa:hover {
-  background: #b388ff;
-  box-shadow: var(--acid) 0 10px 20px -15px, var(--electric) 0 0 0 1px;
+  background: var(--wa-hover);
+  box-shadow: rgba(37, 211, 102, 0.45) 0 18px 40px -18px;
 }
 .btn--ghost {
   background: transparent;
@@ -162,6 +170,17 @@ a:hover {
   background: #b388ff;
   box-shadow: var(--acid) 0 10px 20px -15px, var(--electric) 0 0 0 1px;
 }
+
+/* ---- Interaction polish: press feedback, balanced headlines, tabular figures ---- */
+.btn:active { transform: scale(0.98); }
+h1, h2, h3 { text-wrap: balance; }
+.tstack-counter, #case-counter, .counter-animate { font-variant-numeric: tabular-nums; }
+/* WhatsApp ghost CTA (closing section): green outline, primary button stays filled */
+a.btn--ghost[href*="wa.me"] { border-color: var(--wa); color: var(--wa); }
+a.btn--ghost[href*="wa.me"]:hover { border-color: var(--wa); background: rgba(37, 211, 102, 0.12); }
+html[data-theme="light"] a.btn--ghost[href*="wa.me"] { border-color: var(--wa-strong); color: var(--wa-strong); }
+html[data-theme="light"] a.btn--ghost[href*="wa.me"]:hover { background: rgba(15, 118, 110, 0.10); }
+html[data-theme="light"] .director-card__wa { color: var(--wa-strong); }
 
 /* --------------------------------------------------------------------------
    3. Layout Primitives
@@ -395,7 +414,7 @@ a:hover {
   display: inline-block;
   padding: 0.25rem 0.75rem;
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
   font-size: 0.75rem;
   color: var(--muted-ink);
   margin: 0 0.25rem;
@@ -514,7 +533,7 @@ a:hover {
 
 .work-card {
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
   overflow: hidden;
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.2s ease,
@@ -1195,7 +1214,7 @@ a:hover {
   outline: 2px solid var(--border-focus);
   outline-offset: 4px;
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
 }
 
 /* ---- Enhanced testimonial card hover ---- */
@@ -1300,7 +1319,7 @@ body {
 /* ---- Work card base styles (moved from inline styles) ---- */
 .work-card {
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
   overflow: hidden;
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.2s ease,
@@ -1384,7 +1403,7 @@ body {
   outline: 2px solid var(--border-focus);
   outline-offset: 4px;
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
 }
 
 /* ---- Tool wheel inline styles to CSS ---- */
@@ -1442,7 +1461,7 @@ body {
   outline: 2px solid var(--border-focus);
   outline-offset: 4px;
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
 }
 
 /* ---- Reduced motion ---- */
@@ -1568,7 +1587,7 @@ body {
   outline: 2px solid var(--border-focus);
   outline-offset: 4px;
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
   box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
@@ -1954,7 +1973,7 @@ body::after {
   outline: 2px solid var(--border-focus);
   outline-offset: 6px;
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
   box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
@@ -2023,7 +2042,7 @@ html {
   outline: 2px solid var(--border-focus);
   outline-offset: 8px;
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
   box-shadow: 0 0 0 3px var(--accent-glow);
   transition: outline-offset 0.2s ease;
 }
@@ -2236,7 +2255,7 @@ img:hover {
   outline: 2px solid var(--border-focus);
   outline-offset: 8px;
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
   box-shadow: 0 0 0 3px var(--accent-glow);
   transition: outline-offset 0.15s ease;
 }
@@ -2431,7 +2450,7 @@ img:hover {
   outline: 2px solid var(--border-focus);
   outline-offset: 8px;
   background: var(--elev);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card, 20px);
   box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
@@ -2443,38 +2462,6 @@ a:hover, button:hover {
 /* ==========================================================================
    6. Master Overhaul — Magnetic, Marquee, Portfolio & Footer Animation
    ========================================================================== */
-
-/* Magnetic cursor / spotlight follower (desktop pointer only) */
-.cursor-spotlight {
-  position: fixed;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), var(--acid), transparent 60%);
-  pointer-events: none;
-  z-index: 9999;
-  transform: translate(-50%, -50%);
-  opacity: 0.6;
-  mix-blend-mode: overlay;
-  will-change: left, top, opacity;
-}
-
-.cursor-spotlight::after {
-  content: "";
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  background: var(--void);
-  border-radius: 50%;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-}
-
-/* Reduced motion hides the spotlight */
-@media (prefers-reduced-motion: reduce) {
-  .cursor-spotlight { display: none !important; }
-}
 
 /* Interactive magnetic NR logo */
 .logo-magnetic {
@@ -2839,7 +2826,7 @@ section.lab .lead--light, section.lab .lab__copy .lead { color: rgba(244, 244, 2
 .director-card__pillars li, .director-card__beats li { color: rgba(244, 244, 245, 0.84); }
 .director-card__brand { color: #F4F4F5; }
 .director-card__sub { color: #C4B5FD; }
-.director-card__wa { color: #C4B5FD; }
+.director-card__wa { color: var(--wa); }
 
 /* Scrub comparison: frosted dark tags, anchored to opposite corners (never collide) */
 .scrub__label { color: #111216; background: rgba(246, 243, 234, 0.94); }
@@ -3169,8 +3156,16 @@ html[data-theme="light"] .hero__features-gridlines { background-image: linear-gr
 
 /* Light-mode visibility fixes (recovery) */
 html[data-theme="light"] .site-header { color: var(--ink); }
-html[data-theme="light"] .nav-list a { color: #1A1917; }
-html[data-theme="light"] .nav-count { background: rgba(10,10,10,0.08); color: #1A1917; }
+/* Header sits on dark glass until .is-scrolled turns .header__wrap cream — flip text dark only then */
+html[data-theme="light"] .site-header.is-scrolled { color: #1A1917; }
+html[data-theme="light"] .site-header.is-scrolled .nav-links a { color: #1A1917; }
+html[data-theme="light"] .site-header.is-scrolled .nav-links a:hover { color: #3B42DD; }
+html[data-theme="light"] .site-header.is-scrolled .nav-links a::after { background: #3B42DD; }
+html[data-theme="light"] .site-header.is-scrolled .brand__wordmark { color: #1A1917; }
+html[data-theme="light"] .site-header.is-scrolled .brand__cw { color: #45423A; }
+html[data-theme="light"] .site-header.is-scrolled .nav-count { background: rgba(10,10,10,0.08); color: #1A1917; }
+html[data-theme="light"] .site-header.is-scrolled .nav-menu-btn span { background: #1A1917; }
+html[data-theme="light"] .site-header.is-scrolled .eq-label { color: #45423A; }
 html[data-theme="light"] .world-ticker { background: rgba(255,255,255,0.88); border-bottom-color: rgba(10,10,10,0.1); }
 html[data-theme="light"] .wt-group { color: #4A4844; }
 html[data-theme="light"] .wt-group b { color: #111111; }
@@ -3222,6 +3217,7 @@ html[data-theme="light"] .discipline-spec__num { color: rgba(124,58,237,0.22); }
 .signal-ticker__row { display: flex; gap: 14px; align-items: center; padding: 10px 18px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; }
 .signal-ticker__row::-webkit-scrollbar { display: none; }
 .signal-ticker__row--ai { background: rgba(158,91,255,0.08); border-top: 1px solid rgba(158,91,255,0.18); }
+.signal-ticker__row--news { background: rgba(179,255,106,0.07); border-top: 1px solid rgba(179,255,106,0.16); }
 .signal-ticker__label { flex: 0 0 auto; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.16em; font-weight: 700; color: #0B0B10; background: #B3FF6A; padding: 6px 10px; border-radius: 999px; }
 .signal-ticker__label--ai { background: #9E5BFF; color: #fff; }
 .signal-ticker__item { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); color: var(--ink, #F4F4F5); text-decoration: none; font-size: 12px; font-family: var(--font-mono); letter-spacing: 0.04em; transition: transform .2s ease, border-color .2s ease, background .2s ease; }
@@ -3233,6 +3229,7 @@ html[data-theme="light"] .discipline-spec__num { color: rgba(124,58,237,0.22); }
 html[data-theme="light"] .signal-ticker { background: rgba(255,255,255,0.94); }
 html[data-theme="light"] .signal-ticker__item { color: #1A1917; border-color: rgba(10,10,10,0.12); background: #fff; }
 html[data-theme="light"] .signal-ticker__row--ai { background: rgba(158,91,255,0.06); }
+html[data-theme="light"] .signal-ticker__row--news { background: rgba(179,255,106,0.14); }
 /* signal ticker placement under fixed world ticker */
 .signal-ticker { position: sticky; top: calc(var(--nav-h, 76px) + 34px); z-index: 89; }
 @media (max-width: 720px) { .signal-ticker { top: var(--nav-h, 76px); } .signal-ticker__row { padding: 8px 12px; } }
@@ -3270,8 +3267,10 @@ html[data-theme="light"] .blog-featured-card__tag { color: #6A3AB8; }
 @media (max-width: 980px) { .blog-featured-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .blog-featured-grid { grid-template-columns: 1fr; } }
 
-/* Phase 1: blog ticker head spacing */
-.blog-ticker__head { display: block; }
+/* Focus radius correction: sharp focus shape on controls, soft cards stay soft */
+:focus-visible { border-radius: var(--radius); }
+.work-card:focus-visible { border-radius: var(--radius-card, 20px); }
+
 /* Impeccable polish: keep the video ambient, make cards surfaces not glass, quiet the chrome */
 .hero__bg-scrim { background: linear-gradient(180deg, rgba(6,9,16,.86) 0%, rgba(6,9,16,.72) 42%, rgba(6,9,16,.94) 100%); }
 .hero__feature-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: #0F1118; border: 1px solid rgba(244,243,234,.14); box-shadow: 0 16px 40px -22px rgba(0,0,0,.8); }
@@ -3291,3 +3290,23 @@ html[data-theme="light"] .hero__title,
 html[data-theme="light"] .hero__sub,
 html[data-theme="light"] .hero__topline .tag { color: #F4F3EE; }
 html[data-theme="light"] .hero__topline .tag { background: rgba(10,10,14,.62); border-color: rgba(244,243,238,.18); }
+
+/* --------------------------------------------------------------------------
+   Contrast recovery pass — cinematic tokens vs the light/dark grounds.
+   The :root reset (--ink: var(--bone)) leaves light theme with bone text on
+   cream and white surfaces; these rules re-align text with the ground it
+   actually sits on, per theme. Dark-ground bands keep bone type in both
+   themes (covered in styles.css with id-scoped rules that outrank these).
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] {
+  --ink: #111216;
+  --text-ghost: #4A463E;
+  --accent-tally: #6A4FCE;
+}
+
+html[data-theme="light"] .eyebrow { color: #5C574E; }
+html[data-theme="light"] .service-card h3 { color: #141311; }
+html[data-theme="light"] .service-card p,
+html[data-theme="light"] .service-card li { color: #45423A; }
+html[data-theme="light"] .blog-ticker .btn--ghost,
+html[data-theme="light"] .logo-tile--cta .btn--ghost { color: #3E3B34; }

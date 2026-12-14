@@ -1,3 +1,20 @@
+/* Load the shared FX layer (gradient type, shimmer, art-direction teaser).
+   Kept as a runtime include so pages with pending markup edits stay untouched. */
+(function () {
+  if (document.querySelector('link[data-fx-layer]')) return;
+  var css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = "/css/effects.css?v=20261212a";
+  css.setAttribute("data-fx-layer", "css");
+  document.head.appendChild(css);
+  if (document.querySelector('script[data-fx-layer]')) return;
+  var js = document.createElement("script");
+  js.src = "/js/site-effects.js?v=20261212a";
+  js.defer = true;
+  js.setAttribute("data-fx-layer", "js");
+  document.head.appendChild(js);
+})();
+
 /* Homepage effects salvaged from the old inline scripts, externalised for CSP.
    Everything here is progressive enhancement: if it fails, the page still works. */
 (function () {

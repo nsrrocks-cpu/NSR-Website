@@ -1,3 +1,16 @@
+/* Discoverability: add the Frames library to the Creator Lab nav. */
+(function () {
+  var nav = document.querySelector(".nav-links");
+  if (!nav || nav.querySelector('a[href="/frames/"]')) return;
+  var li = document.createElement("li");
+  var a = document.createElement("a");
+  a.href = "/frames/";
+  a.setAttribute("data-nav", "frames");
+  a.textContent = "Frames";
+  li.appendChild(a);
+  nav.appendChild(li);
+})();
+
 /* ==========================================================================
    Creator Lab — ambient background field
    Immersive studio-gradient drift (immersive-g style), canvas based, calm and
