@@ -3556,3 +3556,157 @@ html[data-theme="dark"] .voice__dot--active { background: var(--accent-primary);
   .voice__nav { display: none; }
   .voice__dots { display: none; }
 }
+
+/* ==========================================================================
+   HERO ENHANCEMENTS — parallax glow, overlay, refined typography
+   ========================================================================== */
+.hero__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(6,9,16,0) 0%, rgba(6,9,16,0.35) 40%, rgba(6,9,16,0.6) 100%);
+  pointer-events: none;
+}
+.hero__eyebrow .dot {
+  box-shadow: 0 0 16px var(--accent-gold);
+  animation: ptr-pulse 3s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   NEWSLETTER — studio letter signup
+   ========================================================================== */
+.newsletter {
+  position: relative;
+  padding-block: clamp(60px, 9vw, 110px);
+  overflow: hidden;
+}
+.newsletter::before {
+  content: "";
+  position: absolute; inset: 0; z-index: 0;
+  background: radial-gradient(600px 400px at 20% 30%, rgba(212, 175, 55, 0.08), transparent 55%);
+  pointer-events: none;
+}
+.newsletter__inner {
+  position: relative; z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(32px, 6vw, 80px);
+  align-items: center;
+}
+.newsletter__copy { max-width: 48ch; }
+.newsletter__lead { font-size: var(--text-lg); line-height: 1.6; color: var(--text-secondary); margin: 0 0 0; }
+.newsletter__form { display: flex; flex-direction: column; gap: 14px; }
+.newsletter__form-inner {
+  display: flex; flex-direction: column; gap: 14px;
+}
+.newsletter__field { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.newsletter__field input[type="email"] {
+  flex: 1; min-width: 200px;
+  padding: 14px 18px; border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface); color: var(--text-primary);
+  font-family: var(--font-sans); font-size: var(--text-base);
+}
+.newsletter__field input[type="email"]::placeholder { color: var(--text-muted); }
+.newsletter__note {
+  font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--text-muted); margin: 0;
+}
+@media (max-width: 760px) {
+  .newsletter__inner { grid-template-columns: 1fr; gap: 32px; }
+  .newsletter__field { flex-direction: column; align-items: stretch; }
+  .newsletter__field input[type="email"], .newsletter__field button { min-width: auto; width: 100%; }
+}
+
+/* ==========================================================================
+   ENHANCED SERVICES — hover states, tier badges
+   ========================================================================== */
+.service-card {
+  transition: transform var(--dur-med) var(--ease-expo-out), border-color var(--dur-med), box-shadow var(--dur-med);
+}
+.service-card:hover {
+  transform: translateY(-8px);
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-elevated);
+}
+.service-card:hover .service-card__icon {
+  transform: translateY(-2px);
+  color: var(--accent-primary);
+}
+.service-card__ideal {
+  font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--accent-gold); margin-top: 6px;
+}
+.service-card__list li {
+  display: flex; align-items: center; gap: 8px;
+  font-size: var(--text-sm); color: var(--text-secondary); margin: 4px 0;
+}
+.service-card__list li svg { flex-shrink: 0; color: var(--accent-primary); width: 16px; height: 16px; }
+.service-card__cta {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin-top: 10px; font-family: var(--font-display); font-weight: 600;
+  color: var(--ink); text-decoration: none;
+}
+.service-card__cta:hover {
+  color: var(--accent-primary);
+  transform: translateX(4px);
+}
+.service-card__cta .btn__arrow { font-size: 0.8em; }
+
+/* ==========================================================================
+   FOOTER ENHANCEMENTS
+   ========================================================================== */
+.site-footer {
+  border-top: 1px solid var(--border-hairline);
+  padding-block: clamp(60px, 8vw, 100px) clamp(40px, 6vw, 70px);
+}
+.footer__grid { display: grid; gap: 40px; grid-template-columns: 1.4fr 1fr 1fr 1.4fr; }
+@media (max-width: 760px) { .footer__grid { grid-template-columns: 1fr 1fr; gap: 32px; } }
+.footer__brand { display: flex; flex-direction: column; gap: 16px; max-width: 260px; }
+.footer__brand img { max-width: 180px; height: auto; filter: grayscale(0.3); transition: filter var(--dur-med); }
+.footer__brand img:hover { filter: grayscale(0); }
+.footer__brand p {
+  font-family: var(--font-sans); font-size: var(--text-sm); line-height: 1.6;
+  color: var(--text-secondary); max-width: 260px;
+}
+.footer__col h3 {
+  font-family: var(--font-display); font-size: var(--text-lg); color: var(--ink);
+  margin-bottom: 20px; letter-spacing: -0.01em;
+}
+.footer__col ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.footer__col li a {
+  color: var(--text-secondary); text-decoration: none;
+  font-family: var(--font-sans); font-size: var(--text-sm);
+  transition: color var(--dur-fast), padding-left var(--dur-fast);
+}
+.footer__col li a:hover { color: var(--accent-primary); padding-left: 6px; }
+.footer__social { display: flex; gap: 14px; margin-top: 20px; }
+.footer__social a {
+  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface); color: var(--ink);
+  font-size: 14px; transition: all var(--dur-fast);
+}
+.footer__social a:hover {
+  border-color: var(--accent-primary); color: var(--accent-primary);
+  background: rgba(27, 67, 50, 0.06); transform: translateY(-3px);
+}
+.footer__bottom {
+  margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border-hairline);
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+}
+.footer__copyright {
+  font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted);
+  letter-spacing: 0.1em; text-transform: uppercase;
+}
+.footer__terms {
+  display: flex; gap: 24px; font-family: var(--font-mono); font-size: var(--text-xs);
+  color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase;
+}
+.footer__terms a { color: var(--text-secondary); text-decoration: none; }
+.footer__terms a:hover { color: var(--ink); }
+@media (max-width: 760px) {
+  .footer__bottom { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .footer__terms { flex-wrap: wrap; }
+}
