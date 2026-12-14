@@ -233,14 +233,14 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261214" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="stylesheet" href="css/styles.css?v=20261214d" />
-<link rel="stylesheet" href="css/cinematic.css?v=20261214j" />
+<link rel="stylesheet" href="css/cinematic.css?v=20261214k" />
 <link rel="stylesheet" href="/css/home-pointer.css?v=20261214" />
 <title>Natwar Rathore Creative World | Brand Identity, Video Editing & AI Ad Studio</title>
 <script src="/js/theme-init.js?v=20261214"></script>
 <!-- Preconnect & Resource Hints for High Traffic -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.google-analytics.com">
-<link rel="preload" href="/css/cinematic.css?v=20261214j" as="style">
+<link rel="preload" href="/css/cinematic.css?v=20261214k" as="style">
 <link rel="preload" href="/js/app.js?v=20261214" as="script" crossorigin />
 <link rel="preload" href="/css/styles.css?v=20261214d" as="style">
 <!-- Instant Navigation Prefetch -->
@@ -324,7 +324,7 @@
 </div>
 
 <!-- Mobile menu drawer -->
-<div class="mobile-drawer" id="mobile-drawer" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="Menu">
+<div class="mobile-drawer" id="mobile-drawer" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="Menu" onclick="if(event.target===this){const b=document.getElementById('nav-menu-btn');if(b){b.setAttribute('aria-expanded','false');this.hidden=true;this.setAttribute('aria-hidden','true');}}">
   <button type="button" class="drawer-close" id="drawer-close" aria-label="Close menu">&#215;</button>
   <div class="drawer-clock"><span id="drawer-ist">--:-- IST</span><span>India &middot; Worldwide</span></div>
   <ul class="drawer-links">
