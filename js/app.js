@@ -1769,6 +1769,21 @@ function initVoiceSlider() {
 /* ==========================================================================
    Scroll to top button
    ========================================================================== */
+/* ==========================================================================
+   Scroll progress bar
+   ========================================================================== */
+function initScrollProgress() {
+  const bar = document.querySelector(".scroll-progress__bar");
+  if (!bar) return;
+  const update = () => {
+    const y = window.scrollY || document.documentElement.scrollTop;
+    const h = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    const pct = h ? (y / h) * 100 : 0;
+    bar.style.width = pct + "%";
+  };
+  window.addEventListener("scroll", update, { passive: true });
+  update();
+}
 function initScrollTop() {
   const btn = document.getElementById("scroll-top");
   if (!btn) return;
@@ -1816,6 +1831,7 @@ function initAll() {
   initBriefBuilder();
   initVoiceSlider();
   initScrollTop();
+  initScrollProgress();
   initWalkDemo();
   initTestimonialStack();
   initSpotlight();
