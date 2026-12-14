@@ -3784,3 +3784,48 @@ html[data-theme="dark"] .voice__dot--active { background: var(--accent-primary);
   background: linear-gradient(90deg, var(--accent-primary), var(--accent-gold));
   transition: width 0.1s linear;
 }
+
+/* ==========================================================================
+   MOBILE DRAWER ENHANCEMENTS
+   ========================================================================== */
+.nav-menu-btn {
+  z-index: var(--z-cursor);
+}
+.mobile-drawer[open] .drawer-links a {
+  animation: drawerItemFade var(--dur-med) var(--ease-expo-out) forwards;
+}
+.mobile-drawer[open] .drawer-links a:nth-child(1) { animation-delay: 0.05s; }
+.mobile-drawer[open] .drawer-links a:nth-child(2) { animation-delay: 0.1s; }
+.mobile-drawer[open] .drawer-links a:nth-child(3) { animation-delay: 0.15s; }
+.mobile-drawer[open] .drawer-links a:nth-child(4) { animation-delay: 0.2s; }
+.mobile-drawer[open] .drawer-links a:nth-child(5) { animation-delay: 0.25s; }
+.mobile-drawer[open] .drawer-links a:nth-child(6) { animation-delay: 0.3s; }
+@keyframes drawerItemFade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   ENHANCED FOCUS STATES
+   ========================================================================== */
+:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 3px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 4px rgba(27, 67, 50, 0.2);
+}
+html[data-theme="dark"] :focus-visible {
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.2);
+}
+
+/* Skip link */
+.skip-link {
+  position: fixed; top: -100px; left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: var(--cream);
+  padding: 12px 24px; border-radius: 0 0 8px 8px;
+  font-family: var(--font-mono); font-size: var(--text-sm);
+  font-weight: 600; z-index: var(--z-cursor);
+  transition: top var(--dur-fast);
+  text-decoration: none;
+}
+.skip-link:focus { top: 10px; }
