@@ -1766,6 +1766,30 @@ function initVoiceSlider() {
   start();
 }
 
+/* ==========================================================================
+   Scroll to top button
+   ========================================================================== */
+function initScrollTop() {
+  const btn = document.getElementById("scroll-top");
+  if (!btn) return;
+  let ticking = false;
+  const update = () => {
+    const y = window.scrollY || document.documentElement.scrollTop;
+    btn.classList.toggle("visible", y > 400);
+    ticking = false;
+  };
+  const onScroll = () => {
+    if (!ticking) {
+      window.requestAnimationFrame(update);
+      ticking = true;
+    }
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  btn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  update();
+}
 function initAll() {
   startHeroCanvas();
   initCursor();
@@ -1791,6 +1815,7 @@ function initAll() {
   initFaqCats();
   initBriefBuilder();
   initVoiceSlider();
+  initScrollTop();
   initWalkDemo();
   initTestimonialStack();
   initSpotlight();

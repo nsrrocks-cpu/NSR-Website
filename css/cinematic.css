@@ -3745,3 +3745,29 @@ html[data-theme="dark"] .voice__dot--active { background: var(--accent-primary);
 @media (max-width: 760px) {
   .why__grid { grid-template-columns: 1fr; gap: 20px; }
 }
+
+/* ==========================================================================
+   SCROLL TO TOP
+   ========================================================================== */
+.scroll-top {
+  position: fixed; bottom: 32px; right: 32px;
+  width: 48px; height: 48px; border-radius: 50%;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface); color: var(--ink);
+  cursor: pointer; z-index: var(--z-cursor);
+  opacity: 0; visibility: hidden;
+  transition: opacity var(--dur-fast), visibility var(--dur-fast), transform var(--dur-fast), box-shadow var(--dur-fast);
+  font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center;
+}
+.scroll-top.visible {
+  opacity: 1; visibility: visible;
+}
+.scroll-top:hover {
+  background: var(--accent-primary); color: #fff;
+  box-shadow: var(--shadow-elevated);
+  transform: translateY(-4px);
+}
+.scroll-top:active { transform: translateY(0); }
+@media (max-width: 760px) {
+  .scroll-top { bottom: 24px; right: 24px; width: 44px; height: 44px; }
+}
