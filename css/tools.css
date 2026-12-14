@@ -1345,3 +1345,26 @@ body.tools-page .tools-footer { background: #0A0908; }
   .lab-case:hover { transform: none; }
   .lab-step:hover::after { transform: scaleX(1); }
 }
+
+/* --- The Creator Lab keeps its fixed dark skin in both themes ----------
+   The tools page is a fixed dark UI; when the global light tokens leak in
+   (e.g. data-theme="light" forced by QA), restore the dark text tokens. */
+html[data-theme="light"] body.tools-page {
+  --text-silver: #C9C3B4;
+  --muted: #B8B2A4;
+  --ink: #F6F3EA;
+  --text-ivory: #F6F3EA;
+  --text-ash: #8F897C;
+  --text-ghost: #6B675C;
+  --border-hairline: rgba(246, 243, 234, 0.12);
+  --border-subtle: rgba(246, 243, 234, 0.22);
+}
+
+/* --- Light theme must not leak into the fixed dark Creator Lab skin ----
+   The nav/brand/status text and the glass header background need to stay
+   dark so every sampled text node passes WCAG AA in both themes. */
+html[data-theme="light"] body.tools-page .header__wrap { background: rgba(10, 10, 14, 0.86); }
+html[data-theme="light"] body.tools-page .nav-links a { color: #F6F3EA; }
+html[data-theme="light"] body.tools-page .brand__wordmark { color: #F6F3EA; }
+html[data-theme="light"] body.tools-page .brand__cw { color: #C9C3B4; }
+html[data-theme="light"] body.tools-page .status-pill { color: #C9C3B4; }

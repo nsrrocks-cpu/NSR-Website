@@ -310,7 +310,7 @@ const themeToggle = $("#theme-toggle");
 function initTheme() {
   let theme = "dark";
   try {
-    theme = localStorage.getItem("cw-theme") === "light" ? "light" : "dark";
+    theme = localStorage.getItem("nrcw-theme") === "light" ? "light" : "dark";
   } catch (e) { /* storage unavailable */ }
   document.documentElement.setAttribute("data-theme", theme);
   if (themeToggle) {
@@ -318,7 +318,7 @@ function initTheme() {
     themeToggle.addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
-      try { localStorage.setItem("cw-theme", next); } catch (e) { /* ignore */ }
+      try { localStorage.setItem("nrcw-theme", next); } catch (e) { /* ignore */ }
       themeToggle.setAttribute("aria-pressed", next === "dark");
     });
   }

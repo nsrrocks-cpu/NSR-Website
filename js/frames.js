@@ -251,7 +251,7 @@
     document.documentElement.setAttribute('data-theme', next);
     document.querySelector('meta[name="theme-color"]').setAttribute('content', next === 'light' ? '#f6f5f0' : '#07090a');
     try {
-      localStorage.setItem('cw-theme', next);
+      localStorage.setItem('nrcw-theme', next);
     } catch (_) {}
     syncTheme();
   });

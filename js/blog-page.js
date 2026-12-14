@@ -3,7 +3,7 @@
     const root = document.documentElement;
     const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
     root.setAttribute("data-theme", next);
-    try { localStorage.setItem("cw-theme", next); } catch (_) {}
+    try { localStorage.setItem("nrcw-theme", next); } catch (_) {}
   };
   document.getElementById("blog-theme")?.addEventListener("click", setTheme);
   const y = document.getElementById("blog-year");

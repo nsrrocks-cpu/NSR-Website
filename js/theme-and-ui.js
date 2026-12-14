@@ -5,7 +5,7 @@
    ========================================================================== */
 
 /* ---------- Theme system ---------- */
-const THEME_KEY = "cw-theme";
+const THEME_KEY = "nrcw-theme";
 const root = document.documentElement;
 const themeToggle = document.getElementById("theme-toggle");
 const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
