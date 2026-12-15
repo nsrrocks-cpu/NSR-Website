@@ -85,3 +85,8 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
 html[data-theme="light"] .logo-wall__tile,
 html[data-theme="light"] .logo-row .logo-wall__tile { background: #141311; border-radius: 14px; }
 html[data-theme="light"] .logo-row .logo-wall__tile:hover { box-shadow: 0 14px 30px -14px rgba(0,0,0,.5), 0 0 0 1px var(--color-accent); }
+
+/* Guarantee the logo wall is visible even if a reveal observer never fires. */
+.logo-wall[data-reveal], .logo-wall { opacity: 1 !important; transform: none !important; visibility: visible !important; }
+.logo-wall__grid, .logo-row, .logo-wall__tile { opacity: 1 !important; visibility: visible !important; }
+.logo-wall__tile img { width: 100% !important; height: 100% !important; object-fit: contain; display: block !important; opacity: 1 !important; }

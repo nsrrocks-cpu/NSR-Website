@@ -25,6 +25,17 @@
   });
   sync();
 
+  /* Logo marks are small and below the fold: load them eagerly. */
+  function wakeLogos() {
+    document.querySelectorAll('.logo-wall__tile img').forEach(function (im) {
+      im.loading = 'eager';
+      if (im.complete && im.naturalWidth === 0 && im.dataset.retried !== '1') {
+        im.dataset.retried = '1';
+        im.src = im.getAttribute('src');
+      }
+    });
+  }
+
   /* Split the logo wall into two auto-scrolling rows (after React renders). */
   function buildLogoRows() {
     var grid = document.querySelector('.logo-wall__grid');
@@ -52,8 +63,10 @@
     grid.appendChild(frag);
     /* Rows are in place: retire the original tiles so nothing duplicates. */
     tiles.forEach(function (t) { t.style.display = 'none'; });
+    wakeLogos();
     return true;
   }
+  wakeLogos();
   if (!buildLogoRows()) {
     var tries = 0;
     var timer = setInterval(function () {
