@@ -34,7 +34,8 @@
     grid.dataset.rows = '1';
     var half = Math.ceil(tiles.length / 2);
     var rows = [tiles.slice(0, half), tiles.slice(half)];
-    grid.textContent = '';
+    /* Build first, swap only when both rows are ready (gallery stays if not). */
+    var frag = document.createDocumentFragment();
     rows.forEach(function (set, n) {
       var row = document.createElement('div');
       row.className = 'logo-row' + (n ? ' logo-row--reverse' : '');
@@ -46,8 +47,9 @@
         track.appendChild(clone);
       });
       row.appendChild(track);
-      grid.appendChild(row);
+      frag.appendChild(row);
     });
+    grid.appendChild(frag);
     return true;
   }
   if (!buildLogoRows()) {

@@ -79,3 +79,9 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
 .accent-serif { font-family: var(--font-accent) !important; font-style: italic; color: var(--color-accent); }
 .plate:hover .plate__media img, .work-card:hover img { transform: scale(1.03); }
 .plate__media img, .work-card img { transition: transform .8s var(--ease-out); }
+
+/* Logos are authored as light marks for a dark ground: on paper they get a
+   dark chip so every mark stays visible (size untouched). */
+html[data-theme="light"] .logo-wall__tile,
+html[data-theme="light"] .logo-row .logo-wall__tile { background: #141311; border-radius: 14px; }
+html[data-theme="light"] .logo-row .logo-wall__tile:hover { box-shadow: 0 14px 30px -14px rgba(0,0,0,.5), 0 0 0 1px var(--color-accent); }
