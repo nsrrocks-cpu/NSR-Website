@@ -3940,3 +3940,24 @@ html[data-theme="light"] .footer-emblem:hover .footer-emblem__text { fill: #1B43
 @media (prefers-reduced-motion: reduce) {
   .footer-emblem__text { transition: none; transform: none; opacity: 1; }
 }
+
+/* ==========================================================================
+   CAPABILITIES ACCORDION (01 / 08)
+   ========================================================================== */
+.capabilities { padding-block: clamp(60px, 9vw, 110px) 0; }
+.cap-accordion { display: grid; gap: 0; border-top: 1px solid var(--border-hairline); }
+.cap-item { border-bottom: 1px solid var(--border-hairline); }
+.cap-item summary { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 16px; padding: 22px 6px; cursor: pointer; list-style: none; font-family: var(--font-display); font-size: clamp(1.3rem, 2.2vw, 1.9rem); color: var(--ink); transition: padding-left var(--dur-fast), color var(--dur-fast); }
+.cap-item summary::-webkit-details-marker { display: none; }
+.cap-item summary:hover { padding-left: 16px; color: var(--accent-primary); }
+.cap-item__no { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.14em; color: var(--text-muted); }
+.cap-item__chev { justify-self: end; font-family: var(--font-mono); color: var(--text-muted); transition: transform var(--dur-fast); }
+.cap-item[open] .cap-item__chev { transform: rotate(45deg); color: var(--accent-primary); }
+.cap-item__body { display: grid; gap: 12px; padding: 0 6px 24px 86px; max-width: 72ch; }
+.cap-item__body p { color: var(--text-secondary); line-height: 1.6; }
+.cap-item__brief { justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--accent-primary); color: var(--accent-primary); text-decoration: none; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.1em; text-transform: uppercase; transition: background var(--dur-fast), color var(--dur-fast); }
+.cap-item__brief:hover { background: var(--accent-primary); color: #fff; }
+@media (max-width: 640px) {
+  .cap-item summary { grid-template-columns: 44px 1fr 24px; padding: 18px 2px; }
+  .cap-item__body { padding-left: 50px; }
+}
