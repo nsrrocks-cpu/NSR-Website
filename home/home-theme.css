@@ -1,0 +1,56 @@
+/* Home theme layer — the studio app is token-driven, so Light is the paper
+   edition of the same system: same layout, same grain, re-inked surfaces.
+   Loaded after the app bundle CSS; activated by html[data-theme="light"]. */
+
+html[data-theme="light"] {
+  --color-paper: oklch(96.5% 0.006 80);
+  --color-paper-2: oklch(99.5% 0.002 80);
+  --color-paper-3: oklch(93.5% 0.007 78);
+  --color-paper-4: oklch(89% 0.008 76);
+  --color-ink: oklch(17% 0.008 55);
+  --color-ink-2: oklch(30% 0.008 55);
+  --color-muted: oklch(44% 0.01 60);
+  --color-rule: oklch(84% 0.006 70);
+  --color-rule-soft: oklch(90% 0.005 70);
+  --color-accent: oklch(45% 0.13 60);
+  --color-accent-deep: oklch(38% 0.11 54);
+  --color-accent-ink: oklch(98% 0.003 80);
+  --color-focus: oklch(45% 0.13 60);
+  --grain: 0.032;
+}
+
+/* The grain overlay keeps its texture, just lighter on paper. */
+html[data-theme="light"] .page-grain,
+html[data-theme="light"] [class*="grain"] { opacity: 0.55; }
+
+/* Floating theme switch (kept outside #root so React never re-renders it). */
+.home-theme-toggle {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--color-rule);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  cursor: pointer;
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.45);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s;
+}
+.home-theme-toggle:hover { transform: translateY(-3px) rotate(8deg); border-color: var(--color-accent); }
+.home-theme-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.home-theme-toggle svg { width: 18px; height: 18px; display: block; }
+.home-theme-toggle .icon-sun { display: none; }
+.home-theme-toggle .icon-moon { display: block; }
+html[data-theme="light"] .home-theme-toggle .icon-sun { display: block; }
+html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-theme-toggle { transition: none; }
+  .home-theme-toggle:hover { transform: none; }
+}
