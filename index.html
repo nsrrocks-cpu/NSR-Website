@@ -232,12 +232,12 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261214" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="stylesheet" href="/css/styles.css?v=20261214d" />
-<link rel="stylesheet" href="/css/cinematic.css?v=20261214p" />
+<link rel="stylesheet" href="/css/cinematic.css?v=20261214r" />
 <link rel="stylesheet" href="/css/home-pointer.css?v=20261214" />
 <title>Natwar Rathore Creative World | Brand Identity, Video Editing & AI Ad Studio</title>
 <script src="/js/theme-init.js?v=20261214"></script>
 <!-- Preconnect & Resource Hints for High Traffic -->
-<link rel="preload" href="/css/cinematic.css?v=20261214p" as="style">
+<link rel="preload" href="/css/cinematic.css?v=20261214r" as="style">
 <link rel="preload" href="/js/app.js?v=20261214" as="script" crossorigin />
 <link rel="preload" href="/css/styles.css?v=20261214d" as="style">
 <!-- Instant Navigation Prefetch -->
@@ -354,9 +354,9 @@
       </div>
       <div class="hero__stats reveal" aria-label="Studio at a glance">
         <div class="stat"><span class="stat__num" data-count="10" data-suffix="+" data-site="experience">10+</span><span class="stat__label">Design &amp; Video Craft</span></div>
-        <div class="stat"><span class="stat__num" data-count="150" data-suffix="+" data-site="projects">150+</span><span class="stat__label">Delivered Globally</span></div>
-        <div class="stat"><span class="stat__num" data-count="15" data-suffix="+" data-site="brands">15+</span><span class="stat__label">Scaled Across Industries</span></div>
-        <div class="stat"><span class="stat__num" data-count="24" data-suffix="&ndash;48 Hr" data-turnaround="reels">24&ndash;48 Hr</span><span class="stat__label">Reel &amp; Ad Turnaround</span></div>
+        <div class="stat"><span class="stat__num" data-count="140" data-suffix="+" data-site="projects">140+</span><span class="stat__label">Delivered Globally</span></div>
+        <div class="stat"><span class="stat__num" data-count="20" data-suffix="+" data-site="brands">20+</span><span class="stat__label">Scaled Across Industries</span></div>
+        <div class="stat"><span class="stat__num">India &rarr; Worldwide</span><span class="stat__label">Hisar &middot; Haryana base</span></div>
       </div>
     </div>
   </div>
@@ -461,6 +461,10 @@
     </div>
     <div class="work__head-right">
       <p class="lead">Cinema-grade brand identity, commercial films, and retention-edited Reels. Each case opens inside the site&mdash;no detours, no dead ends.</p>
+      <div class="work-view-switch" role="group" aria-label="Portfolio view">
+        <button type="button" class="view-btn view-btn--active" data-work-view="grid" aria-pressed="true">Grid View</button>
+        <button type="button" class="view-btn" data-work-view="index" aria-pressed="false">Index View</button>
+      </div>
       <div class="filter-bar" role="tablist" aria-label="Filter work by category">
         <button type="button" class="filter-pill filter-pill--active" data-filter="all">All</button>
         <button type="button" class="filter-pill" data-filter="brand-identity">Brand Identity</button>
@@ -586,6 +590,7 @@
     </div>
     <p class="work-empty" id="bento-empty" hidden>No work matches that filter.</p>
   </div>
+    <div class="work-index" id="work-index" hidden aria-label="Selected work index"></div>
 </section>
 
 <!-- ============ FEATURED PORTFOLIO FILM (YouTube background) ============ -->
@@ -1290,6 +1295,11 @@
 
 
 <footer class="site-footer" role="contentinfo">
+  <div class="footer-emblem" id="footer-emblem" aria-hidden="true">
+    <svg viewBox="0 0 600 240" focusable="false">
+      <text x="50%" y="76%" text-anchor="middle" class="footer-emblem__text">NR</text>
+    </svg>
+  </div>
   <div class="wrap footer__grid">
     <div class="footer__col footer__col--studio">
       <div class="footer__brand">

@@ -471,6 +471,41 @@ function initWorkFilters() {
   });
 }
 
+/* Work view switcher: Grid (bento cards) <-> Index (editorial rows). */
+function initWorkView() {
+  const grid = $("#bento-grid");
+  const index = $("#work-index");
+  const btns = $$(".view-btn");
+  if (!grid || !index || !btns.length) return;
+  const rows = [];
+  $$(".work-card").forEach((card, n) => {
+    const client = card.querySelector(".work-card__title")?.textContent?.trim() || "Project";
+    const outcome = card.querySelector(".work-card__desc")?.textContent?.trim() || "";
+    const cat = card.querySelector(".work-card__cat")?.textContent?.trim() || "";
+    rows.push({ n: n + 1, client, outcome, cat, year: card.querySelector(".work-card__year")?.textContent?.trim() || "" });
+  });
+  index.innerHTML = rows.map((r) => `
+    <article class="index-row">
+      <span class="index-row__no">${String(r.n).padStart(2, "0")}</span>
+      <span class="index-row__badge">${r.n <= 2 ? "New" : "Live"}</span>
+      <span class="index-row__cat">${r.cat}</span>
+      <span class="index-row__client">${r.client} <span aria-hidden="true">&rarr;</span> <span class="index-row__outcome">${r.outcome}</span></span>
+      <span class="index-row__year">${r.year}</span>
+    </article>`).join("");
+  btns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const view = btn.dataset.workView;
+      btns.forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("view-btn--active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      grid.hidden = view !== "grid";
+      index.hidden = view !== "index";
+    });
+  });
+}
+
 /* ==========================================================================
    8. Raw -> Mastered drag scrubber (mouse + touch + keyboard)
    ========================================================================== */
@@ -1726,6 +1761,18 @@ function initCursorGlow() {
   }, { passive: true });
 }
 
+/* Footer emblem: reveal on scroll into view. */
+function initFooterEmblem() {
+  const emblem = $("#footer-emblem");
+  if (!emblem) return;
+  if (!("IntersectionObserver" in window) || prefersReduce) { emblem.classList.add("is-in"); return; }
+  const io = new IntersectionObserver((entries) => {
+    const ent = entries[0];
+    if (ent && ent.isIntersecting) { emblem.classList.add("is-in"); io.disconnect(); }
+  }, { threshold: 0.3 });
+  io.observe(emblem);
+}
+
 /* ==========================================================================
    23. DOM ready wiring
    ========================================================================== */
@@ -1814,6 +1861,7 @@ function initAll() {
   initReveals();
   initServiceStart();
   initWorkFilters();
+  initWorkView();
   initScrubber();
   initDisciplines();
   initClocks();
@@ -1832,6 +1880,7 @@ function initAll() {
   initVoiceSlider();
   initScrollTop();
   initScrollProgress();
+  initFooterEmblem();
   initWalkDemo();
   initTestimonialStack();
   initSpotlight();

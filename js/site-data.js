@@ -10,7 +10,7 @@
       phone: "+91 92411 11191",
       whatsapp: "919241111191"
     },
-    stats: { experience: "10+", projects: "150+", brands: "15+", turnaround: "24–48 Hr" },
+    stats: { experience: "10+", projects: "140+", brands: "20+", turnaround: "24–48 Hr" },
     turnaround: { reels: "24–48h", branding: "3–5 days", youtube: "3–7 days", film: "project-quoted", websites: "project-quoted" },
     nav: [
       { id: "work", label: "Work", href: "/#work" },

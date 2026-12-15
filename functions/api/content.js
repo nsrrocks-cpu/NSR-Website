@@ -42,8 +42,8 @@ const DEFAULT_CONTENT = {
   },
   stats: [
     { value: "10+", label: "Design & Video Craft" },
-    { value: "150+", label: "Delivered Globally" },
-    { value: "15+", label: "Scaled Across Industries" },
+    { value: "140+", label: "Delivered Globally" },
+    { value: "20+", label: "Scaled Across Industries" },
     { value: "24–48 Hr", label: "Reel & Ad Turnaround" }
   ],
   services: ["Brand Identity", "Reels & Shorts", "Commercial Video", "AI & 3D"],
