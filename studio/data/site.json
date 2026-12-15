@@ -8,9 +8,9 @@
   },
   "stats": {
     "experience": "10+",
-    "projects": "100+",
-    "brands": "11+",
-    "turnaround": "24–48h"
+    "projects": "150+",
+    "brands": "15+",
+    "turnaround": "24–48 Hr"
   },
   "turnaround": {
     "reels": "24–48h",
@@ -20,12 +20,31 @@
     "websites": "project-quoted"
   },
   "nav": [
-    { "id": "work", "label": "Work", "href": "/#work" },
-    { "id": "craft", "label": "Craft", "href": "/#craft" },
-    { "id": "studio", "label": "Studio", "href": "/#studio" },
-    { "id": "tools", "label": "Free Tools", "href": "/tools/" },
-    { "id": "blog", "label": "Blog", "href": "/blog/" },
-    { "id": "contact", "label": "Contact", "href": "/#configure" }
+    {
+      "id": "work",
+      "label": "Work",
+      "href": "/#work"
+    },
+    {
+      "id": "services",
+      "label": "Services",
+      "href": "/#services"
+    },
+    {
+      "id": "tools",
+      "label": "Free Tools",
+      "href": "/tools/"
+    },
+    {
+      "id": "studio",
+      "label": "About",
+      "href": "/#studio"
+    },
+    {
+      "id": "faq",
+      "label": "FAQ",
+      "href": "/#faq"
+    }
   ],
   "contact": {
     "brief": "/#configure",

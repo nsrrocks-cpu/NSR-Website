@@ -10,15 +10,14 @@
       phone: "+91 92411 11191",
       whatsapp: "919241111191"
     },
-    stats: { experience: "10+", projects: "100+", brands: "11+", turnaround: "24–48h" },
+    stats: { experience: "10+", projects: "150+", brands: "15+", turnaround: "24–48 Hr" },
     turnaround: { reels: "24–48h", branding: "3–5 days", youtube: "3–7 days", film: "project-quoted", websites: "project-quoted" },
     nav: [
       { id: "work", label: "Work", href: "/#work" },
-      { id: "craft", label: "Craft", href: "/#craft" },
-      { id: "studio", label: "Studio", href: "/#studio" },
+      { id: "services", label: "Services", href: "/#services" },
       { id: "tools", label: "Free Tools", href: "/tools/" },
-      { id: "blog", label: "Blog", href: "/blog/" },
-      { id: "contact", label: "Contact", href: "/#configure" }
+      { id: "studio", label: "About", href: "/#studio" },
+      { id: "faq", label: "FAQ", href: "/#faq" }
     ],
     contact: { brief: "/#configure", whatsappText: "Hi Natwar, I visited Natwar Creative World and want to discuss a project." }
   };

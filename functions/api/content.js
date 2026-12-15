@@ -35,21 +35,21 @@ async function verifyToken(request, env) {
 const DEFAULT_CONTENT = {
   hero: {
     badge: "Independent creative studio",
-    headline: "Visual Identities, Viral Reels, High-Speed Sites and Meta Ad Creatives that stop the scroll & convert.",
-    sub: "Ten years shaping brand identities, high-retention Reels, commercial ad films, YouTube storytelling, and AI visual worlds—built in India for ambitious brands worldwide.",
-    cta: "Start a Project on WhatsApp",
+    headline: "High-impact brand identities, ad films, and reels built to command attention.",
+    sub: "Founder-led creative direction by Natwar Rathore—combining 10+ years of design craft with AI-accelerated production for brands, doctors, and businesses across India, the UAE, and worldwide.",
+    cta: "Get a Custom Quote on WhatsApp",
     waNumber: "919241111191"
   },
   stats: [
-    { value: "10+", label: "Years of craft" },
-    { value: "100+", label: "Projects delivered" },
-    { value: "11+", label: "Industries served" },
-    { value: "24-48h", label: "Reels turnaround" }
+    { value: "10+", label: "Design & Video Craft" },
+    { value: "150+", label: "Delivered Globally" },
+    { value: "15+", label: "Scaled Across Industries" },
+    { value: "24–48 Hr", label: "Reel & Ad Turnaround" }
   ],
-  services: ["Brand Strategy", "Ad Films", "AI Production", "Reels & Stories"],
-  announce: { text: "Limited slots this week — get a free 10-min quote", link: "/#configure" },
+  services: ["Brand Identity", "Reels & Shorts", "Commercial Video", "AI & 3D"],
+  announce: { text: "Booking Q1/Q2 projects", link: "/#configure" },
   contact: { email: "nsrrocks@gmail.com", location: "Hisar, India · Serving worldwide" },
-  proof: "Trusted by founders, clinics, fintech & D2C brands across India & globally.",
+  proof: "Identity work that travels—from Hisar storefronts to global feeds.",
   draft: ""
 };
 
