@@ -1293,13 +1293,13 @@ T("Find, Replace & Duplicate Line Remover", "text", "Batch find/replace with lin
   return lines.join("\n");
 });
 
-T("Lorem Ipsum & Indian Business Copy Generator", "text", "Paragraphs, lists or realistic Hinglish business dummy copy for mockups.", [
-  FIELD.select("type", "Content type", "hinglish", [["hinglish", "Hinglish business copy"], ["lorem", "Lorem ipsum"], ["list", "Bullet list copy"]]), FIELD.number("count", "Paragraphs / items", 3, { min: 1, max: 20 })
+T("Dummy Text & Indian Business Copy Generator", "text", "Paragraphs, lists or realistic Hinglish business dummy copy for mockups.", [
+  FIELD.select("type", "Content type", "hinglish", [["hinglish", "Hinglish business copy"], ["filler", "Neutral filler text"], ["list", "Bullet list copy"]]), FIELD.number("count", "Paragraphs / items", 3, { min: 1, max: 20 })
 ], (v) => {
   const count = clamp(Math.round(num(v.count, 3)), 1, 20); const rand = seededRandom(Date.now() % 100000);
   if (v.type === "list") return Array.from({ length: count * 2 }, (_, i) => `• ${["Hook in first 2 seconds", "Captions in Hindi/English", "Result before process", "One clear CTA", "Clean export settings"][Math.floor(rand() * 5)]} — point ${i + 1}`).join("\n");
   if (v.type === "hinglish") { const banks = ["Namaste, hum aapke brand ke liye clear design aur video banate hain. Pehle result dikhao, phir process samjhao — audience turant connect karti hai.", "Sirf ad chalana kaafi nahi hota. Sahi hook, saaf captions aur ek strong CTA hi enquiry laata hai.", "Hisar se worldwide: hum Hindi aur English dono mein content banate hain taaki aapka message har customer tak pahunche."]; return Array.from({ length: count }, () => banks[Math.floor(rand() * banks.length)]).join("\n\n"); }
-  const words = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat".split(" ");
+  const words = "studio brief frame cut grade sound hook caption brand motion edit launch client reel film story light colour detail craft timeline export".split(" ");
   return Array.from({ length: count }, () => Array.from({ length: 4 }, () => Array.from({ length: 12 + Math.floor(rand() * 10) }, () => words[Math.floor(rand() * words.length)]).join(" ") + ".").join(" ")).join("\n\n");
 });
 

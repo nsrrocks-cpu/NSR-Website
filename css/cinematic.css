@@ -7,9 +7,9 @@
    1. Tokens — curated dark palette for visual depth and accessibility
    -------------------------------------------------------------------------- */
 :root {
-  --void: #060910;          /* deep, clean black — reduces eye strain */
-  --stage: #0d1117;         /* subtle elevation step between layers */
-  --elev: #161b22;          /* card/elevated surface */
+  --void: #0B0D0B;          /* deep studio black */
+  --stage: #121514;         /* subtle elevation step between layers */
+  --elev: #191D1B;          /* card/elevated surface */
   --bone: #f4f4f5;          /* warm near-white for text — not cold stark white */
   --acid: #9f7aea;          /* vivid violet-purple accent — 21st.dev compatible */
   --electric: #7c3aed;      /* vibrant purple-magenta for highlights */
@@ -17,9 +17,9 @@
   --block-ink: #060910;
   --accent: var(--acid);
 
-  --hair: rgba(244, 244, 245, 0.08);   /* subtle divider line */
+  --hair: rgba(244, 244, 245, 0.12);   /* subtle divider line */
   --hair-strong: rgba(244, 244, 245, 0.15);
-  --muted-ink: #a0a4a8;       /* body text — legible, not harsh */
+  --muted-ink: #B4B8BC;       /* body text — >=4.5:1 on void/stage */
 
   /* ---- type ---- */
   --font-display: "Fraunces", Georgia, serif;
@@ -77,14 +77,52 @@
 
 /* Dark is the authored world; light is the paper edition of the same system */
 html[data-theme="dark"] {
-  --void: #060910;
-  --stage: #0d1117;
-  --elev: #161b22;
-  --bone: #f4f4f5;
+  --void: #0B0D0B;
+  --stage: #121514;
+  --elev: #191D1B;
+  --bone: #F4F4F5;
+  --ink: #F6F3EA;
   --accent: var(--acid);
-  --hair: rgba(244, 244, 245, 0.08);
-  --hair-strong: rgba(244, 244, 245, 0.15);
-  --muted-ink: #a0a4a8;
+  --hair: rgba(244, 244, 245, 0.12);
+  --hair-strong: rgba(244, 244, 245, 0.22);
+  --muted-ink: #B4B8BC;
+}
+
+/* --------------------------------------------------------------------------
+   LIGHT THEME — the paper edition of the same system
+   (loaded last so it wins over the dark-authored :root defaults)
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] {
+  --void: #F1EEE6;
+  --stage: #F7F4EC;
+  --elev: #E8E4D8;
+  --bone: #141311;
+  --ink: #141311;
+  --ink-2: #2A2723;
+  --ink-3: #3E3A33;
+  --cream: #F7F4EC;
+  --muted-ink: #4A463E;
+  --muted: #4A463E;
+  --text-ivory: #141311;
+  --text-silver: #3E3A33;
+  --text-ash: #4A463E;
+  --text-ghost: #6B665C;
+  --hair: rgba(20, 19, 17, 0.14);
+  --hair-strong: rgba(20, 19, 17, 0.26);
+  --border-hairline: rgba(20, 19, 17, 0.14);
+  --border-subtle: rgba(20, 19, 17, 0.26);
+  --lab-bg: #EAE6DA;
+  --acid: #5B3CC4;
+  --accent: #5B3CC4;
+  --accent-tally: #5B3CC4;
+  --accent-tally-glow: rgba(91, 60, 196, 0.16);
+  --accent-amber: #5B3CC4;
+  --accent-acid: #5B3CC4;
+  --wa-strong: #0F766E;
+  --wa-hover: #115E59;
+  --bg-void: var(--void);
+  --bg-stage: var(--stage);
+  --bg-elevated: var(--elev);
 }
 
 /* --------------------------------------------------------------------------
@@ -1519,14 +1557,6 @@ body {
   margin-top: 0.75rem;
   font-size: 0.75rem;
   color: var(--muted-ink);
-}
-
-/* ---- Enforced Content Security Policy ---- */
-/* This replaces the Report-Only version in _headers */
-@media (forced-colors: active) {
-  :root {
-    --avoid: #060910;
-  }
 }
 
 /* ---- Focus-visible improvements for forced colors ---- */
@@ -3829,3 +3859,37 @@ html[data-theme="dark"] :focus-visible {
   text-decoration: none;
 }
 .skip-link:focus { top: 10px; }
+
+/* ==========================================================================
+   THEME PARITY FIXES (P0) — section text that never depends on the ground
+   ========================================================================== */
+/* The featured film is an always-dark stage: its text must stay light in
+   both themes (in dark theme --cream resolves to a dark value). */
+.film { color: #F6F3EA; }
+.film h2, .film .display, .film .display--light { color: #F6F3EA; }
+.film .lead, .film .lead--light { color: rgba(246, 243, 234, 0.82); }
+.film .eyebrow { color: #D6C2FF; }
+
+/* Sections on themed grounds inherit the readable ink of their theme. */
+.showreel { color: var(--ink); }
+.services { color: var(--ink); }
+.scope-builder { color: var(--ink); }
+.client-voices { color: var(--ink); }
+.client-voices .voice__quote { color: var(--ink); }
+
+/* Re-assert dark surfaces so a stale light attribute can never win. */
+html[data-theme="dark"] {
+  --bg-void: var(--void);
+  --bg-stage: var(--stage);
+  --bg-elevated: var(--elev);
+}
+
+/* Always-dark media stages keep light text in BOTH themes. */
+#film h2, #film .display, #film .display--light { color: #F6F3EA; }
+html[data-theme="light"] .hero__title { color: #F6F3EA; }
+html[data-theme="light"] .hero__sub { color: rgba(246, 243, 234, 0.86); }
+html[data-theme="light"] .hero__eyebrow { color: #E8C97A; }
+
+/* The hero is a dark-media stage in both themes; its ground matches its image
+   so text contrast holds even before the photo paints. */
+.hero { background: #0B0D0B; }

@@ -370,7 +370,7 @@ function buildArticles() {
 const NCW_BLOG_ARTICLES = buildArticles();
 window.NCW_BLOG_ARTICLES = NCW_BLOG_ARTICLES;
 
-/* ---------- Editorial photography pools (53 verified Unsplash assets) ---------- */
+/* ---------- Editorial photography pools (verified local /media assets) ---------- */
 /* Photography pools, one curated set per category.
    Two rules govern these lists:
    1. Every frame has to be plausible for the category — a "restaurant reels"
@@ -382,18 +382,16 @@ window.NCW_BLOG_ARTICLES = NCW_BLOG_ARTICLES;
       matches its topic. scripts/audit.mjs also requires >=10 distinct photos
       across the first 12 reels covers. */
 const BLOG_PHOTOS = {
-  reels: ["photo-1631217868264-e5b90bb7e133", "photo-1414235077428-338989a2e8c0", "photo-1564013799919-ab600027ffc6", "photo-1509062522246-3755977927d7", "photo-1542291026-7eec264c27ff", "photo-1522337360788-8b13dee7a37e", "photo-1576091160399-112ba8d25d1d", "photo-1492684223066-81342ee5ff30", "photo-1600585154340-be6161a56a0c", "photo-1571019613454-1cb2f99b2d8b", "photo-1555396273-367ea4eb4db5", "photo-1441986300917-64674bd600d8"],
-  youtube: ["photo-1598488035139-bdbb2231ce04", "photo-1611162616475-46b635cb6868", "photo-1552664730-d307ca884978", "photo-1521737604893-d14cc237f11d", "photo-1497366811353-6870744d04b2", "photo-1556761175-b413da4baf72", "photo-1522071820081-009f0129c71c", "photo-1533750349088-cd871a92f312", "photo-1460925895917-afdab827c52f", "photo-1551288049-bebda4e38f71", "photo-1499750310107-5fef28a66643", "photo-1509062522246-3755977927d7"],
-  branding: ["photo-1561070791-2526d30994b5", "photo-1626785774573-4b799315345d", "photo-1558655146-9f40138edfeb", "photo-1522542550221-31fd19575a2d", "photo-1541462608143-67571c6738dd", "photo-1533750349088-cd871a92f312", "photo-1620641788421-7a1c342ea42e", "photo-1618005182384-a83a8bd57fbe", "photo-1634017839464-5c339ebe3cb4", "photo-1531297484001-80022131f5a1", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d"],
-  ai: ["photo-1620641788421-7a1c342ea42e", "photo-1618005182384-a83a8bd57fbe", "photo-1634017839464-5c339ebe3cb4", "photo-1550745165-9bc0b252726f", "photo-1551288049-bebda4e38f71", "photo-1504868584819-f8e8b4b6d7e3", "photo-1460925895917-afdab827c52f", "photo-1486312338219-ce68d2c6f44d", "photo-1531297484001-80022131f5a1", "photo-1558655146-9f40138edfeb", "photo-1611162617213-7d7a39e9b1d7", "photo-1611162616305-c69b3fa7fbe0"],
-  local: ["photo-1555396273-367ea4eb4db5", "photo-1414235077428-338989a2e8c0", "photo-1517248135467-4c7edcad34c4", "photo-1441986300917-64674bd600d8", "photo-1504674900247-0877df9cc836", "photo-1555244162-803834f70033", "photo-1560518883-ce09059eeffa", "photo-1564013799919-ab600027ffc6", "photo-1600585154340-be6161a56a0c", "photo-1524758631624-e2822e304c36", "photo-1497366811353-6870744d04b2", "photo-1556761175-b413da4baf72"],
-  design: ["photo-1522542550221-31fd19575a2d", "photo-1561070791-2526d30994b5", "photo-1541462608143-67571c6738dd", "photo-1533750349088-cd871a92f312", "photo-1558655146-9f40138edfeb", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d", "photo-1556761175-b413da4baf72", "photo-1522071820081-009f0129c71c", "photo-1460925895917-afdab827c52f", "photo-1618005182384-a83a8bd57fbe", "photo-1620641788421-7a1c342ea42e"],
-  seo: ["photo-1460925895917-afdab827c52f", "photo-1551288049-bebda4e38f71", "photo-1504868584819-f8e8b4b6d7e3", "photo-1533750349088-cd871a92f312", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d", "photo-1552664730-d307ca884978", "photo-1521737604893-d14cc237f11d", "photo-1497366811353-6870744d04b2", "photo-1556761175-b413da4baf72", "photo-1522071820081-009f0129c71c", "photo-1531297484001-80022131f5a1"],
-  freelance: ["photo-1556761175-b413da4baf72", "photo-1522071820081-009f0129c71c", "photo-1499750310107-5fef28a66643", "photo-1486312338219-ce68d2c6f44d", "photo-1521737604893-d14cc237f11d", "photo-1552664730-d307ca884978", "photo-1541462608143-67571c6738dd", "photo-1533750349088-cd871a92f312", "photo-1509062522246-3755977927d7", "photo-1460925895917-afdab827c52f", "photo-1497366811353-6870744d04b2", "photo-1561070791-2526d30994b5"],
-  /* editing bays, cameras, mics, timelines — the craft of the cut */
-  videoediting: ["photo-1598488035139-bdbb2231ce04", "photo-1574717024653-61fd2cf4d44d", "photo-1492691527719-9d1e07e534b4", "photo-1516280440614-37939bbacd81", "photo-1611162617213-7d7a39e9b1d7", "photo-1611162616305-c69b3fa7fbe0", "photo-1611162616475-46b635cb6868", "photo-1492684223066-81342ee5ff30", "photo-1550745165-9bc0b252726f", "photo-1542291026-7eec264c27ff", "photo-1509062522246-3755977927d7", "photo-1524504388940-b1c1722653e1"],
-  /* people, desks, interviews — hiring is a human frame, never a landscape */
-  hiring: ["photo-1521737604893-d14cc237f11d", "photo-1522071820081-009f0129c71c", "photo-1556761175-b413da4baf72", "photo-1552664730-d307ca884978", "photo-1497366811353-6870744d04b2", "photo-1497366216548-37526070297c", "photo-1524758631624-e2822e304c36", "photo-1531297484001-80022131f5a1", "photo-1504868584819-f8e8b4b6d7e3", "photo-1551288049-bebda4e38f71", "photo-1460925895917-afdab827c52f", "photo-1486312338219-ce68d2c6f44d"]
+  reels: ["/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp"],
+  youtube: ["/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp"],
+  branding: ["/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp"],
+  ai: ["/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp"],
+  local: ["/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp"],
+  design: ["/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp"],
+  seo: ["/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp"],
+  freelance: ["/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp"],
+  videoediting: ["/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp"],
+  hiring: ["/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp"],
 };
 const BLOG_FORMATS = { reels: "REEL", youtube: "VIDEO", branding: "BRAND", ai: "AI FILM", local: "LOCAL", design: "DESIGN", seo: "SEO", freelance: "GUIDE" };
 
@@ -414,8 +412,7 @@ const BLOG_CAT_POSITION = new Map();
 function blogPhoto(article, w = 900, offset = 0) {
   const pool = BLOG_PHOTOS[article.category] || BLOG_PHOTOS.design;
   const position = (BLOG_CAT_POSITION.get(article.category) || new Map()).get(article.id) || 0;
-  const id = pool[(position + offset * 3) % pool.length];
-  return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=78`;
+  return pool[(position + offset * 3) % pool.length];
 }
 /* 3-5 contextual images for every article (distinct pool offsets). */
 function articleGallery(article) {
