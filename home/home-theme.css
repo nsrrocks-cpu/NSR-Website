@@ -116,3 +116,7 @@ html[data-theme="light"] .logo-wall__tile {
   box-shadow: none !important;
   transform: translateY(-2px) scale(1.04);
 }
+
+/* Hide the original grid only after the marquee rows exist (class lives on
+   <html>, so React re-renders cannot remove it). */
+html.has-logo-rows .logo-wall__grid { display: none !important; }
