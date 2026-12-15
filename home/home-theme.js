@@ -50,6 +50,8 @@
       frag.appendChild(row);
     });
     grid.appendChild(frag);
+    /* Rows are in place: retire the original tiles so nothing duplicates. */
+    tiles.forEach(function (t) { t.style.display = 'none'; });
     return true;
   }
   if (!buildLogoRows()) {
