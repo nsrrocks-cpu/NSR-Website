@@ -41,7 +41,7 @@
     var tries = 0;
     var timer = setInterval(function () {
       tries++;
-      if (build() || tries > 25) clearInterval(timer);
+      if (build() || tries > 100) clearInterval(timer);
     }, 300);
   }
 
@@ -50,7 +50,6 @@
     var pending = false;
     new MutationObserver(function () {
       if (pending) return;
-      if (!document.documentElement.classList.contains("has-logo-rows")) return;
       if (document.getElementById("logo-rows")) return;
       pending = true;
       setTimeout(function () { pending = false; build(); }, 60);
