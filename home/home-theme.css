@@ -83,7 +83,9 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
 }
 /* Tiles carry the right margin (not flex gap) so translateX(-50%) loops seamlessly. */
 .logo-row__track { display: flex; width: max-content; animation: logoRowScroll 95s linear infinite; }
-.logo-row--reverse .logo-row__track { animation-direction: reverse; animation-duration: 115s; }
+/* Bottom row holds the 13 white-ground marks (vs 35 dark above), so its
+   duration scales down to keep a similar slow crawl speed. */
+.logo-row--reverse .logo-row__track { animation-direction: reverse; animation-duration: 43s; }
 .logo-row:hover .logo-row__track { animation-play-state: paused; }
 @keyframes logoRowScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 

@@ -21,8 +21,14 @@
     var tiles = Array.prototype.slice.call(grid.children);
     var host = document.createElement("div");
     host.id = "logo-rows";
-    var half = Math.ceil(tiles.length / 2);
-    [tiles.slice(0, half), tiles.slice(half)].forEach(function (set, n) {
+    /* Group by authored ground: dark tiles on top, white tiles below. */
+    var isWhite = function (tile) {
+      return window.getComputedStyle(tile).backgroundColor === "rgb(255, 255, 255)";
+    };
+    var dark = tiles.filter(function (t) { return !isWhite(t); });
+    var light = tiles.filter(isWhite);
+    var sets = light.length && dark.length ? [dark, light] : [tiles.slice(0, Math.ceil(tiles.length / 2)), tiles.slice(Math.ceil(tiles.length / 2))];
+    sets.forEach(function (set, n) {
       var row = document.createElement("div");
       row.className = "logo-row" + (n ? " logo-row--reverse" : "");
       var track = document.createElement("div");
