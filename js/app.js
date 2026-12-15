@@ -1773,6 +1773,28 @@ function initFooterEmblem() {
   io.observe(emblem);
 }
 
+/* Entry choice: two instant pills, auto-dismiss on scroll, reduced-motion safe. */
+function initEntryIntro() {
+  const intro = $("#entry-intro");
+  if (!intro) return;
+  const dismiss = () => intro.classList.add("is-gone");
+  intro.querySelectorAll("[data-entry]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.entry === "sound") {
+        const sound = $("#sound-toggle");
+        if (sound && sound.getAttribute("aria-pressed") !== "true") sound.click();
+      }
+      dismiss();
+      playTone("tick");
+    });
+  });
+  let scrolled = false;
+  window.addEventListener("scroll", () => {
+    if (scrolled) return;
+    if ((window.scrollY || 0) > 40) { scrolled = true; dismiss(); }
+  }, { passive: true });
+}
+
 /* ==========================================================================
    23. DOM ready wiring
    ========================================================================== */
@@ -1881,6 +1903,7 @@ function initAll() {
   initScrollTop();
   initScrollProgress();
   initFooterEmblem();
+  initEntryIntro();
   initWalkDemo();
   initTestimonialStack();
   initSpotlight();

@@ -3961,3 +3961,38 @@ html[data-theme="light"] .footer-emblem:hover .footer-emblem__text { fill: #1B43
   .cap-item summary { grid-template-columns: 44px 1fr 24px; padding: 18px 2px; }
   .cap-item__body { padding-left: 50px; }
 }
+
+/* ==========================================================================
+   ENTRY INTRO — non-blocking two-pill choice
+   ========================================================================== */
+.entry-intro {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  z-index: 400; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  padding: 10px 14px; border-radius: 999px;
+  background: var(--bg-glass); border: 1px solid var(--border-hairline);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-card, 0 12px 32px -8px rgba(0,0,0,0.2));
+  transition: opacity var(--dur-med) var(--ease-expo-out), transform var(--dur-med) var(--ease-expo-out);
+  pointer-events: none;
+}
+.entry-intro > * { pointer-events: auto; }
+.entry-intro.is-gone { opacity: 0; transform: translateX(-50%) translateY(14px); pointer-events: none; }
+.entry-intro.is-gone * { pointer-events: none; }
+.entry-intro__line { margin: 0; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+.entry-intro__pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.entry-pill {
+  padding: 9px 16px; border-radius: 999px; border: 1px solid var(--border-hairline);
+  background: var(--bg-surface); color: var(--ink); cursor: pointer;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast), transform var(--dur-fast);
+}
+.entry-pill span { color: var(--text-muted); }
+.entry-pill:hover { border-color: var(--accent-primary); color: var(--accent-primary); transform: translateY(-1px); }
+.entry-pill--sound { border-color: var(--accent-gold); }
+@media (max-width: 640px) {
+  .entry-intro { left: 12px; right: 12px; bottom: 12px; transform: none; border-radius: 18px; justify-content: center; }
+  .entry-intro.is-gone { transform: translateY(14px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-intro, .entry-pill { transition: none; }
+}
