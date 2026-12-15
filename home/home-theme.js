@@ -74,4 +74,18 @@
       if (buildLogoRows() || tries > 20) clearInterval(timer);
     }, 300);
   }
+  /* React can re-render the wall and wipe the rows: rebuild when that happens. */
+  var grid = document.querySelector('.logo-wall__grid');
+  if (grid && 'MutationObserver' in window) {
+    var rebuilding = false;
+    var mo = new MutationObserver(function () {
+      if (rebuilding) return;
+      if (grid.querySelector('.logo-row')) return;
+      rebuilding = true;
+      grid.dataset.rows = '';
+      buildLogoRows();
+      setTimeout(function () { rebuilding = false; }, 0);
+    });
+    mo.observe(grid, { childList: true });
+  }
 })();
