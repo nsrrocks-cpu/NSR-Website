@@ -64,7 +64,7 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
 .logo-row--reverse .logo-row__track { animation-direction: reverse; animation-duration: 65s; }
 .logo-row:hover .logo-row__track { animation-play-state: paused; }
 /* Size stays exactly as authored in the app bundle — only polish changes. */
-.logo-row .logo-wall__tile { flex: 0 0 auto; transition: opacity .35s, transform .35s, filter .35s, box-shadow .35s; opacity: .62; filter: grayscale(1); border-radius: 14px; }
+.logo-row .logo-wall__tile { flex: 0 0 auto; width: clamp(180px, 17vw, 240px); aspect-ratio: 16 / 10; transition: opacity .35s, transform .35s, filter .35s, box-shadow .35s; opacity: .72; filter: grayscale(1); border-radius: 14px; }
 .logo-row .logo-wall__tile:hover { opacity: 1; filter: none; transform: translateY(-3px); box-shadow: 0 14px 30px -14px rgba(0,0,0,.5), 0 0 0 1px var(--color-accent); }
 .logo-row .logo-wall__tile img { width: 100%; height: auto; display: block; }
 .logo-row__track { animation-timing-function: linear; }
