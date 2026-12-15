@@ -24,4 +24,37 @@
     sync();
   });
   sync();
+
+  /* Split the logo wall into two auto-scrolling rows (after React renders). */
+  function buildLogoRows() {
+    var grid = document.querySelector('.logo-wall__grid');
+    if (!grid || grid.dataset.rows === '1') return false;
+    var tiles = Array.prototype.slice.call(grid.children);
+    if (tiles.length < 4) return false;
+    grid.dataset.rows = '1';
+    var half = Math.ceil(tiles.length / 2);
+    var rows = [tiles.slice(0, half), tiles.slice(half)];
+    grid.textContent = '';
+    rows.forEach(function (set, n) {
+      var row = document.createElement('div');
+      row.className = 'logo-row' + (n ? ' logo-row--reverse' : '');
+      var track = document.createElement('div');
+      track.className = 'logo-row__track';
+      set.concat(set).forEach(function (tile) {
+        var clone = tile.cloneNode(true);
+        clone.setAttribute('aria-hidden', 'true');
+        track.appendChild(clone);
+      });
+      row.appendChild(track);
+      grid.appendChild(row);
+    });
+    return true;
+  }
+  if (!buildLogoRows()) {
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      if (buildLogoRows() || tries > 20) clearInterval(timer);
+    }, 300);
+  }
 })();
