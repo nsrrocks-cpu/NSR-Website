@@ -56,68 +56,72 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
 }
 
 /* ==========================================================================
-   LOGO WALL -> TWO AUTO-SCROLLING ROWS (Thanor-style marquee strips)
+   LOGO WALL — original grid tiles, scrolling in two rows.
+   The React .logo-wall__grid is only a data source and is NEVER shown, so
+   no tile can sit outside the scroller. The visible tiles are the ones in
+   #logo-rows (pre-rendered in the HTML, rebuilt by home-logos.js after
+   hydration).
+
+   Tile grounds come from each tile itself, exactly as authored in the
+   original grid: the bundle defaults every tile to #000, which is seamless
+   behind the black-background marks and correct behind light marks on
+   transparency; the 13 marks authored dark-on-transparent carry an inline
+   background:#ffffff. Never force one ground on all tiles — that was the
+   bug: dark marks vanished on dark, and black image rectangles showed
+   inside lighter tiles.
    ========================================================================== */
-.logo-wall__grid { display: block !important; padding: 0 !important; overflow: hidden; }
-.logo-row { overflow: hidden; position: relative; padding: 8px 0; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
-.logo-row__track { display: flex; gap: 22px; width: max-content; animation: logoRowScroll 95s linear infinite; }
+.logo-wall__grid { display: none !important; }
+.logo-wall { opacity: 1 !important; transform: none !important; visibility: visible !important; }
+
+#logo-rows { display: grid; gap: 20px; visibility: visible; }
+.logo-row {
+  overflow: hidden;
+  position: relative;
+  padding: 2px 0;
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+/* Tiles carry the right margin (not flex gap) so translateX(-50%) loops seamlessly. */
+.logo-row__track { display: flex; width: max-content; animation: logoRowScroll 95s linear infinite; }
 .logo-row--reverse .logo-row__track { animation-direction: reverse; animation-duration: 115s; }
 .logo-row:hover .logo-row__track { animation-play-state: paused; }
-/* Size stays exactly as authored in the app bundle — only polish changes. */
-.logo-row .logo-wall__tile { flex: 0 0 auto; width: clamp(150px, 15vw, 200px); aspect-ratio: 1 / 1; transition: opacity .35s, transform .35s, filter .35s, box-shadow .35s; opacity: .72; filter: grayscale(1); border-radius: 14px; }
-.logo-row .logo-wall__tile:hover { opacity: 1; filter: none; transform: translateY(-3px); box-shadow: 0 14px 30px -14px rgba(0,0,0,.5), 0 0 0 1px var(--color-accent); }
-.logo-row .logo-wall__tile img { width: 100%; height: auto; display: block; }
-.logo-row__track { animation-timing-function: linear; }
-.logo-row { padding: 10px 0; }
 @keyframes logoRowScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* Restored grid tile geometry (16/10, padded contain image) — nothing cropped. */
+.logo-row .logo-wall__tile {
+  --logo-pad: clamp(1rem, 3.4vw, 2.25rem);
+  flex: 0 0 auto;
+  width: clamp(190px, 19vw, 260px);
+  aspect-ratio: 16 / 10;
+  margin: 0 20px 0 0;
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  border: var(--rule-hair, 1px) solid var(--color-rule);
+  transition: border-color .5s var(--ease-out, ease-out);
+  visibility: visible;
+}
+.logo-row .logo-wall__tile:hover { border-color: var(--color-accent); }
+.logo-row .logo-wall__tile img {
+  position: absolute;
+  top: var(--logo-pad);
+  left: var(--logo-pad);
+  width: calc(100% - var(--logo-pad) * 2);
+  height: calc(100% - var(--logo-pad) * 2);
+  object-fit: contain;
+  object-position: center;
+  display: block;
+  transition: transform .7s var(--ease-out, ease-out);
+}
+.logo-row .logo-wall__tile:hover img { transform: scale(1.04); }
+
 @media (prefers-reduced-motion: reduce) {
+  .logo-row { overflow: visible; }
   .logo-row__track { animation: none; flex-wrap: wrap; width: auto; }
-  .logo-row .logo-wall__tile { opacity: 1; filter: none; }
+  .logo-row .logo-wall__tile:hover img { transform: none; }
 }
 
 /* Gentle studio accents borrowed from premium design-library sites */
 .accent-serif { font-family: var(--font-accent) !important; font-style: italic; color: var(--color-accent); }
 .plate:hover .plate__media img, .work-card:hover img { transform: scale(1.03); }
 .plate__media img, .work-card img { transition: transform .8s var(--ease-out); }
-
-/* Logos are authored as light marks for a dark ground: on paper they get a
-   dark chip so every mark stays visible (size untouched). */
-html[data-theme="light"] .logo-wall__tile,
-html[data-theme="light"] .logo-row .logo-wall__tile { background: #141311; border-radius: 14px; }
-html[data-theme="light"] .logo-row .logo-wall__tile:hover { box-shadow: 0 14px 30px -14px rgba(0,0,0,.5), 0 0 0 1px var(--color-accent); }
-
-/* Guarantee the logo wall is visible even if a reveal observer never fires. */
-.logo-wall[data-reveal], .logo-wall { opacity: 1 !important; transform: none !important; visibility: visible !important; }
-.logo-wall__grid, .logo-row, .logo-wall__tile { opacity: 1 !important; visibility: visible !important; }
-.logo-wall__tile img { width: 100% !important; height: 100% !important; object-fit: contain !important; display: block !important; opacity: 1 !important; padding: 8px; }
-
-/* Clean marks: no tile background, no outer shadow, centered, never cropped. */
-.logo-row .logo-wall__tile,
-html[data-theme="light"] .logo-row .logo-wall__tile,
-html[data-theme="light"] .logo-wall__tile {
-  background: #0E0D0B !important;
-  border: 1px solid rgba(244, 244, 245, 0.10) !important;
-  box-shadow: 0 10px 26px -18px rgba(0, 0, 0, 0.7) !important;
-  overflow: hidden !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-.logo-row .logo-wall__tile img,
-.logo-wall__tile img {
-  object-fit: contain !important;
-  object-position: center !important;
-  width: 100% !important;
-  height: 100% !important;
-  margin: auto !important;
-  padding: 0 !important;
-}
-.logo-row .logo-wall__tile:hover {
-  border-color: var(--color-accent) !important;
-  box-shadow: 0 16px 34px -16px rgba(0, 0, 0, 0.8) !important;
-  transform: translateY(-3px) scale(1.04);
-}
-
-/* Hide the original grid only after the marquee rows exist (class lives on
-   <html>, so React re-renders cannot remove it). */
-html.has-logo-rows .logo-wall__grid { display: none !important; }

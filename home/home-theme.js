@@ -1,5 +1,6 @@
 /* Home theme switch — toggles html[data-theme] and persists nrcw-theme.
-   Loaded only by home/index.html, next to the floating button. */
+   Loaded only by home/index.html, next to the floating button.
+   (Logo rows live in home-logos.js — the single logo builder.) */
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -24,45 +25,4 @@
     sync();
   });
   sync();
-
-  /* Logos: build the two marquee rows in OUR OWN container beside the grid,
-     then hide the grid. React re-renders can never wipe the rows. */
-  function wakeLogos() {
-    document.querySelectorAll('.logo-row img').forEach(function (im) {
-      im.loading = 'eager';
-    });
-  }
-  function buildLogoRows() {
-    if (document.getElementById('logo-rows')) return true;
-    var grid = document.querySelector('.logo-wall__grid');
-    if (!grid || grid.children.length < 4) return false;
-    var tiles = Array.prototype.slice.call(grid.children);
-    var host = document.createElement('div');
-    host.id = 'logo-rows';
-    var half = Math.ceil(tiles.length / 2);
-    [tiles.slice(0, half), tiles.slice(half)].forEach(function (set, n) {
-      var row = document.createElement('div');
-      row.className = 'logo-row' + (n ? ' logo-row--reverse' : '');
-      var track = document.createElement('div');
-      track.className = 'logo-row__track';
-      set.concat(set).forEach(function (tile) {
-        var clone = tile.cloneNode(true);
-        clone.setAttribute('aria-hidden', 'true');
-        track.appendChild(clone);
-      });
-      row.appendChild(track);
-      host.appendChild(row);
-    });
-    grid.parentNode.insertBefore(host, grid.nextSibling);
-    grid.style.setProperty('display', 'none', 'important');
-    wakeLogos();
-    return true;
-  }
-  if (!buildLogoRows()) {
-    var tries = 0;
-    var timer = setInterval(function () {
-      tries++;
-      if (buildLogoRows() || tries > 25) clearInterval(timer);
-    }, 300);
-  }
 })();

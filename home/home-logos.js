@@ -1,20 +1,23 @@
 /* Logo wall -> two auto-scrolling marquee rows.
-   The grid is hidden via a class on <html> (outside React), and the rows
-   host re-inserts itself if a hydration re-render ever removes it. */
+   The visible tiles live only in #logo-rows (pre-rendered in the HTML).
+   React hydration replaces #root once and wipes that host, so this script
+   rebuilds it from the (always hidden) React grid and re-inserts it every
+   time it vanishes. Tiles are cloned untouched: each keeps its authored
+   background (bundle #000, or inline #ffffff for dark-on-transparent marks)
+   and its original 16/10 grid geometry comes from home-theme.css. */
 (function () {
   "use strict";
 
-  function wake() {
-    document.querySelectorAll(".logo-row img").forEach(function (im) {
+  function wake(host) {
+    host.querySelectorAll("img").forEach(function (im) {
       im.loading = "eager";
     });
   }
 
   function build() {
-    var grid = document.querySelector(".logo-wall__grid");
-    if (!grid || grid.children.length < 4) return false;
-    document.documentElement.classList.add("has-logo-rows");
     if (document.getElementById("logo-rows")) return true;
+    var grid = document.querySelector(".logo-wall__grid");
+    if (!grid || grid.children.length < 4 || !grid.parentNode) return false;
     var tiles = Array.prototype.slice.call(grid.children);
     var host = document.createElement("div");
     host.id = "logo-rows";
@@ -24,16 +27,23 @@
       row.className = "logo-row" + (n ? " logo-row--reverse" : "");
       var track = document.createElement("div");
       track.className = "logo-row__track";
-      set.concat(set).forEach(function (tile) {
-        var clone = tile.cloneNode(true);
-        clone.setAttribute("aria-hidden", "true");
-        track.appendChild(clone);
+      /* Two identical sets per row so the -50% keyframe loops seamlessly. */
+      [false, true].forEach(function (duplicate) {
+        set.forEach(function (tile) {
+          var clone = tile.cloneNode(true);
+          if (duplicate) {
+            clone.setAttribute("aria-hidden", "true");
+            var img = clone.querySelector("img");
+            if (img) img.setAttribute("alt", "");
+          }
+          track.appendChild(clone);
+        });
       });
       row.appendChild(track);
       host.appendChild(row);
     });
     grid.parentNode.insertBefore(host, grid.nextSibling);
-    wake();
+    wake(host);
     return true;
   }
 
@@ -46,13 +56,15 @@
   }
 
   /* Hydration can replace the subtree once: put the rows back if they vanish. */
-  if ("MutationObserver" in window) {
+  if ("MutationObserver" in window && document.body) {
     var pending = false;
     new MutationObserver(function () {
-      if (pending) return;
-      if (document.getElementById("logo-rows")) return;
+      if (pending || document.getElementById("logo-rows")) return;
       pending = true;
-      setTimeout(function () { pending = false; build(); }, 60);
+      requestAnimationFrame(function () {
+        pending = false;
+        build();
+      });
     }).observe(document.body, { childList: true, subtree: true });
   }
 })();
