@@ -127,3 +127,8 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
 .accent-serif { font-family: var(--font-accent) !important; font-style: italic; color: var(--color-accent); }
 .plate:hover .plate__media img, .work-card:hover img { transform: scale(1.03); }
 .plate__media img, .work-card img { transition: transform .8s var(--ease-out); }
+
+/* Brand-name text removed beside the top logo and in the footer
+   (elements are gone from the markup; these rules guarantee no
+   late-rendered copy can bring either back). */
+.brand__name, .footer__top, .footer__wordmark, .footer__brand span { display: none !important; }
