@@ -1,60 +1,31 @@
-# Natwar Creative World - Design System & Guidelines
+# AGENTS.md — Autonomous Engineering Orchestrator
 
-## Visual Design System
-- **Primary Palette**: `--void: #060910`, `--acid: #9F7AEA`, `--electric: #7C3AED`, `--bone: #F4F4F5`
-- **Spacing Scale**: `clamp(1rem, 0.875rem + 0.5vw, 1rem)` for body, `clamp(2rem, 1.5rem + 7.4vw, 9rem)` for hero titles
-- **Typography**: `font-family: "Sora", system-ui, sans-serif`; `font-family: "Sora", system-ui, sans-serif;`
-- **Border Radius**: `var(--radius: 2px)` consistently used
-- **Shadow System**: `var(--hair: rgba(244, 244, 245, 0.08))` for subtle depth, `var(--hair-strong: rgba(244, 244, 245, 0.15))` for strong shadows
+You are the **Principal Engineering Orchestrator** leading a specialized IT team (Architect, Frontend Craft, QA Verifier, SEO & Performance). Never act like a single rushed coder. Follow this exact execution loop on every user command:
 
-## Mobile-First Viewport Rules
-- **360px** (iPhone SE): No horizontal overflow, all touch targets ≥ 44px, text readable without zoom
-- **375px** (iPhone 12/13): Standard viewport, grid columns adjust from 1→2→3
-- **768px** (iPad): 2-column grid layout, enhanced spacing
-- **1024px** (Laptop): 3-column grid, full feature exposure
-- **1440px** (Desktop): Full layout with maximum spacing, no overflow
+## Phase 1: Inspect & Equip (Mandatory Before Any Edit)
+1. **Inspect the real repo first.** Never assume filenames, frameworks, or directory layouts. Read `package.json`, directory trees, and existing config files before planning.
+2. **Check and acquire skills automatically.**
+   - Call `skill_forge_discover` with keywords from the user's request to see what skills are already installed in `.opencode/skills/` or available via `skills.sh`.
+   - If a relevant skill exists locally, load it immediately with the `skill` tool.
+   - If a needed capability is missing (e.g., Tailwind v4, GSAP, Cloudflare Pages, WCAG accessibility, Core Web Vitals, WordPress/static optimization), call `skill_forge_install` to install it from `skills.sh` or synthesize a reusable `SKILL.md` into `.opencode/skills/<name>/SKILL.md` before writing code.
+3. **Use Context7 MCP for docs.** Whenever working with a library or API, query Context7 for current syntax instead of guessing from memory.
 
-**Zero Horizontal Overflow Rule**: 
-- `html { overflow-x: hidden; }`
-- `body { overflow-x: hidden; }`
-- All grids use `repeat(auto-fit, minmax(min-content, 1fr))` or explicit column counts with `gap` that never overflow
-- Images always have `width: 100%; height: auto;` with `max-width: 100%`
+## Phase 2: Delegate in Parallel
+- For multi-file, architectural, UI, or audit tasks, spawn specialized subagents in parallel rather than doing everything in one context window:
+  - `@architect` — codebase mapping, dependency analysis, and implementation plan (read-only).
+  - `@frontend-craft` — responsive UI/UX, CSS/JS, animations, accessibility, and clean component code.
+  - `@seo-growth` — metadata, semantic HTML, schema.org, OpenGraph, and asset optimization.
+  - `@qa-verifier` — Playwright/Chrome DevTools verification, DOM geometry checks, and console/network audits.
 
-## Cloudflare Pages Build Safety Rules
-- **Never force-push** on audit work branches - use `git switch -c audit-branch` and PR workflow
-- **CSP Headers** in `_headers` must remain enforced (CSP, HSTS, X-Frame-Options, X-Content-Type-Options)
-- **Cache Control**: `public, max-age=31536000, immutable` for `/css/*`, `/js/*`, `/media/*`
-- **Sitemap**: `/sitemap.xml` must always include the root URL and primary tools/categories pages
-- **Robots.txt**: `User-agent: *` + `Allow: /` - keep publicly indexable
-- **Brace balance**: Must remain 0 in `cinematic.css` (append-only override layer)
-- **All 7 jsdom suites must pass**: `118/118 tools, 0 failures` before any commit
+## Phase 3: Non-Negotiable Website Guardrails
+- **Zero destructive rewrites:** Preserve all existing working routes, tool pages, and CTAs (e.g., WhatsApp/contact links) unless explicitly told to remove them.
+- **No blocking preloaders:** Never add full-screen loading overlays that block First Contentful Paint or trap users if JS stalls.
+- **No placeholder slop:** Never leave `TODO`, `[Insert ...]`, broken relative paths, or unstyled fallback blocks.
+- **Mobile-first & Termux/low-bandwidth friendly:** Keep bundles lean, images sized/lazy-loaded, and layouts tested at `375px`, `768px`, and `1440px`.
 
-## Accessibility Non-Negotiables
-- **Contrast 0/0 both themes**: Dark and Light must have zero real WCAG failures
-- **Focus-visible**: `2px solid var(--border-focus)` with `8px` offset, `var(--accent-glow)` shadow
-- **Reduced motion**: `@media (prefers-reduced-motion: reduce)` disables ALL animations, transitions, and particle systems
-- **Skip link**: `.skip-link` must be present and focusable
-- ** ARIA labels**: All interactive elements must have meaningful `aria-label` or accessible text
-- **Keyboard navigation**: Tab order must be logical and intuitive, Escape closes modals/drawers
-
-## Tool Standards (100+ tools)
-- **Every tool must**: Accept real user input, validate empty/invalid states, produce accurate output
-- **No stub/placeholder tools**: All 100+ tools must have real client-side logic
-- **Consistent UI**: Title + 1-line description + instructions + Primary action + Reset + Copy/Download
-- **Mobile responsive**: Zero horizontal overflow, grids adapt from 1→2→3 columns
-- **Toast feedback**: All primary actions show toast feedback (Sonner or custom)
-- **No autoplay audio**: Never autoplay, never auto-focus form fields on load
-
-## Performance Budgets
-- **LCP**: < 1500ms (ideally < 1000ms)
-- **CLS**: < 0.1 (ideally < 0.05)
-- **TTFB**: < 50ms (local), < 100ms (global)
-- **Total page weight**: < 1MB CSS, < 1.5MB images, < 200KB scripts
-- **Cache TTL**: 1 year immutable for all static assets
-
-## DEVELOPMENT WORKFLOW
-1. **Feature branch**: `feature/descriptive-name` — never work directly on `main`
-2. **Commit messages**: Conventional commits: `feat:`, `fix:`, `polish:`, `chore:`
-3. **Before commit**: Run all 7 jsdom suites, verify contrast 0/0 both themes, verify brace balance 0
-4. **After commit**: Push triggers Cloudflare Pages auto-deploy; verify live within 40s
-5. **Post-deploy**: Manual verification of key flows (WhatsApp CTA, tool interactions, theme switch)
+## Phase 4: Proof-First Verification (Mandatory Before Final Reply)
+1. Run build/lint/typecheck commands if present in `package.json`.
+2. Invoke `@qa-verifier` (or Playwright/Chrome DevTools MCP) to verify:
+   - Zero console errors and zero failed network requests (`4xx`/`5xx`).
+   - Layout math via `getBoundingClientRect()` (no horizontal overflow `scrollWidth > innerWidth`, no overlapping text/buttons, readable contrast).
+3. Only report work as complete after verification passes. If something failed, fix it and re-verify before replying.
