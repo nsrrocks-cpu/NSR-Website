@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+/**
+ * Generate compact edge SEO metadata lookups for Cloudflare Pages middleware:
+ * - data/seo-tools.json (all 119 tools)
+ * - data/seo-articles-<0..f>.json (16 FNV-1a hash shards covering all 10,101 articles)
+ *
+ * Run: node scripts/build-seo-lookup.mjs
+ */
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+
+function fnv1aShard(id) {
+  let h = 2166136261;
+  const s = String(id || "");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h & 15).toString(16);
+}
+
+/* Minimal headless shim so tools-data-and-engine.js & blogs-500-engine.js evaluate cleanly. */
+class El {
+  constructor(tag = "div") {
+    this.tagName = String(tag).toUpperCase();
+    this.children = [];
+    this.style = {};
+    this.dataset = {};
+    this.attrs = {};
+    this.classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
+  }
+  addEventListener() {}
+  removeEventListener() {}
+  appendChild(c) { this.children.push(c); return c; }
+  insertBefore(c) { this.children.unshift(c); return c; }
+  prepend(c) { this.children.unshift(c); return c; }
+  remove() {}
+  setAttribute(k, v) { this.attrs[k] = v; }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  querySelector() { return new El(); }
+  querySelectorAll() { return []; }
+  closest() { return null; }
+}
+
+function makeCtx(extra = {}) {
+  const ctx = {
+    console,
+    setTimeout,
+    clearTimeout,
+    URL,
+    URLSearchParams,
+    Map,
+    Set,
+    Math,
+    Date,
+    JSON,
+    encodeURIComponent,
+    decodeURIComponent,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    Promise,
+    localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, v); }, removeItem(k) { this._m.delete(k); } },
+    location: { hash: "", origin: "https://natwarrathore.in", pathname: "/", href: "https://natwarrathore.in/", search: "" },
+    history: { replaceState() {} },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    addEventListener() {},
+    removeEventListener() {},
+    document: {
+      readyState: "complete",
+      body: new El("body"),
+      head: new El("head"),
+      documentElement: new El("html"),
+      createElement: (t) => new El(t),
+      createElementNS: (_ns, t) => new El(t),
+      querySelector: () => new El(),
+      querySelectorAll: () => [],
+      getElementById: () => new El(),
+      addEventListener() {},
+      removeEventListener() {}
+    },
+    ...extra
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  return vm.createContext(ctx);
+}
+
+const toolsCtx = makeCtx();
+vm.runInContext(read("js/tools-data-and-engine.js"), toolsCtx, { filename: "tools-data-and-engine.js" });
+
+const blogsCtx = makeCtx({ NCW_TOOLS: toolsCtx.NCW_TOOLS || [] });
+vm.runInContext(read("js/blogs-500-engine.js"), blogsCtx, { filename: "blogs-500-engine.js" });
+
+const tools = toolsCtx.NCW_TOOLS || [];
+const toolsMap = {};
+for (const t of tools) {
+  toolsMap[t.id] = {
+    n: t.name,
+    d: t.desc,
+    c: t.categoryLabel || t.category || "Tools"
+  };
+}
+fs.writeFileSync(path.join(ROOT, "data/seo-tools.json"), JSON.stringify(toolsMap));
+
+const shards = Array.from({ length: 16 }, () => ({}));
+const builtIn = blogsCtx.NCW_BLOG_ARTICLES || [];
+for (const a of builtIn) {
+  const s = shards[parseInt(fnv1aShard(a.id), 16)];
+  s[a.id] = {
+    t: a.title,
+    x: a.excerpt,
+    i: (a.images && a.images[0]) || "/media/og-cover.jpg",
+    d: a.date || "2026-12-06",
+    c: a.categoryLabel || a.category || "Journal"
+  };
+}
+
+const extraIndex = JSON.parse(read("data/articles/index.json"));
+const catLabels = {
+  reels: "Instagram Reels & Short-Form Video",
+  youtube: "YouTube Growth & Long-Form Video",
+  branding: "Logo Design & Brand Identity",
+  ai: "AI Video, Voice & Creative Automation",
+  local: "Local Marketing & Business Growth",
+  design: "Graphic Design & Print Systems",
+  seo: "SEO, Websites & Search Intent",
+  freelance: "Freelance Business & Client Systems",
+  videoediting: "Video Editing, Premiere & DaVinci",
+  hiring: "Hiring Creative Talent & Agency Scopes"
+};
+for (const r of extraIndex) {
+  const s = shards[parseInt(fnv1aShard(r.id), 16)];
+  if (s[r.id]) continue;
+  s[r.id] = {
+    t: r.t,
+    x: r.x,
+    i: r.i || "/media/og-cover.jpg",
+    d: r.d || "2026-12-16",
+    c: catLabels[r.c] || r.s || "Journal"
+  };
+}
+
+let totalArticles = 0;
+for (let i = 0; i < 16; i++) {
+  const hex = i.toString(16);
+  const count = Object.keys(shards[i]).length;
+  totalArticles += count;
+  fs.writeFileSync(path.join(ROOT, `data/seo-articles-${hex}.json`), JSON.stringify(shards[i]));
+}
+
+console.log(`Generated data/seo-tools.json (${Object.keys(toolsMap).length} tools) and 16 data/seo-articles-<0..f>.json shards (${totalArticles} articles).`);

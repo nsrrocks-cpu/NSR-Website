@@ -25,7 +25,9 @@ html[data-theme="light"] .blog-header{background:rgba(246,245,240,.9)}
 .btn-primary.btn--small{min-height:38px;padding:8px 14px;font-size:13px}
 
 /* hero + controls */
-.blog-main{padding-top:48px;padding-bottom:70px}
+.blog-main{padding-top:48px;padding-bottom:70px;position:relative}
+.blog-hero{position:relative;padding:28px 28px 30px;border-radius:22px;border:1px solid var(--line);background:radial-gradient(circle at 85% 15%,rgba(158,91,255,.18),transparent 52%),radial-gradient(circle at 12% 90%,rgba(179,255,106,.08),transparent 48%),linear-gradient(180deg,var(--surface),var(--surface2));background-image:radial-gradient(rgba(255,255,255,.04) 1px,transparent 1px),radial-gradient(circle at 85% 15%,rgba(158,91,255,.18),transparent 52%),linear-gradient(180deg,var(--surface),var(--surface2));background-size:24px 24px,100% 100%,100% 100%;overflow:hidden}
+html[data-theme="light"] .blog-hero{background-image:radial-gradient(rgba(10,10,15,.05) 1px,transparent 1px),radial-gradient(circle at 85% 15%,rgba(109,59,209,.12),transparent 52%),linear-gradient(180deg,var(--surface),var(--surface2))}
 .blog-hero h1{font-family:var(--font-display);font-size:clamp(2rem,5vw,3.6rem);line-height:1.05;margin:8px 0 14px;max-width:20ch}
 .blog-hero h1 em{color:var(--violet);font-style:normal}
 .eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--violet)}
@@ -161,6 +163,7 @@ html[data-theme="light"] .chip--active{color:#fff}
 .article-cover--lg .article-cover__angle{font-size:12.5px;bottom:20px;right:80px;letter-spacing:.2em}
 .article-cover--lg .article-cat-pill,.article-cover--lg .article-format-pill{top:20px;font-size:11px}
 .article-cover--lg .article-cat-pill{left:20px}.article-cover--lg .article-format-pill{right:20px}
+.blog-modal .article-cover--lg .article-format-pill{right:72px}
 .blog-modal__body h2{font-family:var(--font-display);font-size:clamp(1.6rem,3.4vw,2.4rem);line-height:1.15;margin:10px 0}
 .blog-modal__body h3{font-family:var(--font-display);font-size:1.2rem;margin:28px 0 8px}
 .blog-modal__body p{color:var(--muted);line-height:1.8}

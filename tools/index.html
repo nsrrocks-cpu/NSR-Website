@@ -35,11 +35,12 @@
 </script>
 <link rel="preload" href="/assets/fonts/fraunces-normal-400_800-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high" />
 <link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261216a" />
-<link rel="icon" href="/favicon.ico?v=20261216f" sizes="16x16 32x32 48x48" />
-<link rel="icon" href="/favicon.svg?v=20261216f" type="image/svg+xml" sizes="any" />
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261216f" sizes="180x180" />
-<link rel="manifest" href="/manifest.webmanifest?v=20261216f" />
-<script src="/js/theme-init.js?v=20261216f"></script>
+<link rel="icon" href="/favicon.svg?v=20261217a" type="image/svg+xml" sizes="any" />
+<link rel="icon" href="/favicon-192.png?v=20261217a" type="image/png" sizes="192x192" />
+<link rel="icon" href="/favicon.ico?v=20261217a" sizes="16x16 32x32 48x48" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217a" sizes="180x180" />
+<link rel="manifest" href="/manifest.webmanifest?v=20261217a" />
+<script src="/js/theme-init.js?v=20261217a"></script>
     <script src="/js/ga-init.js?v=20261216a" defer></script>
 
 <link rel="stylesheet" href="/css/styles.css?v=20261214d" />
@@ -141,6 +142,43 @@
             <div class="tool-actions" id="tool-actions"></div>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Free Creative Asset Vault (270+ curated stock photos, illustrations, patterns, mockups, videos, audio, fonts & icons) -->
+  <section class="lab-vault" id="vault" aria-labelledby="vault-heading">
+    <div class="wrap">
+      <div class="lab-sec-head">
+        <div>
+          <span class="eyebrow">[ CURATED CREATIVE DIRECTORY // 270+ FREE ASSETS ]</span>
+          <h2 id="vault-heading" class="lab-sec-title">Free Stock, Icons, Mockups &amp; Fonts. <em>All in one vault.</em></h2>
+        </div>
+        <p class="lab-sec-lede">Every free photo library, SVG illustration set, loopable background video, sound-effect archive, colour tool, font foundry and mockup pack we recommend — filterable by category and licence with zero sign-up clutter.</p>
+      </div>
+
+      <div class="vault-toolbar">
+        <div class="vault-controls">
+          <input type="search" id="vault-search" class="vault-search" placeholder="Search 270+ resources — try &ldquo;illustrations&rdquo;, &ldquo;drone&rdquo;, &ldquo;icons&rdquo;, &ldquo;mockups&rdquo; or &ldquo;CC0&rdquo;" aria-label="Search free creative resources" autocomplete="off" />
+          <select id="vault-license" class="vault-select" aria-label="Filter by licence">
+            <option value="All">All licences</option>
+            <option value="cc0">CC0 (No attribution)</option>
+            <option value="public domain">Public domain</option>
+            <option value="mit">MIT</option>
+            <option value="ofl">OFL (Fonts)</option>
+            <option value="cc by">CC BY (Attribution)</option>
+            <option value="site licence">Site licence</option>
+            <option value="freemium">Freemium</option>
+            <option value="mixed">Mixed</option>
+          </select>
+        </div>
+        <div class="vault-filters" id="vault-filters" role="group" aria-label="Filter resources by category"></div>
+        <p class="vault-count" id="vault-count" aria-live="polite">Loading 270+ creative resources&hellip;</p>
+      </div>
+
+      <div class="vault-grid" id="vault-grid"></div>
+      <div class="vault-more-wrap">
+        <button type="button" id="vault-more" class="btn btn--ghost-light" hidden>Show more resources</button>
       </div>
     </div>
   </section>
@@ -394,11 +432,12 @@
   </div>
 </footer>
 
-<script src="/js/site-data.js?v=20261216f" defer></script>
+<script src="/js/site-data.js?v=20261217a" defer></script>
 <script src="/js/vendor/qrcode.js?v=20261209e" defer></script>
 <script src="/js/vendor/lucide.min.js?v=20261209e" defer></script>
-<script src="/js/tools-data-and-engine.js?v=20261216f" defer></script>
+<script src="/js/tools-data-and-engine.js?v=20261217a" defer></script>
 <script src="/js/tools-page.js?v=20261211a" defer></script>
+<script src="/js/free-resources.js?v=20261217a" defer></script>
 <script src="/js/tools-ambient.js?v=20261209e" defer></script>
 <script src="/js/site-nav.js?v=20261213a" defer></script>
 </body>

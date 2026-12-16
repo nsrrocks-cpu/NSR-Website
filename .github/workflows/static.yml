@@ -37,7 +37,7 @@ jobs:
         run: |
           rm -rf _site
           mkdir -p _site
-          for f in 404.html _headers _redirects apple-touch-icon.png apple-touch-icon.svg favicon-192.png favicon-512.png favicon.ico favicon.svg feed.xml manifest.webmanifest robots.txt sitemap*.xml; do
+          for f in 404.html _headers _redirects apple-touch-icon.png apple-touch-icon.svg c7e4a92f1d8b4063a5f9e2c1b7d4a803.txt favicon-192.png favicon-512.png favicon.ico favicon.svg feed.xml llms.txt manifest.webmanifest robots.txt sitemap*.xml; do
             [ -e "$f" ] && cp "$f" _site/
           done
           for d in admin apps assets blog css data frames home js media motion privacy studio tools; do

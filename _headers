@@ -29,6 +29,27 @@
 /data/articles/*
   Cache-Control: public, max-age=86400
 
+/favicon.ico
+  Cache-Control: public, max-age=0, must-revalidate
+
+/favicon.svg
+  Cache-Control: public, max-age=0, must-revalidate
+
+/favicon-192.png
+  Cache-Control: public, max-age=0, must-revalidate
+
+/favicon-512.png
+  Cache-Control: public, max-age=0, must-revalidate
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=0, must-revalidate
+
+/apple-touch-icon.svg
+  Cache-Control: public, max-age=0, must-revalidate
+
+/manifest.webmanifest
+  Cache-Control: public, max-age=0, must-revalidate
+
 # Keep duplicate/internal surfaces out of search results.
 /index.html
   X-Robots-Tag: noindex, follow

@@ -178,7 +178,11 @@ check("sitemap.xml is valid sitemapindex and sub-sitemaps exist", (() => {
   const locs = [...sitemapSrc.matchAll(/<loc>https:\/\/natwarrathore\.in\/([^<]+)<\/loc>/g)].map((m) => m[1]);
   return locs.length >= 11 && locs.every((f) => exists(f) && read(f).includes("<urlset") && read(f).includes("</urlset>"));
 })());
-check("sitemap-core.xml lists tool deep links", sitemapCoreSrc.includes("?tool="));
+check("sitemap-core.xml lists tool deep links and excludes noindex /motion/",
+  sitemapCoreSrc.includes("?tool=") && !sitemapCoreSrc.includes("/motion/"));
+check("llms.txt, IndexNow key, and edge SEO lookup files exist",
+  exists("llms.txt") && exists("c7e4a92f1d8b4063a5f9e2c1b7d4a803.txt") && exists("data/seo-tools.json") &&
+  Array.from({ length: 16 }, (_, i) => `data/seo-articles-${i.toString(16)}.json`).every(exists));
 check("feed.xml updated to 10,100+ and natwarrathore.in",
   feedSrc.includes("10,100+") && feedSrc.includes("https://natwarrathore.in/blog/"));
 
@@ -191,14 +195,14 @@ const faviconPages = [
 ];
 check("manifest + 6 root favicons exist",
   ["manifest.webmanifest", "favicon.ico", "favicon.svg", "apple-touch-icon.png", "apple-touch-icon.svg", "favicon-192.png", "favicon-512.png"].every(exists));
-check("favicon uses exact NR geometry", read("favicon.svg").includes("M40 307.33 L126 178.67") && !read("favicon.svg").includes("M12 38 V10 L30 38 V10"));
-check("all HTML pages & manifest point to ?v=20261216f favicons",
-  manifestSrc.includes("favicon-192.png?v=20261216f") &&
-  manifestSrc.includes("favicon-512.png?v=20261216f") &&
+check("favicon uses exact NR geometry", read("favicon.svg").includes("M22 311.94 L115.17 172.56") && !read("favicon.svg").includes("M12 38 V10 L30 38 V10"));
+check("all HTML pages & manifest point to ?v=20261217a favicons",
+  manifestSrc.includes("favicon-192.png?v=20261217a") &&
+  manifestSrc.includes("favicon-512.png?v=20261217a") &&
   faviconPages.every((p) => {
     const c = read(p);
-    return c.includes("/favicon.ico?v=20261216f") && c.includes("/favicon.svg?v=20261216f") &&
-           c.includes("/apple-touch-icon.png?v=20261216f") && c.includes("/manifest.webmanifest?v=20261216f");
+    return c.includes("/favicon.ico?v=20261217a") && c.includes("/favicon.svg?v=20261217a") &&
+           c.includes("/apple-touch-icon.png?v=20261217a") && c.includes("/manifest.webmanifest?v=20261217a");
   }));
 check("Natwar Rathore Creative World brand & natwarrathore.in canonical",
   homeHtml.includes("Natwar Rathore Creative World") &&

@@ -1394,3 +1394,155 @@ html[data-theme="light"] body.tools-page .status-pill { color: #C9C3B4; }
 @media (max-width: 760px) {
   .tool-card > .ncw-fav { top: 16px; right: 16px; }
 }
+
+/* --- Free Creative Asset Vault (270+ curated stock & design resources) --- */
+.lab-vault {
+  scroll-margin-top: 84px;
+  padding: 72px 0 80px;
+  border-top: 1px solid rgba(246, 243, 234, 0.1);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(255, 59, 29, 0.03), transparent 42%);
+  background-size: 28px 28px, 100% 100%;
+}
+.vault-toolbar {
+  display: grid;
+  gap: 14px;
+  margin: 28px 0 22px;
+}
+.vault-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 12px;
+}
+@media (max-width: 700px) {
+  .vault-controls { grid-template-columns: 1fr; }
+}
+.vault-search,
+.vault-select {
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(246, 243, 234, 0.16);
+  background: rgba(16, 17, 23, 0.9);
+  color: #F6F3EA;
+  font: inherit;
+  font-size: 14px;
+}
+.vault-search::placeholder { color: #8F897C; }
+.vault-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vault-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 243, 234, 0.15);
+  background: rgba(255, 255, 255, 0.03);
+  color: #C9C3B4;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .2s ease, background-color .2s ease, color .2s ease;
+}
+.vault-chip span {
+  font-size: 11px;
+  opacity: 0.72;
+}
+.vault-chip:hover { border-color: rgba(255, 59, 29, 0.65); color: #F6F3EA; }
+.vault-chip.chip--active {
+  background: var(--accent-tally, #ff3b1d);
+  border-color: var(--accent-tally, #ff3b1d);
+  color: #fff;
+}
+.vault-count {
+  margin: 0;
+  font-size: 12.5px;
+  color: #8F897C;
+  letter-spacing: 0.03em;
+}
+.vault-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 980px) { .vault-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .vault-grid { grid-template-columns: 1fr; } }
+.vault-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 18px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(246, 243, 234, 0.11);
+  background: rgba(15, 16, 22, 0.88);
+  text-decoration: none;
+  color: #F6F3EA;
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+.vault-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 59, 29, 0.55);
+  box-shadow: 0 18px 34px -22px rgba(0, 0, 0, 0.78);
+}
+.vault-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vault-card__cat {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #B8B2A4;
+}
+.vault-card__lic {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border: 1px solid rgba(246, 243, 234, 0.16);
+  color: #C9C3B4;
+}
+.vault-card__lic.is-open { border-color: rgba(179, 255, 106, 0.45); color: #B3FF6A; }
+.vault-card__lic.is-mixed { border-color: rgba(245, 185, 66, 0.45); color: #F5B942; }
+.vault-card__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vault-card__title span { color: #8F897C; font-weight: 400; }
+.vault-card:hover .vault-card__title span { color: var(--accent-tally, #ff3b1d); }
+.vault-card__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #A8ADB7;
+}
+.vault-more-wrap {
+  margin-top: 24px;
+  display: flex;
+  justify-content: center;
+}
+.vault-empty {
+  grid-column: 1 / -1;
+  padding: 28px;
+  text-align: center;
+  border: 1px dashed rgba(246, 243, 234, 0.16);
+  border-radius: 14px;
+  color: #B8B2A4;
+}
+

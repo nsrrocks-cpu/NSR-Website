@@ -435,36 +435,80 @@ async function hydrateArticle(article) {
       matches its topic. scripts/audit.mjs also requires >=10 distinct photos
       across the first 12 reels covers. */
 const BLOG_PHOTOS = {
-  reels: ["/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp"],
-  youtube: ["/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp"],
-  branding: ["/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp"],
-  ai: ["/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp"],
-  local: ["/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp"],
-  design: ["/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp"],
-  seo: ["/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp"],
-  freelance: ["/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp"],
-  videoediting: ["/media/social-reels.webp", "/media/cw_logo.webp", "/media/cw_reels.webp", "/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp"],
-  hiring: ["/media/cw_design.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/pf-graphic-design.webp", "/media/pf-reels.webp", "/media/pf-social-media.webp", "/media/pf-video-editing.webp", "/media/fabricare.webp", "/media/phoenix-aeronova.webp", "/media/social-reels.webp", "/media/cw_logo.webp"],
+  reels: ["/media/blog/clinic.webp", "/media/blog/restaurant-food.webp", "/media/blog/realestate.webp", "/media/blog/coaching-education.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/video-editing-suite.webp", "/media/social-reels.webp", "/media/blog/local-store-growth.webp", "/media/ad-18WTaCFPnW.webp", "/media/blog/fitness-wellness.webp", "/media/blog/cafe.webp", "/media/fabricare.webp"],
+  youtube: ["/media/blog/video-editing-suite.webp", "/media/blog/coaching-education.webp", "/media/cw_grading.webp", "/media/blog/ai-creative-lab.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/realestate.webp", "/media/blog/clinic.webp", "/media/pf-video-editing.webp", "/media/cw_hero.webp", "/media/blog/fitness-wellness.webp", "/media/blog/cafe.webp", "/media/cw_reels.webp"],
+  branding: ["/media/blog/brand-identity-craft.webp", "/media/blog/clinic.webp", "/media/blog/cafe.webp", "/media/blog/realestate.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/salon-hospitality.webp", "/media/blog/restaurant-food.webp", "/media/blog/fitness-wellness.webp", "/media/blog/local-store-growth.webp", "/media/pf-brand-identity.webp", "/media/cw_logo.webp", "/media/cw_design.webp"],
+  ai: ["/media/blog/ai-creative-lab.webp", "/media/blog/d2c-ecommerce.webp", "/media/fabricare.webp", "/media/blog/video-editing-suite.webp", "/media/blog/clinic.webp", "/media/blog/realestate.webp", "/media/blog/cafe.webp", "/media/phoenix-aeronova.webp", "/media/cw_design.webp", "/media/blog/local-store-growth.webp", "/media/blog/salon-hospitality.webp", "/media/cw_hero.webp"],
+  local: ["/media/blog/local-store-growth.webp", "/media/blog/clinic.webp", "/media/blog/cafe.webp", "/media/blog/restaurant-food.webp", "/media/blog/realestate.webp", "/media/blog/salon-hospitality.webp", "/media/blog/fitness-wellness.webp", "/media/blog/coaching-education.webp", "/media/pf-social-media.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/brand-identity-craft.webp", "/media/cw_reels.webp"],
+  design: ["/media/blog/brand-identity-craft.webp", "/media/blog/salon-hospitality.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/cafe.webp", "/media/blog/restaurant-food.webp", "/media/pf-graphic-design.webp", "/media/cw_design.webp", "/media/blog/local-store-growth.webp", "/media/blog/clinic.webp", "/media/blog/realestate.webp", "/media/cw_logo.webp", "/media/blog/ai-creative-lab.webp"],
+  seo: ["/media/blog/local-store-growth.webp", "/media/blog/clinic.webp", "/media/blog/realestate.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/coaching-education.webp", "/media/blog/brand-identity-craft.webp", "/media/blog/cafe.webp", "/media/blog/video-editing-suite.webp", "/media/cw_hero.webp", "/media/blog/ai-creative-lab.webp", "/media/pf-graphic-design.webp", "/media/cw_design.webp"],
+  freelance: ["/media/blog/brand-identity-craft.webp", "/media/blog/video-editing-suite.webp", "/media/blog/coaching-education.webp", "/media/blog/local-store-growth.webp", "/media/blog/ai-creative-lab.webp", "/media/cw_hero.webp", "/media/cw_grading.webp", "/media/blog/d2c-ecommerce.webp", "/media/pf-brand-identity.webp", "/media/pf-video-editing.webp", "/media/blog/realestate.webp", "/media/cw_design.webp"],
+  videoediting: ["/media/blog/video-editing-suite.webp", "/media/cw_grading.webp", "/media/blog/coaching-education.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/realestate.webp", "/media/blog/restaurant-food.webp", "/media/blog/fitness-wellness.webp", "/media/blog/clinic.webp", "/media/blog/salon-hospitality.webp", "/media/blog/cafe.webp", "/media/pf-video-editing.webp", "/media/cw_reels.webp"],
+  hiring: ["/media/blog/brand-identity-craft.webp", "/media/blog/video-editing-suite.webp", "/media/blog/clinic.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/realestate.webp", "/media/blog/coaching-education.webp", "/media/blog/local-store-growth.webp", "/media/blog/cafe.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/cw_grading.webp", "/media/blog/ai-creative-lab.webp"]
 };
 const BLOG_FORMATS = { reels: "REEL", youtube: "VIDEO", branding: "BRAND", ai: "AI FILM", local: "LOCAL", design: "DESIGN", seo: "SEO", freelance: "GUIDE", videoediting: "EDIT", hiring: "HIRING" };
+
+/* Topic- and audience-aware niche photo matching so clinic, cafe, real-estate,
+   D2C, coaching, fitness, food and local-business posts show relatable imagery. */
+const NICHE_PHOTO_RULES = [
+  { re: /\b(clinic|hospital|doctor|medical|health|dental)\b/i, imgs: ["/media/blog/clinic.webp", "/media/social-reels.webp", "/media/blog/brand-identity-craft.webp"] },
+  { re: /\b(cafe|café|coffee|bakery)\b/i, imgs: ["/media/blog/cafe.webp", "/media/blog/restaurant-food.webp", "/media/blog/brand-identity-craft.webp"] },
+  { re: /\b(restaurant|food|menu|kitchen|catering|dining)\b/i, imgs: ["/media/blog/restaurant-food.webp", "/media/blog/cafe.webp", "/media/blog/local-store-growth.webp"] },
+  { re: /\b(real[- ]?estate|property|walkthrough|villa|builder|apartment)\b/i, imgs: ["/media/blog/realestate.webp", "/media/ad-18WTaCFPnW.webp", "/media/blog/video-editing-suite.webp"] },
+  { re: /\b(d2c|e-?commerce|product|packaging|label|pharma|skincare|unboxing)\b/i, imgs: ["/media/blog/d2c-ecommerce.webp", "/media/fabricare.webp", "/media/blog/brand-identity-craft.webp"] },
+  { re: /\b(coach|institute|course|education|edtech|admission|tuition|academy)\b/i, imgs: ["/media/blog/coaching-education.webp", "/media/blog/video-editing-suite.webp", "/media/cw_reels.webp"] },
+  { re: /\b(fitness|gym|workout|wellness|athlete)\b/i, imgs: ["/media/blog/fitness-wellness.webp", "/media/blog/video-editing-suite.webp", "/media/cw_reels.webp"] },
+  { re: /\b(salon|spa|jewel|jewellery|boutique|fashion|beauty|hospitality|wedding)\b/i, imgs: ["/media/blog/salon-hospitality.webp", "/media/blog/brand-identity-craft.webp", "/media/phoenix-aeronova.webp"] },
+  { re: /\b(local|shop|store|retail|festival|google|gbp|consulting|travel)\b/i, imgs: ["/media/blog/local-store-growth.webp", "/media/pf-social-media.webp", "/media/blog/brand-identity-craft.webp"] },
+  { re: /\b(ai|avatar|3d|faceless|automation|prompt)\b/i, imgs: ["/media/blog/ai-creative-lab.webp", "/media/fabricare.webp", "/media/blog/video-editing-suite.webp"] },
+  { re: /\b(premiere|davinci|capcut|color|grading|lut|audio|sound|thumbnail|podcast|vlog|documentary|gaming|talking head|multicam|transition|caption)\b/i, imgs: ["/media/blog/video-editing-suite.webp", "/media/cw_grading.webp", "/media/cw_reels.webp", "/media/pf-video-editing.webp"] }
+];
 
 /* Position of each article inside its own category (0, 1, 2 …). The old code
    used the global article index, so a category's pool was only ever hit by the
    first few articles and everything after them fell through to whatever the
    global position happened to line up with. */
 const BLOG_CAT_POSITION = new Map();
+const BLOG_NICHE_HIT = new Map();
 (function indexByCategory() {
   const counter = Object.create(null);
+  const ruleCounter = Object.create(null);
   NCW_BLOG_ARTICLES.forEach((a) => {
     counter[a.category] = counter[a.category] || 0;
     if (!BLOG_CAT_POSITION.has(a.category)) BLOG_CAT_POSITION.set(a.category, new Map());
     BLOG_CAT_POSITION.get(a.category).set(a.id, counter[a.category]++);
+
+    const primary = String(a.topic || a.title || "");
+    const secondary = String(a.audience || "");
+    let rIdx = NICHE_PHOTO_RULES.findIndex((r) => r.re.test(primary));
+    if (rIdx === -1) rIdx = NICHE_PHOTO_RULES.findIndex((r) => r.re.test(secondary));
+    if (rIdx !== -1) {
+      const key = `${a.category}:${rIdx}`;
+      const hit = ruleCounter[key] || 0;
+      ruleCounter[key] = hit + 1;
+      BLOG_NICHE_HIT.set(a.id, { rIdx, hit });
+    }
   });
 })();
 
 function blogPhoto(article, w = 900, offset = 0) {
-  const pool = BLOG_PHOTOS[article.category] || BLOG_PHOTOS.design;
   const position = (BLOG_CAT_POSITION.get(article.category) || new Map()).get(article.id) || 0;
+  let info = BLOG_NICHE_HIT.get(article.id);
+  if (!info) {
+    const primary = String(article.topic || article.title || "");
+    const secondary = String(article.audience || "");
+    let rIdx = NICHE_PHOTO_RULES.findIndex((r) => r.re.test(primary));
+    if (rIdx === -1) rIdx = NICHE_PHOTO_RULES.findIndex((r) => r.re.test(secondary));
+    if (rIdx !== -1) info = { rIdx, hit: position };
+  }
+  if (info) {
+    const imgs = NICHE_PHOTO_RULES[info.rIdx].imgs;
+    if (offset === 0) return imgs[info.hit % imgs.length];
+    const catPool = BLOG_PHOTOS[article.category] || BLOG_PHOTOS.design;
+    const blended = [...imgs, ...catPool.filter((u) => !imgs.includes(u))];
+    return blended[(info.hit + offset) % blended.length];
+  }
+  const pool = BLOG_PHOTOS[article.category] || BLOG_PHOTOS.design;
   return pool[(position + offset * 3) % pool.length];
 }
 /* 3-5 contextual images for every article (distinct pool offsets). */
