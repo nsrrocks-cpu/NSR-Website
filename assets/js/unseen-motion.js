@@ -221,9 +221,24 @@
   function initLenisScroll() {
     if (!hasLenis || !hasScrollTrigger || flags.lenis) return;
     flags.lenis = 1;
-    var lenis = new window.Lenis({ duration: 1.1, smoothWheel: true, syncTouch: false });
+    var lenis = new window.Lenis({ duration: 1.1, smoothWheel: true, syncTouch: false, autoRaf: false });
     lenisInstance = lenis;
     window.__ncwLenis = lenis;
+
+    // Lenis 1.1.x only self-drives when autoRaf is set. Pump its loop from
+    // GSAP's ticker so the scroll position and ScrollTrigger advance on the
+    // same frame; without this the wheel is swallowed and the page never moves.
+    try {
+      if (window.gsap && window.gsap.ticker) {
+        window.gsap.ticker.add(function (time) { lenis.raf(time * 1000); });
+        window.gsap.ticker.lagSmoothing(0);
+      } else {
+        (function loop(t) {
+          lenis.raf(t);
+          requestAnimationFrame(loop);
+        })(0);
+      }
+    } catch (e) {}
 
     if (typeof lenis.on === "function") {
       lenis.on("scroll", function () {
@@ -289,40 +304,47 @@
     if (!hasGSAP || flags.scrollFeel) return;
     flags.scrollFeel = 1;
 
-    var cards = document.querySelectorAll(".plate, .journal__card, .work-card, .article-card");
-    var media = document.querySelectorAll(".plate__media, .journal__media, .ncw-media-wrap");
     var ticking = false;
+    var lastY = window.scrollY || window.pageYOffset || 0;
     var idle = null;
 
+    // Frames are queried per pass so cards re-rendered by the app's filters
+    // keep the effect (the React tree replaces those nodes).
+    function frames() {
+      return document.querySelectorAll(".plate__media, .journal__media");
+    }
+
     function resetSkew() {
-      each(cards, function (c) {
-        c.style.setProperty("--skew", "0deg");
-        c.classList.remove("ncw-velocity-skew");
+      each(frames(), function (f) {
+        f.style.setProperty("--ncw-skew", "0deg");
       });
     }
 
     function update() {
       ticking = false;
       var y = window.scrollY || window.pageYOffset || 0;
+      var velocity = y - lastY;
+      lastY = y;
 
-      each(cards, function (c) {
-        var frac = ((y % 420) / 420) - 0.5;
-        var skew = Math.max(-1.2, Math.min(1.2, frac * 2.4));
-        c.style.setProperty("--skew", skew.toFixed(2) + "deg");
-        if (skew === 0) c.classList.remove("ncw-velocity-skew");
-        else c.classList.add("ncw-velocity-skew");
-      });
+      // Real scroll velocity, not a fabricated offset: cards lean with the
+      // direction of travel, then settle back to square.
+      var skew = Math.max(-0.9, Math.min(0.9, velocity * 0.08)).toFixed(2) + "deg";
 
-      each(media, function (m) {
-        var r = m.getBoundingClientRect();
-        if (!r.height || r.bottom < -200 || r.top > window.innerHeight + 200) return;
+      each(frames(), function (f) {
+        var r = f.getBoundingClientRect();
+        if (!r.height || r.bottom < -240 || r.top > window.innerHeight + 240) return;
+        f.style.setProperty("--ncw-skew", skew);
+
+        // Parallax is applied to the image through an independent transform
+        // property, so the site's own hover zoom (transform) stays intact.
         var offset = (r.top + r.height / 2) - window.innerHeight / 2;
         var p = Math.max(-1, Math.min(1, offset / window.innerHeight));
-        window.gsap.to(m, { y: p * -18, duration: 0.35, ease: "power1.out", overwrite: "auto" });
+        var img = f.querySelector("img");
+        if (img) img.style.setProperty("--ncw-par", (p * -10).toFixed(1) + "px");
       });
 
       if (idle) clearTimeout(idle);
-      idle = setTimeout(resetSkew, 180);
+      idle = setTimeout(resetSkew, 160);
     }
 
     window.addEventListener("scroll", function () {

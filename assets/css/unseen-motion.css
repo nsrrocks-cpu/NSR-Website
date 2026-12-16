@@ -158,9 +158,47 @@
   transform: scale(1.0);
 }
 
-/* Velocity skew state, applied by unseen-motion.js via JS */
-.ncw-velocity-skew {
-  transform: skewY(var(--skew, 0deg));
+/* Velocity skew + parallax hooks.
+   Skew lives on the media frame (its transform is otherwise unused); the
+   parallax rides on the image via independent transform properties so the
+   site's own hover zoom — which uses `transform` — is untouched. */
+.plate__media,
+.journal__media {
+  transform: skewY(var(--ncw-skew, 0deg));
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.plate__media img,
+.journal__media img {
+  scale: 1.05;
+  translate: 0 var(--ncw-par, 0px);
+  will-change: transform;
+}
+
+/* --------------------------------------------------------------------------
+   4b. Lenis baseline (from the library's required stylesheet)
+   -------------------------------------------------------------------------- */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+/* Lenis writes scrollTop itself; native smooth scrolling would fight it and
+   make every frame feel like syrup. */
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+.lenis.lenis-scrolling iframe {
+  pointer-events: none;
 }
 
 /* --------------------------------------------------------------------------
