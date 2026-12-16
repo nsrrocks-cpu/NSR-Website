@@ -48,7 +48,7 @@ ENGINE_JS = os.path.join(ROOT, "js/blogs-500-engine.js")
 TOOLS_JS = os.path.join(ROOT, "js/tools-data-and-engine.js")
 ORIGIN = "https://natwarrathore.in"
 CHUNK = 100
-HIDDEN_CATS = {"reels", "youtube", "videoediting"}
+HIDDEN_CATS = set()
 MIN_WORDS = 700
 
 # Categories are owned by generate-articles.py (single source of truth for

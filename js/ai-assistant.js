@@ -1,8 +1,8 @@
 /* ==========================================================================
-   NR Visual Studio — AI Assistant
+   Natwar Rathore Creative World — AI Assistant
    Offline-first intent engine (answers services, turnaround, tools and
    guides, opens tools/articles, builds a WhatsApp handoff summary) with
-   optional user-configured OpenAI-compatible / OpenRouter endpoint support.
+   optional user-configured OpenAI-compatible endpoint support.
    The API key, if provided, lives only in this browser's localStorage.
    ========================================================================== */
 
@@ -24,7 +24,7 @@ let typingEl = null;
 
 const QUICK_CHIPS = [
   { label: "Services & Turnaround", prompt: "What services do you offer and how fast is turnaround?" },
-  { label: "101 Free Tools", prompt: "Show me the most useful free tools for a creator." },
+  { label: "119 Free Tools", prompt: "Show me the most useful free tools for a creator." },
   { label: "AI Photo & Video Tools", prompt: "Which AI tools help with photos, video prompts and captions?" },
   { label: "GST & Business Calculators", prompt: "Open or recommend a GST calculator." },
   { label: "Construction Calculators", prompt: "Do you have construction or area calculators?" },
@@ -88,7 +88,7 @@ function toolActions(tools) { return tools.map((t) => ({ label: `Open: ${t.name}
 function articleActions(arts) { return arts.map((a) => ({ label: `Read: ${a.title.length > 42 ? a.title.slice(0, 42) + "…" : a.title}`, onClick: () => { closePanel(); window.CWBlogs?.openArticle(a.id); } })); }
 function whatsappSummary() {
   const userLines = historyLog.filter((h) => h.role === "user").slice(-5).map((h) => `- ${h.text}`).join("\n");
-  return `Hi Natwar, I used the NR Visual Studio AI assistant.\n\nMy questions:\n${userLines || "- General enquiry"}\n\nPlease help me with the next step.`;
+  return `Hi Natwar, I used the Natwar Creative World AI assistant.\n\nMy questions:\n${userLines || "- General enquiry"}\n\nPlease help me with the next step.`;
 }
 function handoffAction(primary = true) { return { label: "Continue on WhatsApp", primary, onClick: () => window.open("https://wa.me/919241111191?text=" + encodeURIComponent(whatsappSummary()), "_blank", "noopener") }; }
 
@@ -101,7 +101,7 @@ function offlineAnswer(raw) {
   }
   if (has("construct", "brick", "concrete", "cement", "tile calcul", "paint calcul", "steel", "carpet area", "bigha", "kanal", "marla")) {
     const tools = recommendTools("unit converter print px cm mm", 2);
-    return { text: "This 101-tool set focuses on design, video, marketing, AI and agency calculators. For measurement work, the Unit Converter (px/pt/in/cm/mm at 72/150/300 DPI) is the closest match and works instantly. If you need a site estimate, describe the room/plot on WhatsApp and Natwar will scope it.", actions: [...toolActions(tools), handoffAction(false)] };
+    return { text: "This 119-tool set focuses on design, video, marketing, AI and agency calculators. For measurement work, the Unit Converter (px/pt/in/cm/mm at 72/150/300 DPI) is the closest match and works instantly. If you need a site estimate, describe the room/plot on WhatsApp and Natwar will scope it.", actions: [...toolActions(tools), handoffAction(false)] };
   }
   if (has("gst", "tax invoice", "invoice calcul")) {
     const tools = recommendTools("GST tax split invoice", 3);
@@ -127,7 +127,7 @@ function offlineAnswer(raw) {
   if (has("youtube", "video edit", "long form", "thumbnail")) {
     const tools = recommendTools("youtube title thumbnail bitrate timecode", 3);
     const arts = recommendArticles("youtube growth retention thumbnail", 2);
-    return { text: "For YouTube work, the strongest sequence is: thumbnail/title optimizer → B-roll shot list → retention pacing → chapters → loudness check. All of those tools are in the 101-tool hub.", actions: [...toolActions(tools), ...articleActions(arts)] };
+    return { text: "For YouTube work, the strongest sequence is: thumbnail/title optimizer → B-roll shot list → retention pacing → chapters → loudness check. All of those tools are in the 119-tool hub.", actions: [...toolActions(tools), ...articleActions(arts)] };
   }
   if (has("reel", "shorts", "tiktok", "instagram video")) {
     const tools = recommendTools("reel hook captions safe zone teleprompter", 3);
@@ -150,11 +150,11 @@ function offlineAnswer(raw) {
   }
   if (has("tool", "calculator", "free tool")) {
     const tools = recommendTools(q, 4);
-    return { text: tools.length ? `Here are strong matches from the 101 free tools. Tap any to run it instantly — everything works locally in your browser.` : "The hub has 101 tools across Design, Video, Marketing/SEO, AI/Web and Agency calculators. Try searching “contrast”, “SRT”, “GST” or “QR” in the Tools section.", actions: toolActions(tools.length ? tools : recommendTools("creator", 4)) };
+    return { text: tools.length ? `Here are strong matches from the 119 free tools. Tap any to run it instantly — everything works locally in your browser.` : "The hub has 119 tools across Design, Video, Marketing/SEO, AI/Web and Agency calculators. Try searching “contrast”, “SRT”, “GST” or “QR” in the Tools section.", actions: toolActions(tools.length ? tools : recommendTools("creator", 4)) };
   }
   if (has("blog", "article", "guide", "read", "learn")) {
     const arts = recommendArticles(q, 3);
-    return { text: arts.length ? "Here are matching guides from the 500-article hub:" : "The hub covers Reels, YouTube, branding, AI video, local marketing, design/print, SEO and freelancing. Tell me a topic — e.g. “clinic reels” — and I’ll open the closest guide.", actions: articleActions(arts) };
+    return { text: arts.length ? "Here are matching guides from the journal:" : "The journal covers Reels, YouTube, branding, AI video, local marketing, design/print, SEO and freelancing. Tell me a topic — e.g. “clinic reels” — and I’ll open the closest guide.", actions: articleActions(arts) };
   }
   if (has("payment", "pay", "outside india", "international", "timezone", "time zone")) {
     return { text: "Natwar works fully remote worldwide. Briefs and drafts move over WhatsApp/email/Google Drive during 9:30 am–6:10 pm IST (UTC+5:30); calls are booked around your timezone. International payment options are confirmed with your quote.", actions: [handoffAction()] };
@@ -176,14 +176,14 @@ function offlineAnswer(raw) {
   if (tools.length || arts.length) {
     return { text: "Here’s the closest match I found:", actions: [...toolActions(tools), ...articleActions(arts), handoffAction(false)] };
   }
-  return { text: "I can help with services and turnaround, recommend/open any of the 101 free tools, find a guide in the 500-article hub, or prepare a WhatsApp brief. Try: “logo for my clinic”, “GST calculator”, or “reels turnaround”.", actions: [handoffAction(false)] };
+  return { text: "I can help with services and turnaround, recommend/open any of the 119 free tools, find a guide in the journal, or prepare a WhatsApp brief. Try: “logo for my clinic”, “GST calculator”, or “reels turnaround”.", actions: [handoffAction(false)] };
 }
 
 async function remoteAnswer(raw) {
   const cfg = getConfig();
-  const endpoint = cfg.endpoint || "https://openrouter.ai/api/v1/chat/completions";
+  const endpoint = cfg.endpoint || "";
   const model = cfg.model || "";
-  if (!model) throw new Error("No remote model configured");
+  if (!endpoint || !model) throw new Error("No remote endpoint or model configured");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
@@ -194,7 +194,7 @@ async function remoteAnswer(raw) {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: "You are the AI assistant for NR Visual Studio (Hisar, India → worldwide). Answer accurately about services, turnaround (Reels 24–48h, YouTube 2–4 days, Logo 3–5 days), revisions included, Hindi/English, WhatsApp +91 92411 11191. Keep answers concise. Never invent prices; offer a WhatsApp brief for exact quotes." },
+          { role: "system", content: "You are the AI assistant for Natwar Rathore Creative World (Hisar, India → worldwide). Answer accurately about services, turnaround (Reels 24–48h, YouTube 2–4 days, Logo 3–5 days), revisions included, Hindi/English, WhatsApp +91 92411 11191. Keep answers concise. Never invent prices; offer a WhatsApp brief for exact quotes." },
           ...historyLog.slice(-8).map((h) => ({ role: h.role === "user" ? "user" : "assistant", content: h.text })),
           { role: "user", content: raw }
         ]
@@ -261,7 +261,7 @@ function ensureSettingsUi() {
   const box = document.createElement("div");
   box.className = "ai-settings"; box.hidden = true;
   const cfg = getConfig();
-  box.innerHTML = `<label>Endpoint<input data-ai-endpoint type="text" placeholder="https://openrouter.ai/api/v1/chat/completions" value="${esc(cfg.endpoint || "")}"></label>
+  box.innerHTML = `<label>Endpoint<input data-ai-endpoint type="text" placeholder="https://api.example.com/v1/chat/completions" value="${esc(cfg.endpoint || "")}"></label>
     <label>Model<input data-ai-model type="text" placeholder="e.g. openai/gpt-4o-mini" value="${esc(cfg.model || "")}"></label>
     <label>API key (optional, stored only in this browser)<input data-ai-key type="password" placeholder="sk-…" value="${esc(cfg.apiKey || "")}"></label>
     <div class="ai-settings-actions"><button type="button" class="btn btn--primary btn--small" data-ai-save>Save</button><button type="button" class="btn btn--tonal btn--small" data-ai-clear>Use offline only</button></div>

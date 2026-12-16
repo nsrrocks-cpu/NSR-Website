@@ -1,11 +1,12 @@
 User-agent: *
 Allow: /
 
-# Internal, duplicate and draft surfaces
-Disallow: /admin/
-Disallow: /home/
-Disallow: /studio/
-Disallow: /blog/drafts/
-Disallow: /index.html
+# Note: /admin/, /home/, /studio/, /blog/drafts/, /partials/ and /index.html
+# are kept crawlable so search engines can read their X-Robots-Tag: noindex
+# headers (and <meta name="robots" content="noindex"> where set) without a
+# crawl-vs-noindex conflict.
+Disallow: /functions/
+Disallow: /scripts/
+Disallow: /qa-screenshots/
 
 Sitemap: https://natwarrathore.in/sitemap.xml

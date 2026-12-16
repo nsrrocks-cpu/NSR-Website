@@ -14,9 +14,9 @@
     turnaround: { reels: "24–48h", branding: "3–5 days", youtube: "3–7 days", film: "project-quoted", websites: "project-quoted" },
     nav: [
       { id: "work", label: "Work", href: "/#work" },
-      { id: "services", label: "Services", href: "/#services" },
+      { id: "services", label: "Disciplines", href: "/#disciplines" },
       { id: "tools", label: "Free Tools", href: "/tools/" },
-      { id: "studio", label: "About", href: "/#studio" },
+      { id: "lab", label: "Creator Lab", href: "/#lab" },
       { id: "faq", label: "FAQ", href: "/#faq" }
     ],
     contact: { brief: "/#configure", whatsappText: "Hi Natwar, I visited Natwar Creative World and want to discuss a project." }
@@ -35,10 +35,12 @@
 
     var navMap = {};
     (data.nav || DEFAULT.nav).forEach(function (item) { navMap[item.id] = item.href; });
-    document.querySelectorAll("[data-nav]").forEach(function (a) {
-      var href = navMap[a.getAttribute("data-nav")];
-      if (href) a.setAttribute("href", href);
-    });
+    if (window.location.pathname !== "/index.html") {
+      document.querySelectorAll("[data-nav]").forEach(function (a) {
+        var href = navMap[a.getAttribute("data-nav")];
+        if (href) a.setAttribute("href", href);
+      });
+    }
 
     var wa = (data.studio && data.studio.whatsapp) || DEFAULT.studio.whatsapp;
     document.querySelectorAll("[data-wa]").forEach(function (a) {

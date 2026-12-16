@@ -4,22 +4,20 @@
       <stop offset="0%" stop-color="#141C36"/>
       <stop offset="100%" stop-color="#060913"/>
     </linearGradient>
-    <linearGradient id="nr-grad" x1="6%" y1="8%" x2="94%" y2="92%">
-      <stop offset="0%" stop-color="#1E78FF"/>
-      <stop offset="50%" stop-color="#6C3CE9"/>
-      <stop offset="100%" stop-color="#D41EE8"/>
+    <linearGradient id="nr-grad" x1="0%" y1="75%" x2="100%" y2="15%">
+      <stop offset="0%" stop-color="#1D80C3"/>
+      <stop offset="48%" stop-color="#6A18F6"/>
+      <stop offset="100%" stop-color="#A3199A"/>
     </linearGradient>
     <clipPath id="nr-tile"><rect width="512" height="512" rx="112"/></clipPath>
   </defs>
-    <g clip-path="url(#nr-tile)">
+  <g clip-path="url(#nr-tile)">
     <rect width="512" height="512" fill="url(#nr-bg)"/>
-    <circle cx="96" cy="96" r="130" fill="#1E78FF" opacity=".14"/>
-    <circle cx="430" cy="430" r="160" fill="#D41EE8" opacity=".12"/>
+    <circle cx="110" cy="110" r="150" fill="#1D80C3" opacity=".14"/>
+    <circle cx="410" cy="410" r="170" fill="#A3199A" opacity=".12"/>
   </g>
-  <g transform="translate(66.1 73.6) scale(7.6)" fill="none" stroke="url(#nr-grad)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round">
-    <g transform="skewX(-9)">
-      <path d="M12 38 V10 L30 38 V10"/>
-      <path d="M30 10 H39 C47 10 49 16.5 43 20.5 C40 22.4 35 22.5 31.5 22.5 M39 22.5 L47.5 38"/>
-    </g>
+  <g fill="url(#nr-grad)">
+    <path d="M40 307.33 L126 178.67 L191.33 276.67 L268.67 160.67 L393.33 160.67 L368 198.67 L288 198.67 L260.67 240 L191.33 343.33 L126 245.33 L84.67 307.33 Z"/>
+    <path d="M268 224 L385.33 224 L427.33 160.67 L472 160.67 L402.67 263.33 L353.33 263.33 L382.67 307.33 L338 307.33 L308.67 263.33 L272.67 263.33 L260.67 241.33 Z"/>
   </g>
 </svg>

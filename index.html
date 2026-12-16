@@ -10,6 +10,7 @@
 <meta name="reply-to" content="nsrrocks@gmail.com">
 <meta name="contact" content="nsrrocks@gmail.com">
 <meta name="publisher" content="Natwar Rathore Creative World">
+<meta name="robots" content="noindex, follow">
 
 <!-- Open Graph -->
 <meta property="og:site_name" content="Natwar Rathore Creative World">
@@ -42,12 +43,12 @@
         "@type": "PostalAddress",
         "addressLocality": "Hisar",
         "addressRegion": "Haryana",
-        "addressCountry": "IN",
-        "geo": {
-          "@type": "GeoCoordinates",
-          "latitude": 29.1509,
-          "longitude": 75.6955
-        }
+        "addressCountry": "IN"
+      },
+      "geo": {
+        "@type": "GeoCoordinates",
+        "latitude": 29.1509,
+        "longitude": 75.6955
       },
       "areaServed": [
         "India",
@@ -61,13 +62,13 @@
       "@id": "https://natwarrathore.in/#founder",
       "name": "Natwar Rathore",
       "jobTitle": "Founder & Creative Director",
+      "worksFor": {
+        "@id": "https://natwarrathore.in/#business"
+      },
+      "url": "https://natwarrathore.in/",
       "sameAs": [
-        {
-          "@id": "https://natwarrathore.in/#business"
-        },
-        {
-          "@id": "https://natwarrathore.in/#website"
-        }
+        "https://www.instagram.com/natwarcreative",
+        "https://www.youtube.com/@natwarcreative"
       ]
     },
     {
@@ -225,39 +226,30 @@
 <link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261216a" />
 <!-- Icon set: ICO is the universal fallback, SVG is the crisp modern path,
      PNG is what iOS and the PWA manifest actually accept. -->
-<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
-<link rel="icon" href="/favicon.svg?v=20261214" type="image/svg+xml" sizes="any" />
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261214" sizes="180x180" />
-<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/favicon.ico?v=20261216f" sizes="16x16 32x32 48x48" />
+<link rel="icon" href="/favicon.svg?v=20261216f" type="image/svg+xml" sizes="any" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261216f" sizes="180x180" />
+<link rel="manifest" href="/manifest.webmanifest?v=20261216f" />
 <link rel="stylesheet" href="/css/styles.css?v=20261214d" />
-<link rel="stylesheet" href="/css/cinematic.css?v=20261214t" />
+<link rel="stylesheet" href="/css/cinematic.css?v=20261216f" />
 <link rel="stylesheet" href="/css/home-pointer.css?v=20261214" />
-<link rel="stylesheet" href="/assets/css/unseen-motion.css?v=20261216b" />
+<link rel="stylesheet" href="/assets/css/unseen-motion.css?v=20261216f" />
 <title>Natwar Rathore | Brand Identity, Video Editing &amp; AI Ads</title>
-<script src="/js/theme-init.js?v=20261214b"></script>
+<script src="/js/theme-init.js?v=20261216f"></script>
     <script src="/js/ga-init.js?v=20261216a" defer></script>
 
 <!-- Preconnect & Resource Hints for High Traffic -->
-<link rel="preload" href="/css/cinematic.css?v=20261214t" as="style">
-<link rel="preload" href="/js/app.js?v=20261214" as="script" crossorigin />
+<link rel="preload" href="/css/cinematic.css?v=20261216f" as="style">
+<link rel="preload" href="/js/app.js?v=20261216f" as="script" crossorigin />
 <link rel="preload" href="/css/styles.css?v=20261214d" as="style">
 <!-- Instant Navigation Prefetch -->
 <link rel="prefetch" href="/tools/">
-<meta name="msapplication-TileImage" content="/favicon-512.png?v=20261214">
+<meta name="msapplication-TileImage" content="/favicon-512.png?v=20261216f">
 <meta name="msapplication-TileColor" content="#0B0D0B">
 
 </head>
 <body class="home">
 <a class="skip-link" href="#main">Skip to main content</a>
-<div class="ncw-preloader" id="ncw-preloader" aria-hidden="true">
-  <div class="ncw-preloader__wordmark">NATWAR CREATIVE WORLD</div>
-  <div class="ncw-preloader__counter">00%</div>
-  <div class="ncw-preloader__counter-label">Loading studio</div>
-</div>
-
-
-<div class="scroll-progress" aria-hidden="true"><div class="scroll-progress__bar"></div></div>
-
 
 
 <div class="entry-intro" id="entry-intro" aria-label="Entry choice">
@@ -269,7 +261,7 @@
 </div>
 
 <div class="page-grain" aria-hidden="true"></div>
-<div class="scroll-progress" aria-hidden="true"><span id="scroll-progress-bar"></span></div>
+<div class="scroll-progress" aria-hidden="true"><span id="scroll-progress-bar" class="scroll-progress__bar"></span></div>
 
 <!-- ============ EDITORIAL STUDIO HEADER ============ -->
 <header class="site-header" id="site-header" role="banner">
@@ -333,7 +325,7 @@
 </div>
 
 <!-- Mobile menu drawer -->
-<div class="mobile-drawer" id="mobile-drawer" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="Menu" onclick="if(event.target===this){const b=document.getElementById('nav-menu-btn');if(b){b.setAttribute('aria-expanded','false');this.hidden=true;this.setAttribute('aria-hidden','true');}}">
+<div class="mobile-drawer" id="mobile-drawer" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="Menu">
   <button type="button" class="drawer-close" id="drawer-close" aria-label="Close menu">&#215;</button>
   <div class="drawer-clock"><span id="drawer-ist">--:-- IST</span><span>India &middot; Worldwide</span></div>
   <ul class="drawer-links">
@@ -1410,7 +1402,7 @@
         <li><a href="#configure">Contact</a></li>
         <li class="footer__subhead" aria-hidden="true">Regional index</li>
         <li><a href="/tools/video-editor/">Video editor Hisar</a></li>
-        <li><a href="/#craft">Graphic designer Hisar</a></li>
+        <li><a href="#craft">Graphic designer Hisar</a></li>
         <li><a href="/blog/?cat=reels">Reels editing India</a></li>
         <li><a href="/blog/?cat=branding">Logo design Hisar</a></li>
         <li><a href="/blog/?cat=youtube">YouTube video editing India</a></li>
@@ -1572,9 +1564,9 @@
 <script src="/assets/js/vendor/lenis.min.js?v=20261216b" defer></script>
 <script src="/assets/js/vendor/gsap.min.js?v=20261216b" defer></script>
 <script src="/assets/js/vendor/ScrollTrigger.min.js?v=20261216b" defer></script>
-<script src="/assets/js/unseen-motion.js?v=20261216b" defer></script>
-<script src="/js/site-data.js?v=20261214" defer></script>
-<script type="module" src="js/app.js?v=20261214"></script>
+<script src="/assets/js/unseen-motion.js?v=20261216f" defer></script>
+<script src="/js/site-data.js?v=20261216f" defer></script>
+<script type="module" src="/js/app.js?v=20261216f"></script>
 <script src="/js/home-effects.js?v=20261211a" defer></script>
 <script src="/js/home-pointer.js?v=20261214" defer></script>
 <script src="/js/cinema-lightbox.js?v=20261214" defer></script>

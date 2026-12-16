@@ -1,6 +1,6 @@
 /* ==========================================================================
-   NR Visual Studio — "Unseen Motion Architecture" behavior layer
-   Lenis smooth scroll + ScrollTrigger sync, preloader choreography,
+   Natwar Rathore Creative World — "Unseen Motion Architecture" behavior layer
+   Lenis smooth scroll + ScrollTrigger sync, non-blocking reveal choreography,
    masked split-line typography, context-aware magnetic cursor,
    scroll-velocity skew, media parallax and magnetic pull physics.
    Defensive by design: if Lenis/GSAP fail to load the page still works.
@@ -43,32 +43,14 @@
     });
   }
 
-  /* ---------------- Editorial curtain preloader ----------------
-     Counts 00% -> 100% over 0.9s (eased), then slides the curtain up
-     (CSS transition) and takes it out of the pointer/tab flow. */
+  /* ---------------- Non-blocking preloader cleanup ----------------
+     Never cover FCP/LCP with a blocking curtain: hide immediately if present. */
   function initPreloader() {
     var pre = preloader();
     if (!pre || flags.preloader) return;
     flags.preloader = 1;
-    var counter = pre.querySelector(".ncw-preloader__counter");
-    var start = null;
-
-    function finish() {
-      pre.classList.add("ncw-preloader--leaving");
-      setTimeout(function () {
-        pre.style.display = "none";
-      }, 900);
-    }
-
-    function tick(ts) {
-      if (start === null) start = ts;
-      var prog = Math.min(1, (ts - start) / 900);
-      var eased = 1 - Math.pow(1 - prog, 3);
-      if (counter) counter.textContent = Math.round(eased * 100) + "%";
-      if (eased >= 1) { finish(); return; }
-      requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
+    pre.classList.add("ncw-preloader--leaving");
+    pre.style.display = "none";
   }
 
   /* ---------------- Headings as reveal targets ----------------
@@ -88,7 +70,7 @@
      Lines split at <br> boundaries; each line is staggered (0.08s). */
   function splitLineMasks() {
     var targets = document.querySelectorAll("[data-ncw-reveal]");
-    var holdForCurtain = !!preloader() && !preloader().classList.contains("ncw-preloader--leaving");
+    var holdForCurtain = false;
 
     each(targets, function (el) {
       if (el.dataset.ncwSplit) return;
@@ -418,15 +400,7 @@
       return;
     }
 
-    // Absolute guarantee the curtain leaves, even if a later step throws.
-    setTimeout(function () {
-      var p = preloader();
-      if (p && p.style.display !== "none") {
-        p.classList.add("ncw-preloader--leaving");
-        setTimeout(function () { p.style.display = "none"; }, 900);
-      }
-    }, 2600);
-
+    // Dismiss any legacy curtain element immediately so first paint is never blocked.
     try { initPreloader(); } catch (e) {}
     try { enhance(); } catch (e) {}
     try { initCursor(); } catch (e) {}

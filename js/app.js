@@ -1143,6 +1143,7 @@ function initMobileNav() {
   btn.addEventListener("click", () => { drawer.hidden ? openNav() : closeNav(); });
   closeBtn?.addEventListener("click", closeNav);
   closeBtn?.addEventListener("touchstart", (e) => { e.preventDefault(); closeNav(); }, { passive: false });
+  drawer.addEventListener("click", (e) => { if (e.target === drawer) closeNav(); });
   $$("#mobile-drawer a").forEach((a) => a.addEventListener("click", () => setTimeout(closeNav, 30)));
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !drawer.hidden) closeNav(); });
 }

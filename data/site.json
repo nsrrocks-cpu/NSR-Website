@@ -27,8 +27,8 @@
     },
     {
       "id": "services",
-      "label": "Services",
-      "href": "/#services"
+      "label": "Disciplines",
+      "href": "/#disciplines"
     },
     {
       "id": "tools",
@@ -36,9 +36,9 @@
       "href": "/tools/"
     },
     {
-      "id": "studio",
-      "label": "About",
-      "href": "/#studio"
+      "id": "lab",
+      "label": "Creator Lab",
+      "href": "/#lab"
     },
     {
       "id": "faq",

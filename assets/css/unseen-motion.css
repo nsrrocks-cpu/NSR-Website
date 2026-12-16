@@ -1,64 +1,17 @@
 /* ==========================================================================
-   NR Visual Studio — "Unseen Motion Architecture"
-   Editorial curtain preloader, fluid magnetic cursor, masked split-line
+   Natwar Rathore Creative World — "Unseen Motion Architecture"
+   Non-blocking motion layer: fluid magnetic cursor, masked split-line
    typography, velocity skew and magnetic buttons. Token-driven so it
    inherits the site's Light/Dark theme (--color-* custom properties).
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. Editorial Curtain Preloader
+   1. Preloader Disabled (never block First Contentful Paint / LCP)
    -------------------------------------------------------------------------- */
 .ncw-preloader {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 1.4rem;
-  background: var(--color-paper, #12100e);
-  transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform;
-}
-
-.ncw-preloader--leaving {
-  transform: translate3d(0, -100%, 0);
-}
-
-.ncw-preloader__counter {
-  font-family: var(--font-display, "Fraunces", Georgia, serif);
-  font-size: clamp(4rem, 14vw, 9rem);
-  font-weight: 400;
-  line-height: 1;
-  color: var(--color-ink, #f1ece3);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
-}
-
-.ncw-preloader__counter-label {
-  font-size: 0.72rem;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: var(--color-muted, #a09a90);
-}
-
-.ncw-preloader__wordmark {
-  font-family: var(--font-display, "Fraunces", Georgia, serif);
-  font-size: clamp(0.86rem, 1.1vw, 1.15rem);
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: var(--color-ink-2, #d8d1c6);
-}
-
-/* Pure-CSS failsafe: fade the curtain out at 2.2s even if JS never runs.
-   (Visibility flips at the very end so the counter is never cut short.) */
-@keyframes ncwPreloaderFailsafe {
-  0%, 94% { opacity: 1; visibility: visible; }
-  100% { opacity: 0; visibility: hidden; }
-}
-.ncw-preloader:not(.ncw-preloader--leaving) {
-  animation: ncwPreloaderFailsafe 2.4s linear forwards;
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* --------------------------------------------------------------------------
