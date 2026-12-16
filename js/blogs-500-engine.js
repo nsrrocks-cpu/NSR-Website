@@ -55,8 +55,8 @@ function setArticleSeo(article) {
   setHead('meta[name="twitter:title"]', "content", article.title);
   setHead('meta[name="twitter:description"]', "content", article.excerpt);
   setHead('meta[name="twitter:image"]', "content", BLOG_SEO.twitterImage);
-  upsertMeta("property", "article:published_time", article.date);
-  upsertMeta("property", "article:modified_time", article.date);
+  upsertMeta("property", "article:published_time", `${article.date}T09:30:00+05:30`);
+  upsertMeta("property", "article:modified_time", `${article.date}T09:30:00+05:30`);
   upsertMeta("property", "article:section", article.categoryLabel);
   upsertMeta("property", "article:tag", article.tags.join(", "));
 }
@@ -559,7 +559,7 @@ function openArticle(articleOrId) {
     <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn btn--primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${article.title}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp</a></div>
     ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(r.title)}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";
-  const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — NR Visual Studio\n${articleUrl}`)}`;
+  const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — Natwar Rathore Creative World\n${articleUrl}`)}`;
   document.querySelector("#ncw-blog-schema")?.remove();
   const script = document.createElement("script"); script.type = "application/ld+json"; script.id = "ncw-blog-schema";
   script.textContent = JSON.stringify({
@@ -570,8 +570,8 @@ function openArticle(articleOrId) {
     image: BLOG_SEO.ogImage,
     author: { "@type": "Person", "@id": `${SEO_ORIGIN}/#person`, name: "Natwar Singh Rathore", url: SEO_ORIGIN + "/" },
     publisher: { "@type": "Organization", "@id": `${SEO_ORIGIN}/#business`, name: "Natwar Rathore Creative World", logo: { "@type": "ImageObject", url: `${SEO_ORIGIN}/media/nr-logo.webp` } },
-    datePublished: article.date,
-    dateModified: article.date,
+    datePublished: `${article.date}T09:30:00+05:30`,
+    dateModified: `${article.date}T09:30:00+05:30`,
     mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl },
     articleSection: article.categoryLabel,
     inLanguage: "en-IN",

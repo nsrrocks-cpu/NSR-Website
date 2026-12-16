@@ -376,7 +376,7 @@ T("Startup Brand Name Generator", "brand", "Generate founder-ready brand name id
 }, { keywords: "startup founder business name brand naming domain handle idea generator company" });
 
 T("Domain & Username Availability Checker", "brand", "Check a brand name across domains and leading platforms — live DNS signal plus one-click availability checks for Instagram, X, YouTube, Facebook, LinkedIn, TikTok, GitHub and more.", [
-  FIELD.text("name", "Brand / business name", "nrvisualstudio"),
+  FIELD.text("name", "Brand / business name", "natwarrathore"),
   FIELD.text("tlds", "Domain extensions (comma separated)", ".com, .in, .co, .studio, .io"),
   FIELD.check("dns", "Run live DNS check (domain taken signal)", true)
 ], async (v) => {
@@ -710,7 +710,7 @@ T("Indian Festival & Marketing Calendar", "creator", "Countdowns to major Indian
 });
 
 T("QR Code Generator", "creator", "WhatsApp, UPI, website, Wi-Fi payloads and vCard QR codes with PNG/SVG export.", [
-  FIELD.select("type", "QR type", "website", [["website", "Website / link"], ["whatsapp", "WhatsApp message"], ["upi", "UPI payment"], ["wifi", "Wi-Fi login"], ["vcard", "vCard contact"]]), FIELD.text("content", "Website URL / text", "https://nrvisualstudio.com"), FIELD.text("phone", "WhatsApp phone (for WhatsApp type)", "919241111191"), FIELD.text("upi", "UPI ID (for UPI type)", "yourname@upi"), FIELD.number("amount", "UPI amount ₹ (optional)", 0, { min: 0 }), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("wifiPass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name (vCard)", "Natwar Rathore"), FIELD.text("vPhone", "vCard phone", "+919241111191"), FIELD.select("ec", "Error correction", "M", [["L", "L 7%"], ["M", "M 15%"], ["Q", "Q 25%"], ["H", "H 30%"]])
+  FIELD.select("type", "QR type", "website", [["website", "Website / link"], ["whatsapp", "WhatsApp message"], ["upi", "UPI payment"], ["wifi", "Wi-Fi login"], ["vcard", "vCard contact"]]), FIELD.text("content", "Website URL / text", "https://natwarrathore.in"), FIELD.text("phone", "WhatsApp phone (for WhatsApp type)", "919241111191"), FIELD.text("upi", "UPI ID (for UPI type)", "yourname@upi"), FIELD.number("amount", "UPI amount ₹ (optional)", 0, { min: 0 }), FIELD.text("ssid", "Wi-Fi SSID", "CreativeWorld"), FIELD.text("wifiPass", "Wi-Fi password", ""), FIELD.text("vName", "Contact name (vCard)", "Natwar Rathore"), FIELD.text("vPhone", "vCard phone", "+919241111191"), FIELD.select("ec", "Error correction", "M", [["L", "L 7%"], ["M", "M 15%"], ["Q", "Q 25%"], ["H", "H 30%"]])
 ], async (v) => {
   let payload = String(v.content || "").trim();
   if (v.type === "whatsapp") payload = `https://wa.me/${String(v.phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(payload)}`;
@@ -774,7 +774,7 @@ T("XML Sitemap Generator", "seo", "Paste URLs to generate a valid sitemap.xml wi
 });
 
 T("LocalBusiness & FAQ Schema JSON-LD Generator", "seo", "Valid ProfessionalService/LocalBusiness, Article, FAQ or VideoObject JSON-LD for rich results.", [
-  FIELD.select("kind", "Schema type", "LocalBusiness", [["LocalBusiness", "LocalBusiness / ProfessionalService"], ["Article", "BlogPosting"], ["FAQPage", "FAQPage"], ["VideoObject", "VideoObject"]]), FIELD.text("name", "Business / article name", "NR Visual Studio"), FIELD.textarea("desc", "Description", "Graphic design, video editing and AI content studio in Hisar, serving India and worldwide.", { rows: 3 }), FIELD.text("url", "URL", "https://nrvisualstudio.com/"), FIELD.text("phone", "Phone", "+91 92411 11191"), FIELD.text("image", "Image URL", "https://nrvisualstudio.com/media/hero-poster.jpg")
+  FIELD.select("kind", "Schema type", "LocalBusiness", [["LocalBusiness", "LocalBusiness / ProfessionalService"], ["Article", "BlogPosting"], ["FAQPage", "FAQPage"], ["VideoObject", "VideoObject"]]), FIELD.text("name", "Business / article name", "NR Visual Studio"), FIELD.textarea("desc", "Description", "Graphic design, video editing and AI content studio in Hisar, serving India and worldwide.", { rows: 3 }), FIELD.text("url", "URL", "https://natwarrathore.in/"), FIELD.text("phone", "Phone", "+91 92411 11191"), FIELD.text("image", "Image URL", "https://natwarrathore.in/media/hero-poster.jpg")
 ], (v) => {
   let schema;
   if (v.kind === "Article") schema = { "@context": "https://schema.org", "@type": "BlogPosting", headline: v.name, description: v.desc, author: { "@type": "Person", name: "Natwar Rathore" }, publisher: { "@type": "Organization", name: "NR Visual Studio" }, mainEntityOfPage: v.url, image: [v.image] };
@@ -3106,6 +3106,84 @@ function renderFooterActions(custom = []) {
   $("[data-tool-action='favorite']", wrap)?.addEventListener("click", () => toggleFavorite(activeTool.id));
   $$("[data-custom-action]", wrap).forEach((b) => b.addEventListener("click", async () => { try { await custom[Number(b.dataset.customAction)]?.run(gatherValues(activeCtx.root), activeCtx); } catch (e) { toast(e?.message || "Action failed"); } }));
 }
+/* ---------- Deep-link SEO for ?tool=<id> ----------
+   Each tool URL in sitemap.xml is a canonical landing page, not a query
+   duplicate of /tools/: the canonical, Open Graph block, title/description
+   and WebApplication/BreadcrumbList schema all describe the open tool, and
+   revert when the modal is closed. */
+const TOOL_SEO_BASE = {
+  url: "https://natwarrathore.in/tools/",
+  title: document.title,
+  desc: document.querySelector('meta[name="description"]')?.getAttribute("content") || "",
+  ogTitle: document.querySelector('meta[property="og:title"]')?.getAttribute("content") || "",
+  ogDesc: document.querySelector('meta[property="og:description"]')?.getAttribute("content") || "",
+  twTitle: document.querySelector('meta[name="twitter:title"]')?.getAttribute("content") || "",
+  twDesc: document.querySelector('meta[name="twitter:description"]')?.getAttribute("content") || ""
+};
+function setHeadAttr(selector, attr, value) {
+  const el = document.querySelector(selector);
+  if (el && value != null) el.setAttribute(attr, value);
+}
+function setToolSeo(tool) {
+  if (!tool) return;
+  const url = `${TOOL_SEO_BASE.url}?tool=${encodeURIComponent(tool.id)}`;
+  const title = `${tool.name} — Free Tool | Natwar Rathore Creative World`;
+  setHeadAttr('link[rel="canonical"]', "href", url);
+  setHeadAttr('meta[property="og:url"]', "content", url);
+  setHeadAttr('meta[property="og:type"]', "content", "website");
+  setHeadAttr('meta[property="og:title"]', "content", title);
+  setHeadAttr('meta[property="og:description"]', "content", tool.desc);
+  setHeadAttr('meta[name="twitter:title"]', "content", title);
+  setHeadAttr('meta[name="twitter:description"]', "content", tool.desc);
+  setHeadAttr('meta[name="description"]', "content", tool.desc);
+  document.title = title;
+  let schema = document.getElementById("ncw-tool-schema");
+  if (!schema) {
+    schema = document.createElement("script");
+    schema.type = "application/ld+json";
+    schema.id = "ncw-tool-schema";
+    document.head.appendChild(schema);
+  }
+  schema.textContent = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": `${url}#app`,
+        name: tool.name,
+        url,
+        description: tool.desc,
+        applicationCategory: "UtilitiesApplication",
+        operatingSystem: "Any (web browser)",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+        inLanguage: "en-IN",
+        isPartOf: { "@id": "https://natwarrathore.in/tools/#webpage" },
+        publisher: { "@id": "https://natwarrathore.in/#business" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://natwarrathore.in/" },
+          { "@type": "ListItem", position: 2, name: "Creator Lab", item: TOOL_SEO_BASE.url },
+          { "@type": "ListItem", position: 3, name: tool.name, item: url }
+        ]
+      }
+    ]
+  });
+}
+function resetToolSeo() {
+  setHeadAttr('link[rel="canonical"]', "href", TOOL_SEO_BASE.url);
+  setHeadAttr('meta[property="og:url"]', "content", TOOL_SEO_BASE.url);
+  setHeadAttr('meta[property="og:type"]', "content", "website");
+  setHeadAttr('meta[property="og:title"]', "content", TOOL_SEO_BASE.ogTitle);
+  setHeadAttr('meta[property="og:description"]', "content", TOOL_SEO_BASE.ogDesc);
+  setHeadAttr('meta[name="twitter:title"]', "content", TOOL_SEO_BASE.twTitle);
+  setHeadAttr('meta[name="twitter:description"]', "content", TOOL_SEO_BASE.twDesc);
+  setHeadAttr('meta[name="description"]', "content", TOOL_SEO_BASE.desc);
+  document.title = TOOL_SEO_BASE.title;
+  document.getElementById("ncw-tool-schema")?.remove();
+}
 function openTool(toolOrQuery) {
   const tool = typeof toolOrQuery === "object" ? toolOrQuery : findTool(toolOrQuery);
   if (!tool) { toast("Tool not found."); return false; }
@@ -3135,7 +3213,8 @@ function openTool(toolOrQuery) {
     url.searchParams.delete("article");
     history.replaceState(null, "", url.pathname + url.search);
   } catch (e) { /* URL updates are a progressive enhancement */ }
-  window.CWMeta?.set(`${tool.name} — Free Tool | NR Visual Studio`, `${tool.name}: ${tool.desc}`);
+  window.CWMeta?.set(`${tool.name} — Free Tool | Natwar Rathore Creative World`, `${tool.name}: ${tool.desc}`);
+  setToolSeo(tool);
   document.body.style.overflow = "hidden";
   const outputEl = $("[data-output]", body);
   activeCtx = { root: body, outputEl, values: () => gatherValues(body), cleanup: [], run: runActiveTool };
@@ -3173,6 +3252,7 @@ function closeTool(silent = false) {
   const modal = $("#tool-modal"); if (modal) { modal.hidden = true; modal.setAttribute("aria-hidden", "true"); }
   document.body.style.overflow = ""; activeTool = null; activeCtx = null; lastResult = null;
   window.CWMeta?.reset();
+  resetToolSeo();
   try {
     const url = new URL(location.href);
     if (url.searchParams.has("tool")) {
