@@ -26,6 +26,9 @@
 /media/*
   Cache-Control: public, max-age=31536000, immutable
 
+/data/articles/*
+  Cache-Control: public, max-age=86400
+
 # Keep duplicate/internal surfaces out of search results.
 /index.html
   X-Robots-Tag: noindex, follow
