@@ -1,0 +1,189 @@
+/* ==========================================================================
+   NR Visual Studio — "Unseen Motion Architecture"
+   Editorial curtain preloader, fluid magnetic cursor, masked split-line
+   typography, velocity skew and magnetic buttons. Inherits the site's
+   Light/Dark theme custom properties so the Moss & Paper tokens apply.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Editorial Curtain Preloader
+   -------------------------------------------------------------------------- */
+.ncw-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1.4rem;
+  background: var(--bg-stage, #FFFFFF);
+  transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ncw-preloader--leaving {
+  transform: translate3d(0, -100%, 0);
+}
+
+.ncw-preloader__counter {
+  font-family: var(--font-display, "Fraunces", serif);
+  font-size: clamp(4rem, 14vw, 9rem);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink, #111213);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+.ncw-preloader__counter-label {
+  font-size: 0.78rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted, #6E6C74);
+}
+
+.ncw-preloader__wordmark {
+  font-family: var(--font-display, "Fraunces", serif);
+  font-size: clamp(1rem, 1.4vw, 1.4rem);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ink-2, #2A2A33);
+}
+
+/* Pure-CSS failsafe: hide the preloader after 2.2s even if JS never runs. */
+@keyframes ncwPreloaderFailsafe {
+  0% { visibility: visible; }
+  100% { visibility: hidden; }
+}
+.ncw-preloader:not(.ncw-preloader--leaving) {
+  animation: ncwPreloaderFailsafe 2.2s linear forwards;
+}
+
+/* --------------------------------------------------------------------------
+   2. Context-Aware Fluid Magnetic Cursor (.ncw-cursor)
+   -------------------------------------------------------------------------- */
+.ncw-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9998;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+
+/* Strictly hidden on touch/mobile devices */
+@media (hover: none), (pointer: coarse) {
+  .ncw-cursor { display: none !important; }
+}
+
+/* Dual-layer cursor: crisp inner dot + smooth spring-lagged outer pill */
+.ncw-cursor__inner {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-tally, #3B42DD);
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 9997;
+}
+
+.ncw-cursor__pill {
+  position: fixed;
+  top: 0;
+  left: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--accent-tally, #3B42DD);
+  color: #fff;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 9996;
+  display: none;
+}
+
+/* Morph into a label pill when hovering interactive cards / CTAs */
+.ncw-cursor--is-label .ncw-cursor__pill {
+  display: flex;
+}
+
+/* --------------------------------------------------------------------------
+   3. Masked Split-Line Typography (.ncw-line-mask > .ncw-line-inner)
+   -------------------------------------------------------------------------- */
+.ncw-line-mask {
+  overflow: hidden;
+  display: block;
+}
+
+.ncw-line-inner {
+  display: block;
+  transform: translate3d(0, 110%, 0) rotate(1.5deg);
+  transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ncw-line-inner.is-in {
+  transform: translate3d(0, 0, 0) rotate(0deg);
+}
+
+
+/* --------------------------------------------------------------------------
+   4. Portfolio Media Frame, Velocity Skew & Hover Zoom (.ncw-media-wrap)
+   -------------------------------------------------------------------------- */
+.ncw-media-wrap {
+  overflow: hidden;
+  position: relative;
+  will-change: transform;
+}
+
+.ncw-media-wrap img,
+.ncw-media-wrap video,
+.ncw-media-wrap iframe {
+  transform: scale(1.06);
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ncw-media-wrap:hover img,
+.ncw-media-wrap:hover video,
+.ncw-media-wrap:hover iframe {
+  transform: scale(1.0);
+}
+
+/* Velocity skew state, applied by unseen-motion.js via JS */
+.ncw-velocity-skew {
+  transform: skewY(var(--skew, 0deg)) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. Tactile Magnetic Buttons (.ncw-magnetic)
+   -------------------------------------------------------------------------- */
+.ncw-magnetic {
+  transition: transform 0.3s ease-out;
+  will-change: transform;
+}
+
+/* --------------------------------------------------------------------------
+   6. Accessibility
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .ncw-line-mask .ncw-line-inner {
+    transform: none !important;
+    transition: none !important;
+  }
+  .ncw-preloader {
+    transition: none !important;
+    animation: none !important;
+  }
+  .ncw-media-wrap img,
+  .ncw-media-wrap video,
+  .ncw-media-wrap iframe {
+    transition: none !important;
+  }
+}

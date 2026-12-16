@@ -187,7 +187,7 @@
     } catch (_) { /* keep static content */ }
   }
 
-  /* Link the Motionographer digest from the news ticker without editing markup. */
+  
   function initMotionDigestLink() {
     if (document.getElementById('motion-digest-link')) return;
     var row = document.querySelector('.signal-ticker__row--news');
@@ -195,8 +195,8 @@
     var a = document.createElement('a');
     a.id = 'motion-digest-link';
     a.className = 'signal-ticker__item signal-ticker__item--ai';
-    a.href = '/motion/';
-    a.textContent = 'Motion Signals digest ↗';
+    ;
+    ;
     row.appendChild(a);
   }
 

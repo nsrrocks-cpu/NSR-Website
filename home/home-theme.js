@@ -26,3 +26,33 @@
   });
   sync();
 })();
+
+
+/* Hero background parallax — the start image follows the pointer slightly.
+   Loaded only by home/index.html. Fine pointers only, and under
+   prefers-reduced-motion this returns immediately. */
+(function () {
+  "use strict";
+  var hero = document.querySelector(".hero");
+  if (!hero) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+
+  var bg = hero.querySelector(".hero__bg");
+  if (!bg) return;
+
+  function update(e) {
+    var r = hero.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    var nx = (e.clientX - r.left) / r.width;   // 0..1
+    var ny = (e.clientY - r.top) / r.height;   // 0..1
+    var dx = nx - 0.5;   // -0.5..0.5
+    var dy = ny - 0.5;
+    // Subtle parallax: shift the background container opposite to the cursor.
+    bg.style.transform = "translate3d(" + (dx * 24) + "px, " + (dy * 16) + "px, 0)";
+  }
+  hero.addEventListener("pointermove", update, { passive: true });
+  hero.addEventListener("pointerleave", function () {
+    bg.style.transform = "translate3d(0, 0, 0)";
+  }, { passive: true });
+})();

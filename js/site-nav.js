@@ -1,7 +1,7 @@
 /* ==========================================================================
    site-nav.js — the mobile navigation the five content pages were missing.
 
-   /tools/ /blog/ /frames/ /motion/ /privacy/ all hide their <nav> on small
+   /tools/ /blog/ /frames/  /privacy/ all hide their <nav> on small
    screens and none of them had a menu button, so on a phone the only way
    out was the logo. This builds a drawer from the header's own <nav> (one
    source of truth for the links), wires a burger into the header row, and

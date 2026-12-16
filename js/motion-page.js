@@ -37,7 +37,7 @@
         <div class="motion-card__meta"><span>${esc(x.source)}</span><span>${esc(x.date)}</span><span>${esc(x.author)}</span></div>
         <h3 class="motion-card__title">${esc(x.title)}</h3>
         <p class="motion-card__excerpt">${esc(x.excerpt)}</p>
-        <a class="motion-card__link" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Read on Motionographer ↗</a>
+        <a class="motion-card__link" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Read on ↗</a>
       </div>
     </article>`).join('');
     loadBtn.hidden = shown >= filtered.length;

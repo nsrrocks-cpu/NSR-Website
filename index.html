@@ -234,6 +234,7 @@
 <link rel="stylesheet" href="/css/styles.css?v=20261214d" />
 <link rel="stylesheet" href="/css/cinematic.css?v=20261214t" />
 <link rel="stylesheet" href="/css/home-pointer.css?v=20261214" />
+<link rel="stylesheet" href="/assets/css/unseen-motion.css" />
 <title>Natwar Rathore Creative World | Brand Identity, Video Editing & AI Ad Studio</title>
 <script src="/js/theme-init.js?v=20261214b"></script>
 <!-- Preconnect & Resource Hints for High Traffic -->
@@ -248,6 +249,11 @@
 </head>
 <body class="home">
 <a class="skip-link" href="#main">Skip to main content</a>
+<div class="ncw-preloader" id="ncw-preloader" aria-hidden="true">
+  <div class="ncw-preloader__wordmark">NATWAR CREATIVE WORLD</div>
+  <div class="ncw-preloader__counter">00%</div>
+  <div class="ncw-preloader__counter-label">Loading studio</div>
+</div>
 
 
 <div class="scroll-progress" aria-hidden="true"><div class="scroll-progress__bar"></div></div>
@@ -315,7 +321,6 @@
     <a class="signal-ticker__item" href="https://www.theverge.com/creative" target="_blank" rel="noopener noreferrer">Design &amp; Visual Culture <span>↗</span></a>
     <a class="signal-ticker__item" href="https://www.premieregal.com/" target="_blank" rel="noopener noreferrer">Premiere Pro / Video Editing <span>↗</span></a>
     <a class="signal-ticker__item" href="https://www.blender.org/news/" target="_blank" rel="noopener noreferrer">Blender 3D News <span>↗</span></a>
-    <a class="signal-ticker__item" href="https://motionographer.com/" target="_blank" rel="noopener noreferrer">Motion Design <span>↗</span></a>
   </div>
   <div class="signal-ticker__row signal-ticker__row--ai">
     <span class="signal-ticker__label signal-ticker__label--ai">AI RESEARCH</span>
@@ -354,7 +359,7 @@
   <div class="hero__inner wrap">
     <div class="hero__copy">
       <p class="hero__eyebrow reveal"><span class="dot" aria-hidden="true"></span>Booking Q1/Q2 projects &middot; Hisar, India &rarr; Worldwide</p>
-      <h1 id="hero-heading" class="hero__title reveal">High-impact brand identities, ad films, and reels built to <em>command attention</em>.</h1>
+      <h1 data-ncw-reveal id="hero-heading" class="hero__title reveal">High-impact brand identities, ad films, and reels built to <em>command attention</em>.</h1>
       <p class="hero__sub reveal">Founder-led creative direction by Natwar Rathore&mdash;ten years of design craft, AI-accelerated production, and brands that move markets&mdash;from Hisar to the UAE, US, and worldwide.</p>
       <div class="hero__ctas reveal">
         <a class="btn btn--primary btn--large btn--magnet" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20visited%20Natwar%20Creative%20World%20and%20want%20to%20discuss%20a%20project." target="_blank" rel="noopener" data-cursor="magnet" data-cursor-label="Start a Project">Start a Project <span class="btn__arrow">&#8599;</span></a>
@@ -381,7 +386,7 @@
   </div>
   <div class="showreel__meta">
     <span class="eyebrow">[ Brand &middot; Film &middot; Reels &middot; 60-second showreel ]</span>
-    <h2 id="showreel-heading" class="display">The studio, in motion.</h2>
+    <h2 data-ncw-reveal id="showreel-heading" class="display">The studio, in motion.</h2>
   </div>
 </section>
 
@@ -420,7 +425,7 @@
   <div class="wrap">
     <div class="section-head">
       <span class="eyebrow">[ What clients say ]</span>
-      <h2 id="client-voices-heading" class="display">Words that outlast the work.</h2>
+      <h2 data-ncw-reveal id="client-voices-heading" class="display">Words that outlast the work.</h2>
       <p class="lead">Unsolicited notes from people we built with&mdash;unedited, unfiltered, real.</p>
     </div>
     <div class="voices-slider" role="region" aria-label="Client testimonials carousel">
@@ -465,7 +470,7 @@
   <div class="wrap work__head">
     <div class="work__head-left">
       <span class="eyebrow">[ Selected work &middot; 2019&ndash;2026 ]</span>
-      <h2 id="work-heading" class="display">Selected Work</h2>
+      <h2 data-ncw-reveal id="work-heading" class="display">Selected Work</h2>
     </div>
     <div class="work__head-right">
       <p class="lead">Cinema-grade brand identity, commercial films, and retention-edited Reels. Each case opens inside the site&mdash;no detours, no dead ends.</p>
@@ -486,7 +491,7 @@
   <div class="wrap">
     <div class="work-grid" id="bento-grid">
       <article class="work-card work-card--cinema reveal" data-category="ad-films" data-id="fastfeed" data-cursor="case" data-cursor-label="Open case" role="button" tabindex="0" aria-label="Open Fast Feed case study">
-        <figure class="work-card__media">
+        <figure class="work-card__media ncw-media-wrap">
           <img src="/media/yt-qGCuP1K7X_M.webp?v=2" alt="Fast Feed product ad frame — packaged goods lineup" loading="eager" decoding="async" fetchpriority="high" width="960" height="540" />
           <div class="reel-mockup-wrap">
             <div class="reel-mockup">
@@ -517,7 +522,7 @@
       </article>
 
       <article class="work-card work-card--square reveal" data-category="ad-films" data-id="zuflo" data-cursor="case" data-cursor-label="Open case" role="button" tabindex="0" aria-label="Open Zuflo Coin case study">
-        <figure class="work-card__media">
+        <figure class="work-card__media ncw-media-wrap">
           <img src="/media/yt-QuRs4wb9I7w.webp?v=2" alt="Zuflo Coin fintech interview frame" loading="lazy" decoding="async" width="960" height="540" />
           <span class="work-card__index">02</span>
           <span class="work-card__cta">View case <span>&#8599;</span></span>
@@ -533,7 +538,7 @@
       </article>
 
       <article class="work-card work-card--landscape reveal" data-category="brand-identity" data-id="fabricare" data-cursor="case" data-cursor-label="Open case" role="button" tabindex="0" aria-label="Open Fabricare case study">
-        <figure class="work-card__media">
+        <figure class="work-card__media ncw-media-wrap">
           <img src="/media/fabricare.webp?v=2" alt="Fabricare brand identity system" loading="lazy" decoding="async" width="960" height="540" />
           <span class="work-card__index">03</span>
           <span class="work-card__cta">View case <span>&#8599;</span></span>
@@ -549,7 +554,7 @@
       </article>
 
       <article class="work-card work-card--tall reveal" data-category="healthcare-pharma" data-id="healthcare" data-cursor="case" data-cursor-label="Open case" role="button" tabindex="0" aria-label="Open Healthcare and Doctors Engine case study">
-        <figure class="work-card__media">
+        <figure class="work-card__media ncw-media-wrap">
           <img src="/media/social-reels.webp?v=2" alt="Clinic Reels batch — vertical edits on a phone" loading="lazy" decoding="async" width="960" height="540" />
           <span class="work-card__index">04</span>
           <span class="work-card__cta">View case <span>&#8599;</span></span>
@@ -565,7 +570,7 @@
       </article>
 
       <article class="work-card work-card--portrait reveal" data-category="3d-ai" data-id="realestate" data-cursor="case" data-cursor-label="Open case" role="button" tabindex="0" aria-label="Open Real Estate and Architecture case study">
-        <figure class="work-card__media">
+        <figure class="work-card__media ncw-media-wrap">
           <img src="/media/phoenix-aeronova.webp?v=2" alt="Real estate AI walkthrough frame" loading="lazy" decoding="async" width="960" height="540" />
           <span class="work-card__index">05</span>
           <span class="work-card__cta">View case <span>&#8599;</span></span>
@@ -581,7 +586,7 @@
       </article>
 
       <article class="work-card work-card--cinema reveal" data-category="3d-ai" data-id="studio" data-cursor="case" data-cursor-label="Open case" role="button" tabindex="0" aria-label="Open Studio Concept Series case study">
-        <figure class="work-card__media">
+        <figure class="work-card__media ncw-media-wrap">
           <img src="/media/cw_design.webp?v=2" alt="Studio concept series key visual" loading="lazy" decoding="async" width="960" height="540" />
           <span class="work-card__index">06</span>
           <span class="work-card__cta">View case <span>&#8599;</span></span>
@@ -610,7 +615,7 @@
   <div class="wrap film__content">
     <div class="film__copy">
       <span class="eyebrow eyebrow--light">[ Featured portfolio film &middot; 3D identity in motion ]</span>
-      <h2 id="film-heading" class="display display--light">A logo, <em>unfolded</em><br />in three dimensions.</h2>
+      <h2 data-ncw-reveal id="film-heading" class="display display--light">A logo, <em>unfolded</em><br />in three dimensions.</h2>
       <p class="lead lead--light">A self-initiated motion study in how a static mark becomes a living signature&mdash;built to loop, built to be remembered. The same craft goes into every identity we ship.</p>
       <div class="film__meta">
         <span><b>Format</b> 16:9 / loop</span>
@@ -631,7 +636,7 @@
   <div class="wrap">
     <div class="section-head">
       <span class="eyebrow">[ What we do ]</span>
-      <h2 id="services-heading" class="display">Six disciplines.<br /><em>One</em> unified creative partner.</h2>
+      <h2 data-ncw-reveal id="services-heading" class="display">Six disciplines.<br /><em>One</em> unified creative partner.</h2>
       <p class="lead">One director. No hand-offs, no account managers, no junior layers&mdash;from first sketch to final launch.</p>
     </div>
     <div class="services__grid">
@@ -759,7 +764,7 @@
   <div class="wrap">
     <div class="section-head">
       <span class="eyebrow">[ Capabilities &middot; 01 / 08 ]</span>
-      <h2 id="capabilities-heading" class="display">Eight disciplines.<br /><em>One</em> accountable director.</h2>
+      <h2 data-ncw-reveal id="capabilities-heading" class="display">Eight disciplines.<br /><em>One</em> accountable director.</h2>
       <p class="lead">Open any discipline for the deliverables behind it&mdash;then brief it in one tap.</p>
     </div>
     <div class="cap-accordion">
@@ -828,7 +833,7 @@
   <div class="wrap">
     <div class="section-head">
       <span class="eyebrow">[ The pipeline ]</span>
-      <h2 id="process-heading" class="display">Brief. Build. Launch.</h2>
+      <h2 data-ncw-reveal id="process-heading" class="display">Brief. Build. Launch.</h2>
       <p class="lead">One director. Fixed scope. Fixed timelines. Revisions included.</p>
     </div>
     <div class="process__timeline" aria-hidden="true">
@@ -865,7 +870,7 @@
   <div class="wrap">
     <div class="section-head">
       <span class="eyebrow">[ Why Natwar Creative World ]</span>
-      <h2 id="why-choose-heading" class="display">One director. Full-stack execution.</h2>
+      <h2 data-ncw-reveal id="why-choose-heading" class="display">One director. Full-stack execution.</h2>
       <p class="lead">Natwar Rathore personally directs every brief&mdash;no account managers, no junior layers, no agency markup. You work directly with the senior director from concept to delivery.</p>
     </div>
     <div class="why__grid">
@@ -900,7 +905,7 @@
     <div class="section-head craft__head">
       <div class="craft__head-copy">
         <span class="eyebrow">[ 03 &middot; The craft ]</span>
-        <h2 id="craft-heading" class="display">Raw footage becomes<br />a <em>mastered</em> cut.</h2>
+        <h2 data-ncw-reveal id="craft-heading" class="display">Raw footage becomes<br />a <em>mastered</em> cut.</h2>
         <p class="lead">Every discipline below is a specialist discipline&mdash;not a template. Drag the line to see the difference between a brief and a finished frame.</p>
       </div>
     </div>
@@ -958,7 +963,7 @@
     <div class="section-head section-head--split">
       <div>
         <span class="eyebrow">[ 04 &middot; The studio ]</span>
-        <h2 id="studio-heading" class="display">Direct Founder Access.<br /><em>Full-Stack Execution.</em></h2>
+        <h2 data-ncw-reveal id="studio-heading" class="display">Direct Founder Access.<br /><em>Full-Stack Execution.</em></h2>
       </div>
       <p class="lead">Natwar Rathore personally directs every brief&mdash;supported by specialized editors, colourists, and motion artists for rapid, frame-accurate delivery.</p>
     </div>
@@ -1024,7 +1029,7 @@
   <div class="wrap lab__inner">
     <div class="lab__copy">
       <span class="eyebrow eyebrow--light">[ 05 &middot; R&amp;D // 119 free browser tools ]</span>
-      <h2 id="lab-heading" class="display display--light">The Creator &amp; Developer Arsenal — 100+ Free Browser Tools, Zero Sign-Up.</h2>
+      <h2 data-ncw-reveal id="lab-heading" class="display display--light">The Creator &amp; Developer Arsenal — 100+ Free Browser Tools, Zero Sign-Up.</h2>
       <p class="lead lead--light">On-device Whisper AI captions, AI photo upscaling, instant SEO audits and creator generators&mdash;crafted in-house. Zero uploads, zero sign-ups, zero waiting.</p>
       <div class="lab__chips">
         <span>Whisper AI captions</span>
@@ -1126,7 +1131,7 @@
     <div class="section-head section-head--split">
       <div>
         <span class="eyebrow">[ 06 &middot; Client proof ]</span>
-        <h2 id="faq-heading" class="display">Straight answers,<br /><em>real</em> outcomes.</h2>
+        <h2 data-ncw-reveal id="faq-heading" class="display">Straight answers,<br /><em>real</em> outcomes.</h2>
       </div>
       <p class="lead">Real outcomes across healthcare, fintech and D2C&mdash;and the questions buyers actually ask.</p>
     </div>
@@ -1184,7 +1189,7 @@
   <article class="walk-panel walk-panel--intro" data-walk>
     <div class="wrap walk-panel__inner">
       <span class="walk__kicker">[ The walkthrough &middot; 01 ]</span>
-      <h2 id="walk-heading" class="breath-line">Keep walking. The good part is further in.</h2>
+      <h2 data-ncw-reveal id="walk-heading" class="breath-line">Keep walking. The good part is further in.</h2>
       <p class="walk__sub reveal">A studio is a way of seeing before it is a list of services. So take the long way round&mdash;past the process, the proof and the tools&mdash;and end where the work begins.</p>
       <div class="walk-demo reveal" id="walk-demo">
         <div class="walk-demo__steps" role="tablist" aria-label="Studio walkthrough steps">
@@ -1354,7 +1359,7 @@
   <div class="wrap newsletter__inner">
     <div class="newsletter__copy">
       <span class="eyebrow">[ Studio letter ]</span>
-      <h2 id="newsletter-heading" class="display">Notes from the cutting room.</h2>
+      <h2 data-ncw-reveal id="newsletter-heading" class="display">Notes from the cutting room.</h2>
       <p class="lead">Practical breakdowns on hooks, pacing, identity and local demand&mdash;written from live client work, not a content calendar. 1,100+ articles and growing.</p>
     </div>
     <div class="newsletter__form">
@@ -1563,6 +1568,11 @@
 </div>
 
 <div id="cursor-glow" aria-hidden="true"></div>
+<!-- ============ UNSEEN MOTION LAYER (CDN) ============ -->
+<script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+<script src="/assets/js/unseen-motion.js" defer></script>
 <script src="/js/site-data.js?v=20261214" defer></script>
 <script type="module" src="js/app.js?v=20261214"></script>
 <script src="/js/home-effects.js?v=20261211a" defer></script>

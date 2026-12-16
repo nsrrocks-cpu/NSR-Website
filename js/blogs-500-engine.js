@@ -446,7 +446,7 @@ function articleCover(article, large = false, wide = false) {
 }
 
 /* ---------- Blog UI: previews, filters, pagination, reader ---------- */
-const blogState = { cat: "all", q: "", page: 1, pageSize: 12, initialized: false };
+const blogState = { cat: "branding", q: "", page: 1, pageSize: 12, offset: 0, initialized: false };
 const PIN_KEY = "cw-fav-articles";
 function pinnedArticles() { try { const v = JSON.parse(localStorage.getItem(PIN_KEY) || "[]"); return new Set(Array.isArray(v) ? v : []); } catch (e) { return new Set(); } }
 function togglePinArticle(id) {
@@ -497,7 +497,8 @@ function filteredArticles() {
     const fused = window.CWFuzzy.articles(NCW_BLOG_ARTICLES, blogState.q);
     if (fused) return fused.filter((a) => blogState.cat === "all" || (blogState.cat === "pinned" ? pinnedArticles().has(a.id) : a.category === blogState.cat));
   }
-  return NCW_BLOG_ARTICLES.filter((a) => {
+  return NCW_BLOG_ARTICLES.filter((a) => {if (["reels","youtube","videoediting"].includes(a.category)) return false;
+
     if (blogState.cat === "pinned" ? !pinnedArticles().has(a.id) : blogState.cat !== "all" && a.category !== blogState.cat) return false;
     if (!blogState.q) return true;
     const hay = `${a.title} ${a.excerpt} ${a.categoryLabel} ${a.tags.join(" ")} ${a.audience} ${a.topic} ${a.angle}`.toLowerCase();
@@ -507,8 +508,8 @@ function filteredArticles() {
 function renderBlogFilters() {
   const wrap = $("#blog-filters"); if (!wrap) return;
   const counts = { all: NCW_BLOG_ARTICLES.length };
-  NCW_BLOG_ARTICLES.forEach((a) => { counts[a.category] = (counts[a.category] || 0) + 1; });
-  wrap.innerHTML = `<button type="button" class="chip ${blogState.cat === "all" ? "chip--active" : ""}" data-blog-cat="all">All <span class="ncw-count">${counts.all}</span></button>` + `<button type="button" class="chip ${blogState.cat === "pinned" ? "chip--active" : ""}" data-blog-cat="pinned">★ Pinned <span class="ncw-count">${pinnedArticles().size}</span></button>` + Object.entries(BLOG_CATEGORIES).map(([id, cat]) => `<button type="button" class="chip ${blogState.cat === id ? "chip--active" : ""}" data-blog-cat="${id}">${esc(cat.short)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
+  NCW_BLOG_ARTICLES.forEach((a) => { if (!["reels","youtube","videoediting"].includes(a.category)) counts[a.category] = (counts[a.category] || 0) + 1; });
+  wrap.innerHTML = `<button type="button" class="chip ${blogState.cat === "all" ? "chip--active" : ""}" data-blog-cat="all">All <span class="ncw-count">${counts.all}</span></button>` + `<button type="button" class="chip ${blogState.cat === "pinned" ? "chip--active" : ""}" data-blog-cat="pinned">★ Pinned <span class="ncw-count">${pinnedArticles().size}</span></button>` + Object.entries(BLOG_CATEGORIES).map(([id, cat]) => {if(!['reels','youtube','videoediting'].includes(id))return`<button type="button" class="chip ${blogState.cat === id ? "chip--active" : ""}" data-blog-cat="${id}">${esc(cat.short)} <span class="ncw-count">${counts[id] || 0}</span></button>`;}).join("");
   $$("[data-blog-cat]", wrap).forEach((b) => b.addEventListener("click", () => { blogState.cat = b.dataset.blogCat; blogState.page = 1; renderBlogFilters(); renderBlogGrid(); }));
 }
 function ensurePageSizeControl() {
@@ -523,10 +524,10 @@ function renderBlogGrid() {
   const list = filteredArticles(); const pages = Math.max(1, Math.ceil(list.length / blogState.pageSize)); blogState.page = clamp(blogState.page, 1, pages);
   const start = (blogState.page - 1) * blogState.pageSize; const pageItems = list.slice(start, start + blogState.pageSize);
   const countEl = $("[data-blog-result-count]"); if (countEl) countEl.textContent = `${list.length} articles`;
-  grid.innerHTML = pageItems.length ? pageItems.map((a, i) => `<article class="article-card${i === 0 ? " article-card--feature" : ""}" tabindex="0" role="button" data-article-id="${esc(a.id)}" aria-label="Read: ${esc(a.title)}">
+  grid.innerHTML = pageItems.length ? `<div class="blog-grid" role="main" aria-label="Blog">` + pageItems.map((a, i) => `<article class="article-card${i === 0 ? " article-card--feature" : ""}" tabindex="0" role="button" data-article-id="${esc(a.id)}" aria-label="Read: ${esc(a.title)}">
     ${articleCover(a, false, i === 0)}
     <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min</span></div><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read article →</span></div>
-  </article>`).join("") : `<div class="ncw-empty">No articles match that search. Try “reels”, “logo”, “SEO” or “pricing”.</div>`;
+  </article>`).join("") + `</div>` : `<div class="ncw-empty">No articles match that search. Try “reels”, “logo”, “SEO” or “pricing”.</div>`; grid.classList.add("articles-loaded");
   renderBlogPagination(pages);
 }
 function renderBlogPagination(pages) {
@@ -536,7 +537,7 @@ function renderBlogPagination(pages) {
   let last = 0; const buttons = [];
   [...nums].sort((a, b) => a - b).forEach((n) => { if (last && n - last > 1) buttons.push(`<span class="ncw-page-ellipsis">…</span>`); buttons.push(`<button type="button" data-page="${n}" class="${n === blogState.page ? "active" : ""}" aria-label="Page ${n}" ${n === blogState.page ? 'aria-current="page"' : ""}>${n}</button>`); last = n; });
   wrap.innerHTML = `<button type="button" data-page="${blogState.page - 1}" ${blogState.page === 1 ? "disabled" : ""}>← Prev</button>${buttons.join("")}<button type="button" data-page="${blogState.page + 1}" ${blogState.page === pages ? "disabled" : ""}>Next →</button>`;
-  $$("[data-page]", wrap).forEach((b) => b.addEventListener("click", () => { blogState.page = clamp(Number(b.dataset.page), 1, pages); renderBlogGrid(); $("#blog")?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
+  $$("[data-page]", wrap).forEach((b) => b.addEventListener("click", () => { blogState.page = clamp(Number(b.dataset.page), 1, pages); blogState.offset = (blogState.offset + 1) % 4; renderBlogGrid(); $("#blog")?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
 }
 function toolNameById(id) { const t = (window.CWTools?.tools || []).find((x) => x.id === id); return t ? t.name : String(id).replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); }
 function openArticle(articleOrId) {
