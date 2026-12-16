@@ -82,7 +82,7 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
 /* Tiles carry the right margin (not flex gap) so translateX(-50%) loops seamlessly. */
-.logo-row__track { display: flex; width: max-content; animation: logoRowScroll 95s linear infinite; }
+.logo-row__track { display: flex; width: max-content; animation: logoRowScroll 95s linear infinite; list-style: none; margin: 0; padding: 0; }
 /* Bottom row holds the 13 white-ground marks (vs 35 dark above), so its
    duration scales down to keep a similar slow crawl speed. */
 .logo-row--reverse .logo-row__track { animation-direction: reverse; animation-duration: 43s; }
@@ -135,5 +135,5 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
 
 /* Crawlable legal links in the footer baseline (Privacy / Sitemap) */
 .footer__legal { display: inline-flex; flex-wrap: wrap; gap: 1.125rem; }
-.footer__legal a { color: inherit; text-decoration: none; opacity: .72; transition: opacity .2s ease; }
-.footer__legal a:hover, .footer__legal a:focus-visible { opacity: 1; text-decoration: underline; text-underline-offset: .25em; }
+.footer__legal a { color: inherit; text-decoration: none; transition: color .2s ease; }
+.footer__legal a:hover, .footer__legal a:focus-visible { text-decoration: underline; text-underline-offset: .25em; }

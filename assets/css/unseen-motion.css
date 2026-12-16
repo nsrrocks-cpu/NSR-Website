@@ -136,6 +136,10 @@
   transform: translate3d(0, 0, 0) rotate(0deg);
 }
 
+.ncw-line-inner.ncw-line-inner--instant {
+  transition: none;
+}
+
 /* --------------------------------------------------------------------------
    4. Portfolio Media Frame, Velocity Skew & Hover Zoom (.ncw-media-wrap)
    -------------------------------------------------------------------------- */

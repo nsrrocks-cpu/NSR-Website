@@ -102,6 +102,9 @@
       for (i = 0; i < nodes.length; i++) {
         if (nodes[i].nodeName === "BR") {
           if (current.length) { segments.push(current); current = []; }
+          /* A leftover <br> would render an empty line above the masks and
+             change the heading's height (CLS) the moment it is split. */
+          if (nodes[i].parentNode) nodes[i].parentNode.removeChild(nodes[i]);
         } else {
           current.push(nodes[i]);
         }
@@ -113,14 +116,18 @@
         var mask = document.createElement("div");
         mask.className = "ncw-line-mask";
         var inner = document.createElement("div");
-        inner.className = "ncw-line-inner";
-        if (s > 0) inner.style.transitionDelay = (s * 0.08) + "s";
+        /* If a heading was already revealed before React swapped the tree,
+           rebuild it in place without replaying the slide-up transition. */
+        var instant = !!flags.revealed;
+        inner.className = "ncw-line-inner" + (instant ? " ncw-line-inner--instant is-in" : "");
+        if (s > 0 && !instant) inner.style.transitionDelay = (s * 0.08) + "s";
         for (var j = 0; j < segments[s].length; j++) inner.appendChild(segments[s][j]);
         mask.appendChild(inner);
         el.appendChild(mask);
       }
 
       function reveal() {
+        flags.revealed = 1;
         each(el.querySelectorAll(".ncw-line-inner"), function (n) {
           n.classList.add("is-in");
         });

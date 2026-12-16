@@ -40,10 +40,10 @@
 <link rel="icon" href="/favicon.svg?v=20261214" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261214" sizes="180x180">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/blog.css?v=20261212a">
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-normal-500-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high" />
+<link rel="preload" href="/assets/fonts/dm-sans-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high" />
+<link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261216a" />
+<link rel="stylesheet" href="/css/blog.css?v=20261216a">
 <link rel="stylesheet" href="/css/effects.css?v=20261212a">
 <link rel="stylesheet" href="/css/site-chrome.css?v=20261213a">
 <script src="/js/theme-init.js?v=20261214"></script>
@@ -53,7 +53,7 @@
 <header class="blog-header">
   <div class="wrap blog-header__wrap">
     <a class="blog-brand" href="/" aria-label="Natwar Creative World home">
-      <img src="/media/nr-logo.webp" alt="NR logo" width="661" height="345" decoding="async">
+      <img src="/media/nr-logo-sm.webp?v=20261216a" alt="NR logo" width="132" height="69" decoding="async">
       <span>Natwar <b>Creative World</b></span>
     </a>
     <nav class="blog-nav" aria-label="Main">
@@ -73,17 +73,193 @@
     <p class="lede">Video production, logo design, graphic design and social media workflows — editing, hooks, branding and hiring, written from real studio work instead of recycled growth hacks. Search, filter, and read what matters to your next project.</p>
   </section>
 
+  <!-- Filters, first-page articles and pagination are prerendered (identical markup to what
+       js/blogs-500-engine.js renders on init) so the grid reserves its height before JS runs
+       and the CTA below it does not jump (CLS). Keep both in sync when the card template changes. -->
   <section class="blog-toolbar" aria-label="Article controls">
     <label class="blog-search-wrap">
       <span class="visually-hidden">Search articles</span>
       <input type="search" id="blog-search" placeholder="Search 1100+ articles — try “reels”, “DaVinci”, “logo” or “hiring”" autocomplete="off">
     </label>
-    <div class="blog-filters" id="blog-filters" role="group" aria-label="Filter by category"></div>
+    <div class="blog-filters" id="blog-filters" role="group" aria-label="Filter by category"><button type="button" class="chip " data-blog-cat="all">All <span class="ncw-count">1100</span></button><button type="button" class="chip " data-blog-cat="pinned">★ Pinned <span class="ncw-count">0</span></button><button type="button" class="chip chip--active" data-blog-cat="branding">Branding <span class="ncw-count">62</span></button><button type="button" class="chip " data-blog-cat="ai">AI Video <span class="ncw-count">72</span></button><button type="button" class="chip " data-blog-cat="local">Local Marketing <span class="ncw-count">72</span></button><button type="button" class="chip " data-blog-cat="design">Design <span class="ncw-count">62</span></button><button type="button" class="chip " data-blog-cat="seo">SEO <span class="ncw-count">48</span></button><button type="button" class="chip " data-blog-cat="freelance">Freelancing <span class="ncw-count">40</span></button><button type="button" class="chip " data-blog-cat="hiring">Hiring <span class="ncw-count">100</span></button></div>
+  <div class="ncw-blog-size-row"><label for="blog-page-size">Per page</label><select id="blog-page-size" aria-label="Articles per page"><option value="12" selected="">12</option><option value="24">24</option><option value="48">48</option><option value="10">10</option><option value="20">20</option><option value="50">50</option></select><span data-blog-result-count="">62 articles</span></div>
   </section>
 
   <h2 class="visually-hidden">Latest articles</h2>
-  <section class="blog-grid" id="blog-grid" aria-live="polite"></section>
-  <nav class="blog-pagination" id="blog-pagination" aria-label="Article pages"></nav>
+  <section class="blog-grid" id="blog-grid" aria-live="polite">
+    <div class="blog-grid"><article class="article-card article-card--feature" data-article-id="branding-strategy-first-identity-for-clinics-hospitals-master-clinic-logos">
+    <a class="article-card__link" href="/blog/?article=branding-strategy-first-identity-for-clinics-hospitals-master-clinic-logos">
+    <div class="article-cover article-cover--wide" style="--pill:#7C2AE8">
+    <img src="/media/pf-reels.webp" alt="clinic logos for clinics &amp; hospitals" loading="eager" width="1400" height="788" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-25</span><span>4 min</span></div><h3>Strategy-First Identity for clinics &amp; hospitals: Master clinic logos</h3><p>Clinic logos for clinics &amp; hospitals: a playbook on strategy-first identity, with recognition in a 5-second test benchmarks and a copy-ready checklist built for instant recognition.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-cafe-identities-the-checklist-for-clinics-hospitals">
+    <a class="article-card__link" href="/blog/?article=branding-cafe-identities-the-checklist-for-clinics-hospitals">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/pf-social-media.webp" alt="café identities for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-25</span><span>5 min</span></div><h3>Café identities — The Checklist for clinics &amp; hospitals</h3><p>Café identities for clinics &amp; hospitals: a checklist on strategy-first identity, with reprint consistency benchmarks and a copy-ready checklist built for print-ready files.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-how-clinics-hospitals-can-use-strategy-first-identity-to-improve-real-estate-brands">
+    <a class="article-card__link" href="/blog/?article=branding-how-clinics-hospitals-can-use-strategy-first-identity-to-improve-real-estate-brands">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/pf-video-editing.webp" alt="real-estate brands for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-24</span><span>6 min</span></div><h3>How clinics &amp; hospitals Can Use Strategy-First Identity to Improve Real-estate brands</h3><p>Real-estate brands for clinics &amp; hospitals: a workflow on strategy-first identity, with design revision requests benchmarks and a copy-ready checklist built for consistent socials.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-strategy-first-identity-a-practical-guide-to-coaching-institutes-for-clinics-hospitals">
+    <a class="article-card__link" href="/blog/?article=branding-strategy-first-identity-a-practical-guide-to-coaching-institutes-for-clinics-hospitals">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/fabricare.webp" alt="coaching institutes for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-24</span><span>7 min</span></div><h3>Strategy-First Identity: A Practical Guide to Coaching institutes for clinics &amp; hospitals</h3><p>Coaching institutes for clinics &amp; hospitals: a guide on strategy-first identity, with recognition in a 5-second test benchmarks and a copy-ready checklist built for faster recall.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-avoid-these-e-commerce-labels-mistakes-strategy-first-identity-for-clinics-hospitals">
+    <a class="article-card__link" href="/blog/?article=branding-avoid-these-e-commerce-labels-mistakes-strategy-first-identity-for-clinics-hospitals">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/phoenix-aeronova.webp" alt="e-commerce labels for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-23</span><span>4 min</span></div><h3>Avoid These E-commerce labels Mistakes: Strategy-First Identity for clinics &amp; hospitals</h3><p>E-commerce labels for clinics &amp; hospitals: a mistake audit on strategy-first identity, with reprint consistency benchmarks and a copy-ready checklist built for fewer redesign requests.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-hospital-marks-metrics-strategy-first-identity-for-clinics-hospitals">
+    <a class="article-card__link" href="/blog/?article=branding-hospital-marks-metrics-strategy-first-identity-for-clinics-hospitals">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/social-reels.webp" alt="hospital marks for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-23</span><span>5 min</span></div><h3>Hospital marks Metrics: Strategy-First Identity for clinics &amp; hospitals</h3><p>Hospital marks for clinics &amp; hospitals: a metrics review on strategy-first identity, with design revision requests benchmarks and a copy-ready checklist built for instant recognition.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-the-clinics-hospitals-strategy-first-identity-system-for-restaurant-packaging">
+    <a class="article-card__link" href="/blog/?article=branding-the-clinics-hospitals-strategy-first-identity-system-for-restaurant-packaging">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/cw_logo.webp" alt="restaurant packaging for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-22</span><span>6 min</span></div><h3>The clinics &amp; hospitals Strategy-First Identity System for Restaurant packaging</h3><p>Restaurant packaging for clinics &amp; hospitals: a system on strategy-first identity, with recognition in a 5-second test benchmarks and a copy-ready checklist built for consistent socials.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-creator-wordmarks-premium-shelf-presence-with-strategy-first-identity">
+    <a class="article-card__link" href="/blog/?article=branding-creator-wordmarks-premium-shelf-presence-with-strategy-first-identity">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/cw_reels.webp" alt="creator wordmarks for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-22</span><span>7 min</span></div><h3>Creator wordmarks — premium shelf presence with Strategy-First Identity</h3><p>Creator wordmarks for clinics &amp; hospitals: a outcome plan on strategy-first identity, with reprint consistency benchmarks and a copy-ready checklist built for premium shelf presence.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-strategy-first-identity-for-clinics-hospitals-master-pharma-packaging">
+    <a class="article-card__link" href="/blog/?article=branding-strategy-first-identity-for-clinics-hospitals-master-pharma-packaging">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/cw_design.webp" alt="pharma packaging for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-21</span><span>4 min</span></div><h3>Strategy-First Identity for clinics &amp; hospitals: Master pharma packaging</h3><p>Pharma packaging for clinics &amp; hospitals: a playbook on strategy-first identity, with design revision requests benchmarks and a copy-ready checklist built for faster recall.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-gym-logos-the-checklist-for-clinics-hospitals">
+    <a class="article-card__link" href="/blog/?article=branding-gym-logos-the-checklist-for-clinics-hospitals">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/cw_grading.webp" alt="gym logos for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-21</span><span>5 min</span></div><h3>Gym logos — The Checklist for clinics &amp; hospitals</h3><p>Gym logos for clinics &amp; hospitals: a checklist on strategy-first identity, with recognition in a 5-second test benchmarks and a copy-ready checklist built for instant recognition.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-how-clinics-hospitals-can-use-strategy-first-identity-to-improve-jewellery-identities">
+    <a class="article-card__link" href="/blog/?article=branding-how-clinics-hospitals-can-use-strategy-first-identity-to-improve-jewellery-identities">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/cw_hero.webp" alt="jewellery identities for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-20</span><span>6 min</span></div><h3>How clinics &amp; hospitals Can Use Strategy-First Identity to Improve Jewellery identities</h3><p>Jewellery identities for clinics &amp; hospitals: a workflow on strategy-first identity, with reprint consistency benchmarks and a copy-ready checklist built for print-ready files.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article><article class="article-card" data-article-id="branding-strategy-first-identity-a-practical-guide-to-consulting-brands-for-clinics-hospitals">
+    <a class="article-card__link" href="/blog/?article=branding-strategy-first-identity-a-practical-guide-to-consulting-brands-for-clinics-hospitals">
+    <div class="article-cover" style="--pill:#7C2AE8">
+    <img src="/media/pf-brand-identity.webp" alt="consulting brands for clinics &amp; hospitals" loading="lazy" width="900" height="506" data-fallback-label="Branding">
+    <span class="article-cover__shade"></span>
+    <span class="article-cover__grid" aria-hidden="true"></span>
+    <span class="article-cover__scan" aria-hidden="true"></span>
+    <span class="article-cat-pill" style="--pill:#7C2AE8">Branding</span>
+    <span class="article-format-pill">BRAND</span>
+    <span class="article-cover__angle">Strategy-First Identity</span>
+    <span class="article-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></span>
+  </div>
+    <div class="article-body"><div class="article-meta"><span>Branding</span><span>2026-09-20</span><span>7 min</span></div><h3>Strategy-First Identity: A Practical Guide to Consulting brands for clinics &amp; hospitals</h3><p>Consulting brands for clinics &amp; hospitals: a guide on strategy-first identity, with design revision requests benchmarks and a copy-ready checklist built for consistent socials.</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
+  </article></div>
+  </section>
+  <nav class="blog-pagination" id="blog-pagination" aria-label="Article pages">
+    <button type="button" data-page="0" disabled="">← Prev</button><button type="button" data-page="1" class="active" aria-label="Page 1" aria-current="page">1</button><button type="button" data-page="2" class="" aria-label="Page 2">2</button><span class="ncw-page-ellipsis">…</span><button type="button" data-page="6" class="" aria-label="Page 6">6</button><button type="button" data-page="2">Next →</button>
+  </nav>
 
   <section class="blog-cta">
     <p>Need this done for your brand instead of reading about it?</p>
@@ -107,7 +283,7 @@
 </div>
 
 <script src="/js/site-data.js?v=20261214" defer></script>
-<script src="/js/blogs-500-engine.js?v=20261216a" defer></script>
+<script src="/js/blogs-500-engine.js?v=20261216b" defer></script>
 <script src="/js/blog-page.js?v=20261212a" defer></script>
 <script src="/js/site-nav.js?v=20261213a" defer></script>
 </body>

@@ -1267,6 +1267,9 @@ function toast(msg) {
   setTimeout(function () { t.remove(); }, 4200);
 }
 function scoreColor(s) { return s >= 25 ? '#16c784' : s <= -25 ? '#ea3943' : '#f0b90b'; }
+/* CSS-var twin for text: follows the theme tokens above, whose light-mode
+   values are darkened so small score text still meets 4.5:1. */
+function scoreColorVar(s) { return s >= 25 ? 'var(--ok)' : s <= -25 ? 'var(--bad)' : 'var(--warn)'; }
 function badgeHTML(score) {
   var cls = score >= 60 ? 'sb' : score >= 25 ? 'b' : score > -25 ? 'n' : score > -60 ? 's' : 'ss';
   var lab = score >= 60 ? 'STRONG BUY' : score >= 25 ? 'BUY' : score > -25 ? 'NEUTRAL' : score > -60 ? 'SELL' : 'STRONG SELL';
@@ -1300,11 +1303,11 @@ function renderScores() {
   arc.style.stroke = scoreColor(sc.overall);
   arc.style.strokeDashoffset = String(arcLen - clamp((sc.overall + 100) / 200, 0, 1) * arcLen);
   $('gaugeScore').textContent = (sc.overall > 0 ? '+' : '') + sc.overall;
-  $('gaugeScore').style.color = scoreColor(sc.overall);
+  $('gaugeScore').style.color = scoreColorVar(sc.overall);
   $('gaugeVerdict').textContent = verdict(sc.overall);
   function hz(idScore, idWhy, h) {
-    var el = $(idScore); el.textContent = (h.score > 0 ? '+' : '') + h.score; el.style.color = scoreColor(h.score);
-    $(idWhy).textContent = verdict(h.score).replace(' bias', ''); $(idWhy).style.color = scoreColor(h.score);
+    var el = $(idScore); el.textContent = (h.score > 0 ? '+' : '') + h.score; el.style.color = scoreColorVar(h.score);
+    $(idWhy).textContent = verdict(h.score).replace(' bias', ''); $(idWhy).style.color = scoreColorVar(h.score);
   }
   hz('hzIntra', 'hzIntraWhy', sc.intra); hz('hzSwing', 'hzSwingWhy', sc.swing); hz('hzLong', 'hzLongWhy', sc.long);
   var all = sc.factors.slice().sort(function (a, b) { return Math.abs(b.pts) - Math.abs(a.pts); });
@@ -1702,6 +1705,8 @@ function renderAll() {
 function setModeUI() {
   $('tabStock').classList.toggle('on', S.mode === 'stock');
   $('tabCrypto').classList.toggle('on', S.mode === 'crypto');
+  $('tabStock').setAttribute('aria-pressed', String(S.mode === 'stock'));
+  $('tabCrypto').setAttribute('aria-pressed', String(S.mode === 'crypto'));
   var inp = $('searchInput');
   inp.placeholder = S.mode === 'crypto' ? 'Search crypto… e.g. BTC, ETH, SOLANA' : 'Search stocks… e.g. RELIANCE, AAPL, TCS.NS';
   renderPopChips();

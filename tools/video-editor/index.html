@@ -23,20 +23,20 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Quick Video Editor — NR Creator Lab","url":"https://natwarrathore.in/tools/video-editor/","applicationCategory":"MultimediaApplication","operatingSystem":"Any (Web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@id":"https://natwarrathore.in/#business"},"publisher":{"@id":"https://natwarrathore.in/#business"},"inLanguage":"en-IN"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Creator Lab","item":"https://natwarrathore.in/tools/"},{"@type":"ListItem","position":2,"name":"Quick Video Editor","item":"https://natwarrathore.in/tools/video-editor/"}]}]}
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" href="/assets/fonts/bricolage-grotesque-normal-500-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high" />
+<link rel="preload" href="/assets/fonts/dm-sans-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high" />
+<link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261216a" />
 <link rel="stylesheet" href="/css/styles.css?v=20261211b">
 <link rel="stylesheet" href="/css/tools.css?v=20261214b">
-<link rel="stylesheet" href="/css/video-editor.css?v=20261211a">
+<link rel="stylesheet" href="/css/video-editor.css?v=20261216a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body class="tools-page ve-page">
   <a class="skip-link" href="#ve-main">Skip to editor</a>
   <header class="site-header" id="site-header">
     <div class="header__wrap">
-      <a class="brand" href="/" aria-label="Natwar Rathore Creative World home">
-        <span class="brand__logo-wrap"><img class="brand__logo brand__logo--img" src="/media/nr-logo.webp" alt="NR logo" width="661" height="345" decoding="async"></span>
+      <a class="brand" href="/" aria-label="Natwar Creative World home">
+        <span class="brand__logo-wrap"><img class="brand__logo brand__logo--img" src="/media/nr-logo-sm.webp?v=20261216a" alt="NR logo" width="132" height="69" decoding="async"></span>
         <span class="brand__wordmark">Natwar <span class="brand__cw">Creative World</span></span>
       </a>
       <div class="tools-head__actions">
@@ -147,7 +147,7 @@
             <p class="ve-help">Exports the visible frame area with your text overlay as a WebM video (browser-based). For pro color/mastering, send the cut to Natwar.</p>
             <div class="ve-actions">
               <button type="button" class="btn btn--acid" id="ve-export">Export WebM</button>
-              <button type="button" class="btn btn--ghost" id="ve-reset">Reset</button>
+              <button type="button" class="btn btn--ghost ve-btn" id="ve-reset">Reset</button>
             </div>
             <p class="ve-statusline" id="ve-export-status" aria-live="polite"></p>
           </div>

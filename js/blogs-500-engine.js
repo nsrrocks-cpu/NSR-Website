@@ -513,7 +513,17 @@ function renderBlogFilters() {
   $$("[data-blog-cat]", wrap).forEach((b) => b.addEventListener("click", () => { blogState.cat = b.dataset.blogCat; blogState.page = 1; renderBlogFilters(); renderBlogGrid(); }));
 }
 function ensurePageSizeControl() {
-  const toolbar = $(".blog-toolbar"); if (!toolbar || $("#blog-page-size")) return;
+  const toolbar = $(".blog-toolbar"); if (!toolbar) return;
+  const existing = $("#blog-page-size");
+  if (existing) {
+    /* Prerendered in blog/index.html to reserve layout space (CLS); this
+       hooks the server-rendered control up instead of creating a duplicate. */
+    if (!existing.dataset.ncwBound) {
+      existing.dataset.ncwBound = "1";
+      existing.addEventListener("change", (e) => { blogState.pageSize = Number(e.target.value); blogState.page = 1; renderBlogGrid(); });
+    }
+    return;
+  }
   const row = document.createElement("div"); row.className = "ncw-blog-size-row";
   row.innerHTML = `<label for="blog-page-size">Per page</label><select id="blog-page-size" aria-label="Articles per page"><option value="12" selected>12</option><option value="24">24</option><option value="48">48</option><option value="10">10</option><option value="20">20</option><option value="50">50</option></select><span data-blog-result-count></span>`;
   toolbar.appendChild(row);
@@ -524,9 +534,11 @@ function renderBlogGrid() {
   const list = filteredArticles(); const pages = Math.max(1, Math.ceil(list.length / blogState.pageSize)); blogState.page = clamp(blogState.page, 1, pages);
   const start = (blogState.page - 1) * blogState.pageSize; const pageItems = list.slice(start, start + blogState.pageSize);
   const countEl = $("[data-blog-result-count]"); if (countEl) countEl.textContent = `${list.length} articles`;
-  grid.innerHTML = pageItems.length ? `<div class="blog-grid" role="main" aria-label="Blog">` + pageItems.map((a, i) => `<article class="article-card${i === 0 ? " article-card--feature" : ""}" tabindex="0" role="button" data-article-id="${esc(a.id)}" aria-label="Read: ${esc(a.title)}">
+  grid.innerHTML = pageItems.length ? `<div class="blog-grid">` + pageItems.map((a, i) => `<article class="article-card${i === 0 ? " article-card--feature" : ""}" data-article-id="${esc(a.id)}">
+    <a class="article-card__link" href="/blog/?article=${encodeURIComponent(a.id)}">
     ${articleCover(a, false, i === 0)}
     <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min</span></div><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read article →</span></div>
+    </a>
   </article>`).join("") + `</div>` : `<div class="ncw-empty">No articles match that search. Try “reels”, “logo”, “SEO” or “pricing”.</div>`; grid.classList.add("articles-loaded");
   renderBlogPagination(pages);
 }
@@ -606,8 +618,13 @@ function initBlogs() {
   if (search) { let t; search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { blogState.q = search.value.trim().toLowerCase(); blogState.page = 1; renderBlogGrid(); }, 120); }); }
   const grid = $("#blog-grid");
   if (grid) {
-    grid.addEventListener("click", (e) => { const card = e.target.closest("[data-article-id]"); if (card) openArticle(card.dataset.articleId); });
-    grid.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-article-id]")) { e.preventDefault(); openArticle(e.target.dataset.articleId); } });
+    grid.addEventListener("click", (e) => {
+      const card = e.target.closest("[data-article-id]");
+      if (!card) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      openArticle(card.dataset.articleId);
+    });
   }
   $("#blog-modal-close")?.addEventListener("click", closeArticle);
   $(".blog-modal__backdrop")?.addEventListener("click", closeArticle);

@@ -3006,15 +3006,17 @@ function renderTools() {
       tool.app ? `<span class="tool-flag tool-flag--app">⚡ Live app</span>` : "",
       !isPopular && !isAI && tool.cat === "brand" ? `<span class="tool-flag tool-flag--new">New</span>` : ""
     ].filter(Boolean).join("");
-    return `<article class="tool-card tool-card--${esc(tool.cat)}" tabindex="0" role="button" data-tool-id="${esc(tool.id)}" aria-label="Open ${esc(tool.name)}">
+    return `<article class="tool-card tool-card--${esc(tool.cat)}" data-tool-id="${esc(tool.id)}">
+      <button type="button" class="ncw-fav ${favs.has(tool.id) ? "is-fav" : ""}" data-fav="${esc(tool.id)}" aria-pressed="${favs.has(tool.id)}" aria-label="Toggle favorite: ${esc(tool.name)}">${favs.has(tool.id) ? "★" : "☆"}</button>
+      <a class="tool-card__link" href="/tools/?tool=${encodeURIComponent(tool.id)}">
       <div class="ncw-tool-top">
         <span class="tool-cat-badge tool-cat-badge--${esc(tool.cat)}"><span class="tool-cat-badge__ico">${NCW_CAT_ICONS[tool.cat] || "✦"}</span><span>${esc(NCW_CATEGORIES[tool.cat] || tool.cat)}</span></span>
-        <button type="button" class="ncw-fav ${favs.has(tool.id) ? "is-fav" : ""}" data-fav="${esc(tool.id)}" aria-pressed="${favs.has(tool.id)}" aria-label="Toggle favorite: ${esc(tool.name)}">${favs.has(tool.id) ? "★" : "☆"}</button>
       </div>
       <span class="tool-index">${pad2(index + 1)}</span>
       <div class="tool-headline"><span class="tool-glyph" aria-hidden="true">${toolIconSvg(tool)}</span><h3>${esc(tool.name)}</h3></div><p>${esc(tool.desc)}</p>
       <div class="tool-flags">${flags}</div>
       <span class="ncw-launch">Open workspace →</span>
+      </a>
     </article>`;
   }).join("") : `<div class="ncw-empty">No tools match your search. Try “contrast”, “GST”, “SRT” or “QR”.</div>`;
   hydrateIcons();
@@ -3274,7 +3276,7 @@ function closeTool(silent = false) {
   } catch (e) { /* ignore */ }
   if (!silent) {
     if (toolReturnFocus && document.contains(toolReturnFocus)) { try { toolReturnFocus.focus({ preventScroll: true }); } catch (e) { /* noop */ } }
-    else { const card = $(`[data-tool-id="${CSS.escape(location.hash.slice(1))}"]`); if (card) card.focus?.({ preventScroll: true }); }
+    else { const card = $(`[data-tool-id="${CSS.escape(location.hash.slice(1))}"] .tool-card__link`); if (card) card.focus?.({ preventScroll: true }); }
   }
   toolReturnFocus = null;
 }
@@ -3294,8 +3296,15 @@ function initTools() {
   if (search) { let t; search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { toolState.q = search.value.trim().toLowerCase(); renderTools(); }, 120); }); }
   const grid = $("#tools-grid");
   if (grid) {
-    grid.addEventListener("click", (e) => { const fav = e.target.closest("[data-fav]"); if (fav) { e.stopPropagation(); toggleFavorite(fav.dataset.fav); return; } const card = e.target.closest("[data-tool-id]"); if (card) openTool(card.dataset.toolId); });
-    grid.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-tool-id]")) { e.preventDefault(); openTool(e.target.dataset.toolId); } });
+    grid.addEventListener("click", (e) => {
+      const fav = e.target.closest("[data-fav]");
+      if (fav) { e.stopPropagation(); toggleFavorite(fav.dataset.fav); return; }
+      const card = e.target.closest("[data-tool-id]");
+      if (!card) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      openTool(card.dataset.toolId);
+    });
   }
   $("#tool-modal-close")?.addEventListener("click", () => closeTool());
   $(".tool-modal__backdrop")?.addEventListener("click", () => closeTool());

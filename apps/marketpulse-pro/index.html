@@ -35,7 +35,6 @@
 </script>
 </head>
 <body>
-<h1 class="visually-hidden">MarketPulse Pro — free stock and crypto market analyzer</h1>
 <div id="fx-prog"></div>
 
 <header class="top">
@@ -56,11 +55,12 @@
 </header>
 
 <main class="wrap">
+<h1 class="visually-hidden">MarketPulse Pro — free stock and crypto market analyzer</h1>
   <!-- SEARCH -->
   <section class="panel searchpanel">
-    <div class="modebar" role="tablist">
-      <button id="tabStock" data-mode="stock">📈 Stocks</button>
-      <button id="tabCrypto" data-mode="crypto" class="on">🪙 Crypto</button>
+    <div class="modebar" role="group" aria-label="Market mode">
+      <button id="tabStock" data-mode="stock" aria-pressed="false">📈 Stocks</button>
+      <button id="tabCrypto" data-mode="crypto" class="on" aria-pressed="true">🪙 Crypto</button>
       <span class="livewrap"><i id="liveDot"></i><span id="liveTxt">LIVE</span></span>
     </div>
     <div class="searchrow">
@@ -292,11 +292,11 @@
         </div>
         <div id="pfSummary" class="muted small">Star a symbol to track it here. Add qty + buy price to see live P&amp;L (saved in your browser).</div>
         <div class="tablewrap"><table class="tbl" id="watchTable">
-          <thead><tr><th>Symbol</th><th>Price</th><th>24h%</th><th>P&amp;L</th><th></th></tr></thead>
+          <thead><tr><th>Symbol</th><th>Price</th><th>24h%</th><th>P&amp;L</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
           <tbody id="watchBody"></tbody></table></div>
         <h3>🔔 Price alert (this symbol)</h3>
         <div class="wladd">
-          <select id="alSide"><option value="above">Above</option><option value="below">Below</option></select>
+          <select id="alSide" aria-label="Alert side"><option value="above">Above</option><option value="below">Below</option></select>
           <input id="alPrice" type="number" step="any" placeholder="Alert price" style="flex:1;min-width:90px">
           <button id="alAdd" class="ghost">Set alert</button>
         </div>

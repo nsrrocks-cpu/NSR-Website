@@ -51,3 +51,9 @@
   .ve-row, .ve-notes { grid-template-columns: 1fr; }
   .ve-stage { padding: 8px; }
 }
+
+/* Accessibility (axe): hero accent, ghost playback buttons, inline link */
+.ve-hero .display em { color: #4A52E8; /* 3.4:1 on the hero ground (was 2.8:1) */ }
+.ve-btn { color: #F6F3EA; border-color: rgba(246, 243, 234, 0.4); background: transparent; }
+.ve-btn:hover { border-color: #F6F3EA; }
+.ve-note p a { text-decoration: underline; text-underline-offset: 3px; }

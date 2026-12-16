@@ -587,7 +587,7 @@ html[data-theme="light"] .fr-filters button[aria-pressed="true"] {
   font-family: var(--fr-mono);
   font-size: 11px;
   letter-spacing: 0.14em;
-  color: var(--fr-violet);
+  color: #6b36c9; /* 6.4:1 on the white card (was 3.9:1) */
 }
 .fr-step h3 {
   font-family: var(--fr-display);

@@ -250,3 +250,54 @@ feed.xml                          domain, links, GUIDs, channel metadata
 manifest.webmanifest              id
 motion/index.html                 rebuilt noindex stub
 ```
+
+---
+
+## Addendum — performance & accessibility pass (later, 16 Dec 2026)
+
+Measured first with axe-core (WCAG 2A/AA + 2.1) and throttled mobile/desktop
+CLS/LCP probes (150 ms RTT, 1.6 Mbps, 4× CPU), then re-measured after fixes.
+
+| Metric | Before | After |
+| --- | --- | --- |
+| axe violations `/` | 3 (contrast, label-name, listitem×48) | **0** |
+| axe violations `/blog/` | 5 (14 nodes) | **0** |
+| axe violations `/tools/` | 4 (240 nodes) | **0** |
+| axe violations `/frames/` | 1 | **0** |
+| axe violations `/tools/video-editor/` | 3 | **0** |
+| axe violations `/apps/marketpulse-pro/` | 5 (critical incl.) | **0** |
+| CLS mobile `/` | 0.213 | **0.003** |
+| CLS desktop `/` | 0.389 | **0.002** |
+| CLS mobile `/blog/` | 0.71 | **0.001** |
+| CLS mobile `/tools/` | 0.000 | 0.000 |
+| Google Fonts requests | 2 external origins, render-blocking CSS | **0** (self-hosted, `/assets/fonts/`) |
+| Header logo payload | 661×345, 54 KB ×2 | 132×69, 5 KB (`nr-logo-sm.webp`; large file kept for schema/masks) |
+| Logo-wall images | 96 eager-loaded | lazy, explicit 160×100 boxes, load on approach |
+
+Key changes:
+
+- **Self-hosted fonts, `font-display: optional` + per-page preloads.**
+  Blocking webfonts caused the desktop/mobile CLS (proven by re-measuring
+  with fonts blocked: 0.005). `optional` never swaps late enough to reflow;
+  preloaded critical faces still apply on first paint.
+- **Split-line scoping fix** (`unseen-motion.js`): `<br>` nodes split out of
+  headings are removed instead of left as empty lines, and headings rebuilt
+  after hydration reveal instantly instead of replaying the slide-up.
+- **Blog prerender**: filters, first-page cards and pagination are rendered
+  into `blog/index.html` (identical markup to the JS render) so the grid
+  reserves height before JS runs; the engine re-renders over it. Blog/tool
+  cards are now real `<a href>` links (keyboard/screen-reader native,
+  middle-click works) instead of `role="button"` articles — this also
+  un-nested the tools favourite toggle from its card link.
+- **Contrast fixes** to ≥4.5:1 (footer legal colour, frames step numbers,
+  blog active chip count, MarketPulse `--bad/--ok/--warn` per theme and
+  signal-badge grounds, video-editor hero accent/buttons).
+- **ARIA repairs**: logo marquee is a real `<ul>`, duplicate `role="main"`
+  removed from the blog grid, MarketPulse mode switch is a labelled
+  `role="group"` with `aria-pressed` kept in sync, labelled select/table
+  header, H1 inside `<main>`.
+- CSP tightened: Google Fonts origins removed from `style-src`/`font-src`.
+
+Verification: suites 48/48 + 31/31 + middleware 9/9; card/filter/pagination/
+page-size/mode-toggle interaction probes pass; axe re-run **0 violations on
+all 8 audited pages**; live checks after deploy.

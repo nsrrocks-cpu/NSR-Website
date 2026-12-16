@@ -37,6 +37,7 @@ html[data-theme="light"] .blog-header{background:rgba(246,245,240,.9)}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
 .chip:hover{border-color:var(--violet)}
 .chip--active{background:var(--violet);border-color:var(--violet);color:#fff}
+.chip--active .ncw-count{opacity:1}
 html[data-theme="light"] .chip--active{color:#fff}
 .ncw-count{font-family:var(--font-mono);font-size:11px;opacity:.75}
 .ncw-blog-size-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px;font-family:var(--font-mono)}
@@ -48,7 +49,9 @@ html[data-theme="light"] .chip--active{color:#fff}
 @media(max-width:680px){.blog-grid{grid-template-columns:1fr}}
 .article-card{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--surface);cursor:pointer;transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease;display:flex;flex-direction:column}
 .article-card:hover{transform:translateY(-4px);border-color:rgba(158,91,255,.5);box-shadow:0 18px 44px rgba(0,0,0,.25)}
-.article-card:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.article-card:focus-within{outline:2px solid var(--violet);outline-offset:2px}
+.article-card__link{display:flex;flex-direction:column;flex:1;min-height:100%;color:inherit;text-decoration:none}
+.article-card__link:focus-visible{outline:none}
 .article-body{padding:18px 20px 22px;display:flex;flex-direction:column;gap:10px;flex:1}
 .article-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;color:var(--muted);font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
 .article-body h3{font-family:var(--font-display);font-size:1.2rem;line-height:1.25;margin:0}
@@ -61,7 +64,7 @@ html[data-theme="light"] .chip--active{color:#fff}
    and grained, so 1,100 covers read as one editorial system. */
 .article-cover{position:relative;aspect-ratio:16/9;overflow:hidden;background:#12131A;isolation:isolate;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .article-cover img{width:100%;height:100%;object-fit:cover;filter:saturate(.86) contrast(1.07) brightness(1.03);transition:transform .7s cubic-bezier(.22,1,.36,1),filter .5s ease}
-.article-card:hover .article-cover img,.article-card:focus-visible .article-cover img{transform:scale(1.06);filter:saturate(1.02) contrast(1.05) brightness(1.06)}
+.article-card:hover .article-cover img,.article-card:focus-within .article-cover img{transform:scale(1.06);filter:saturate(1.02) contrast(1.05) brightness(1.06)}
 /* category-hue wash — sits above the photo, below every label */
 .article-cover::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(128deg,var(--pill,#9E5BFF),transparent 66%);mix-blend-mode:soft-light;opacity:.9;pointer-events:none}
 /* film grain — fixed-size SVG turbulence, no network request */

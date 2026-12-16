@@ -8,12 +8,6 @@
 (function () {
   "use strict";
 
-  function wake(host) {
-    host.querySelectorAll("img").forEach(function (im) {
-      im.loading = "eager";
-    });
-  }
-
   function build() {
     if (document.getElementById("logo-rows")) return true;
     var grid = document.querySelector(".logo-wall__grid");
@@ -31,17 +25,24 @@
     sets.forEach(function (set, n) {
       var row = document.createElement("div");
       row.className = "logo-row" + (n ? " logo-row--reverse" : "");
-      var track = document.createElement("div");
+      var track = document.createElement("ul");
       track.className = "logo-row__track";
+      track.setAttribute("role", "list");
       /* Two identical sets per row so the -50% keyframe loops seamlessly. */
       [false, true].forEach(function (duplicate) {
         set.forEach(function (tile) {
           var clone = tile.cloneNode(true);
-          if (duplicate) {
-            clone.setAttribute("aria-hidden", "true");
-            var img = clone.querySelector("img");
-            if (img) img.setAttribute("alt", "");
+          var img = clone.querySelector("img");
+          if (img) {
+            /* Explicit box keeps the marquee stable before the image loads;
+               lazy loading stays on so 48 below-fold marks are not fetched
+               ahead of the hero. */
+            if (!img.getAttribute("width")) img.setAttribute("width", "160");
+            if (!img.getAttribute("height")) img.setAttribute("height", "100");
+            if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
+            if (duplicate) img.setAttribute("alt", "");
           }
+          if (duplicate) clone.setAttribute("aria-hidden", "true");
           track.appendChild(clone);
         });
       });
@@ -49,7 +50,6 @@
       host.appendChild(row);
     });
     grid.parentNode.insertBefore(host, grid.nextSibling);
-    wake(host);
     return true;
   }
 
