@@ -3137,6 +3137,14 @@ function setToolSeo(tool) {
   setHeadAttr('meta[name="twitter:description"]', "content", tool.desc);
   setHeadAttr('meta[name="description"]', "content", tool.desc);
   document.title = title;
+  /* The hub's CollectionPage/BreadcrumbList describes /tools/. While a tool
+     deep link is open its own schema is authoritative, so park the hub block
+     under a non-executable type until the tool closes. */
+  [...document.querySelectorAll('script[type="application/ld+json"]')].forEach((el) => {
+    if (el.id === "ncw-tool-schema" || el.dataset.ncwParked) return;
+    el.dataset.ncwParked = "1";
+    el.type = "application/ld+json-baseline";
+  });
   let schema = document.getElementById("ncw-tool-schema");
   if (!schema) {
     schema = document.createElement("script");
@@ -3183,6 +3191,10 @@ function resetToolSeo() {
   setHeadAttr('meta[name="description"]', "content", TOOL_SEO_BASE.desc);
   document.title = TOOL_SEO_BASE.title;
   document.getElementById("ncw-tool-schema")?.remove();
+  [...document.querySelectorAll('script[type="application/ld+json-baseline"]')].forEach((el) => {
+    el.type = "application/ld+json";
+    delete el.dataset.ncwParked;
+  });
 }
 function openTool(toolOrQuery) {
   const tool = typeof toolOrQuery === "object" ? toolOrQuery : findTool(toolOrQuery);
