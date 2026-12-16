@@ -166,9 +166,18 @@ html[data-theme="light"] .chip--active{color:#fff}
 .blog-modal__body p{color:var(--muted);line-height:1.8}
 .ncw-article-excerpt{font-size:1.05rem}
 .blog-takeaways{padding:18px 20px;border-radius:16px;border:1px solid var(--line);background:var(--surface2);margin:22px 0}
-.blog-takeaways h4{margin:0 0 8px;font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--violet)}
+.blog-takeaways h3{margin:0 0 8px;font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--violet)}
 .blog-takeaways ul,.blog-modal__body ul{padding-left:20px;margin:8px 0}
 .blog-takeaways li,.blog-modal__body li{margin:6px 0;color:var(--muted)}
+.ncw-faq{margin-top:26px;padding:22px;border-radius:18px;border:1px solid var(--line);background:var(--surface2)}
+.ncw-faq h3{margin:0 0 6px}
+.ncw-faq details{border-top:1px solid var(--line);padding:10px 0}
+.ncw-faq details:first-of-type{border-top:0}
+.ncw-faq summary{cursor:pointer;font-weight:600;display:flex;justify-content:space-between;gap:10px;list-style:none}
+.ncw-faq summary::-webkit-details-marker{display:none}
+.ncw-faq summary::after{content:"+";font-family:var(--font-mono);color:var(--violet);font-weight:700}
+.ncw-faq details[open] summary::after{content:"–"}
+.ncw-faq details p{margin:8px 0 2px;color:var(--muted)}
 .ncw-chip-row{display:flex;flex-wrap:wrap;gap:8px}
 .ncw-related-tools,.ncw-article-cta,.ncw-related,.ncw-gallery{margin-top:26px;padding:22px;border-radius:18px;border:1px solid var(--line);background:var(--surface2)}
 .ncw-article-cta p{margin:0 0 14px;color:var(--text);font-weight:600}

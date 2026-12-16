@@ -65,7 +65,7 @@ TOOL_IDS = ["ai-reel-script-storyboard-maker","ai-auto-captions-srt-vtt-formatte
             "svg-png-logo-maker","color-palette-gradient-generator","image-color-picker-wcag-contrast-checker",
             "festival-offer-poster-maker","qr-code-generator","whatsapp-direct-link-message-generator",
             "meta-tag-open-graph-generator","on-page-seo-html-auditor","video-bitrate-storage-calculator",
-            "ai-content-repurposer","creative-brief-generator"]
+            "ai-content-repurposer","ai-client-brief-scope-generator"]
 
 CATEGORY_LABELS = {
  "reels":"Instagram Reels & Short-Form Video","youtube":"YouTube Growth & Long-Form Video",
@@ -317,6 +317,7 @@ def art_svg(topic, kind, idx, cat):
 
 
 def sitemaps(rows):
+    today = datetime.date.today().isoformat()
     core_urls = []
     core_path = os.path.join(ROOT, "sitemap-core.xml")
     if os.path.exists(core_path):
@@ -326,7 +327,7 @@ def sitemaps(rows):
     with open(os.path.join(ROOT, "sitemap-core.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
         for u in core_urls:
-            f.write(f"  <url><loc>{u}</loc><lastmod>2026-12-16</lastmod></url>\n")
+            f.write(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod></url>\n")
         f.write("</urlset>\n")
     refs = [f"{ORIGIN}/sitemap-core.xml"]
     for i in range(0, len(rows), 1000):
@@ -340,7 +341,7 @@ def sitemaps(rows):
     with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
         for u in refs:
-            f.write(f"  <sitemap><loc>{u}</loc><lastmod>2026-12-16</lastmod></sitemap>\n")
+            f.write(f"  <sitemap><loc>{u}</loc><lastmod>{today}</lastmod></sitemap>\n")
         f.write("</sitemapindex>\n")
     return len(refs)
 

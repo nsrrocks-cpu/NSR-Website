@@ -69,7 +69,7 @@ function resetArticleSeo() {
   setHead('meta[property="og:description"]', "content", BLOG_SEO.ogDescription);
   setHead('meta[property="og:url"]', "content", BLOG_SEO.ogUrl);
   setHead('meta[property="og:type"]', "content", BLOG_SEO.ogType);
-  setHead('meta[property="og:image"]', "content", article.images?.[0] ? SEO_ORIGIN + article.images[0] : BLOG_SEO.ogImage);
+  setHead('meta[property="og:image"]', "content", BLOG_SEO.ogImage);
   setHead('meta[name="twitter:title"]', "content", BLOG_SEO.twitterTitle);
   setHead('meta[name="twitter:description"]', "content", BLOG_SEO.twitterDescription);
   setHead('meta[name="twitter:image"]', "content", BLOG_SEO.twitterImage);
@@ -98,7 +98,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Starting with an intro instead of the hook.", "One long talking-head shot with no B-roll.", "Tiny captions that disappear on small screens.", "Uploading a watermarked draft export.", "Judging performance by views alone."],
     checklist: ["Hook visible in first 2 seconds", "Captions readable on mute", "Faces/text in safe zone", "Royalty-free or licensed audio", "1080×1920 export, loudness checked", "One CTA in the final frame"],
     metrics: ["first-2-second retention", "average watch percentage", "saves per 1,000 views"],
-    tools: ["hook-retention-pacing-timer", "teleprompter-with-auto-scroll-mirror", "9-16-vertical-safe-zone-guide-generator", "subtitle-timestamp-shifter-formatter", "voiceover-word-count-to-seconds", "chapter-timestamp-generator"]
+    tools: ["ai-ad-copy-a-b-hook-generator", "ai-voiceover-script-pacer-teleprompter", "youtube-instagram-safe-zone-overlay-checker", "ai-auto-captions-srt-vtt-formatter", "word-character-sentence-counter", "youtube-tag-description-chapter-formatter"]
   },
   youtube: {
     label: "YouTube Growth & Long-Form Video", short: "YouTube", count: 72, hue: "#6C3CE9",
@@ -118,7 +118,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Clickbait the video cannot deliver.", "One take with no visual changes.", "Titles written for insiders instead of searchers.", "No captions for medical or technical terms.", "Ignoring retention graphs after upload."],
     checklist: ["Title promise matches payoff", "Thumbnail readable at 10% size", "Hook + roadmap in 10 seconds", "Chapters added", "Captions proofread", "End screen + next-video link"],
     metrics: ["CTR", "average view duration", "returning viewers"],
-    tools: ["youtube-title-tag-optimizer", "youtube-reels-thumbnail-previewer", "video-bitrate-file-size-estimator", "b-roll-shot-list-storyboard-builder", "timecode-calculator", "frame-to-second-converter"]
+    tools: ["ai-youtube-title-hook-thumbnail-text-optimizer", "video-thumbnail-frame-grabber", "video-bitrate-storage-calculator", "ai-video-prompt-b-roll-shot-list-generator", "video-timecode-frame-counter-calculator", "video-timecode-frame-counter-calculator"]
   },
   branding: {
     label: "Logo Design & Brand Identity Systems", short: "Branding", count: 62, hue: "#7C2AE8",
@@ -138,7 +138,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Using a stock logo everyone has seen.", "Gradients that cannot print embroidered or stamped.", "Delivering only a JPG.", "Too many colors with no hierarchy.", "No one-color version for bills and stamps."],
     checklist: ["Works at favicon size", "One-color version included", "AI/SVG/PNG delivered", "Palette with CMYK values", "Font licenses noted", "Usage sheet included"],
     metrics: ["recognition in a 5-second test", "reprint consistency", "design revision requests"],
-    tools: ["contrast-checker", "css-gradient-mesh-generator", "brand-palette-extractor", "svg-blob-wave-generator", "font-pairing-preview", "mockup-frame-preview"]
+    tools: ["image-color-picker-wcag-contrast-checker", "color-palette-gradient-generator", "color-palette-gradient-generator", "svg-wave-blob-pattern-generator", "typography-pairing-font-scale-calculator", "mockup-frame-device-previewer"]
   },
   ai: {
     label: "AI Video, Avatars & Creative Automation", short: "AI Video", count: 72, hue: "#D41EE8",
@@ -158,7 +158,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Publishing raw AI output without review.", "Fake before/after medical imagery.", "Inconsistent avatar styling between videos.", "No captions for AI voiceovers.", "Using unlicensed voices or faces."],
     checklist: ["Script approved before generation", "Disclosure added where required", "Human fact-check completed", "Captions + disclaimer present", "Prompts archived", "Rights/licenses recorded"],
     metrics: ["production hours saved", "cost per finished minute", "correction requests"],
-    tools: ["ai-video-scene-prompt-builder", "ai-image-prompt-enhancer-negative-builder", "brand-voice-system-prompt-generator", "voiceover-word-count-to-seconds", "subtitle-timestamp-shifter-formatter", "teleprompter-with-auto-scroll-mirror"]
+    tools: ["ai-video-prompt-b-roll-shot-list-generator", "ai-photo-enhancer", "ai-brand-analyzer", "word-character-sentence-counter", "ai-auto-captions-srt-vtt-formatter", "ai-voiceover-script-pacer-teleprompter"]
   },
   local: {
     label: "Local Business Marketing — Hisar, Haryana & Tier-2 India", short: "Local Marketing", count: 72, hue: "#1E78FF",
@@ -178,7 +178,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Posting offers without date, place or CTA.", "Stock photos that locals cannot recognize.", "No Google Business Profile updates.", "English-only copy for a Hindi-first market.", "Boosting a weak creative because it is cheap."],
     checklist: ["Offer + date + place clear", "Real location filmed", "WhatsApp/call tap tested", "Google post published", "Captions in customer language", "Enquiries tracked"],
     metrics: ["calls + directions", "WhatsApp taps", "walk-ins from content"],
-    tools: ["whatsapp-click-to-chat-link-generator", "instagram-bio-line-break-formatter", "local-seo-google-business-post-formatter", "content-calendar-sprint-generator", "hinglish-hook-cta-headline-generator", "hashtag-mixer-safe-set-organizer"]
+    tools: ["whatsapp-direct-link-message-generator", "fancy-unicode-font-bio-styler", "on-page-seo-html-auditor", "printable-weekly-content-planner-generator", "ai-ad-copy-a-b-hook-generator", "ai-caption-hashtag-generator"]
   },
   design: {
     label: "Graphic Design, Print & Social Media Creatives", short: "Design", count: 62, hue: "#6C3CE9",
@@ -198,7 +198,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Delivering RGB files for offset printing.", "Text touching the trim edge.", "Low-resolution logos stretched to banner size.", "Five fonts and eight colors in one poster.", "No print-ready PDF with bleed."],
     checklist: ["CMYK + bleed for print", "300 DPI images", "Fonts outlined/embedded", "Hierarchy reads in 3 seconds", "Safe zones respected", "Proof checked at final size"],
     metrics: ["approval rounds", "reprint errors", "offer response rate"],
-    tools: ["aspect-ratio-social-safe-zone-calculator", "image-compressor-format-converter", "duotone-photo-filter", "mockup-frame-preview", "glassmorphism-css-generator", "box-shadow-layer-builder"]
+    tools: ["youtube-instagram-safe-zone-overlay-checker", "image-compressor", "image-filter-color-grading-studio", "mockup-frame-device-previewer", "glassmorphism-css-box-shadow-generator", "glassmorphism-css-box-shadow-generator"]
   },
   seo: {
     label: "Technical SEO, Website Speed & Digital Growth", short: "SEO", count: 48, hue: "#7C2AE8",
@@ -218,7 +218,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Multiple H1s and competing intents per page.", "Schema that contradicts visible content.", "Autoplaying hero video on mobile data.", "Thin doorway pages for every keyword.", "No canonical on filtered/search pages."],
     checklist: ["Canonical self-referencing", "Valid JSON-LD", "Sitemap submitted", "Hero media compressed", "Events tracked", "Internal links intentional"],
     metrics: ["indexed pages", "impressions → clicks", "conversion events"],
-    tools: ["meta-title-description-serp-preview", "open-graph-twitter-card-generator", "schema-org-json-ld-generator", "keyword-density-readability-analyzer", "robots-txt-sitemap-xml-generator", "canonical-redirect-rule-generator"]
+    tools: ["on-page-seo-html-auditor", "meta-tag-open-graph-generator", "localbusiness-faq-schema-json-ld-generator", "keyword-density-readability-analyzer", "robots-txt-generator", "url-slug-cloudflare-redirects-generator"]
   },
   freelance: {
     label: "Freelancing, Client Briefs & Creative Pricing", short: "Freelancing", count: 40, hue: "#D41EE8",
@@ -238,7 +238,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Starting before scope and price are agreed.", "Accepting feedback across five chats and calls.", "No advance on large projects.", "Sending finals without a file manifest.", "Discounting before defining deliverables."],
     checklist: ["Written quote approved", "Advance/milestone agreed", "Revision rounds defined", "File naming followed", "Delivery manifest sent", "Testimonial requested"],
     metrics: ["quote-to-close rate", "hours per project", "late delivery count"],
-    tools: ["freelance-project-quote-retainer-estimator", "gst-invoice-tax-split-calculator", "video-editing-rate-card-builder", "creative-brief-generator", "contract-scope-payment-milestone-planner", "delivery-package-manifest-builder", "client-onboarding-questionnaire-builder"]
+    tools: ["freelance-hourly-project-rate-calculator", "gst-tax-invoice-bill-generator", "audio-video-production-rate-estimator", "ai-client-brief-scope-generator", "nda-freelance-contract-clause-generator", "professional-quotation-estimate-maker", "ai-client-brief-scope-generator"]
   },
   videoediting: {
     label: "Video Editing Mastery — Premiere, DaVinci, CapCut & Shorts", short: "Video Editing", count: 500, hue: "#FF5A3D",
@@ -262,7 +262,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Adding effects before the story works.","Ignoring audio quality.","Overusing transitions and presets.","Exporting with wrong aspect ratio or bitrate.","Editing without a clear hook or CTA."],
     checklist: ["Story locked before effects","Audio leveled and clean","Color consistent across shots","Captions readable and safe-zone checked","Correct aspect ratio/export settings","Final watched on phone"],
     metrics: ["average watch time","audience retention","export error rate","edit turnaround time"],
-    tools: ["timecode-calculator","frame-to-second-converter","video-bitrate-file-size-estimator","subtitle-timestamp-shifter-formatter","voiceover-word-count-to-seconds","chapter-timestamp-generator","youtube-reels-thumbnail-previewer","b-roll-shot-list-storyboard-builder"]
+    tools: ["video-timecode-frame-counter-calculator","video-timecode-frame-counter-calculator","video-bitrate-storage-calculator","ai-auto-captions-srt-vtt-formatter","word-character-sentence-counter","youtube-tag-description-chapter-formatter","video-thumbnail-frame-grabber","ai-video-prompt-b-roll-shot-list-generator"]
   },
   hiring: {
     label: "Hiring Creative Pros — Video Editors, Designers & Services", short: "Hiring", count: 100, hue: "#00A67D",
@@ -289,7 +289,7 @@ const BLOG_CATEGORIES = {
     mistakes: ["Hiring on price alone.","No test project before a monthly retainer.","Vague briefs like 'make it viral'.","No revision or usage-rights terms.","Judging only views instead of business outcomes."],
     checklist: ["Clear brief and references","Niche-relevant portfolio checked","Test project completed","Scope, timeline and revisions written","File formats and ownership confirmed","Success metric agreed"],
     metrics: ["cost per deliverable","turnaround time","revision count","CTR/retention or lead rate"],
-    tools: ["freelance-project-quote-retainer-estimator","creative-brief-generator","contract-scope-payment-milestone-planner","client-onboarding-questionnaire-builder","video-editing-rate-card-builder","delivery-package-manifest-builder"]
+    tools: ["freelance-hourly-project-rate-calculator","ai-client-brief-scope-generator","nda-freelance-contract-clause-generator","ai-client-brief-scope-generator","audio-video-production-rate-estimator","professional-quotation-estimate-maker"]
   }
 };
 
@@ -549,12 +549,13 @@ function articlePreviewSvg(article, large = false) {
     <text x="${W - 24}" y="${H - 24}" text-anchor="end" font-family="Sora, sans-serif" font-size="13" fill="rgba(255,255,255,.8)">${esc(article.readMins)} MIN READ</text>
   </svg>`;
 }
+const BLOG_HIDDEN_CATS = ["reels", "youtube", "videoediting"];
 function filteredArticles() {
   if (blogState.q && window.CWFuzzy) {
     const fused = window.CWFuzzy.articles(allArticles(), blogState.q);
     if (fused) return fused.filter((a) => blogState.cat === "all" || (blogState.cat === "pinned" ? pinnedArticles().has(a.id) : a.category === blogState.cat));
   }
-  return allArticles().filter((a) => {if (!EXTRA.loaded && ["reels","youtube","videoediting"].includes(a.category)) return false;
+  return allArticles().filter((a) => {if (!EXTRA.loaded && BLOG_HIDDEN_CATS.includes(a.category)) return false;
 
     if (blogState.cat === "pinned" ? !pinnedArticles().has(a.id) : blogState.cat !== "all" && a.category !== blogState.cat) return false;
     if (!blogState.q) return true;
@@ -565,8 +566,8 @@ function filteredArticles() {
 function renderBlogFilters() {
   const wrap = $("#blog-filters"); if (!wrap) return;
   const counts = { all: allArticles().length };
-  allArticles().forEach((a) => { if (!["reels","youtube","videoediting"].includes(a.category)) counts[a.category] = (counts[a.category] || 0) + 1; });
-  wrap.innerHTML = `<button type="button" class="chip ${blogState.cat === "all" ? "chip--active" : ""}" data-blog-cat="all">All <span class="ncw-count">${counts.all}</span></button>` + `<button type="button" class="chip ${blogState.cat === "pinned" ? "chip--active" : ""}" data-blog-cat="pinned">★ Pinned <span class="ncw-count">${pinnedArticles().size}</span></button>` + Object.entries(BLOG_CATEGORIES).map(([id, cat]) => {if(!['reels','youtube','videoediting'].includes(id))return`<button type="button" class="chip ${blogState.cat === id ? "chip--active" : ""}" data-blog-cat="${id}">${esc(cat.short)} <span class="ncw-count">${counts[id] || 0}</span></button>`;}).join("");
+  allArticles().forEach((a) => { if (!BLOG_HIDDEN_CATS.includes(a.category)) counts[a.category] = (counts[a.category] || 0) + 1; });
+  wrap.innerHTML = `<button type="button" class="chip ${blogState.cat === "all" ? "chip--active" : ""}" data-blog-cat="all">All <span class="ncw-count">${counts.all}</span></button>` + `<button type="button" class="chip ${blogState.cat === "pinned" ? "chip--active" : ""}" data-blog-cat="pinned">★ Pinned <span class="ncw-count">${pinnedArticles().size}</span></button>` + Object.entries(BLOG_CATEGORIES).map(([id, cat]) => {if(!BLOG_HIDDEN_CATS.includes(id))return`<button type="button" class="chip ${blogState.cat === id ? "chip--active" : ""}" data-blog-cat="${id}">${esc(cat.short)} <span class="ncw-count">${counts[id] || 0}</span></button>`;}).join("");
 }
 function ensurePageSizeControl() {
   const toolbar = $(".blog-toolbar"); if (!toolbar) return;
@@ -626,11 +627,12 @@ async function openArticle(articleOrId) {
     <div class="article-meta"><span>${esc(article.categoryLabel)}</span><span>${esc(article.date)}</span><span>${article.readMins} min read</span><button type="button" class="chip chip--copy" data-copy="${esc(articleUrl)}" data-copy-msg="Article link copied">Copy link</button><button type="button" class="chip chip--copy" data-pin-article="${esc(article.id)}">${pinnedArticles().has(article.id) ? "★ Pinned" : "☆ Pin"}</button></div>
     <h2>${esc(article.title)}</h2>
     <p class="ncw-article-excerpt">${esc(article.excerpt)}</p>
-    <div class="blog-takeaways"><h4>Key takeaways</h4><ul>${article.takeaways.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+    <div class="blog-takeaways"><h3>Key takeaways</h3><ul>${article.takeaways.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
     ${article.sections.map((s) => `<h3>${esc(s.heading)}</h3><p>${esc(s.body)}</p>`).join("")}
     <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    ${Array.isArray(article.faq) && article.faq.length ? `<div class="ncw-faq"><h3>Frequently asked questions</h3>${article.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>` : ""}
     ${articleGallery(article)}
-    <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${article.tools.map((id) => `<a class="chip" href="/tools/?tool=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(toolNameById(id))} ↗</a>`).join("")}</div></div>
+    <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${[...new Set(article.tools || [])].map((id) => `<a class="chip" href="/tools/?tool=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(toolNameById(id))} ↗</a>`).join("")}</div></div>
     <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn btn--primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${article.title}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp</a></div>
     ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(r.title)}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";

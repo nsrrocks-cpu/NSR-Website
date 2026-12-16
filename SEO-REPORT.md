@@ -340,3 +340,61 @@ unchanged) + 9 x `sitemap-articles-N.xml` (1,000 article URLs each).
 deep link opens the right article with 6 gallery images and the right
 canonical; search across 10,100 articles; filter counts include generated
 articles (AI Video 792); pagination; zero page or console errors.
+
+---
+
+## Addendum — Article library integrity & blog automation (2026-12-16)
+
+### Tool-ID repair (62 occurrences, fixed at the source)
+- 44 broken tool IDs existed in `js/blogs-500-engine.js` (category tool
+  arrays + generator `TOOL_IDS`) — chips resolved to nothing on live pages.
+- Replaced with curated real IDs from the 119-tool registry; generator
+  `TOOL_IDS` fixed too, so regenerated articles stay correct.
+- All 90 body chunks regenerated; verified **0 broken IDs** repo-wide.
+
+### `resetArticleSeo` bug (closed modal leaked article SEO)
+- Closing an article left `og:image` pointing at the old article and kept
+  4 stale `article:*` metas; a `pageerror: article is not defined` fired.
+- Fixed (`js/blogs-500-engine.js`); close now restores journal title,
+  `og-cover.jpg`, and drops `article:*` metas. Covered by axe/e2e probes.
+
+### Render hardening
+- FAQ sections now render as accessible `<details>` blocks (`.ncw-faq`).
+- Tool chips deduped (`[...new Set(...)]`); hidden categories factored
+  into `BLOG_HIDDEN_CATS`.
+- Heading order: takeaways `h4` → `h3` (axe `heading-order` was failing
+  on **every** article page — now 0 violations).
+- Prerendered filter chips in `blog/index.html` corrected to match
+  runtime counts (All 10,100 → 10,101 after publish).
+
+### Blog automation & QC system — `scripts/blog-qc.py`
+Standalone CLI (no build step, no worker): `qc`, `publish`, `batch`,
+`scan`, `sync-html`.
+
+- **Intake:** Markdown, JSON and plain-text drafts with YAML frontmatter.
+- **Title refinement:** casing, clickbait patterns, 40–65 char sweet
+  spot, subject-coverage (every headline term grounded in the body).
+- **Semantic verification:** ≥700 words, headline↔body cosine ≥0.12,
+  TF-weighted thematic-drift check vs title ∪ category vocabulary,
+  category anchors, numeric-promise delivery, first-person Natwar voice,
+  ≥3 sections, contradiction scan (claim-word negation only — rhetoric
+  like "colour is not decoration" passes).
+- **Tags:** auto 5–8, deduped, category-grounded first.
+- **Images:** Pexels → Unsplash (keys from env only, never committed;
+  no hotlinked assets — downloads saved to `media/articles/<id>.jpg`),
+  fallback to self-generated SVG cover + 5 gallery art files.
+- **Publish:** appends to `data/articles/bodies/chunk-NNN.json` +  index, regenerates sitemaps, syncs prerendered chips. Duplicate
+  headlines blocked without `--force`; `qc` mode writes nothing.
+- **Scan:** whole-library pass — structure, uniqueness, alt text, tool
+  IDs, sitemap coverage, chip counts.
+
+### End-to-end proof
+- Sample draft published live as the 9,001st article
+  (`/blog/?article=logo-colours-that-work-for-clinics-a-palette-patients-trust`):
+  825 words, 6 images with alt text, FAQ schema, 3 real tool chips,
+  canonical + `index,follow`, clean SEO reset on close.
+- Deliberate mismatch draft correctly **FAIL**s (0% subject coverage,
+  0.00 alignment, drift detected) with exit code 1.
+- Final state: `scan` 9,001/9,001 PASS; suites 48/48 + 31/31 + 9/9;
+  axe 0 violations on `/`, `/blog/`, `/tools/` and the new article;
+  `seo-audit` 0 errors / 14 pages.
