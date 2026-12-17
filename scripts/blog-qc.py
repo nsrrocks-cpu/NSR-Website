@@ -789,13 +789,9 @@ def build_images(row, topic, category, query, allow_fetch=True, write_media=True
     """Returns (images, image_alts, image_captions, source)."""
     if not write_media:
         # qc mode: report the plan without touching the media directories
+        images = ["/media/articles/%s.svg" % row["id"]]
         alts = ["Cover illustration for %s" % row["title"]]
         caps = ["My %s cover for %s" % (str(row.get("format", "guide")).lower(), topic)]
-        images = ["/media/articles/%s.svg" % row["id"]]
-        for i, kind in enumerate(["timeline", "captions", "proof", "colour", "export"]):
-            images.append("/media/article-art/%s-%d.svg" % (GEN.slug(topic), i + 1))
-            alts.append("%s — %s illustration for %s" % (topic, kind, row.get("audience", category)))
-            caps.append("%s — %s" % (topic, kind))
         return images, alts, caps, "planned (qc mode writes nothing)"
     os.makedirs(COVERS_DIR, exist_ok=True)
     os.makedirs(ART_DIR, exist_ok=True)
@@ -812,31 +808,18 @@ def build_images(row, topic, category, query, allow_fetch=True, write_media=True
                     source = "pexels" if "Pexels" in (credit or "") else "unsplash"
                     alts = ["%s — %s" % (row["title"], query)]
                     caps = [credit or "Stock photo"]
-                    images, alts_out, caps_out = [row_cover], alts, caps
-                    for i, kind in enumerate(["timeline", "captions", "proof", "colour", "export"]):
-                        fn = "%s-%d.svg" % (GEN.slug(topic), i + 1)
-                        with open(os.path.join(ART_DIR, fn), "w", encoding="utf-8") as f:
-                            f.write(GEN.art_svg(topic, kind, i, category))
-                        images.append("/media/article-art/" + fn)
-                        alts_out.append("%s — %s illustration for %s" % (topic, kind, row.get("audience", category)))
-                        caps_out.append("%s — %s" % (topic, kind))
-                    return images, alts_out, caps_out, source
+                    # the reader no longer renders a bottom gallery, so only
+                    # the cover is written — one image, one alt, one caption
+                    return [row_cover], alts, caps, source
             except Exception as e:  # noqa: BLE001
                 print("  ! stock download failed (%s) — generating cover" % e,
                       file=sys.stderr)
-    # fallback: deterministic generated cover + topical art
+    # fallback: deterministic generated cover (the reader shows only the cover)
     with open(cover_path + ".svg", "w", encoding="utf-8") as f:
         f.write(GEN.cover_svg(row))
     images = ["/media/articles/%s.svg" % row["id"]]
     alts = ["Cover illustration for %s" % row["title"]]
     caps = ["My %s cover for %s" % (str(row.get("format", "guide")).lower(), topic)]
-    for i, kind in enumerate(["timeline", "captions", "proof", "colour", "export"]):
-        fn = "%s-%d.svg" % (GEN.slug(topic), i + 1)
-        with open(os.path.join(ART_DIR, fn), "w", encoding="utf-8") as f:
-            f.write(GEN.art_svg(topic, kind, i, category))
-        images.append("/media/article-art/" + fn)
-        alts.append("%s — %s illustration for %s" % (topic, kind, row.get("audience", category)))
-        caps.append("%s — %s" % (topic, kind))
     return images, alts, caps, source
 
 
@@ -1176,8 +1159,8 @@ def scan_library(limit=0):
         if a.get("wordCount", 0) < MIN_WORDS:
             bad("%s: %s words < %d" % (e["id"], a.get("wordCount"), MIN_WORDS))
         imgs = a.get("images") or []
-        if len(imgs) < 6:
-            bad("%s: %d images < 6" % (e["id"], len(imgs)))
+        if len(imgs) < 1:
+            bad("%s: no cover image" % e["id"])
         else:
             cover = os.path.join(ROOT, imgs[0].lstrip("/"))
             if not (os.path.exists(cover) or os.path.exists(cover + ".svg")):
