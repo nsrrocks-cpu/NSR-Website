@@ -524,6 +524,27 @@ for (const a of photoAuditSet) {
 check("blog image-to-content matching accurate across 1,100 built-in + 901 sampled indexed articles",
   photoMismatches.length === 0, photoMismatches.slice(0, 5).join(" | "));
 
+const verticalClashGuards = [
+  ["clinic", /\b(clinic|clinics|hospital|hospitals|doctor|doctors|medical|health|healthcare|dental|diagnostic|diagnostics|pharmacy|pharma)\b/i],
+  ["food", /\b(cafe|cafes|café|cafés|coffee|bakery|restaurant|restaurants|food|menu|kitchen|dining)\b/i],
+  ["realestate", /\b(real[- ]?estate|property|properties|walkthrough|walkthroughs|villa|builder|apartment)\b/i],
+  ["edu", /\b(coach|coaches|coaching|institute|institutes|school|schools|tuition|academy|course|edtech|educator|educators)\b/i],
+  ["ecom", /\b(e-?commerce|ecommerce|d2c|products?|packaging|skincare|ugc|unboxing)\b/i],
+  ["fitness", /\b(fitness|gym|gyms|workout|wellness|athlete)\b/i],
+  ["salon", /\b(salon|salons|spa|jewel|jewellery|wedding|fashion|beauty|hotel|hotels|boutique)\b/i],
+  ["media", /\b(gaming|podcast|podcasters|music|travel|vlog|news|aftermovie)\b/i]
+];
+const verticalClashes = [];
+for (const a of photoAuditSet) {
+  const tvs = verticalClashGuards.filter(([, re]) => re.test(a.topic || a.title || "")).map(([k]) => k);
+  const avs = verticalClashGuards.filter(([, re]) => re.test(a.audience || "")).map(([k]) => k);
+  if (tvs.length && avs.length && !tvs.some((k) => avs.includes(k))) {
+    verticalClashes.push(`${a.id}: ${a.topic || a.title} vs ${a.audience}`);
+  }
+}
+check("zero multi-vertical category mixing across built-in and sampled articles",
+  verticalClashes.length === 0, verticalClashes.slice(0, 5).join(" | "));
+
 const catAudienceIssues = Object.entries(globalThis.CWBlogs?.categories || {}).filter(([catId, cat]) => {
   const used = new Set(articles.filter((a) => a.category === catId).map((a) => a.audience));
   return used.size < cat.audiences.length;

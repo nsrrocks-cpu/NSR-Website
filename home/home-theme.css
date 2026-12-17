@@ -168,9 +168,12 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
     background:
       linear-gradient(180deg, color-mix(in oklab, var(--color-paper) 88%, transparent) 0%, color-mix(in oklab, var(--color-paper) 82%, transparent) 64%, color-mix(in oklab, var(--color-paper) 95%, transparent) 100%);
   }
+  body {
+    padding-bottom: 66px;
+  }
   .home-theme-toggle {
     right: 12px;
-    bottom: 12px;
+    bottom: 72px;
     width: 40px;
     height: 40px;
   }
@@ -249,4 +252,57 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .hero__bg img { animation: none; }
   .plate, .discipline, .tool-card, .journal__card, .figure, .playlink { transition: none; }
+}
+
+/* Conversion upgrades: secondary scope email action, WhatsApp hero accent & mobile quick bar */
+.btn--wa {
+  border-color: color-mix(in oklab, var(--color-accent) 52%, var(--color-rule));
+  background: color-mix(in oklab, var(--color-accent) 14%, var(--color-paper-2));
+}
+.btn--wa:hover {
+  border-color: var(--color-accent);
+  background: color-mix(in oklab, var(--color-accent) 22%, var(--color-paper-2));
+}
+.scope__alt-btn {
+  margin-top: 0.65rem;
+}
+
+.home-mobile-bar {
+  display: none;
+}
+@media (max-width: 760px) {
+  .home-mobile-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 890;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in oklab, var(--color-paper) 94%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--color-rule);
+  }
+  .home-mobile-bar__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--color-rule);
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .home-mobile-bar__btn--primary {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
 }

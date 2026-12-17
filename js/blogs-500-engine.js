@@ -307,22 +307,64 @@ const TITLE_FORMATS = [
   (a) => `${a.angle}: A Practical Guide to ${capitalize(a.topic)} for ${a.audience}`,
   (a) => `Avoid These ${capitalize(a.topic)} Mistakes: ${a.angle} for ${a.audience}`,
   (a) => `${capitalize(a.topic)} Metrics: ${a.angle} for ${a.audience}`,
-  (a) => `The ${a.audience} ${a.angle} System for ${capitalize(a.topic)}`,
+  (a) => `${capitalize(a.topic)}: ${a.angle} System for ${a.audience}`,
   (a) => `${capitalize(a.topic)} — ${a.outcome} with ${a.angle}`
 ];
 function capitalize(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
+function lowerFirst(s) { return s ? s[0].toLowerCase() + s.slice(1) : s; }
+
+/* Strict vertical guard: never mix two unrelated business verticals (e.g., clinic + restaurant) in one article. */
+const BLOG_VERTICALS = [
+  ["clinic", /\b(clinic|clinics|hospital|hospitals|doctor|doctors|medical|health|healthcare|dental|diagnostic|diagnostics|pharmacy|pharma)\b/i],
+  ["food", /\b(cafe|cafes|café|cafés|coffee|bakery|restaurant|restaurants|food|menu|kitchen|dining)\b/i],
+  ["realestate", /\b(real[- ]?estate|property|properties|walkthrough|walkthroughs|villa|builder|apartment)\b/i],
+  ["edu", /\b(coach|coaches|coaching|institute|institutes|school|schools|tuition|academy|course|edtech|educator|educators)\b/i],
+  ["ecom", /\b(e-?commerce|ecommerce|d2c|products?|packaging|skincare|ugc|unboxing)\b/i],
+  ["fitness", /\b(fitness|gym|gyms|workout|wellness|athlete)\b/i],
+  ["salon", /\b(salon|salons|spa|jewel|jewellery|wedding|fashion|beauty|hotel|hotels|boutique)\b/i],
+  ["media", /\b(gaming|podcast|podcasters|music|travel|vlog|news|aftermovie)\b/i]
+];
+const BLOG_VERTICAL_AUDIENCE = {
+  clinic: "clinics & hospitals",
+  food: "cafés & restaurants",
+  realestate: "real-estate teams",
+  edu: "coaches & institutes",
+  ecom: "D2C & e-commerce brands",
+  fitness: "gyms & fitness studios",
+  salon: "salons, jewellery & hospitality brands",
+  media: "creators & media channels"
+};
+function verticalsOf(text) {
+  const s = String(text || "");
+  return BLOG_VERTICALS.filter(([, re]) => re.test(s)).map(([k]) => k);
+}
+function pickAudienceForTopic(cat, topic, n, salt) {
+  const tvs = verticalsOf(topic);
+  const rawIdx = (n * 7 + Math.floor(n / cat.topics.length) + salt) % cat.audiences.length;
+  const candidate = cat.audiences[rawIdx];
+  if (!tvs.length) return candidate;
+  const cvs = verticalsOf(candidate);
+  if (tvs.some((tv) => cvs.includes(tv))) return candidate;
+  const matching = cat.audiences.filter((a) => {
+    const avs = verticalsOf(a);
+    return tvs.some((tv) => avs.includes(tv));
+  });
+  if (matching.length) return matching[(n + salt) % matching.length];
+  return BLOG_VERTICAL_AUDIENCE[tvs[0]] || candidate;
+}
 
 function buildArticles() {
   const articles = []; const seenTitles = new Set(); const seenIds = new Set();
   let globalIndex = 0;
   const baseDate = new Date("2026-12-07T00:00:00");
   Object.entries(BLOG_CATEGORIES).forEach(([catId, cat]) => {
+    const uniqueTools = [...new Set(cat.tools)];
     for (let n = 0; n < cat.count; n++) {
       let salt = 0, title = "", vars = null, id = "";
       while (true) {
         const topic = cat.topics[(n + salt) % cat.topics.length];
         const angle = cat.angles[Math.floor(n / cat.topics.length + salt) % cat.angles.length];
-        const audience = cat.audiences[(n * 7 + Math.floor(n / cat.topics.length) + salt) % cat.audiences.length];
+        const audience = pickAudienceForTopic(cat, topic, n, salt);
         const outcome = cat.outcomes[(Math.floor(n / 3) + salt * 3 + n) % cat.outcomes.length];
         const metric = cat.metrics[(n + salt) % cat.metrics.length];
         const problem = cat.problems[(n + salt) % cat.problems.length];
@@ -333,15 +375,15 @@ function buildArticles() {
         id = slugify(`${catId}-${title}`);
         if (!seenTitles.has(title) && !seenIds.has(id)) break;
         salt++;
-        if (salt > 80) { title = `${title} — ${audience}`; id = slugify(`${catId}-${title}-${n}`); break; }
+        if (salt > 120) { title = `${title} — ${formatLabel} ${n + 1}`; id = slugify(`${catId}-${title}-${n}`); break; }
       }
       seenTitles.add(title); seenIds.add(id);
       const steps = [0, 1, 2, 3, 4, 5].map((i) => fill(cat.steps[(n + i) % cat.steps.length], vars));
       const mistakes = [0, 1, 2].map((i) => fill(cat.mistakes[(n + i) % cat.mistakes.length], vars));
       const checklist = [0, 1, 2, 3, 4, 5].map((i) => cat.checklist[(n + i) % cat.checklist.length]);
-      const excerpt = `${capitalize(vars.topic)} for ${vars.audience}: a ${vars.formatLabel.toLowerCase()} on ${vars.angle.toLowerCase()}, with ${vars.metric} benchmarks and a copy-ready checklist built for ${vars.outcome}.`;
+      const excerpt = `${capitalize(vars.topic)} for ${vars.audience}: a practical ${vars.formatLabel.toLowerCase()} on ${vars.angle.toLowerCase()}, built around ${vars.metric} with a copy-ready checklist for ${vars.outcome}.`;
       const date = new Date(baseDate); date.setDate(date.getDate() - Math.floor(globalIndex / 2));
-      const toolIds = [cat.tools[n % cat.tools.length], cat.tools[(n + 2) % cat.tools.length], cat.tools[(n + 4) % cat.tools.length]];
+      const toolIds = [uniqueTools[n % uniqueTools.length], uniqueTools[(n + 2) % uniqueTools.length], uniqueTools[(n + 4) % uniqueTools.length]];
       articles.push({
         id,
         title,
@@ -360,16 +402,16 @@ function buildArticles() {
         readMins: 4 + (globalIndex % 4),
         tools: toolIds,
         takeaways: [
-        `Lead with ${vars.angle.toLowerCase()} — that is what moves ${vars.topic}`,
-        `Track ${vars.metric} every cycle and fix one weak point at a time`,
-        `Keep every ${vars.topic} tied to ${vars.outcome}`,
-        `Ship this ${vars.formatLabel.toLowerCase()} this week, review it in seven days`
-      ],
+          `Lead with ${vars.angle.toLowerCase()} so every ${vars.topic} piece earns immediate trust`,
+          `Track ${vars.metric} every cycle and fix one weak step at a time`,
+          `Keep ${vars.topic} focused on ${vars.outcome} rather than vanity metrics`,
+          `Ship this ${vars.formatLabel.toLowerCase()} this week and review results after seven days`
+        ],
         sections: [
-          { heading: `Why ${vars.topic} matters now`, body: `${vars.problem} For ${vars.audience}, the goal is simple: ${vars.outcome}. The work below is organized around ${vars.angle.toLowerCase()} so it can be applied this week, not someday.` },
+          { heading: `Why ${vars.topic} matters now`, body: `${vars.problem} For ${vars.audience}, the goal is straightforward: ${vars.outcome}. The framework below focuses on ${vars.angle.toLowerCase()} so your team can apply it this week.` },
           { heading: `The ${vars.angle} playbook`, body: `${steps[0]} ${steps[1]} ${steps[2]}` },
           { heading: "Mistakes that stall progress", body: `${fill(mistakes[0], vars)} ${fill(mistakes[1], vars)} ${fill(mistakes[2], vars)}` },
-          { heading: `Measure ${vars.metric}, then improve`, body: `${steps[3]} ${steps[4]} Review ${vars.metric} after the first cycle, then ${steps[5]}` }
+          { heading: `Measure ${vars.metric}, then improve`, body: `${steps[3]} ${steps[4]} Review ${vars.metric} after the first cycle, then ${lowerFirst(steps[5])}` }
         ],
         checklist
       });
@@ -654,7 +696,7 @@ function ensurePageSizeControl() {
 }
 function formatDisplayTitle(title) {
   return String(title || "")
-    .replace(/\bfor\s+([a-z][^:—–-]+?)(?=:|\s—|\s–|$)/g, (_, m) => `for ${m.replace(/\b[a-z]/g, (c) => c.toUpperCase())}`)
+    .replace(/\bfor\s+([a-z][^:—–-]+?)(?=:|\s—|\s–|$)/g, (_, m) => `for ${m.replace(/(^|\s)([a-z])/g, (__, sp, c) => sp + c.toUpperCase())}`)
     .replace(/\b(ai|seo|ctr|cta|gbp|gst|roi|pdf|svg|png|cmyk|url|upi|qr)\b/gi, (m) => m.toUpperCase())
     .replace(/\byoutube\b/gi, "YouTube")
     .replace(/\binstagram\b/gi, "Instagram");
