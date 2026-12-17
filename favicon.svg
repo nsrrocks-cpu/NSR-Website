@@ -1,8 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="NR — Natwar Rathore Creative World">
+  <style>
+    .bg-dark { display: block; }
+    .bg-light { display: none; }
+    @media (prefers-color-scheme: light) {
+      .bg-dark { display: none; }
+      .bg-light { display: block; }
+    }
+  </style>
   <defs>
-    <linearGradient id="nr-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="nr-bg-dark" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#141C36"/>
       <stop offset="100%" stop-color="#060913"/>
+    </linearGradient>
+    <linearGradient id="nr-bg-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
     </linearGradient>
     <linearGradient id="nr-grad" x1="0%" y1="75%" x2="100%" y2="15%">
       <stop offset="0%" stop-color="#1D80C3"/>
@@ -12,9 +24,15 @@
     <clipPath id="nr-tile"><rect width="512" height="512" rx="112"/></clipPath>
   </defs>
   <g clip-path="url(#nr-tile)">
-    <rect width="512" height="512" fill="url(#nr-bg)"/>
-    <circle cx="110" cy="110" r="150" fill="#1D80C3" opacity=".14"/>
-    <circle cx="410" cy="410" r="170" fill="#A3199A" opacity=".12"/>
+    <g class="bg-dark">
+      <rect width="512" height="512" fill="url(#nr-bg-dark)"/>
+      <circle cx="110" cy="110" r="150" fill="#1D80C3" opacity=".14"/>
+      <circle cx="410" cy="410" r="170" fill="#A3199A" opacity=".12"/>
+    </g>
+    <g class="bg-light">
+      <rect width="512" height="512" fill="url(#nr-bg-light)"/>
+      <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#CBD5E1" stroke-width="12"/>
+    </g>
   </g>
   <g fill="url(#nr-grad)">
     <path d="M22 311.94 L115.17 172.56 L185.94 278.72 L269.72 153.06 L404.78 153.06 L377.33 194.22 L290.67 194.22 L261.06 239 L185.94 350.94 L115.17 244.78 L70.39 311.94 Z"/>

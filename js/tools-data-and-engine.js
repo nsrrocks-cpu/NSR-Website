@@ -148,27 +148,53 @@ function topWords(text, n = 6) { const freq = {}; (String(text || "").toLowerCas
 /* ---------- Category 1: AI & Smart Media (Tools 1–12) ---------- */
 T("AI Photo Enhancer", "ai", "Upscale 2x/4x with brightness, contrast, saturation and sharpening — compare with a before/after slider and export PNG.", [
   FIELD.file("image", "Photo (JPG/PNG/WebP)"), FIELD.select("scale", "Upscale", "2", [["2", "2×"], ["4", "4×"]]), FIELD.range("bright", "Brightness %", 8, { min: -40, max: 60 }), FIELD.range("contrast", "Contrast %", 18, { min: -40, max: 80 }), FIELD.range("saturate", "Saturation %", 12, { min: -60, max: 100 })
-], async (v) => {
-  const src = await imageCanvas(v.image?.[0] || v.image, 1100);
-  const mult = num(v.scale, 2); const maxDim = 2200; const scale = Math.min(mult, maxDim / Math.max(src.width, src.height) || mult);
+], async (v, ctx) => {
+  const file = v.image?.[0] || v.image;
+  const src = await imageCanvas(file, file ? 1000 : 720);
+  const mult = num(v.scale, 2); const maxDim = file ? 2000 : 1440; const scale = Math.min(mult, maxDim / Math.max(src.width, src.height) || mult);
   const out = document.createElement("canvas"); out.width = Math.max(1, Math.round(src.width * scale)); out.height = Math.max(1, Math.round(src.height * scale));
-  const ctx = out.getContext("2d", { willReadFrequently: true }); ctx.imageSmoothingEnabled = scale > 1; ctx.imageSmoothingQuality = "high";
-  ctx.filter = `brightness(${100 + num(v.bright, 8)}%) contrast(${100 + num(v.contrast, 18)}%) saturate(${100 + num(v.saturate, 12)}%)`;
-  ctx.drawImage(src, 0, 0, out.width, out.height); ctx.filter = "none";
-  // Gentle sharpen convolution (3x3) for a visible crispness gain.
-  const img = ctx.getImageData(0, 0, out.width, out.height), d = img.data, copy = new Uint8ClampedArray(d);
-  const amt = 0.38;
-  for (let y = 1; y < out.height - 1; y++) for (let x = 1; x < out.width - 1; x++) { const i = (y * out.width + x) * 4; for (let k = 0; k < 3; k++) { const c = copy[i + k] * (1 + 4 * amt) - amt * (copy[i - out.width * 4 + k] + copy[i + out.width * 4 + k] + copy[i - 4 + k] + copy[i + 4 + k]); d[i + k] = clamp(c, 0, 255); } }
-  ctx.putImageData(img, 0, 0);
-  const html = `<div class="ncw-ba" data-ba><canvas class="ncw-canvas ncw-ba-before" width="${out.width}" height="${out.height}" data-ba-before></canvas><canvas class="ncw-canvas ncw-ba-after" width="${out.width}" height="${out.height}" data-source-canvas data-ba-after></canvas><div class="ncw-ba-handle" data-ba-handle style="left:54%"></div></div><label class="ncw-ba-label">Drag to compare <input type="range" min="0" max="100" value="54" data-ba-range aria-label="Before after comparison slider"></label>`;
+  const ctx2 = out.getContext("2d", { willReadFrequently: true }); ctx2.imageSmoothingEnabled = scale > 1; ctx2.imageSmoothingQuality = "high";
+  ctx2.filter = `brightness(${100 + num(v.bright, 8)}%) contrast(${100 + num(v.contrast, 18)}%) saturate(${100 + num(v.saturate, 12)}%)`;
+  ctx2.drawImage(src, 0, 0, out.width, out.height); ctx2.filter = "none";
+  // Fast unrolled 3x3 sharpen convolution so mobile devices stay responsive.
+  const img = ctx2.getImageData(0, 0, out.width, out.height), d = img.data, copy = new Uint8ClampedArray(d);
+  const w = out.width, h = out.height, w4 = w * 4, amt = 0.38, cMul = 1 + 4 * amt;
+  for (let y = 1; y < h - 1; y++) {
+    let row = y * w4;
+    for (let x = 1; x < w - 1; x++) {
+      const i = row + x * 4;
+      const r = copy[i] * cMul - amt * (copy[i - w4] + copy[i + w4] + copy[i - 4] + copy[i + 4]);
+      const g = copy[i + 1] * cMul - amt * (copy[i + 1 - w4] + copy[i + 1 + w4] + copy[i - 3] + copy[i + 5]);
+      const b = copy[i + 2] * cMul - amt * (copy[i + 2 - w4] + copy[i + 2 + w4] + copy[i - 2] + copy[i + 6]);
+      d[i] = r < 0 ? 0 : r > 255 ? 255 : r;
+      d[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+      d[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+    }
+  }
+  ctx2.putImageData(img, 0, 0);
+  if (ctx) ctx._beforeSrc = src;
+  const html = `<div class="ncw-ba" data-ba><canvas class="ncw-canvas ncw-ba-before" width="${out.width}" height="${out.height}" data-ba-before></canvas><canvas class="ncw-canvas ncw-ba-after" width="${out.width}" height="${out.height}" data-source-canvas data-ba-after style="clip-path:inset(0 0 0 54%)"></canvas><div class="ncw-ba-handle" data-ba-handle style="left:54%"></div></div><label class="ncw-ba-label">Drag to compare <input type="range" min="0" max="100" value="54" data-ba-range aria-label="Before after comparison slider"></label>`;
   return { text: `Enhanced ${out.width} × ${out.height}px (${fmt(scale, 1)}×). Brightness ${v.bright}% · Contrast ${v.contrast}% · Saturation ${v.saturate}%.`, html, canvas: out, actions: [{ label: "Download enhanced PNG", run: () => canvasDownload(out, "enhanced-photo.png") }] };
 }, { mount(root, ctx) {
-  root.addEventListener("input", async (e) => {
+  const paintBefore = () => {
+    const wrap = $("[data-ba]", ctx.outputEl);
+    if (!wrap || !ctx._beforeSrc) return;
+    const before = $("[data-ba-before]", wrap);
+    if (before && !before.dataset.ncwDrawn) {
+      before.dataset.ncwDrawn = "1";
+      before.getContext("2d").drawImage(ctx._beforeSrc, 0, 0, before.width, before.height);
+    }
+  };
+  if (typeof MutationObserver !== "undefined" && ctx.outputEl) {
+    const obs = new MutationObserver(paintBefore);
+    obs.observe(ctx.outputEl, { childList: true });
+    ctx.cleanup.push(() => obs.disconnect());
+  }
+  root.addEventListener("input", (e) => {
     if (!e.target.matches("[data-ba-range]")) return;
     const wrap = $("[data-ba]", ctx.outputEl); if (!wrap) return;
-    const vals = ctx.values(); const src = await imageCanvas(vals.image?.[0] || vals.image, 1100);
-    const before = $("[data-ba-before]", wrap), after = $("[data-ba-after]", wrap), handle = $("[data-ba-handle]", wrap);
-    if (before) { before.width = src.width; before.height = src.height; before.getContext("2d").drawImage(src, 0, 0); }
+    paintBefore();
+    const after = $("[data-ba-after]", wrap), handle = $("[data-ba-handle]", wrap);
     const pct = num(e.target.value, 54);
     if (after) after.style.clipPath = `inset(0 0 0 ${pct}%)`;
     if (handle) handle.style.left = pct + "%";
@@ -629,7 +655,7 @@ T("Video Thumbnail Frame Grabber", "creator", "Load a local video, scrub to any 
   video.addEventListener("loadedmetadata", () => { const at = clamp(num(ctx.values().at, 5), 0, Math.max(0, video.duration || 0)); video.currentTime = at; });
   ctx.cleanup.push(() => URL.revokeObjectURL(url));
   host.addEventListener("click", (e) => {
-    if (e.target.closest("[data-grab-download]")) { const fmt = ctx.values().format === "jpeg" ? "image/jpeg" : "image/png"; canvas.toBlob((b) => b && downloadBlob(`frame-${fmt(final => final)}.${fmt === "image/jpeg" ? "jpg" : "png"}`.replace(/[^a-z0-9.]/gi, ""), b), fmt, .92); return; }
+    if (e.target.closest("[data-grab-download]")) { const mime = ctx.values().format === "jpeg" ? "image/jpeg" : "image/png"; const stamp = String(video.currentTime.toFixed(1)).replace(".", "-"); canvas.toBlob((b) => b && downloadBlob(`frame-${stamp}s.${mime === "image/jpeg" ? "jpg" : "png"}`, b), mime, .92); return; }
     if (!e.target.closest("[data-grab-frame]")) return;
     const doGrab = () => { canvas.width = video.videoWidth || 1280; canvas.height = video.videoHeight || 720; canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height); canvas.style.display = "block"; if (dl) dl.disabled = false; toast(`Frame grabbed at ${fmt(video.currentTime, 1)}s`); };
     if (video.readyState >= 2) doGrab(); else video.addEventListener("loadeddata", doGrab, { once: true });
@@ -639,12 +665,31 @@ T("Video Thumbnail Frame Grabber", "creator", "Load a local video, scrub to any 
 T("Watermark & Logo Overlay Tool", "creator", "Text or logo watermark with opacity, position, scale and tiled options, exported as PNG.", [
   FIELD.file("image", "Base image"), FIELD.file("logo", "Logo overlay (optional)"), FIELD.text("text", "Text watermark", "CREATIVE WORLD"), FIELD.range("opacity", "Opacity %", 55, { min: 5, max: 100 }), FIELD.select("position", "Position", "bottom-right", [["bottom-right", "Bottom right"], ["bottom-left", "Bottom left"], ["top-right", "Top right"], ["top-left", "Top left"], ["center", "Center"], ["tile", "Tile"]]), FIELD.range("scale", "Size %", 42, { min: 10, max: 120 })
 ], async (v) => {
-  const canvas = await imageCanvas(v.image?.[0] || v.image, 1000); const ctx = canvas.getContext("2d"); const size = Math.round(Math.min(canvas.width, canvas.height) * num(v.scale, 42) / 100);
+  const baseFile = v.image?.[0] || v.image;
+  const logoFile = v.logo?.[0] || v.logo;
+  const canvas = await imageCanvas(baseFile, baseFile ? 1000 : 720);
+  const ctx = canvas.getContext("2d");
+  const size = Math.round(Math.min(canvas.width, canvas.height) * num(v.scale, 42) / 100);
+  let loadedLogo = null;
+  if (logoFile instanceof File) {
+    loadedLogo = await loadImageFile(logoFile);
+  }
   ctx.save(); ctx.globalAlpha = num(v.opacity, 55) / 100;
-  const drawMark = async (x, y) => { if (v.logo instanceof File) { const { img, url } = await loadImageFile(v.logo); const h = size * img.naturalHeight / img.naturalWidth; ctx.drawImage(img, x, y, size, h); setTimeout(() => URL.revokeObjectURL(url), 600); } else { ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 4; ctx.font = `700 ${Math.max(14, Math.round(size * .22))}px Sora, sans-serif`; ctx.textAlign = "center"; const t = String(v.text || "CREATIVE WORLD"); ctx.strokeText(t, x + size / 2, y + size * .28); ctx.fillText(t, x + size / 2, y + size * .28); } };
-  if (v.position === "tile") { for (let y = 30; y < canvas.height; y += size * .8) for (let x = 20; x < canvas.width; x += size * 1.15) await drawMark(x, y); }
-  else { const x = v.position.includes("left") ? 24 : v.position === "center" ? (canvas.width - size) / 2 : canvas.width - size - 24; const y = v.position.startsWith("top") ? 24 : v.position === "center" ? (canvas.height - size * .35) / 2 : canvas.height - size * .35 - 24; await drawMark(x, y); }
+  const drawMark = (x, y) => {
+    if (loadedLogo) {
+      const h = size * loadedLogo.img.naturalHeight / Math.max(1, loadedLogo.img.naturalWidth);
+      ctx.drawImage(loadedLogo.img, x, y, size, h);
+    } else {
+      ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 4;
+      ctx.font = `700 ${Math.max(14, Math.round(size * .22))}px Sora, sans-serif`; ctx.textAlign = "center";
+      const t = String(v.text || "CREATIVE WORLD");
+      ctx.strokeText(t, x + size / 2, y + size * .28); ctx.fillText(t, x + size / 2, y + size * .28);
+    }
+  };
+  if (v.position === "tile") { for (let y = 30; y < canvas.height; y += Math.max(28, size * .8)) for (let x = 20; x < canvas.width; x += Math.max(40, size * 1.15)) drawMark(x, y); }
+  else { const x = v.position.includes("left") ? 24 : v.position === "center" ? (canvas.width - size) / 2 : canvas.width - size - 24; const y = v.position.startsWith("top") ? 24 : v.position === "center" ? (canvas.height - size * .35) / 2 : canvas.height - size * .35 - 24; drawMark(x, y); }
   ctx.restore();
+  if (loadedLogo?.url) setTimeout(() => URL.revokeObjectURL(loadedLogo.url), 600);
   return { text: "Watermark applied locally. Download PNG below.", html: `<canvas class="ncw-canvas" width="${canvas.width}" height="${canvas.height}" data-source-canvas></canvas>`, canvas, actions: [{ label: "Download PNG", run: () => canvasDownload(canvas, "watermarked.png") }] };
 });
 
@@ -849,7 +894,15 @@ T("Base64 & Image-to-DataURI Converter", "seo", "UTF-8 safe text encode/decode o
   if (v.mode === "image") { const f = v.image?.[0] || v.image; if (!(f instanceof File)) throw new Error("Choose an image file for Data URI mode."); const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); }); return { text: url, actions: [{ label: "Download data-uri .txt", run: () => downloadText("image-data-uri.txt", url) }] }; }
   if (v.mode === "decode") { const bytes = Uint8Array.from(atob(String(v.text || "").trim()), (c) => c.charCodeAt(0)); return new TextDecoder().decode(bytes); }
   return b64EncodeText(v.text || "");
-});
+}, { mount(root, ctx) {
+  const fileIn = $('[data-field="image"]', root);
+  const modeIn = $('[data-field="mode"]', root);
+  if (fileIn && modeIn) {
+    fileIn.addEventListener("change", () => {
+      if (fileIn.files?.length) { modeIn.value = "image"; ctx.run(); }
+    });
+  }
+} });
 
 T("Regex Tester & Live Highlighter", "seo", "Test regular expressions with live match highlighting and capture groups.", [
   FIELD.text("pattern", "Pattern (without slashes)", "[A-Z][a-z]+"), FIELD.text("flags", "Flags", "g"), FIELD.textarea("text", "Test text", "Natwar Creative World — Reels, YouTube and AI Video from Hisar", { rows: 5 })
@@ -1378,9 +1431,9 @@ T("Pomodoro Focus Timer & Task Sprint Tracker", "text", "Work/break cycles with 
 
 /* ---------- Category 9: Architect & Construction (Tools 92–101) ---------- */
 T("Indian Land Area Unit Converter", "construction", "Bigha, Kanal, Marla, Gaj, Acre, Hectare and Sq Ft with state-wise bigha presets (estimates).", [
-  FIELD.number("value", "Value", 1, { min: 0, step: .01 }), FIELD.select("from", "From unit", "bigha", [["bigha", "Bigha"], ["kanal", "Kanal"], ["marla", "Marla"], ["gaj", "Gaj / Sq Yard"], ["acre", "Acre"], ["hectare", "Hectare"], ["sqft", "Sq Ft"]]), FIELD.select("state", "Bigha preset", "UP", [["UP", "Uttar Pradesh (≈24,502 sq ft)"], ["Haryana", "Haryana (≈43,560 sq ft)"], ["Punjab", "Punjab (≈10,890 sq ft)"], ["Rajasthan", "Rajasthan (≈27,000 sq ft)"]])
+  FIELD.number("value", "Value", 1, { min: 0, step: .01 }), FIELD.select("from", "From unit", "bigha", [["bigha", "Bigha"], ["kanal", "Kanal"], ["marla", "Marla"], ["gaj", "Gaj / Sq Yard"], ["acre", "Acre"], ["hectare", "Hectare"], ["sqft", "Sq Ft"]]), FIELD.select("state", "Bigha preset", "UP", [["UP", "Uttar Pradesh Pakka (≈27,225 sq ft)"], ["Haryana", "Haryana (≈43,560 sq ft)"], ["Punjab", "Punjab (≈10,890 sq ft)"], ["Rajasthan", "Rajasthan (≈27,000 sq ft)"]])
 ], (v) => {
-  const bighaSqft = { UP: 24502.5, Haryana: 43560, Punjab: 10890, Rajasthan: 27000 }[v.state] || 24502.5;
+  const bighaSqft = { UP: 27225, Haryana: 43560, Punjab: 10890, Rajasthan: 27000 }[v.state] || 27225;
   const toSqft = { bigha: bighaSqft, kanal: 5445, marla: 272.25, gaj: 9, acre: 43560, hectare: 107639.104, sqft: 1 };
   const sqft = num(v.value) * (toSqft[v.from] || 1);
   const row = (label, val, unit) => `${label}: ${fmt(val, 3)} ${unit}`;
@@ -1390,15 +1443,17 @@ T("Indian Land Area Unit Converter", "construction", "Bigha, Kanal, Marla, Gaj, 
 T("Brick & Mortar Wall Calculator", "construction", "Bricks, cement bags and sand for 4.5in and 9in walls with openings and wastage.", [
   FIELD.number("lenFt", "Wall length (ft)", 12, { min: 0, step: .1 }), FIELD.number("hFt", "Wall height (ft)", 10, { min: 0, step: .1 }), FIELD.select("thick", "Wall thickness", "9", [["4.5", "4.5 inch (half brick)"], ["9", "9 inch (full brick)"]]), FIELD.number("openings", "Openings area (sq ft)", 12, { min: 0 }), FIELD.number("wastage", "Wastage %", 5, { min: 0, max: 30 }), FIELD.select("mix", "Mortar mix (cement:sand)", "1:4", [["1:3", "1:3 rich"], ["1:4", "1:4 standard"], ["1:6", "1:6 lean"]])
 ], (v) => {
-  const area = Math.max(0, num(v.lenFt) * num(v.hFt) - num(v.openings, 0)); const thickM = num(v.thick, 9) / 39.3701;
-  const wallM3 = area * .092903 * thickM;
-  const brick = { l: .19, h: .057, w: .09 }; const joint = .01; const unitVol = (brick.l + joint) * (brick.h + joint) * (num(v.thick, 9) === 4.5 ? brick.w : thickM === .2286 ? .19 : brick.w * 2);
-  // Simpler standard estimate: ~500 bricks/m3 for 9in, ~250/m3 panel logic scaled by thickness.
-  const perM3 = num(v.thick, 9) === 4.5 ? 500 : 500; // bricks per m3 of wall (modular bricks with mortar) — scaled below by thickness factor for half-brick
-  const bricks = Math.ceil(wallM3 * perM3 * (num(v.thick, 9) === 4.5 ? .55 : 1) * (1 + num(v.wastage, 5) / 100) / (num(v.thick, 9) === 4.5 ? 1 : 1));
-  const brickSolid = bricks * (brick.l * brick.h * (num(v.thick, 9) === 4.5 ? brick.w : .19)) ;
-  const wetMortar = Math.max(0, wallM3 - brickSolid / (1 + num(v.wastage, 5) / 100));
-  const [cPart, sPart] = String(v.mix).split(":").map(Number); const dry = wetMortar * 1.3; const cementVol = dry * cPart / (cPart + sPart); const sandVol = dry * sPart / (cPart + sPart);
+  const area = Math.max(0, num(v.lenFt) * num(v.hFt) - num(v.openings, 0)); const areaM2 = area * .092903;
+  const isHalf = num(v.thick, 9) === 4.5;
+  const thickM = (isHalf ? 4.5 : 9) / 39.3701;
+  const wallM3 = areaM2 * thickM;
+  // Standard Indian modular brick (190×90×90 mm; solid = 0.001539 m³) with 10mm mortar joint:
+  // 500 bricks/m³ for 9in full-brick wall; 50 bricks/m² (~437 bricks/m³) for 4.5in half-brick partition.
+  const brickSolidVol = .19 * .09 * .09;
+  const netBricks = isHalf ? Math.ceil(areaM2 * 50) : Math.ceil(wallM3 * 500);
+  const bricks = Math.ceil(netBricks * (1 + num(v.wastage, 5) / 100));
+  const wetMortar = Math.max(0, wallM3 - netBricks * brickSolidVol) * 1.15;
+  const [cPart, sPart] = String(v.mix).split(":").map(Number); const dry = wetMortar * 1.33; const cementVol = dry * cPart / (cPart + sPart); const sandVol = dry * sPart / (cPart + sPart);
   const bags = cementVol * 1440 / 50;
   return `Wall area: ${fmt(area, 1)} sq ft · Thickness: ${v.thick} in\nWall volume: ${fmt(wallM3, 3)} m³\nBricks needed (+${v.wastage}% wastage): ${int(bricks)} bricks\nMortar (${v.mix}): wet ${fmt(wetMortar, 3)} m³ · dry ${fmt(dry, 3)} m³\nCement: ${fmt(cementVol, 3)} m³ ≈ ${fmt(bags, 1)} bags (50kg)\nSand: ${fmt(sandVol, 3)} m³ ≈ ${fmt(sandVol * 35.3147, 1)} cft\n\nSite estimate only — confirm brick size, joint and mix with your mason/engineer.`;
 });
@@ -3053,12 +3108,15 @@ function normalizeResult(result) {
   if (typeof result === "string") return { text: result, html: "" };
   return { text: result.text ?? "", html: result.html ?? "", canvas: result.canvas, actions: result.actions || [] };
 }
+let runSeq = 0;
 async function runActiveTool() {
   if (!activeTool || !activeCtx) return;
+  const seq = ++runSeq;
   const out = activeCtx.outputEl; out.innerHTML = `<div class="ncw-running" role="status">Running…</div>`;
   try {
     const vals = gatherValues(activeCtx.root);
     const result = normalizeResult(await activeTool.run(vals, activeCtx));
+    if (seq !== runSeq || !activeTool || !activeCtx) return;
     lastResult = result;
     const parts = [];
     if (result.html) parts.push(result.html);

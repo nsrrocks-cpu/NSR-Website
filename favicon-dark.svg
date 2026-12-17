@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="NR — Natwar Rathore Creative World">
+  <defs>
+    <linearGradient id="nr-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141C36"/>
+      <stop offset="100%" stop-color="#060913"/>
+    </linearGradient>
+    <linearGradient id="nr-grad" x1="0%" y1="75%" x2="100%" y2="15%">
+      <stop offset="0%" stop-color="#1D80C3"/>
+      <stop offset="48%" stop-color="#6A18F6"/>
+      <stop offset="100%" stop-color="#A3199A"/>
+    </linearGradient>
+    <clipPath id="nr-tile"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#nr-tile)">
+    <rect width="512" height="512" fill="url(#nr-bg)"/>
+    <circle cx="110" cy="110" r="150" fill="#1D80C3" opacity=".14"/>
+    <circle cx="410" cy="410" r="170" fill="#A3199A" opacity=".12"/>
+  </g>
+  <g fill="url(#nr-grad)">
+    <path d="M22 311.94 L115.17 172.56 L185.94 278.72 L269.72 153.06 L404.78 153.06 L377.33 194.22 L290.67 194.22 L261.06 239 L185.94 350.94 L115.17 244.78 L70.39 311.94 Z"/>
+    <path d="M269 221.67 L396.11 221.67 L441.61 153.06 L490 153.06 L414.89 264.28 L361.44 264.28 L393.22 311.94 L344.83 311.94 L313.06 264.28 L274.06 264.28 L261.06 240.44 Z"/>
+  </g>
+</svg>

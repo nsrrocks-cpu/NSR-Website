@@ -194,15 +194,15 @@ const faviconPages = [
   "404.html", "admin/index.html", "studio/index.html"
 ];
 check("manifest + 6 root favicons exist",
-  ["manifest.webmanifest", "favicon.ico", "favicon.svg", "apple-touch-icon.png", "apple-touch-icon.svg", "favicon-192.png", "favicon-512.png"].every(exists));
+  ["manifest.webmanifest", "favicon.ico", "favicon-light.ico", "favicon.svg", "favicon-light.svg", "favicon-dark.svg", "apple-touch-icon.png", "apple-touch-icon.svg", "favicon-192.png", "favicon-light-192.png", "favicon-512.png"].every(exists));
 check("favicon uses exact NR geometry", read("favicon.svg").includes("M22 311.94 L115.17 172.56") && !read("favicon.svg").includes("M12 38 V10 L30 38 V10"));
-check("all HTML pages & manifest point to ?v=20261217a favicons",
-  manifestSrc.includes("favicon-192.png?v=20261217a") &&
-  manifestSrc.includes("favicon-512.png?v=20261217a") &&
+check("all HTML pages & manifest point to ?v=20261217b favicons",
+  manifestSrc.includes("favicon-192.png?v=20261217b") &&
+  manifestSrc.includes("favicon-512.png?v=20261217b") &&
   faviconPages.every((p) => {
     const c = read(p);
-    return c.includes("/favicon.ico?v=20261217a") && c.includes("/favicon.svg?v=20261217a") &&
-           c.includes("/apple-touch-icon.png?v=20261217a") && c.includes("/manifest.webmanifest?v=20261217a");
+    return c.includes("/favicon.ico?v=20261217b") && c.includes("/favicon.svg?v=20261217b") &&
+           c.includes("/apple-touch-icon.png?v=20261217b") && c.includes("/manifest.webmanifest?v=20261217b");
   }));
 check("Natwar Rathore Creative World brand & natwarrathore.in canonical",
   homeHtml.includes("Natwar Rathore Creative World") &&

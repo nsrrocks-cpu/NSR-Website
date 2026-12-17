@@ -33,6 +33,7 @@
   let recording = false;
   let recorder = null;
   let chunks = [];
+  let currentUrl = '';
 
   function fmt(s) {
     if (!isFinite(s) || s < 0) s = 0;
@@ -135,18 +136,27 @@
 
   function tick() {
     const { start, end } = getTrim();
-    if (video.duration && end > start && video.currentTime >= end) {
+    if (!recording && video.duration && end > start && video.currentTime >= end) {
       video.pause();
       video.currentTime = start;
     }
-    drawFrame();
-    syncTimeUI();
-    raf = requestAnimationFrame(tick);
+    if (!video.paused || recording) {
+      drawFrame();
+      syncTimeUI();
+      raf = requestAnimationFrame(tick);
+    } else {
+      raf = 0;
+    }
+  }
+  function ensureLoop() {
+    if (!raf) raf = requestAnimationFrame(tick);
   }
 
   function loadFile(file) {
     if (!file) return;
+    if (currentUrl) { try { URL.revokeObjectURL(currentUrl); } catch (_) {} }
     const url = URL.createObjectURL(file);
+    currentUrl = url;
     video.src = url;
     video.load();
     setStatus('Loading video…');
@@ -159,6 +169,7 @@
       startR.value = '0';
       endR.value = String(dur.toFixed(1));
       seek.value = '0';
+      video.playbackRate = parseFloat(speed.value) || 1;
       setStatus('Ready to edit');
       syncTimeUI();
       drawFrame();
@@ -184,6 +195,7 @@
       const { start, end } = getTrim();
       if (video.currentTime < start || video.currentTime >= end) video.currentTime = start;
       await video.play();
+      ensureLoop();
       setStatus(recording ? 'Recording export…' : 'Playing preview');
     } catch (e) { setExport('Playback blocked by browser. Click play again.'); }
   });
@@ -288,22 +300,24 @@
       video.addEventListener('seeked', done);
     });
     recorder.start(100);
+    ensureLoop();
     try { await video.play(); } catch (_) { /* user gesture already happened */ }
 
+    const finishExport = () => {
+      video.removeEventListener('timeupdate', stopAtEnd);
+      video.removeEventListener('ended', finishExport);
+      video.pause();
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+    };
     const stopAtEnd = () => {
       const { end: e2 } = getTrim();
-      if (video.currentTime >= e2 || video.ended) {
-        video.removeEventListener('timeupdate', stopAtEnd);
-        video.pause();
-        if (recorder && recorder.state !== 'inactive') recorder.stop();
-      }
+      if (video.currentTime >= e2 || video.ended) finishExport();
     };
     video.addEventListener('timeupdate', stopAtEnd);
+    video.addEventListener('ended', finishExport);
   });
 
-  // start draw loop
-  cancelAnimationFrame(raf);
-  raf = requestAnimationFrame(tick);
+  // Initial canvas & time render (loop starts on playback/export)
   applyRatio();
   syncTimeUI();
 })();

@@ -32,10 +32,22 @@
 /favicon.ico
   Cache-Control: public, max-age=0, must-revalidate
 
+/favicon-light.ico
+  Cache-Control: public, max-age=0, must-revalidate
+
 /favicon.svg
   Cache-Control: public, max-age=0, must-revalidate
 
+/favicon-light.svg
+  Cache-Control: public, max-age=0, must-revalidate
+
+/favicon-dark.svg
+  Cache-Control: public, max-age=0, must-revalidate
+
 /favicon-192.png
+  Cache-Control: public, max-age=0, must-revalidate
+
+/favicon-light-192.png
   Cache-Control: public, max-age=0, must-revalidate
 
 /favicon-512.png
