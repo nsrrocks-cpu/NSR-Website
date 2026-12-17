@@ -59,7 +59,7 @@ function setArticleSeo(article) {
   setHead('meta[property="og:url"]', "content", url);
   setHead('meta[property="og:type"]', "content", "article");
   setHead('meta[property="og:image"]', "content", absImg);
-  setHead('name="twitter:title"', "content", article.title);
+  setHead('meta[name="twitter:title"]', "content", article.title);
   setHead('meta[name="twitter:description"]', "content", article.excerpt);
   setHead('meta[name="twitter:image"]', "content", absImg);
   upsertMeta("property", "article:published_time", `${article.date}T09:30:00+05:30`);
@@ -338,7 +338,7 @@ function buildArticles() {
       seenTitles.add(title); seenIds.add(id);
       const steps = [0, 1, 2, 3, 4, 5].map((i) => fill(cat.steps[(n + i) % cat.steps.length], vars));
       const mistakes = [0, 1, 2].map((i) => fill(cat.mistakes[(n + i) % cat.mistakes.length], vars));
-      const checklist = [0, 1, 2, 3, 4, 5].map((i) => `${cat.checklist[(n + i) % cat.checklist.length]} — ${vars.topic}`);
+      const checklist = [0, 1, 2, 3, 4, 5].map((i) => cat.checklist[(n + i) % cat.checklist.length]);
       const excerpt = `${capitalize(vars.topic)} for ${vars.audience}: a ${vars.formatLabel.toLowerCase()} on ${vars.angle.toLowerCase()}, with ${vars.metric} benchmarks and a copy-ready checklist built for ${vars.outcome}.`;
       const date = new Date(baseDate); date.setDate(date.getDate() - Math.floor(globalIndex / 2));
       const toolIds = [cat.tools[n % cat.tools.length], cat.tools[(n + 2) % cat.tools.length], cat.tools[(n + 4) % cat.tools.length]];
@@ -359,7 +359,12 @@ function buildArticles() {
         date: date.toISOString().slice(0, 10),
         readMins: 4 + (globalIndex % 4),
         tools: toolIds,
-        takeaways: checklist.slice(0, 4),
+        takeaways: [
+        `Lead with ${vars.angle.toLowerCase()} — that is what moves ${vars.topic}`,
+        `Track ${vars.metric} every cycle and fix one weak point at a time`,
+        `Keep every ${vars.topic} tied to ${vars.outcome}`,
+        `Ship this ${vars.formatLabel.toLowerCase()} this week, review it in seven days`
+      ],
         sections: [
           { heading: `Why ${vars.topic} matters now`, body: `${vars.problem} For ${vars.audience}, the goal is simple: ${vars.outcome}. The work below is organized around ${vars.angle.toLowerCase()} so it can be applied this week, not someday.` },
           { heading: `The ${vars.angle} playbook`, body: `${steps[0]} ${steps[1]} ${steps[2]}` },
