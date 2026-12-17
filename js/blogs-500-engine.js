@@ -41,8 +41,15 @@ function upsertMeta(attr, key, content) {
 function articleCanonical(article) {
   return `${SEO_ORIGIN}/blog/?article=${encodeURIComponent(article.id)}`;
 }
+function resolvedArticleImage(article, w = 1400) {
+  const raw = article?.images?.[0];
+  if (raw && !String(raw).toLowerCase().endsWith(".svg")) return raw;
+  return blogPhoto(article, w);
+}
 function setArticleSeo(article) {
   const url = articleCanonical(article);
+  const coverImg = resolvedArticleImage(article, 1400);
+  const absImg = coverImg ? SEO_ORIGIN + coverImg : BLOG_SEO.ogImage;
   document.title = `${article.title} | Natwar Rathore Creative World`;
   setHead('meta[name="description"]', "content", article.excerpt);
   setHead('meta[name="robots"]', "content", BLOG_SEO.robots);
@@ -51,10 +58,10 @@ function setArticleSeo(article) {
   setHead('meta[property="og:description"]', "content", article.excerpt);
   setHead('meta[property="og:url"]', "content", url);
   setHead('meta[property="og:type"]', "content", "article");
-  setHead('meta[property="og:image"]', "content", article.images?.[0] ? SEO_ORIGIN + article.images[0] : BLOG_SEO.ogImage);
-  setHead('meta[name="twitter:title"]', "content", article.title);
+  setHead('meta[property="og:image"]', "content", absImg);
+  setHead('name="twitter:title"', "content", article.title);
   setHead('meta[name="twitter:description"]', "content", article.excerpt);
-  setHead('meta[name="twitter:image"]', "content", article.images?.[0] ? SEO_ORIGIN + article.images[0] : BLOG_SEO.twitterImage);
+  setHead('meta[name="twitter:image"]', "content", absImg);
   upsertMeta("property", "article:published_time", `${article.date}T09:30:00+05:30`);
   upsertMeta("property", "article:modified_time", `${article.date}T09:30:00+05:30`);
   upsertMeta("property", "article:section", article.categoryLabel);
@@ -315,7 +322,7 @@ function buildArticles() {
       while (true) {
         const topic = cat.topics[(n + salt) % cat.topics.length];
         const angle = cat.angles[Math.floor(n / cat.topics.length + salt) % cat.angles.length];
-        const audience = cat.audiences[(n * 5 + salt * 2 + n) % cat.audiences.length];
+        const audience = cat.audiences[(n * 7 + Math.floor(n / cat.topics.length) + salt) % cat.audiences.length];
         const outcome = cat.outcomes[(Math.floor(n / 3) + salt * 3 + n) % cat.outcomes.length];
         const metric = cat.metrics[(n + salt) % cat.metrics.length];
         const problem = cat.problems[(n + salt) % cat.problems.length];
@@ -379,8 +386,21 @@ window.NCW_BLOG_ARTICLES = NCW_BLOG_ARTICLES;
 const EXTRA = { index: [], byId: new Map(), loaded: false, loading: null, full: new Map(), pendingDeepLink: null };
 function allArticles() { return EXTRA.loaded ? NCW_BLOG_ARTICLES.concat(EXTRA.index) : NCW_BLOG_ARTICLES.slice(); }
 function findById(id) {
-  const built = NCW_BLOG_ARTICLES.find((a) => a.id === id || slugify(a.title) === slugify(String(id)));
-  return built || EXTRA.byId.get(id) || null;
+  const sId = String(id || "");
+  const built = NCW_BLOG_ARTICLES.find((a) => a.id === sId || slugify(a.title) === slugify(sId));
+  if (built) return built;
+  const extra = EXTRA.byId.get(sId);
+  if (extra) return extra;
+  // Fallback for legacy built-in deep links whose audience segment shifted after audience-rotation fix
+  const stripLegacyAudience = (s) => s.replace(/-for-(?:doctors-clinics|clinics-hospitals|doctors-hospitals|hospitals-clinics|clinics-in-hisar|cafes-restaurants|small-businesses|founders)(?=-|$)/g, "");
+  const norm = stripLegacyAudience(sId);
+  if (norm && norm !== sId) {
+    const catPrefix = sId.split("-")[0];
+    const byNorm = NCW_BLOG_ARTICLES.find((a) => a.category === catPrefix && stripLegacyAudience(a.id) === norm)
+      || NCW_BLOG_ARTICLES.find((a) => a.category === catPrefix && norm.includes(slugify(a.topic)));
+    if (byNorm) return byNorm;
+  }
+  return null;
 }
 async function loadExtraIndex() {
   if (EXTRA.loading) return EXTRA.loading;
@@ -435,33 +455,40 @@ async function hydrateArticle(article) {
       matches its topic. scripts/audit.mjs also requires >=10 distinct photos
       across the first 12 reels covers. */
 const BLOG_PHOTOS = {
-  reels: ["/media/blog/clinic.webp", "/media/blog/restaurant-food.webp", "/media/blog/realestate.webp", "/media/blog/coaching-education.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/video-editing-suite.webp", "/media/social-reels.webp", "/media/blog/local-store-growth.webp", "/media/ad-18WTaCFPnW.webp", "/media/blog/fitness-wellness.webp", "/media/blog/cafe.webp", "/media/fabricare.webp"],
-  youtube: ["/media/blog/video-editing-suite.webp", "/media/blog/coaching-education.webp", "/media/cw_grading.webp", "/media/blog/ai-creative-lab.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/realestate.webp", "/media/blog/clinic.webp", "/media/pf-video-editing.webp", "/media/cw_hero.webp", "/media/blog/fitness-wellness.webp", "/media/blog/cafe.webp", "/media/cw_reels.webp"],
-  branding: ["/media/blog/brand-identity-craft.webp", "/media/blog/clinic.webp", "/media/blog/cafe.webp", "/media/blog/realestate.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/salon-hospitality.webp", "/media/blog/restaurant-food.webp", "/media/blog/fitness-wellness.webp", "/media/blog/local-store-growth.webp", "/media/pf-brand-identity.webp", "/media/cw_logo.webp", "/media/cw_design.webp"],
-  ai: ["/media/blog/ai-creative-lab.webp", "/media/blog/d2c-ecommerce.webp", "/media/fabricare.webp", "/media/blog/video-editing-suite.webp", "/media/blog/clinic.webp", "/media/blog/realestate.webp", "/media/blog/cafe.webp", "/media/phoenix-aeronova.webp", "/media/cw_design.webp", "/media/blog/local-store-growth.webp", "/media/blog/salon-hospitality.webp", "/media/cw_hero.webp"],
-  local: ["/media/blog/local-store-growth.webp", "/media/blog/clinic.webp", "/media/blog/cafe.webp", "/media/blog/restaurant-food.webp", "/media/blog/realestate.webp", "/media/blog/salon-hospitality.webp", "/media/blog/fitness-wellness.webp", "/media/blog/coaching-education.webp", "/media/pf-social-media.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/brand-identity-craft.webp", "/media/cw_reels.webp"],
-  design: ["/media/blog/brand-identity-craft.webp", "/media/blog/salon-hospitality.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/cafe.webp", "/media/blog/restaurant-food.webp", "/media/pf-graphic-design.webp", "/media/cw_design.webp", "/media/blog/local-store-growth.webp", "/media/blog/clinic.webp", "/media/blog/realestate.webp", "/media/cw_logo.webp", "/media/blog/ai-creative-lab.webp"],
-  seo: ["/media/blog/local-store-growth.webp", "/media/blog/clinic.webp", "/media/blog/realestate.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/coaching-education.webp", "/media/blog/brand-identity-craft.webp", "/media/blog/cafe.webp", "/media/blog/video-editing-suite.webp", "/media/cw_hero.webp", "/media/blog/ai-creative-lab.webp", "/media/pf-graphic-design.webp", "/media/cw_design.webp"],
-  freelance: ["/media/blog/brand-identity-craft.webp", "/media/blog/video-editing-suite.webp", "/media/blog/coaching-education.webp", "/media/blog/local-store-growth.webp", "/media/blog/ai-creative-lab.webp", "/media/cw_hero.webp", "/media/cw_grading.webp", "/media/blog/d2c-ecommerce.webp", "/media/pf-brand-identity.webp", "/media/pf-video-editing.webp", "/media/blog/realestate.webp", "/media/cw_design.webp"],
-  videoediting: ["/media/blog/video-editing-suite.webp", "/media/cw_grading.webp", "/media/blog/coaching-education.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/realestate.webp", "/media/blog/restaurant-food.webp", "/media/blog/fitness-wellness.webp", "/media/blog/clinic.webp", "/media/blog/salon-hospitality.webp", "/media/blog/cafe.webp", "/media/pf-video-editing.webp", "/media/cw_reels.webp"],
-  hiring: ["/media/blog/brand-identity-craft.webp", "/media/blog/video-editing-suite.webp", "/media/blog/clinic.webp", "/media/blog/d2c-ecommerce.webp", "/media/blog/realestate.webp", "/media/blog/coaching-education.webp", "/media/blog/local-store-growth.webp", "/media/blog/cafe.webp", "/media/cw_hero.webp", "/media/pf-brand-identity.webp", "/media/cw_grading.webp", "/media/blog/ai-creative-lab.webp"]
+  reels: ["/media/cw_reels.webp", "/media/pf-social-media.webp", "/media/blog/video-editing-suite.webp", "/media/cw_grading.webp", "/media/cw_hero.webp", "/media/pf-video-editing.webp"],
+  youtube: ["/media/blog/video-editing-suite.webp", "/media/cw_grading.webp", "/media/pf-video-editing.webp", "/media/cw_hero.webp", "/media/blog/coaching-education.webp", "/media/cw_reels.webp"],
+  branding: ["/media/blog/brand-identity-craft.webp", "/media/cw_logo.webp", "/media/cw_design.webp", "/media/pf-graphic-design.webp", "/media/cw_hero.webp"],
+  ai: ["/media/blog/ai-creative-lab.webp", "/media/blog/video-editing-suite.webp", "/media/cw_hero.webp", "/media/cw_design.webp", "/media/pf-graphic-design.webp"],
+  local: ["/media/blog/local-store-growth.webp", "/media/pf-social-media.webp", "/media/cw_reels.webp", "/media/blog/brand-identity-craft.webp", "/media/cw_design.webp"],
+  design: ["/media/cw_design.webp", "/media/pf-graphic-design.webp", "/media/blog/brand-identity-craft.webp", "/media/cw_logo.webp", "/media/cw_hero.webp"],
+  seo: ["/media/cw_hero.webp", "/media/blog/local-store-growth.webp", "/media/blog/brand-identity-craft.webp", "/media/blog/ai-creative-lab.webp", "/media/pf-graphic-design.webp", "/media/cw_design.webp"],
+  freelance: ["/media/cw_hero.webp", "/media/blog/brand-identity-craft.webp", "/media/blog/video-editing-suite.webp", "/media/cw_logo.webp", "/media/cw_grading.webp", "/media/pf-video-editing.webp"],
+  videoediting: ["/media/blog/video-editing-suite.webp", "/media/cw_grading.webp", "/media/pf-video-editing.webp", "/media/cw_hero.webp", "/media/cw_reels.webp"],
+  hiring: ["/media/cw_hero.webp", "/media/blog/brand-identity-craft.webp", "/media/blog/video-editing-suite.webp", "/media/cw_logo.webp", "/media/cw_design.webp", "/media/pf-video-editing.webp"]
 };
 const BLOG_FORMATS = { reels: "REEL", youtube: "VIDEO", branding: "BRAND", ai: "AI FILM", local: "LOCAL", design: "DESIGN", seo: "SEO", freelance: "GUIDE", videoediting: "EDIT", hiring: "HIRING" };
 
-/* Topic- and audience-aware niche photo matching so clinic, cafe, real-estate,
-   D2C, coaching, fitness, food and local-business posts show relatable imagery. */
+/* Topic- and audience-aware niche photo matching ordered by specificity so
+   explicit verticals, design/SEO/freelance craft, and editing posts always
+   resolve to accurate photography. */
 const NICHE_PHOTO_RULES = [
-  { re: /\b(clinic|hospital|doctor|medical|health|dental)\b/i, imgs: ["/media/blog/clinic.webp", "/media/social-reels.webp", "/media/blog/brand-identity-craft.webp"] },
-  { re: /\b(cafe|café|coffee|bakery)\b/i, imgs: ["/media/blog/cafe.webp", "/media/blog/restaurant-food.webp", "/media/blog/brand-identity-craft.webp"] },
-  { re: /\b(restaurant|food|menu|kitchen|catering|dining)\b/i, imgs: ["/media/blog/restaurant-food.webp", "/media/blog/cafe.webp", "/media/blog/local-store-growth.webp"] },
-  { re: /\b(real[- ]?estate|property|walkthrough|villa|builder|apartment)\b/i, imgs: ["/media/blog/realestate.webp", "/media/ad-18WTaCFPnW.webp", "/media/blog/video-editing-suite.webp"] },
-  { re: /\b(d2c|e-?commerce|product|packaging|label|pharma|skincare|unboxing)\b/i, imgs: ["/media/blog/d2c-ecommerce.webp", "/media/fabricare.webp", "/media/blog/brand-identity-craft.webp"] },
-  { re: /\b(coach|institute|course|education|edtech|admission|tuition|academy)\b/i, imgs: ["/media/blog/coaching-education.webp", "/media/blog/video-editing-suite.webp", "/media/cw_reels.webp"] },
-  { re: /\b(fitness|gym|workout|wellness|athlete)\b/i, imgs: ["/media/blog/fitness-wellness.webp", "/media/blog/video-editing-suite.webp", "/media/cw_reels.webp"] },
-  { re: /\b(salon|spa|jewel|jewellery|boutique|fashion|beauty|hospitality|wedding)\b/i, imgs: ["/media/blog/salon-hospitality.webp", "/media/blog/brand-identity-craft.webp", "/media/phoenix-aeronova.webp"] },
-  { re: /\b(local|shop|store|retail|festival|google|gbp|consulting|travel)\b/i, imgs: ["/media/blog/local-store-growth.webp", "/media/pf-social-media.webp", "/media/blog/brand-identity-craft.webp"] },
-  { re: /\b(ai|avatar|3d|faceless|automation|prompt)\b/i, imgs: ["/media/blog/ai-creative-lab.webp", "/media/fabricare.webp", "/media/blog/video-editing-suite.webp"] },
-  { re: /\b(premiere|davinci|capcut|color|grading|lut|audio|sound|thumbnail|podcast|vlog|documentary|gaming|talking head|multicam|transition|caption)\b/i, imgs: ["/media/blog/video-editing-suite.webp", "/media/cw_grading.webp", "/media/cw_reels.webp", "/media/pf-video-editing.webp"] }
+  { re: /\b(laundry|garments?|dry[- ]?clean(?:ing|ers?)?|apparel)\b/i, imgs: ["/media/fabricare.webp", "/media/blog/brand-identity-craft.webp"] },
+  { re: /\b(avatars?|faceless)\b/i, imgs: ["/media/blog/ai-creative-lab.webp", "/media/blog/video-editing-suite.webp"] },
+  { re: /\b(clinics?|hospitals?|doctors?|medical|health(?:care)?|dental|dentists?|opd|patients?|pharmac(?:y|ies)|diagnostics?|physio(?:therapy)?)\b/i, imgs: ["/media/blog/clinic.webp"] },
+  { re: /\bcaf[eé]s?(?![a-z0-9_])|\b(?:coffee|baker(?:y|ies))\b/i, imgs: ["/media/blog/cafe.webp"] },
+  { re: /\b(restaurants?|foods?|kitchens?|catering|dining|chefs?)\b/i, imgs: ["/media/blog/restaurant-food.webp"] },
+  { re: /\b(real[- ]?estate|propert(?:y|ies)|walkthroughs?|villas?|builders?|apartments?|site[- ]?(?:visit|progress|office)|handovers?|neighbourhoods?)\b/i, imgs: ["/media/blog/realestate.webp", "/media/ad-18WTaCFPnW.webp"] },
+  { re: /\b(fitness|gyms?|workouts?|wellness|athletes?|trainers?|transformations?)\b/i, imgs: ["/media/blog/fitness-wellness.webp"] },
+  { re: /\b(salons?|spas?|jewel(?:ry|lery)?|boutiques?|fashion|beaut(?:y|ies)|hospitality|weddings?|hotels?)\b/i, imgs: ["/media/blog/salon-hospitality.webp"] },
+  { re: /\b(coach(?:ing|es)?|institutes?|courses?|education(?:al)?|edtech|admissions?|tuitions?|academ(?:y|ies)|schools?|students?|faculty|podcasts?|podcasters?|webinars?|lessons?|tutorials?|training)\b/i, imgs: ["/media/blog/coaching-education.webp"] },
+  { re: /\b(d2c|e-?commerce|ecommerce|products?|packaging|labels?|pharma|skincare|unboxing|packshots?)\b/i, imgs: ["/media/blog/d2c-ecommerce.webp", "/media/cw_design.webp", "/media/blog/brand-identity-craft.webp"] },
+  { re: /\b(brochures?|business cards?|carousels?|posters?|menus?|catalogues?|social grids?|ad creatives?|graphics?|flex banners?|quote cards?|print|invoices?|signboards?)\b/i, imgs: ["/media/cw_design.webp", "/media/pf-graphic-design.webp", "/media/blog/brand-identity-craft.webp"] },
+  { re: /\b(logos?|wordmarks?|brand identit(?:y|ies)|brand marks?|brand stor(?:y|ies)|monograms?|brand colou?rs?|colou?r palettes?|consulting brands?)\b/i, imgs: ["/media/blog/brand-identity-craft.webp", "/media/cw_logo.webp", "/media/cw_design.webp"] },
+  { re: /\b(local|shops?|stores?|retails?|festivals?|google|gbp|hisar|whatsapp|tier-2|hyperlocal|directions?|walk-ins?|consulting|hardware)\b/i, imgs: ["/media/blog/local-store-growth.webp", "/media/pf-social-media.webp", "/media/cw_reels.webp"] },
+  { re: /\b(seo|schemas?|sitemaps?|vitals|search|indexing|canonicals?|meta tags?|internal linking|citations?|page speed|blog (?:hubs?|clusters?)|content clusters?|service[- ]page|lead tracking|websites?)\b/i, imgs: ["/media/cw_hero.webp", "/media/pf-graphic-design.webp", "/media/blog/ai-creative-lab.webp"] },
+  { re: /\b(ai|3d|automation|prompts?|synthetic|multilingual)\b/i, imgs: ["/media/blog/ai-creative-lab.webp", "/media/blog/video-editing-suite.webp", "/media/cw_hero.webp"] },
+  { re: /\b(premiere|davinci|capcut|colou?r(?: correction| grading)?|grading|luts?|audio|sound|thumbnails?|vlogs?|documentar(?:y|ies)|gaming|talking[- ]?head|multicam|transitions?|captions?|subtitles?|j-cuts?|l-cuts?|speed ramp(?:ing)?|slow motion|green screen|jump cuts?|motion graphics|export|4k|before[- ]?after|b-roll|retention|shorts?|reels?|video edit(?:ing|ors?)|ugc|aftermovies?|event films?|storytelling in edits|viral video)\b/i, imgs: ["/media/blog/video-editing-suite.webp", "/media/cw_grading.webp", "/media/pf-video-editing.webp", "/media/cw_reels.webp"] },
+  { re: /\b(freelanc(?:e|ing|ers?)|pric(?:ing|e)|quotes?|retainers?|rate cards?|scopes?|onboarding|payments?|revisions?|hiring|agenc(?:y|ies)|briefs?|portfolios?|milestones?|contracts?|trial projects?|roi|hire|editors?|corporate video)\b/i, imgs: ["/media/cw_hero.webp", "/media/blog/brand-identity-craft.webp", "/media/blog/video-editing-suite.webp"] }
 ];
 
 /* Position of each article inside its own category (0, 1, 2 …). The old code
@@ -489,10 +516,14 @@ const BLOG_NICHE_HIT = new Map();
       BLOG_NICHE_HIT.set(a.id, { rIdx, hit });
     }
   });
+  NCW_BLOG_ARTICLES.forEach((a) => {
+    a.images = [blogPhoto(a, 1400)];
+  });
 })();
 
 function blogPhoto(article, w = 900, offset = 0) {
-  const position = (BLOG_CAT_POSITION.get(article.category) || new Map()).get(article.id) || 0;
+  const catMap = BLOG_CAT_POSITION.get(article.category);
+  const position = catMap && catMap.has(article.id) ? catMap.get(article.id) : hashStr(String(article.id || ""));
   let info = BLOG_NICHE_HIT.get(article.id);
   if (!info) {
     const primary = String(article.topic || article.title || "");
@@ -511,20 +542,6 @@ function blogPhoto(article, w = 900, offset = 0) {
   const pool = BLOG_PHOTOS[article.category] || BLOG_PHOTOS.design;
   return pool[(position + offset * 3) % pool.length];
 }
-/* 3-5 contextual images for every article (distinct pool offsets). */
-function articleGallery(article) {
-  const captions = article.imageCaptions || [
-    `Planning ${article.topic} for ${article.audience}`,
-    `Editing timeline: hooks, pacing and cut rhythm`,
-    `Colour, captions and sound polish`,
-    `Final export and publishing checklist`
-  ];
-  /* New library articles carry six newly generated topical illustrations;
-     the original 1,100 keep their curated photography pool. */
-  const imgs = article.images && article.images.length > 1 ? article.images.slice(1) : captions.map((_, i) => blogPhoto(article, 900, i + 1));
-  const alts = article.imageAlts && article.imageAlts.length > 1 ? article.imageAlts.slice(1) : captions.map((cap) => `${article.topic} — ${cap}`);
-  return `<div class="ncw-gallery"><h3>${article.images ? "Original illustrations" : "Related visuals"}</h3><div class="ncw-gallery-grid">${imgs.map((src, i) => `<figure class="ncw-gallery-item"><img src="${src}" alt="${esc(alts[i] || captions[i])}" loading="lazy" decoding="async" width="900" height="520" data-blog-fallback="1" /><figcaption>${esc(captions[i] || "")}</figcaption></figure>`).join("")}</div></div>`;
-}
 function articleCover(article, large = false, wide = false) {
   const cat = BLOG_CATEGORIES[article.category] || BLOG_CATEGORIES.reels;
   const fmt = BLOG_FORMATS[article.category] || "GUIDE";
@@ -534,8 +551,9 @@ function articleCover(article, large = false, wide = false) {
   const w = large ? 1600 : wide ? 1400 : 900;
   const h = Math.round(w * 9 / 16);
   const eager = large || wide;
+  const imgSrc = resolvedArticleImage(article, w);
   return `<div class="article-cover${large ? " article-cover--lg" : ""}${wide ? " article-cover--wide" : ""}" style="--pill:${cat.hue}">
-    <img src="${article.images?.[0] || blogPhoto(article, w)}" alt="${esc(article.topic || article.title)} for ${esc(article.audience || article.categoryLabel)}" loading="${eager ? "eager" : "lazy"}" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
+    <img src="${imgSrc}" alt="${esc(article.topic || article.title)} for ${esc(article.audience || article.categoryLabel)}" loading="${eager ? "eager" : "lazy"}" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
     <span class="article-cover__shade"></span>
     <span class="article-cover__grid" aria-hidden="true"></span>
     <span class="article-cover__scan" aria-hidden="true"></span>
@@ -629,6 +647,19 @@ function ensurePageSizeControl() {
   toolbar.appendChild(row);
   $("#blog-page-size").addEventListener("change", (e) => { blogState.pageSize = Number(e.target.value); blogState.page = 1; renderBlogGrid(); });
 }
+function formatDisplayTitle(title) {
+  return String(title || "")
+    .replace(/\bfor\s+([a-z][^:—–-]+?)(?=:|\s—|\s–|$)/g, (_, m) => `for ${m.replace(/\b[a-z]/g, (c) => c.toUpperCase())}`)
+    .replace(/\b(ai|seo|ctr|cta|gbp|gst|roi|pdf|svg|png|cmyk|url|upi|qr)\b/gi, (m) => m.toUpperCase())
+    .replace(/\byoutube\b/gi, "YouTube")
+    .replace(/\binstagram\b/gi, "Instagram");
+}
+function cleanBulletText(text, topic) {
+  const s = String(text || "").trim();
+  if (!topic) return s;
+  const suffix = ` — ${topic}`;
+  return s.toLowerCase().endsWith(suffix.toLowerCase()) ? s.slice(0, -suffix.length) : s;
+}
 function renderBlogGrid() {
   const grid = $("#blog-grid"); if (!grid) return;
   const list = filteredArticles(); const pages = Math.max(1, Math.ceil(list.length / blogState.pageSize)); blogState.page = clamp(blogState.page, 1, pages);
@@ -637,7 +668,7 @@ function renderBlogGrid() {
   grid.innerHTML = pageItems.length ? pageItems.map((a, i) => `<article class="article-card${i === 0 ? " article-card--feature" : ""}" data-article-id="${esc(a.id)}">
     <a class="article-card__link" href="/blog/?article=${encodeURIComponent(a.id)}">
     ${articleCover(a, false, i === 0)}
-    <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min</span></div><h3>${esc(a.title)}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read article →</span></div>
+    <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min</span></div><h3>${esc(formatDisplayTitle(a.title))}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read article →</span></div>
     </a>
   </article>`).join("") : `<div class="ncw-empty">No articles match that search. Try “reels”, “logo”, “SEO” or “pricing”.</div>`; grid.classList.add("articles-loaded");
   renderBlogPagination(pages);
@@ -650,7 +681,19 @@ function renderBlogPagination(pages) {
   [...nums].sort((a, b) => a - b).forEach((n) => { if (last && n - last > 1) buttons.push(`<span class="ncw-page-ellipsis">…</span>`); buttons.push(`<button type="button" data-page="${n}" class="${n === blogState.page ? "active" : ""}" aria-label="Page ${n}" ${n === blogState.page ? 'aria-current="page"' : ""}>${n}</button>`); last = n; });
   wrap.innerHTML = `<button type="button" data-page="${blogState.page - 1}" ${blogState.page === 1 ? "disabled" : ""}>← Prev</button>${buttons.join("")}<button type="button" data-page="${blogState.page + 1}" ${blogState.page === pages ? "disabled" : ""}>Next →</button>`;
 }
-function toolNameById(id) { const t = (window.CWTools?.tools || []).find((x) => x.id === id); return t ? t.name : String(id).replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); }
+function toolNameById(id) {
+  const t = (window.CWTools?.tools || []).find((x) => x.id === id);
+  if (t) return t.name;
+  return String(id)
+    .replace(/\ba-b\b/gi, "A/B")
+    .replace(/\bjson-ld\b/gi, "JSON-LD")
+    .replace(/-/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .replace(/\b(Ai|Seo|Ctr|Cta|Gbp|Gst|Roi|Pdf|Svg|Png|Cmyk|Url|Upi|Qr)\b/g, (m) => m.toUpperCase())
+    .replace(/\bYoutube\b/g, "YouTube")
+    .replace(/\bTiktok\b/g, "TikTok")
+    .replace(/\bLinkedin\b/g, "LinkedIn");
+}
 async function openArticle(articleOrId) {
   const modal = $("#blog-modal"), body = $("#blog-modal-body");
   const article = typeof articleOrId === "object" ? articleOrId : findById(articleOrId);
@@ -664,30 +707,33 @@ async function openArticle(articleOrId) {
   }
   const related = allArticles().filter((a) => a.category === article.category && a.id !== article.id).slice(0, 3);
   const articleUrl = articleCanonical(article);
+  const displayTitle = formatDisplayTitle(article.title);
   body.innerHTML = `
     <div class="reader-progress" aria-hidden="true"><i></i></div>
     <div class="ncw-article-preview">${articleCover(article, true)}</div>
     <div class="article-meta"><span>${esc(article.categoryLabel)}</span><span>${esc(article.date)}</span><span>${article.readMins} min read</span><button type="button" class="chip chip--copy" data-copy="${esc(articleUrl)}" data-copy-msg="Article link copied">Copy link</button><button type="button" class="chip chip--copy" data-pin-article="${esc(article.id)}">${pinnedArticles().has(article.id) ? "★ Pinned" : "☆ Pin"}</button></div>
-    <h2>${esc(article.title)}</h2>
+    <h2>${esc(displayTitle)}</h2>
     <p class="ncw-article-excerpt">${esc(article.excerpt)}</p>
-    <div class="blog-takeaways"><h3>Key takeaways</h3><ul>${article.takeaways.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+    <div class="blog-takeaways"><h3>Key takeaways</h3><ul>${article.takeaways.map((x) => `<li>${esc(cleanBulletText(x, article.topic))}</li>`).join("")}</ul></div>
     ${article.sections.map((s) => `<h3>${esc(s.heading)}</h3><p>${esc(s.body)}</p>`).join("")}
-    <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(cleanBulletText(x, article.topic))}</li>`).join("")}</ul>
     ${Array.isArray(article.faq) && article.faq.length ? `<div class="ncw-faq"><h3>Frequently asked questions</h3>${article.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>` : ""}
-    ${articleGallery(article)}
     <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${[...new Set(article.tools || [])].map((id) => `<a class="chip" href="/tools/?tool=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(toolNameById(id))} ↗</a>`).join("")}</div></div>
-    <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn btn--primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${article.title}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp</a></div>
-    ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(r.title)}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
+    <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn-primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${displayTitle}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp ↗</a></div>
+    ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(formatDisplayTitle(r.title))}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";
   const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — Natwar Rathore Creative World\n${articleUrl}`)}`;
   document.querySelector("#ncw-blog-schema")?.remove();
   const script = document.createElement("script"); script.type = "application/ld+json"; script.id = "ncw-blog-schema";
+  const coverImg = resolvedArticleImage(article, 1400);
+  const nonSvgImages = (article.images || []).filter((u) => u && !String(u).toLowerCase().endsWith(".svg"));
+  const schemaImages = nonSvgImages.length ? nonSvgImages.map((u) => SEO_ORIGIN + u) : [coverImg ? SEO_ORIGIN + coverImg : BLOG_SEO.ogImage];
   script.textContent = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: article.title,
     description: article.excerpt,
-    image: article.images && article.images.length ? article.images.map((u) => SEO_ORIGIN + u) : [BLOG_SEO.ogImage],
+    image: schemaImages,
     author: { "@type": "Person", "@id": `${SEO_ORIGIN}/#person`, name: "Natwar Singh Rathore", url: SEO_ORIGIN + "/" },
     publisher: { "@type": "Organization", "@id": `${SEO_ORIGIN}/#business`, name: "Natwar Rathore Creative World", logo: { "@type": "ImageObject", url: `${SEO_ORIGIN}/media/nr-logo.webp` } },
     datePublished: `${article.date}T09:30:00+05:30`,
@@ -829,5 +875,5 @@ document.addEventListener("DOMContentLoaded", () => sweepBlogImages(), { once: t
 window.addEventListener("load", () => sweepBlogImages(), { once: true });
 setTimeout(() => sweepBlogImages(), 2500);
 
-window.CWBlogs = { articles: NCW_BLOG_ARTICLES, allArticles, loadExtraIndex, extra: EXTRA, categories: BLOG_CATEGORIES, openArticle, closeArticle, findArticle, filterBlogs, renderBlogGrid, cover: articleCover, photo: blogPhoto };
+window.CWBlogs = { articles: NCW_BLOG_ARTICLES, allArticles, loadExtraIndex, extra: EXTRA, categories: BLOG_CATEGORIES, openArticle, closeArticle, findArticle, filterBlogs, renderBlogGrid, cover: articleCover, photo: blogPhoto, resolvedImage: resolvedArticleImage };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initBlogs, { once: true }); else initBlogs();

@@ -119,10 +119,13 @@ const shards = Array.from({ length: 16 }, () => ({}));
 const builtIn = blogsCtx.NCW_BLOG_ARTICLES || [];
 for (const a of builtIn) {
   const s = shards[parseInt(fnv1aShard(a.id), 16)];
+  const img = (blogsCtx.CWBlogs && blogsCtx.CWBlogs.resolvedImage)
+    ? blogsCtx.CWBlogs.resolvedImage(a, 1400)
+    : ((a.images && a.images[0]) || "/media/og-cover.jpg");
   s[a.id] = {
     t: a.title,
     x: a.excerpt,
-    i: (a.images && a.images[0]) || "/media/og-cover.jpg",
+    i: img || "/media/og-cover.jpg",
     d: a.date || "2026-12-06",
     c: a.categoryLabel || a.category || "Journal"
   };
@@ -144,10 +147,14 @@ const catLabels = {
 for (const r of extraIndex) {
   const s = shards[parseInt(fnv1aShard(r.id), 16)];
   if (s[r.id]) continue;
+  const pseudo = { id: r.id, title: r.t, category: r.c, audience: r.u, short: r.s, images: r.i ? [r.i] : [] };
+  const img = (blogsCtx.CWBlogs && blogsCtx.CWBlogs.resolvedImage)
+    ? blogsCtx.CWBlogs.resolvedImage(pseudo, 1400)
+    : (r.i || "/media/og-cover.jpg");
   s[r.id] = {
     t: r.t,
     x: r.x,
-    i: r.i || "/media/og-cover.jpg",
+    i: img || "/media/og-cover.jpg",
     d: r.d || "2026-12-16",
     c: catLabels[r.c] || r.s || "Journal"
   };

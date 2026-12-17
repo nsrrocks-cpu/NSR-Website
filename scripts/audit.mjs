@@ -493,6 +493,62 @@ check("total article library is 10,101 with unique IDs",
   extraIndex.length === 9001 && combinedIds.size === 10101,
   `${articles.length} built-in + ${extraIndex.length} indexed = ${combinedIds.size} unique`);
 
+const verticalGuards = [
+  ["phoenix-aeronova.webp", () => false],
+  ["fabricare.webp", (t) => /\b(laundry|garments?|dry[- ]?clean|apparel)\b/i.test(t)],
+  ["clinic.webp", (t) => /\b(clinics?|hospitals?|doctors?|medical|health(?:care)?|dental|dentists?|opd|patients?|pharmac(?:y|ies)|diagnostics?|physio(?:therapy)?)\b/i.test(t)],
+  ["cafe.webp", (t) => /\bcaf[eé]s?(?![a-z0-9_])|\b(coffee|baker(?:y|ies))\b/i.test(t)],
+  ["restaurant-food.webp", (t) => /\b(restaurants?|foods?|kitchens?|catering|dining|chefs?)\b/i.test(t)],
+  ["realestate.webp", (t) => /\b(real[- ]?estate|propert(?:y|ies)|walkthroughs?|villas?|builders?|apartments?|site[- ]?(?:visit|progress|office)|handovers?|neighbourhoods?)\b/i.test(t)],
+  ["ad-18WTaCFPnW.webp", (t) => /\b(real[- ]?estate|propert(?:y|ies)|walkthroughs?|villas?|builders?|apartments?|site[- ]?(?:visit|progress|office)|handovers?|neighbourhoods?)\b/i.test(t)],
+  ["fitness-wellness.webp", (t) => /\b(fitness|gyms?|workouts?|wellness|athletes?|trainers?|transformations?)\b/i.test(t)],
+  ["salon-hospitality.webp", (t) => /\b(salons?|spas?|jewel(?:ry|lery)?|boutiques?|fashion|beaut(?:y|ies)|hospitality|weddings?|hotels?)\b/i.test(t)],
+  ["d2c-ecommerce.webp", (t) => /\b(d2c|e-?commerce|ecommerce|products?|packaging|labels?|pharma|skincare|unboxing|packshots?)\b/i.test(t)],
+  ["social-reels.webp", () => false]
+];
+const sampledIndexed = extraIndex.filter((_, idx) => idx % 10 === 0).map((r) => ({
+  id: r.id, title: r.t, category: r.c, short: r.s, date: r.d, readMins: r.r,
+  excerpt: r.x, images: [r.i], tags: r.k, audience: r.u
+}));
+const photoAuditSet = [...articles, ...sampledIndexed];
+const photoMismatches = [];
+for (const a of photoAuditSet) {
+  const coverHtml = globalThis.CWBlogs?.cover?.(a) || "";
+  const img = (coverHtml.match(/<img src="([^"]+)"/) || [])[1] || "";
+  if (!img.endsWith(".webp")) { photoMismatches.push(`${a.id}: non-webp ${img}`); continue; }
+  const text = `${a.topic || ""} ${a.title || ""} ${a.audience || ""}`;
+  for (const [needle, okFn] of verticalGuards) {
+    if (img.includes(needle) && !okFn(text)) photoMismatches.push(`${a.id}: ${img} vs ${text.slice(0, 60)}`);
+  }
+}
+check("blog image-to-content matching accurate across 1,100 built-in + 901 sampled indexed articles",
+  photoMismatches.length === 0, photoMismatches.slice(0, 5).join(" | "));
+
+const catAudienceIssues = Object.entries(globalThis.CWBlogs?.categories || {}).filter(([catId, cat]) => {
+  const used = new Set(articles.filter((a) => a.category === catId).map((a) => a.audience));
+  return used.size < cat.audiences.length;
+}).map(([catId]) => catId);
+check("all 10 blog categories rotate across every configured audience", catAudienceIssues.length === 0, catAudienceIssues.join(", "));
+
+const prerenderCards = [...blogHtml.matchAll(/<article class="article-card[^"]*" data-article-id="([^"]+)">[\s\S]*?<img src="([^"]+)"/g)];
+const prerenderMismatch = prerenderCards.filter((m) => {
+  const a = globalThis.CWBlogs?.findArticle(m[1]);
+  return !a || m[2] !== globalThis.CWBlogs.photo(a);
+});
+check("blog/index.html 12 prerendered covers match CWBlogs.photo(a) 100%",
+  prerenderCards.length === 12 && prerenderMismatch.length === 0,
+  `${prerenderCards.length} cards, ${prerenderMismatch.length} mismatches`);
+
+const homeJournalCards = [...homeHtml.matchAll(/<article class="journal__card[^"]*"[^>]*><a class="journal__media" href="\/blog\/\?article=([^"]+)"[^>]*><img src="([^"]+)"/g)];
+const homeJournalMismatch = homeJournalCards.filter((m) => {
+  const id = decodeURIComponent(m[1]);
+  const a = globalThis.CWBlogs?.findArticle(id);
+  return !a || m[2] !== globalThis.CWBlogs.photo(a) || !homeBundle.includes(`id:\`${id}\``) || !homeBundle.includes(`image:\`${m[2]}\``);
+});
+check("home/index.html & bundle journal covers match CWBlogs.photo(a) 100%",
+  homeJournalCards.length === 6 && homeJournalMismatch.length === 0,
+  `${homeJournalCards.length} cards, ${homeJournalMismatch.length} mismatches`);
+
 let articleOpenOk = true;
 for (const a of articles.slice(0, 3)) {
   try {
