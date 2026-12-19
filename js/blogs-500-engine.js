@@ -43,8 +43,8 @@ function articleCanonical(article) {
 }
 function resolvedArticleImage(article, w = 1400) {
   const raw = article?.images?.[0];
-  if (raw && !String(raw).toLowerCase().endsWith(".svg")) return raw;
-  return blogPhoto(article, w);
+  if (raw) return raw;              // the article's own topical cover (svg/webp)
+  return blogPhoto(article, w);     // category-photo fallback only
 }
 function setArticleSeo(article) {
   const url = articleCanonical(article);
