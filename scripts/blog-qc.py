@@ -153,29 +153,42 @@ def _md_to_draft(text):
                 lines = lines[:i] + lines[i + 1:]
                 break
     sections, checklist, faq = [], [], []
-    cur_head, cur_buf = "", []
+    cur_head, cur_buf, cur_paras = "", [], []
     intro = []
     faq_mode = False
     pending_q = None
 
-    def flush():
-        nonlocal cur_buf, intro
+    def flush_para():
+        nonlocal cur_buf
         if cur_buf:
-            txt = " ".join(cur_buf).strip()
+            if all(l.startswith("|") for l in cur_buf):
+                txt = "\n".join(cur_buf)
+            else:
+                txt = " ".join(cur_buf)
+            txt = txt.strip()
             if txt:
-                if cur_head:
-                    if intro:
-                        txt = " ".join(intro) + " " + txt
-                        intro = []
-                    sections.append({"heading": cur_head, "body": txt})
-                else:
-                    intro.append(txt)
+                cur_paras.append(txt)
+        cur_buf = []
+
+    def flush():
+        nonlocal cur_buf, cur_paras, intro
+        flush_para()
+        if cur_paras:
+            txt = "\n\n".join(cur_paras)
+            if cur_head:
+                if intro:
+                    txt = "\n\n".join(intro + [txt])
+                    intro = []
+                sections.append({"heading": cur_head, "body": txt})
+            else:
+                intro.extend(cur_paras)
+        cur_paras = []
         cur_buf = []
 
     for ln in lines:
         s = ln.strip()
         if not s:
-            flush()
+            flush_para()
             continue
         if s.startswith("## "):
             flush()
@@ -212,7 +225,7 @@ def _md_to_draft(text):
     flush()
     if intro and sections:
         # prose before the first heading becomes the opening section
-        sections.insert(0, {"heading": "Introduction", "body": " ".join(intro)})
+        sections.insert(0, {"heading": "Introduction", "body": "\n\n".join(intro)})
 
     if not title:
         raise DraftError("no title found (need frontmatter `title:` or a `# H1` line)")
@@ -724,38 +737,99 @@ def image_query(title, category):
     return re.sub(r"\s+", " ", q).strip()[:110] or "creative studio"
 
 
-def fetch_stock_photo(query):
-    """Try Pexels, then Unsplash. Returns (url, credit) or (None, None)."""
+def _manifest_load():
+    path = os.path.join(ROOT, "data", "image-manifest.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("images"), dict):
+            return path, data
+    except Exception:
+        pass
+    return path, {"images": {}}
+
+
+def _manifest_save(path, data):
+    try:
+        write_json(path, data)
+    except Exception:
+        pass
+
+
+def fetch_stock_photo_ex(query, exclude=None):
+    """Try Pexels, then Unsplash, then Pixabay. Returns a dict or None.
+
+    Keys come from the environment only (PEXELS_API_KEY,
+    UNSPLASH_ACCESS_KEY, PIXABAY_API_KEY). `exclude` holds source
+    keys already used anywhere (see data/image-manifest.json).
+    """
+    exclude = exclude or set()
     key = os.environ.get("PEXELS_API_KEY", "").strip()
     if key:
         try:
             data = _http_json(
-                "https://api.pexels.com/v1/search?query=%s&per_page=6&orientation=landscape"
+                "https://api.pexels.com/v1/search?query=%s&per_page=8&orientation=landscape"
                 % urllib.parse.quote(query),
                 {"Authorization": key})
             for p in data.get("photos", []):
+                skey = "pexels:%s" % p.get("id")
+                if skey in exclude:
+                    continue
                 src = p.get("src", {})
                 url = src.get("large2x") or src.get("large") or src.get("original")
                 if url:
-                    return url, "Photo by %s on Pexels" % (p.get("photographer") or "Pexels")
+                    return {"url": url,
+                            "credit": "Photo by %s on Pexels" % (p.get("photographer") or "Pexels"),
+                            "source": "Pexels", "source_id": str(p.get("id", "")),
+                            "source_key": skey, "page_url": p.get("url", "")}
         except Exception as e:  # noqa: BLE001 — fall through to the next source
             print("  ! Pexels failed (%s) — trying Unsplash" % e, file=sys.stderr)
     key = os.environ.get("UNSPLASH_ACCESS_KEY", "").strip()
     if key:
         try:
             data = _http_json(
-                "https://api.unsplash.com/search/photos?query=%s&per_page=6"
+                "https://api.unsplash.com/search/photos?query=%s&per_page=8"
                 % urllib.parse.quote(query),
                 {"Client-ID": key})
             for p in data.get("results", []):
+                skey = "unsplash:%s" % p.get("id")
+                if skey in exclude:
+                    continue
                 urls = p.get("urls", {})
                 url = urls.get("regular") or urls.get("full")
                 if url:
                     who = (p.get("user") or {}).get("name") or "Unsplash"
-                    return url, "Photo by %s on Unsplash" % who
+                    return {"url": url, "credit": "Photo by %s on Unsplash" % who,
+                            "source": "Unsplash", "source_id": str(p.get("id", "")),
+                            "source_key": skey,
+                            "page_url": (p.get("links") or {}).get("html", "")}
         except Exception as e:  # noqa: BLE001
-            print("  ! Unsplash failed (%s)" % e, file=sys.stderr)
-    return None, None
+            print("  ! Unsplash failed (%s) — trying Pixabay" % e, file=sys.stderr)
+    key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if key:
+        try:
+            data = _http_json(
+                "https://pixabay.com/api/?key=%s&q=%s&image_type=photo&orientation=horizontal&per_page=8"
+                % (urllib.parse.quote(key), urllib.parse.quote(query)), {})
+            for p in data.get("hits", []):
+                skey = "pixabay:%s" % p.get("id")
+                if skey in exclude:
+                    continue
+                url = p.get("largeImageURL") or p.get("webformatURL")
+                if url:
+                    return {"url": url,
+                            "credit": "Photo by %s on Pixabay" % (p.get("user") or "Pixabay"),
+                            "source": "Pixabay", "source_id": str(p.get("id", "")),
+                            "source_key": skey, "page_url": p.get("pageURL", "")}
+        except Exception as e:  # noqa: BLE001
+            print("  ! Pixabay failed (%s)" % e, file=sys.stderr)
+    return None
+
+
+def fetch_stock_photo(query):
+    """Backward-compatible wrapper. Returns (url, credit) or (None, None)."""
+    hit = fetch_stock_photo_ex(query)
+    return (hit["url"], hit["credit"]) if hit else (None, None)
 
 
 def save_photo(data, out_jpg):
@@ -785,6 +859,60 @@ def save_photo(data, out_jpg):
             return False
 
 
+def _make_variant(jpg1400, jpg800):
+    try:
+        from PIL import Image
+        with Image.open(jpg1400) as im:
+            im.convert("RGB").resize((800, 450), Image.LANCZOS).save(
+                jpg800, "JPEG", quality=80, optimize=True)
+        return True
+    except Exception:
+        return False
+
+
+def _section_images(row, topic, category, allow_fetch, manifest, used):
+    """One deduped image per section (first five): stock matched to the
+    section heading when a key is available, else a unique generated
+    illustration for this article + heading. Stock saves 1400w + 800w."""
+    images, alts, caps = [], [], []
+    kinds = ["timeline", "captions", "proof", "colour", "export"]
+    for i, s in enumerate((row.get("sections") or [])[:5]):
+        heading = str(s.get("heading") or "Section").strip()
+        hit = (fetch_stock_photo_ex(image_query(heading + " " + topic, category), used)
+               if allow_fetch else None)
+        done = False
+        if hit:
+            try:
+                data = _download(hit["url"])
+                base = os.path.join(COVERS_DIR, "%s-s%d" % (row["id"], i + 1))
+                if save_photo(data, base + "-1400.jpg"):
+                    _make_variant(base + "-1400.jpg", base + "-800.jpg")
+                    used.add(hit["source_key"])
+                    rel = "/media/articles/%s-s%d-1400.jpg" % (row["id"], i + 1)
+                    manifest["images"][hit["source_key"]] = {
+                        "article_id": row["id"], "query": heading, "file": rel,
+                        "source": hit["source"], "source_id": hit["source_id"],
+                        "page_url": hit.get("page_url", ""),
+                        "credit": hit["credit"], "status": 200}
+                    images.append(rel)
+                    alts.append("%s — %s visual for %s"
+                                % (heading, topic, row.get("audience", category)))
+                    caps.append("%s · %s" % (hit["credit"], heading))
+                    done = True
+            except Exception as e:  # noqa: BLE001
+                print("  ! section stock failed (%s) — generating illustration" % e,
+                      file=sys.stderr)
+        if not done:
+            fn = "%s-s%d.svg" % (row["id"], i + 1)
+            with open(os.path.join(COVERS_DIR, fn), "w", encoding="utf-8") as f:
+                f.write(GEN.art_svg("%s %s" % (row["title"], heading),
+                                    kinds[i % len(kinds)], i, category))
+            images.append("/media/articles/" + fn)
+            alts.append("%s — illustration for %s" % (heading, topic))
+            caps.append("%s · Generated illustration" % heading)
+    return images, alts, caps
+
+
 def build_images(row, topic, category, query, allow_fetch=True, write_media=True):
     """Returns (images, image_alts, image_captions, source)."""
     if not write_media:
@@ -792,35 +920,54 @@ def build_images(row, topic, category, query, allow_fetch=True, write_media=True
         images = ["/media/articles/%s.svg" % row["id"]]
         alts = ["Cover illustration for %s" % row["title"]]
         caps = ["My %s cover for %s" % (str(row.get("format", "guide")).lower(), topic)]
+        for i, s in enumerate((row.get("sections") or [])[:5]):
+            heading = str(s.get("heading") or "Section").strip()
+            images.append("/media/articles/%s-s%d.jpg" % (row["id"], i + 1))
+            alts.append("%s — %s visual for %s" % (heading, topic, row.get("audience", category)))
+            caps.append("%s · planned stock or generated illustration" % heading)
         return images, alts, caps, "planned (qc mode writes nothing)"
     os.makedirs(COVERS_DIR, exist_ok=True)
     os.makedirs(ART_DIR, exist_ok=True)
     cover_path = os.path.join(COVERS_DIR, row["id"])
     source = "generated-svg"
+    mpath, manifest = _manifest_load()
+    used = set(manifest.get("images", {}).keys())
     if allow_fetch:
-        url, credit = fetch_stock_photo(query)
-        if url:
+        hit = fetch_stock_photo_ex(query, used)
+        if hit:
             try:
-                data = _download(url)
+                data = _download(hit["url"])
                 jpg = cover_path + ".jpg"
                 if save_photo(data, jpg):
-                    row_cover = "/media/articles/%s.jpg" % row["id"]
-                    source = "pexels" if "Pexels" in (credit or "") else "unsplash"
+                    used.add(hit["source_key"])
+                    manifest["images"][hit["source_key"]] = {
+                        "article_id": row["id"], "query": query,
+                        "file": "/media/articles/%s.jpg" % row["id"],
+                        "source": hit["source"], "source_id": hit["source_id"],
+                        "page_url": hit.get("page_url", ""),
+                        "credit": hit["credit"], "status": 200}
+                    source = hit["source"].lower()
+                    images = ["/media/articles/%s.jpg" % row["id"]]
                     alts = ["%s — %s" % (row["title"], query)]
-                    caps = [credit or "Stock photo"]
-                    # the reader no longer renders a bottom gallery, so only
-                    # the cover is written — one image, one alt, one caption
-                    return [row_cover], alts, caps, source
+                    caps = [hit["credit"]]
+                    s_images, s_alts, s_caps = _section_images(
+                        row, topic, category, True, manifest, used)
+                    _manifest_save(mpath, manifest)
+                    return images + s_images, alts + s_alts, caps + s_caps, source
             except Exception as e:  # noqa: BLE001
                 print("  ! stock download failed (%s) — generating cover" % e,
                       file=sys.stderr)
-    # fallback: deterministic generated cover (the reader shows only the cover)
+    # fallback: deterministic generated cover + topical art (reader renders
+    # the cover eager and one inline figure per section)
     with open(cover_path + ".svg", "w", encoding="utf-8") as f:
         f.write(GEN.cover_svg(row))
     images = ["/media/articles/%s.svg" % row["id"]]
     alts = ["Cover illustration for %s" % row["title"]]
     caps = ["My %s cover for %s" % (str(row.get("format", "guide")).lower(), topic)]
-    return images, alts, caps, source
+    s_images, s_alts, s_caps = _section_images(
+        row, topic, category, allow_fetch, manifest, used)
+    _manifest_save(mpath, manifest)
+    return images + s_images, alts + s_alts, caps + s_caps, source
 
 
 # --------------------------------------------------------------------------
@@ -1114,6 +1261,20 @@ def sync_html(index, quiet=False):
 # --------------------------------------------------------------------------
 # Library scan (whole-library QC)
 # --------------------------------------------------------------------------
+_PILOT_IDS = None
+
+
+def _pilot_ids():
+    global _PILOT_IDS
+    if _PILOT_IDS is None:
+        try:
+            with open(os.path.join(ROOT, "scripts", "pilot-articles.json"), encoding="utf-8") as f:
+                _PILOT_IDS = set(json.load(f)["ids"])
+        except Exception:
+            _PILOT_IDS = set()
+    return _PILOT_IDS
+
+
 def scan_library(limit=0):
     fails, warns, checked = [], [], 0
     real_tools = valid_tool_ids()
@@ -1174,6 +1335,20 @@ def scan_library(limit=0):
             bad("%s: <4 checklist items" % e["id"])
         if len(a.get("takeaways") or []) < 3:
             bad("%s: <3 takeaways" % e["id"])
+        if e["id"] in _pilot_ids():
+            if a.get("wordCount", 0) < 1500:
+                bad("%s: pilot %s words < 1500" % (e["id"], a.get("wordCount")))
+            if len(a.get("sections") or []) < 5:
+                bad("%s: pilot <5 sections" % e["id"])
+            if len(imgs) < 6:
+                bad("%s: pilot %d images < 6" % (e["id"], len(imgs)))
+            else:
+                for u in imgs[1:]:
+                    p = os.path.join(ROOT, u.lstrip("/"))
+                    if not (os.path.exists(p) or os.path.exists(p + ".svg")):
+                        bad("%s: pilot image missing (%s)" % (e["id"], u))
+            if len(a.get("faq") or []) < 3:
+                bad("%s: pilot <3 FAQ entries" % e["id"])
         for t in a.get("tools") or []:
             if real_tools and t not in real_tools:
                 bad("%s: unknown tool id %r" % (e["id"], t))

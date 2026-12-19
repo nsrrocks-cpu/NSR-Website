@@ -707,6 +707,27 @@ function cleanBulletText(text, topic) {
   const suffix = ` — ${topic}`;
   return s.toLowerCase().endsWith(suffix.toLowerCase()) ? s.slice(0, -suffix.length) : s;
 }
+function renderSectionBody(body) {
+  return String(body || "").split(/\n\s*\n/).map((block) => {
+    const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (lines.length > 1 && lines.every((l) => l.startsWith("|") && l.endsWith("|"))) {
+      const rows = lines.filter((l) => !/^\|[\s:\-|]+\|$/.test(l)).map((l) => l.slice(1, -1).split("|").map((c) => c.trim()));
+      if (rows.length) {
+        const [head, ...rest] = rows;
+        return `<table class="ncw-article-table"><thead><tr>${head.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rest.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      }
+    }
+    return `<p>${esc(block).replace(/\n/g, "<br>")}</p>`;
+  }).join("");
+}
+function articleInlineFigure(article, i) {
+  const src = Array.isArray(article.images) && article.images.length > 1 ? article.images[i + 1] : null;
+  if (!src) return "";
+  const cap = (article.imageCaptions || [])[i + 1] || "";
+  const isJpg = /\.jpe?g$/i.test(src);
+  const srcset = isJpg && src.includes("-1400.jpg") ? `${esc(src.replace("-1400.jpg", "-800.jpg"))} 800w, ${esc(src)} 1400w` : "";
+  return `<figure class="ncw-inline-fig"><img src="${esc(src)}"${srcset ? ` srcset="${srcset}" sizes="(max-width: 720px) 92vw, 900px"` : ""} alt="${esc((article.imageAlts || [])[i + 1] || "")}" loading="lazy" decoding="async" width="${isJpg ? 1400 : 900}" height="${isJpg ? 788 : 520}" data-blog-fallback="1">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
+}
 function renderBlogGrid() {
   const grid = $("#blog-grid"); if (!grid) return;
   const list = filteredArticles(); const pages = Math.max(1, Math.ceil(list.length / blogState.pageSize)); blogState.page = clamp(blogState.page, 1, pages);
@@ -726,7 +747,7 @@ function renderBlogPagination(pages) {
   const nums = new Set([1, pages, blogState.page - 1, blogState.page, blogState.page + 1].filter((n) => n >= 1 && n <= pages));
   let last = 0; const buttons = [];
   [...nums].sort((a, b) => a - b).forEach((n) => { if (last && n - last > 1) buttons.push(`<span class="ncw-page-ellipsis">…</span>`); buttons.push(`<button type="button" data-page="${n}" class="${n === blogState.page ? "active" : ""}" aria-label="Page ${n}" ${n === blogState.page ? 'aria-current="page"' : ""}>${n}</button>`); last = n; });
-  wrap.innerHTML = `<button type="button" data-page="${blogState.page - 1}" ${blogState.page === 1 ? "disabled" : ""}>← Prev</button>${buttons.join("")}<button type="button" data-page="${blogState.page + 1}" ${blogState.page === pages ? "disabled" : ""}>Next →</button>`;
+  wrap.innerHTML = `<button type="button" data-page="${blogState.page - 1}" ${blogState.page === 1 ? "disabled" : ""} aria-label="Prev page">← Prev</button>${buttons.join("")}<button type="button" data-page="${blogState.page + 1}" ${blogState.page === pages ? "disabled" : ""} aria-label="Next page">Next →</button>`;
 }
 function toolNameById(id) {
   const t = (window.CWTools?.tools || []).find((x) => x.id === id);
@@ -752,7 +773,12 @@ async function openArticle(articleOrId) {
     await hydrateArticle(article);
     if (modal.hidden) return false;
   }
-  const related = allArticles().filter((a) => a.category === article.category && a.id !== article.id).slice(0, 3);
+  const related = allArticles().filter((a) => a.category === article.category && a.id !== article.id).slice(0, 4);
+  const peers = allArticles().filter((a) => a.category === article.category);
+  const peerIdx = peers.findIndex((a) => a.id === article.id);
+  const prevArticle = peerIdx > 0 ? peers[peerIdx - 1] : null;
+  const nextArticle = peerIdx >= 0 && peerIdx < peers.length - 1 ? peers[peerIdx + 1] : null;
+  const articleNav = (prevArticle || nextArticle) ? `<nav class="ncw-article-nav" aria-label="Article pagination">${prevArticle ? `<a class="ncw-article-nav__card" href="/blog/?article=${encodeURIComponent(prevArticle.id)}" data-open-article="${esc(prevArticle.id)}" aria-label="Previous article: ${esc(prevArticle.title)}"><span>← Previous article</span><strong>${esc(formatDisplayTitle(prevArticle.title))}</strong></a>` : `<span aria-hidden="true"></span>`}${nextArticle ? `<a class="ncw-article-nav__card ncw-article-nav__card--next" href="/blog/?article=${encodeURIComponent(nextArticle.id)}" data-open-article="${esc(nextArticle.id)}" aria-label="Next article: ${esc(nextArticle.title)}"><span>Next article →</span><strong>${esc(formatDisplayTitle(nextArticle.title))}</strong></a>` : `<span aria-hidden="true"></span>`}</nav>` : "";
   const articleUrl = articleCanonical(article);
   const displayTitle = formatDisplayTitle(article.title);
   body.innerHTML = `
@@ -762,11 +788,12 @@ async function openArticle(articleOrId) {
     <h2>${esc(displayTitle)}</h2>
     <p class="ncw-article-excerpt">${esc(article.excerpt)}</p>
     <div class="blog-takeaways"><h3>Key takeaways</h3><ul>${article.takeaways.map((x) => `<li>${esc(cleanBulletText(x, article.topic))}</li>`).join("")}</ul></div>
-    ${article.sections.map((s) => `<h3>${esc(s.heading)}</h3><p>${esc(s.body)}</p>`).join("")}
+    ${article.sections.map((s, i) => `<h3>${esc(s.heading)}</h3>${renderSectionBody(s.body)}${articleInlineFigure(article, i)}`).join("")}
     <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(cleanBulletText(x, article.topic))}</li>`).join("")}</ul>
     ${Array.isArray(article.faq) && article.faq.length ? `<div class="ncw-faq"><h3>Frequently asked questions</h3>${article.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>` : ""}
     <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${[...new Set(article.tools || [])].map((id) => `<a class="chip" href="/tools/?tool=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(toolNameById(id))} ↗</a>`).join("")}</div></div>
     <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn-primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${displayTitle}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp ↗</a></div>
+    ${articleNav}
     ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(formatDisplayTitle(r.title))}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";
   const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — Natwar Rathore Creative World\n${articleUrl}`)}`;
@@ -854,7 +881,7 @@ function initBlogs() {
     const toggle = e.target.closest("[data-preview-toggle]");
     if (toggle) { const svg = $(".ncw-article-svg", e.currentTarget.parentElement) || $(".ncw-article-svg", $("#blog-modal-body")); const rootSvg = $("[data-preview-toggle]", $("#blog-modal-body"))?.closest(".ncw-article-preview")?.querySelector("svg") || svg; if (rootSvg?.pauseAnimations) { const paused = rootSvg.animationsPaused?.(); if (paused) { rootSvg.unpauseAnimations(); toggle.textContent = "Pause motion preview"; } else { rootSvg.pauseAnimations(); toggle.textContent = "Play motion preview"; } } return; }
     const toolBtn = e.target.closest("[data-open-tool]"); if (toolBtn) { e.preventDefault(); closeArticle(); setTimeout(() => window.CWTools?.openTool(toolBtn.dataset.openTool), 60); return; }
-    const rel = e.target.closest("[data-open-article]"); if (rel) openArticle(rel.dataset.openArticle);
+    const rel = e.target.closest("[data-open-article]"); if (rel) { e.preventDefault(); openArticle(rel.dataset.openArticle); }
   });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#blog-modal")?.hidden) closeArticle(); });
   if (location.hash.startsWith("#article-")) setTimeout(() => openArticle(location.hash.slice(9)), 200);
