@@ -38,9 +38,9 @@ html[data-theme="light"] .blog-hero{background-image:radial-gradient(rgba(10,10,
 .blog-filters{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
 .chip:hover{border-color:var(--violet)}
-.chip--active{background:var(--violet);border-color:var(--violet);color:#fff}
+.chip--active{background:var(--violet2);border-color:var(--violet2);color:#fff}
 .chip--active .ncw-count{opacity:1}
-html[data-theme="light"] .chip--active{color:#fff}
+html[data-theme="light"] .chip--active{background:var(--violet);border-color:var(--violet);color:#fff}
 .ncw-count{font-family:var(--font-mono);font-size:11px;opacity:.75}
 .ncw-blog-size-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px;font-family:var(--font-mono)}
 .ncw-blog-size-row select{min-height:40px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit}

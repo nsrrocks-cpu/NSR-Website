@@ -32,8 +32,7 @@ export async function onRequestGet({ request }) {
     status: upstream.status,
     headers: {
       "content-type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
-      "cache-control": "public, max-age=300",
-      "access-control-allow-origin": "*"
+      "cache-control": "public, max-age=300"
     }
   });
 }

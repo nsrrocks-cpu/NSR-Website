@@ -1,11 +1,17 @@
-const DEFAULT_ID = "natwar";
-const DEFAULT_PASS = "nrworld2026";
-
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
   });
+}
+
+function timingSafeEqual(a, b) {
+  const x = String(a ?? "");
+  const y = String(b ?? "");
+  let diff = x.length ^ y.length;
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) diff |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0);
+  return diff === 0;
 }
 
 async function sign(payload, secret) {
@@ -16,19 +22,22 @@ async function sign(payload, secret) {
 }
 
 async function verifyToken(request, env) {
+  const adminId = env.ADMIN_ID;
+  const adminPass = env.ADMIN_PASSWORD;
+  if (!adminId || !adminPass) return { ok: false, status: 503, error: "Admin auth is not configured. Set ADMIN_ID and ADMIN_PASSWORD in Cloudflare Pages environment variables." };
   const auth = request.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token) return { ok: false, error: "Missing token" };
   const [payloadB64, sig] = token.split(".");
   if (!payloadB64 || !sig) return { ok: false, error: "Invalid token" };
-  const secret = env.ADMIN_SECRET || env.ADMIN_PASSWORD || DEFAULT_PASS;
+  const secret = env.ADMIN_SECRET || adminPass;
   const expected = await sign(payloadB64, secret);
-  if (expected !== sig) return { ok: false, error: "Bad token signature" };
+  if (!timingSafeEqual(expected, sig)) return { ok: false, error: "Bad token signature" };
   let payload;
   try { payload = JSON.parse(atob(payloadB64.replace(/-/g, "+").replace(/_/g, "/"))); } catch { return { ok: false, error: "Bad token payload" }; }
+  if (!payload || typeof payload !== "object") return { ok: false, error: "Bad token payload" };
   if (!payload.exp || Date.now() > payload.exp) return { ok: false, error: "Token expired" };
-  const adminId = env.ADMIN_ID || DEFAULT_ID;
-  if (payload.id !== adminId) return { ok: false, error: "Invalid token user" };
+  if (!timingSafeEqual(payload.id, adminId)) return { ok: false, error: "Invalid token user" };
   return { ok: true, payload };
 }
 
@@ -63,7 +72,7 @@ export async function onRequestGet({ env }) {
 
 export async function onRequestPut({ request, env }) {
   const auth = await verifyToken(request, env);
-  if (!auth.ok) return json({ ok: false, error: auth.error }, 401);
+  if (!auth.ok) return json({ ok: false, error: auth.error }, auth.status || 401);
   if (!env.SITE_KV) return json({ ok: false, error: "SITE_KV binding not configured. Add a KV binding named SITE_KV in Cloudflare Pages settings." }, 500);
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }

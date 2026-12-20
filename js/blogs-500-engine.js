@@ -25,9 +25,14 @@ const BLOG_SEO = {
   ogType: "website",
   ogUrl: `${SEO_ORIGIN}/blog/`,
   ogImage: `${SEO_ORIGIN}/media/og-cover.jpg`,
+  ogImageType: document.querySelector('meta[property="og:image:type"]')?.getAttribute("content") || "image/jpeg",
+  ogImageWidth: document.querySelector('meta[property="og:image:width"]')?.getAttribute("content") || "1200",
+  ogImageHeight: document.querySelector('meta[property="og:image:height"]')?.getAttribute("content") || "630",
+  ogImageAlt: document.querySelector('meta[property="og:image:alt"]')?.getAttribute("content") || "Natwar Rathore Creative World journal — logo design and brand identity guides",
   twitterTitle: document.querySelector('meta[name="twitter:title"]')?.getAttribute("content") || document.title,
   twitterDescription: document.querySelector('meta[name="twitter:description"]')?.getAttribute("content") || "",
-  twitterImage: `${SEO_ORIGIN}/media/og-cover.jpg`
+  twitterImage: `${SEO_ORIGIN}/media/og-cover.jpg`,
+  twitterImageAlt: document.querySelector('meta[name="twitter:image:alt"]')?.getAttribute("content") || "Natwar Rathore Creative World journal — logo design and brand identity guides"
 };
 function setHead(selector, attr, value) {
   const el = document.head.querySelector(selector);
@@ -42,6 +47,38 @@ function articleCanonical(article) {
   return `${SEO_ORIGIN}/blog/?article=${encodeURIComponent(article.id)}`;
 }
 const ART_ASSET_VERSION = "20261220f";
+const BLOG_ENGINE_VERSION = "20261220g";
+const ARTICLE_DATA_VERSION = "20261220g";
+const PHOTO_DIMS = {
+  "/media/photos/brand-design/brand-design-10.webp": [1400, 836],
+  "/media/photos/packaging/packaging-10.webp": [1400, 787],
+  "/media/photos/packaging/packaging-14.webp": [1400, 787],
+  "/media/photos/packaging/packaging-15.webp": [1302, 732],
+  "/media/photos/packaging/packaging-21.webp": [1400, 842],
+  "/media/photos/freelance/freelance-01.webp": [1280, 720],
+  "/media/photos/typography/typography-12.webp": [1200, 675],
+  "/media/photos/ai/ai-05.webp": [1400, 818],
+  "/media/photos/ai/ai-11.webp": [1280, 720]
+};
+function imageDimsFor(url) {
+  const p = String(url || "").split("?")[0];
+  if (PHOTO_DIMS[p]) return PHOTO_DIMS[p];
+  if (p.startsWith("/media/photos/")) return [1400, 788];
+  if (p.startsWith("/media/art/")) return [1280, 800];
+  if (p.startsWith("/media/blog/")) return [1280, 720];
+  return [1200, 630];
+}
+function responsiveImageAttrs(url, sizes) {
+  const clean = String(url || "");
+  if (!/^\/media\/(?:photos|art|blog)\/[^?]+\.webp(?:\?|$)/i.test(clean)) return "";
+  if (/-(?:480|800)\.webp(?:\?|$)/i.test(clean)) return "";
+  const qIdx = clean.indexOf("?");
+  const base = qIdx === -1 ? clean : clean.slice(0, qIdx);
+  const qs = qIdx === -1 ? "" : clean.slice(qIdx);
+  const stem = base.replace(/\.webp$/i, "");
+  const origW = imageDimsFor(base)[0];
+  return ` srcset="${esc(stem + "-480.webp" + qs)} 480w, ${esc(stem + "-800.webp" + qs)} 800w, ${esc(base + qs)} ${origW}w" sizes="${esc(sizes || "100vw")}"`;
+}
 /* Every article cover and inline figure now shows a real, freely licensed
    photograph sourced from Wikimedia Commons and self-hosted under
    /media/photos/ (credits in media/photos/CREDITS.md). Selection is
@@ -145,7 +182,12 @@ function resolvedArticleImage(article, w = 1400) {
 function setArticleSeo(article) {
   const url = articleCanonical(article);
   const coverImg = resolvedArticleImage(article, 1400);
-  const absImg = coverImg && !/\.svg(?:\?|$)/i.test(coverImg) ? SEO_ORIGIN + coverImg : BLOG_SEO.ogImage;
+  const isSvg = !coverImg || /\.svg(?:\?|$)/i.test(String(coverImg));
+  const absImg = isSvg ? BLOG_SEO.ogImage : SEO_ORIGIN + coverImg;
+  const dims = isSvg ? [BLOG_SEO.ogImageWidth, BLOG_SEO.ogImageHeight] : imageDimsFor(coverImg);
+  const imageType = isSvg ? BLOG_SEO.ogImageType
+    : /\.webp(?:\?|$)/i.test(coverImg) ? "image/webp"
+    : /\.png(?:\?|$)/i.test(coverImg) ? "image/png" : "image/jpeg";
   document.title = `${article.title} | Natwar Rathore Creative World`;
   setHead('meta[name="description"]', "content", article.excerpt);
   setHead('meta[name="robots"]', "content", BLOG_SEO.robots);
@@ -155,9 +197,14 @@ function setArticleSeo(article) {
   setHead('meta[property="og:url"]', "content", url);
   setHead('meta[property="og:type"]', "content", "article");
   setHead('meta[property="og:image"]', "content", absImg);
+  upsertMeta("property", "og:image:type", imageType);
+  upsertMeta("property", "og:image:width", String(dims[0]));
+  upsertMeta("property", "og:image:height", String(dims[1]));
+  upsertMeta("property", "og:image:alt", article.title);
   setHead('meta[name="twitter:title"]', "content", article.title);
   setHead('meta[name="twitter:description"]', "content", article.excerpt);
   setHead('meta[name="twitter:image"]', "content", absImg);
+  upsertMeta("name", "twitter:image:alt", article.title);
   upsertMeta("property", "article:published_time", `${article.date}T09:30:00+05:30`);
   upsertMeta("property", "article:modified_time", `${article.date}T09:30:00+05:30`);
   upsertMeta("property", "article:section", article.categoryLabel);
@@ -173,9 +220,14 @@ function resetArticleSeo() {
   setHead('meta[property="og:url"]', "content", BLOG_SEO.ogUrl);
   setHead('meta[property="og:type"]', "content", BLOG_SEO.ogType);
   setHead('meta[property="og:image"]', "content", BLOG_SEO.ogImage);
+  upsertMeta("property", "og:image:type", BLOG_SEO.ogImageType);
+  upsertMeta("property", "og:image:width", BLOG_SEO.ogImageWidth);
+  upsertMeta("property", "og:image:height", BLOG_SEO.ogImageHeight);
+  upsertMeta("property", "og:image:alt", BLOG_SEO.ogImageAlt);
   setHead('meta[name="twitter:title"]', "content", BLOG_SEO.twitterTitle);
   setHead('meta[name="twitter:description"]', "content", BLOG_SEO.twitterDescription);
   setHead('meta[name="twitter:image"]', "content", BLOG_SEO.twitterImage);
+  upsertMeta("name", "twitter:image:alt", BLOG_SEO.twitterImageAlt);
   document.head.querySelectorAll('meta[property^="article:"]').forEach((el) => el.remove());
 }
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return Math.abs(h); }
@@ -522,9 +574,10 @@ window.NCW_BLOG_ARTICLES = NCW_BLOG_ARTICLES;
 
 /* --------------------------------------------------------------------------
    9,000 additional articles (generated by scripts/generate-articles.py) live
-   in a compact index plus 100-article bodies chunks. The index is fetched
-   after first paint; a full body is fetched only when its reader opens.
-   This keeps the blog's first paint light while every URL is crawlable.
+   in a compact index plus 20-article bodies chunks. The index is fetched
+   after first paint / on interaction; a full body is fetched only when its
+   reader opens. This keeps the blog's first paint light while every URL is
+   crawlable.
    -------------------------------------------------------------------------- */
 const EXTRA = { index: [], byId: new Map(), loaded: false, loading: null, full: new Map(), pendingDeepLink: null };
 function allArticles() { return EXTRA.loaded ? NCW_BLOG_ARTICLES.concat(EXTRA.index) : NCW_BLOG_ARTICLES.slice(); }
@@ -549,7 +602,7 @@ async function loadExtraIndex() {
   if (EXTRA.loading) return EXTRA.loading;
   EXTRA.loading = (async () => {
     try {
-      const res = await fetch("/data/articles/index.json", { credentials: "same-origin" });
+      const res = await fetch(`/data/articles/index.json?v=${ARTICLE_DATA_VERSION}`, { credentials: "same-origin" });
       if (!res.ok) return;
       const rows = await res.json();
       EXTRA.index = rows.map((r) => ({
@@ -572,7 +625,7 @@ async function hydrateArticle(article) {
   if (EXTRA.loadingFull && EXTRA.loadingFull.has(article.id)) return EXTRA.loadingFull.get(article.id);
   EXTRA.loadingFull = EXTRA.loadingFull || new Map();
   const job = (async () => {
-    const res = await fetch(`/data/articles/bodies/chunk-${String(article.chunk).padStart(3, "0")}.json`, { credentials: "same-origin" });
+    const res = await fetch(`/data/articles/bodies/chunk-${String(article.chunk).padStart(3, "0")}.json?v=${ARTICLE_DATA_VERSION}`, { credentials: "same-origin" });
     if (!res.ok) return article;
     const rows = await res.json();
     const full = rows.find((a) => a.id === article.id);
@@ -936,8 +989,14 @@ function articleCover(article, large = false, wide = false) {
   const h = Math.round(w * (imgSrc.startsWith("/art/") ? 520 / 900 : 9 / 16));
   const fallbackSrc = articleFallbackSrc(article, imgSrc);
   const fallbackAttr = fallbackSrc ? ` data-blog-alt-src="${esc(fallbackSrc)}"` : "";
+  const coverSizes = large
+    ? "(max-width: 900px) 100vw, 928px"
+    : wide
+      ? "(max-width: 680px) 100vw, (max-width: 1050px) 100vw, 66vw"
+      : "(max-width: 680px) 100vw, (max-width: 1050px) 50vw, 33vw";
+  const respAttrs = responsiveImageAttrs(imgSrc, coverSizes);
   return `<div class="article-cover${large ? " article-cover--lg" : ""}${wide ? " article-cover--wide" : ""}" style="--pill:${cat.hue}">
-    <img src="${imgSrc}"${fallbackAttr} alt="${esc(article.topic || article.title)} for ${esc(article.audience || article.categoryLabel)}" loading="${eager ? "eager" : "lazy"}" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
+    <img src="${imgSrc}"${respAttrs}${fallbackAttr} alt="${esc(article.topic || article.title)} for ${esc(article.audience || article.categoryLabel)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
     <span class="article-cover__shade"></span>
     <span class="article-cover__grid" aria-hidden="true"></span>
     <span class="article-cover__scan" aria-hidden="true"></span>
@@ -1086,7 +1145,9 @@ function articleInlineFigure(article, i) {
   const alt = `${headingSeed} — photograph for ${article.audience || article.categoryLabel || "brand and marketing teams"}`;
   const cap = headingSeed || "Natwar Rathore Creative World";
   const isPhoto = /^\/media\/photos\//.test(src);
-  return `<figure class="ncw-inline-fig"><img src="${esc(src)}"${altSrc ? ` data-blog-alt-src="${esc(altSrc)}"` : ""} alt="${esc(alt)}" loading="lazy" decoding="async" width="${isPhoto ? 900 : 900}" height="${isPhoto ? 506 : 520}" data-blog-fallback="1">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
+  const respAttrs = responsiveImageAttrs(src, "(max-width: 900px) 100vw, 860px");
+  const dims = isPhoto ? imageDimsFor(src) : [900, 520];
+  return `<figure class="ncw-inline-fig"><img src="${esc(src)}"${respAttrs}${altSrc ? ` data-blog-alt-src="${esc(altSrc)}"` : ""} alt="${esc(alt)}" loading="lazy" decoding="async" width="${dims[0]}" height="${dims[1]}" data-blog-fallback="1">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
 }
 function renderBlogGrid() {
   const grid = $("#blog-grid"); if (!grid) return;
@@ -1138,14 +1199,35 @@ function relatedArticles(article, limit = 4) {
     .slice(0, limit)
     .map((x) => x.a);
 }
+let blogReturnFocus = null;
+function blogModalIsOpen() { const m = $("#blog-modal"); return !!(m && !m.hidden); }
+function trapBlogModalFocus(e) {
+  const modal = $("#blog-modal");
+  if (!modal || modal.hidden || e.key !== "Tab") return;
+  const focusables = $$('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])', modal)
+    .filter((el) => el === document.activeElement || el.getClientRects().length > 0);
+  if (!focusables.length) { e.preventDefault(); return; }
+  const first = focusables[0], last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey) {
+    if (active === first || !modal.contains(active)) { e.preventDefault(); last.focus(); }
+  } else if (active === last || !modal.contains(active)) {
+    e.preventDefault(); first.focus();
+  }
+}
 async function openArticle(articleOrId) {
   const modal = $("#blog-modal"), body = $("#blog-modal-body");
   const article = typeof articleOrId === "object" ? articleOrId : findById(articleOrId);
   if (!article || !modal || !body) return false;
+  if (modal.hidden) {
+    const active = document.activeElement;
+    blogReturnFocus = active && typeof active.focus === "function" ? active : null;
+  }
   if (article.lazy && !article.sections) {
     if (!EXTRA.loaded) { EXTRA.pendingDeepLink = article.id; await loadExtraIndex(); }
     body.innerHTML = '<p class="ncw-article-loading">Opening the article…</p>';
     modal.hidden = false; document.body.style.overflow = "hidden";
+    setTimeout(() => $("#blog-modal-close")?.focus({ preventScroll: true }), 30);
     await hydrateArticle(article);
     if (modal.hidden) return false;
   }
@@ -1170,29 +1252,46 @@ async function openArticle(articleOrId) {
     <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${[...new Set(article.tools || [])].map((id) => `<a class="chip" href="/tools/?tool=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(toolNameById(id))} ↗</a>`).join("")}</div></div>
     <div class="ncw-article-cta"><p>Need a logo or brand identity for your business? Send your country and industry — Natwar replies with a fixed logo &amp; identity package quote for the UK, US, Australia, UAE &amp; worldwide.</p><a class="btn-primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I'm in [UK / US / Australia / UAE / Other] and I need a logo & brand identity package. I was reading “${displayTitle}”.`)}">Get a logo quote on WhatsApp ↗</a></div>
     ${articleNav}
-    ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => { const art = resolvedArticleImage(r, 400); const fb = articleFallbackSrc(r, art); return `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}">${r.images?.[0] || fb ? `<img class="ncw-related-thumb" src="${esc(art)}"${fb ? ` data-blog-alt-src="${esc(fb)}"` : ""} alt="" width="144" height="81" loading="lazy" decoding="async">` : ""}<span class="ncw-related-copy"><strong>${esc(formatDisplayTitle(r.title))}</strong><span>${esc(r.excerpt)}</span></span></button>`; }).join("")}</div>` : ""}`;
+    ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => { const art = resolvedArticleImage(r, 400); const fb = articleFallbackSrc(r, art); const thumbResp = responsiveImageAttrs(art, "96px"); return `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}">${r.images?.[0] || fb ? `<img class="ncw-related-thumb" src="${esc(art)}"${thumbResp}${fb ? ` data-blog-alt-src="${esc(fb)}"` : ""} alt="" width="144" height="81" loading="lazy" decoding="async">` : ""}<span class="ncw-related-copy"><strong>${esc(formatDisplayTitle(r.title))}</strong><span>${esc(r.excerpt)}</span></span></button>`; }).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";
   const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — Natwar Rathore Creative World\n${articleUrl}`)}`;
   document.querySelector("#ncw-blog-schema")?.remove();
   const script = document.createElement("script"); script.type = "application/ld+json"; script.id = "ncw-blog-schema";
   const coverImg = resolvedArticleImage(article, 1400);
-  const schemaImages = coverImg && !/\.svg(?:\?|$)/i.test(String(coverImg))
-    ? [SEO_ORIGIN + coverImg]
+  const schemaPhoto = coverImg && !/\.svg(?:\?|$)/i.test(String(coverImg));
+  const schemaDims = imageDimsFor(coverImg);
+  const schemaImages = schemaPhoto
+    ? [{ "@type": "ImageObject", url: SEO_ORIGIN + coverImg, width: schemaDims[0], height: schemaDims[1] }]
     : [BLOG_SEO.ogImage];
+  const wordCount = article.wordCount || [article.excerpt || "", ...(article.sections || []).map((sec) => sec.body || ""), ...(article.checklist || []), ...(article.takeaways || [])].join(" ").split(/\s+/).filter(Boolean).length;
   script.textContent = JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    headline: article.title,
-    description: article.excerpt,
-    image: schemaImages,
-    author: { "@type": "Person", "@id": `${SEO_ORIGIN}/#person`, name: "Natwar Singh Rathore", url: SEO_ORIGIN + "/" },
-    publisher: { "@type": "Organization", "@id": `${SEO_ORIGIN}/#business`, name: "Natwar Rathore Creative World", logo: { "@type": "ImageObject", url: `${SEO_ORIGIN}/media/nr-logo.webp` } },
-    datePublished: `${article.date}T09:30:00+05:30`,
-    dateModified: `${article.date}T09:30:00+05:30`,
-    mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl },
-    articleSection: article.categoryLabel,
-    inLanguage: "en",
-    keywords: article.tags.join(", ")
+    "@graph": [
+      {
+        "@type": "BlogPosting",
+        "@id": `${articleUrl}#article`,
+        headline: article.title,
+        description: article.excerpt,
+        image: schemaImages,
+        author: { "@type": "Person", "@id": `${SEO_ORIGIN}/#person`, name: "Natwar Singh Rathore", url: SEO_ORIGIN + "/", jobTitle: "Logo & brand identity designer; video editor & producer" },
+        publisher: { "@type": "Organization", "@id": `${SEO_ORIGIN}/#business`, name: "Natwar Rathore Creative World", logo: { "@type": "ImageObject", url: `${SEO_ORIGIN}/media/nr-logo.webp`, width: 661, height: 345 } },
+        datePublished: `${article.date}T09:30:00+05:30`,
+        dateModified: `${article.date}T09:30:00+05:30`,
+        mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl },
+        articleSection: article.categoryLabel,
+        inLanguage: "en-IN",
+        keywords: (article.tags || []).join(", "),
+        wordCount
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${SEO_ORIGIN}/` },
+          { "@type": "ListItem", position: 2, name: "Journal", item: `${SEO_ORIGIN}/blog/` },
+          { "@type": "ListItem", position: 3, name: article.title, item: articleUrl }
+        ]
+      }
+    ]
   });
   document.head.appendChild(script);
   setArticleSeo(article);
@@ -1202,11 +1301,17 @@ async function openArticle(articleOrId) {
   return true;
 }
 function closeArticle() {
-  const modal = $("#blog-modal"); if (modal) modal.hidden = true;
+  const modal = $("#blog-modal"); const wasOpen = !!(modal && !modal.hidden);
+  if (modal) modal.hidden = true;
   document.body.style.overflow = "";
   document.querySelector("#ncw-blog-schema")?.remove();
   history.replaceState(null, "", location.pathname + "#blog");
   resetArticleSeo();
+  if (wasOpen) {
+    const target = blogReturnFocus && document.contains(blogReturnFocus) ? blogReturnFocus : null;
+    blogReturnFocus = null;
+    if (target && typeof target.focus === "function") setTimeout(() => target.focus({ preventScroll: true }), 20);
+  }
 }
 function findArticle(query) {
   if (!query) return null; const q = String(query).toLowerCase();
@@ -1233,7 +1338,22 @@ function initBlogs() {
     const pages = Math.max(1, Math.ceil(filteredArticles().length / blogState.pageSize));
     blogState.page = clamp(Number(b.dataset.page), 1, pages); blogState.offset = (blogState.offset + 1) % 4; renderBlogGrid(); ($("#blog") || $("#blog-main"))?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
-  loadExtraIndex();
+  /* Lazy-load the 9,006-article index on intent or idle so the first paint
+     only fetches the shell and built-in guides. Deep links load it immediately. */
+  let extraIdleTimer = 0;
+  const kickExtra = () => {
+    document.removeEventListener("pointerdown", kickExtra, true);
+    document.removeEventListener("keydown", kickExtra, true);
+    clearTimeout(extraIdleTimer);
+    loadExtraIndex();
+  };
+  document.addEventListener("pointerdown", kickExtra, { capture: true, passive: true });
+  document.addEventListener("keydown", kickExtra, true);
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(() => loadExtraIndex(), { timeout: 2500 });
+  } else {
+    extraIdleTimer = setTimeout(() => loadExtraIndex(), 2500);
+  }
   const search = $("#blog-search");
   if (search) { let t; search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { blogState.q = search.value.trim().toLowerCase(); blogState.page = 1; renderBlogGrid(); }, 120); }); }
   const grid = $("#blog-grid");
@@ -1260,20 +1380,24 @@ function initBlogs() {
     const toolBtn = e.target.closest("[data-open-tool]"); if (toolBtn) { e.preventDefault(); closeArticle(); setTimeout(() => window.CWTools?.openTool(toolBtn.dataset.openTool), 60); return; }
     const rel = e.target.closest("[data-open-article]"); if (rel) { e.preventDefault(); openArticle(rel.dataset.openArticle); }
   });
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#blog-modal")?.hidden) closeArticle(); });
+  window.addEventListener("keydown", (e) => {
+    if (!blogModalIsOpen()) return;
+    if (e.key === "Escape") closeArticle();
+    else if (e.key === "Tab") trapBlogModalFocus(e);
+  });
   if (location.hash.startsWith("#article-")) setTimeout(() => openArticle(location.hash.slice(9)), 200);
   try {
     const searchParams = new URL(location.href).searchParams;
     const deepArticle = searchParams.get("article");
     if (deepArticle && !searchParams.get("tool")) setTimeout(() => {
-      /* The 9,000-article index may still be loading: remember the target and
+      /* The 9,006-article index may still be loading: remember the target and
          open it as soon as the index arrives (loadExtraIndex drains it). */
       const found = findById(deepArticle);
       if (found) openArticle(found);
       else { EXTRA.pendingDeepLink = deepArticle; loadExtraIndex(); }
     }, 220);
     const catParam = searchParams.get("cat");
-    if (catParam) filterBlogs(catParam);
+    if (catParam) { filterBlogs(catParam); loadExtraIndex(); }
   } catch (e) { /* ignore malformed URLs */ }
 }
 /* Broken-image fallback (no inline handlers, CSP-safe).
@@ -1308,6 +1432,8 @@ function applyBlogImageFallback(img) {
   const altSrc = img.dataset.blogAltSrc;
   if (altSrc) {
     img.removeAttribute("data-blog-alt-src");
+    img.removeAttribute("srcset");
+    img.removeAttribute("sizes");
     img.src = altSrc;
     return;
   }

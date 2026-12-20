@@ -47,7 +47,7 @@ BLOG_HTML = os.path.join(ROOT, "blog/index.html")
 ENGINE_JS = os.path.join(ROOT, "js/blogs-500-engine.js")
 TOOLS_JS = os.path.join(ROOT, "js/tools-data-and-engine.js")
 ORIGIN = "https://natwarrathore.in"
-CHUNK = 100
+CHUNK = 20
 HIDDEN_CATS = set()
 MIN_WORDS = 700
 

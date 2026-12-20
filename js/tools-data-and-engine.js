@@ -17,18 +17,19 @@ const NCW_CATEGORIES = {
   construction: "Architect & Construction"
 };
 
-/* Visual identity for the flagship tools hub (Lucide icons hydrate in-browser,
-   the emoji stays as the no-JS fallback) */
+/* Visual identity for the flagship tools hub — inline SVGs keep the page
+   free of a 350 KB runtime icon library while preserving a crisp fallback */
+const NCW_ICON_SVG = (inner) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
 const NCW_CAT_ICONS = {
-  ai: '<i data-lucide="sparkles">✦</i>',
-  brand: '<i data-lucide="palette">🎨</i>',
-  creator: '<i data-lucide="clapperboard">🎬</i>',
-  seo: '<i data-lucide="trending-up">📈</i>',
-  business: '<i data-lucide="briefcase">💼</i>',
-  image: '<i data-lucide="image">🖼️</i>',
-  pdf: '<i data-lucide="file-text">📄</i>',
-  text: '<i data-lucide="pen-line">✍️</i>',
-  construction: '<i data-lucide="ruler">🏗️</i>'
+  ai: NCW_ICON_SVG('<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>'),
+  brand: NCW_ICON_SVG('<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>'),
+  creator: NCW_ICON_SVG('<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'),
+  seo: NCW_ICON_SVG('<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>'),
+  business: NCW_ICON_SVG('<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>'),
+  image: NCW_ICON_SVG('<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'),
+  pdf: NCW_ICON_SVG('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>'),
+  text: NCW_ICON_SVG('<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>'),
+  construction: NCW_ICON_SVG('<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>')
 };
 const NCW_POPULAR = new Set([
   "ai-photo-enhancer", "ai-caption-hashtag-generator", "ai-background-remover-cutout",
@@ -66,9 +67,7 @@ function toast(message) {
   requestAnimationFrame(() => t.classList.add("show")); setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 250); }, 2200);
 }
 function hydrateIcons() {
-  const lib = window.lucide;
-  if (!lib?.createIcons) return;
-  try { lib.createIcons({ attrs: { "stroke-width": 1.8, "aria-hidden": "true" } }); } catch (e) { /* icons are decorative */ }
+  /* Category and tool icons are inline SVG strings; no runtime icon library is needed. */
 }
 function loadImageFile(file) { return new Promise((res, rej) => { const img = new Image(); const url = URL.createObjectURL(file); img.onload = () => { res({ img, url }); }; img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Could not read that image file.")); }; img.src = url; }); }
 async function imageCanvas(file, w = 900) {
@@ -401,7 +400,7 @@ T("Startup Brand Name Generator", "brand", "Generate founder-ready brand name id
   return { text, html, actions: [{ label: "Download shortlist .txt", run: () => downloadText("brand-name-shortlist.txt", text) }, { label: "Copy shortlist", run: () => copyText(text, "Shortlist copied") }] };
 }, { keywords: "startup founder business name brand naming domain handle idea generator company" });
 
-T("Domain & Username Availability Checker", "brand", "Check a brand name across domains and leading platforms — live DNS signal plus one-click availability checks for Instagram, X, YouTube, Facebook, LinkedIn, TikTok, GitHub and more.", [
+T("Domain & Username Availability Checker", "brand", "Check a brand name across domains and social platforms — live DNS signal plus availability checks for Instagram, X, YouTube, LinkedIn, GitHub and more.", [
   FIELD.text("name", "Brand / business name", "natwarrathore"),
   FIELD.text("tlds", "Domain extensions (comma separated)", ".com, .in, .co, .studio, .io"),
   FIELD.check("dns", "Run live DNS check (domain taken signal)", true)
@@ -634,7 +633,7 @@ T("Video Bitrate & Storage Calculator", "creator", "Exact file sizes from bitrat
   return `Clip size: ${fmt(mb, 2)} MB (${fmt(mb / 1024, 3)} GB)\nOne hour at this rate: ${fmt(mb / sec * 3600 / 1024, 2)} GB\n10 hours: ${fmt(mb / sec * 36000 / 1024, 1)} GB\n\nPlanning rule: keep 20% free space on the export drive; archive camera originals separately from edited masters.`;
 });
 
-T("Aspect Ratio & Resolution Calculator", "creator", "Exact dimensions and crop/pad math for 16:9, 9:16, 4:5, 1:1 and 21:9.", [
+T("Aspect Ratio & Resolution Calculator", "creator", "Exact dimensions and crop/pad math for 16:9, 9:16, 4:5, 1:1 and 21:9 — works offline in your browser.", [
   FIELD.number("sw", "Source width px", 1920, { min: 16 }), FIELD.number("sh", "Source height px", 1080, { min: 16 }), FIELD.select("target", "Target ratio", "9:16", [["9:16", "9:16 vertical"], ["16:9", "16:9 landscape"], ["1:1", "1:1 square"], ["4:5", "4:5 portrait"], ["21:9", "21:9 ultrawide"]])
 ], (v) => {
   const ratios = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350], "21:9": [2560, 1080] }; const [tw, th] = ratios[v.target]; const sw = num(v.sw, 1920), sh = num(v.sh, 1080);
@@ -767,7 +766,7 @@ T("QR Code Generator", "creator", "WhatsApp, UPI, website, Wi-Fi payloads and vC
   return { text: payload, html: `<canvas class="ncw-canvas ncw-canvas--small" width="768" height="768" data-source-canvas></canvas>`, canvas: qr.canvas, actions: [{ label: "Download QR PNG", run: () => canvasDownload(qr.canvas, "qr-code.png") }, { label: "Download QR SVG", run: () => downloadText("qr-code.svg", qr.svg, "image/svg+xml;charset=utf-8") }] };
 });
 
-T("WhatsApp Direct Link & Message Generator", "creator", "wa.me link with pre-filled message, character count and QR export.", [
+T("WhatsApp Direct Link & Message Generator", "creator", "wa.me link with a pre-filled message, character count and QR export — ideal for quick chat buttons.", [
   FIELD.text("phone", "Phone with country code", "919241111191"), FIELD.textarea("message", "Pre-filled message", "Hi Natwar, I want a free quote for a logo and reels package.", { rows: 3 })
 ], async (v) => {
   const digits = String(v.phone || "").replace(/\D/g, ""); if (digits.length < 8) throw new Error("Enter the phone number with country code, digits only.");
@@ -858,7 +857,7 @@ T("Keyword Density & Readability Analyzer", "seo", "Word frequencies, 1–3 word
   return `Words: ${int(words.length)} · Sentences: ${int(sentences)} · Reading: ${Math.max(1, Math.round(words.length / 220))} min · Speaking: ${Math.max(1, Math.round(words.length / 130))} min\nFlesch ≈ ${fmt(flesch, 0)}/100 (${flesch > 70 ? "easy" : flesch > 50 ? "fairly easy" : "dense"})\n\nTop words:\n${top.map(([w, c]) => `${w} — ${c} (${fmt(c / Math.max(1, words.length) * 100, 1)}%)`).join("\n")}\n\nTop 3-word phrases:\n${topP.map(([w, c]) => `${w} — ${c}`).join("\n")}`;
 });
 
-T("URL Slug & Cloudflare _redirects Generator", "seo", "Clean SEO slugs from titles plus Cloudflare Pages redirect rules.", [
+T("URL Slug & Cloudflare _redirects Generator", "seo", "Clean SEO slugs from titles plus Cloudflare Pages redirect rules, ready to paste into your project.", [
   FIELD.textarea("titles", "Titles (one per line)", "Best Video Editor in Hisar\n10 Reels Tips That Boost Reach", { rows: 4 }), FIELD.textarea("pairs", "Redirect pairs: old-path new-path status", "/old-page /new-page 301\n/blog/old-post /blog/new-post 302", { rows: 4 }), FIELD.text("domain", "Domain", "https://example.com")
 ], (v) => {
   const slugs = String(v.titles || "").split("\n").map((x) => x.trim()).filter(Boolean).map((t) => `/${slugify(t)}`);
@@ -867,7 +866,7 @@ T("URL Slug & Cloudflare _redirects Generator", "seo", "Clean SEO slugs from tit
   return `SLUGS\n${slugs.join("\n")}\n\n# Cloudflare Pages _redirects\n${rules.join("\n")}`;
 });
 
-T("HTML / CSS / JS Minifier & Beautifier", "seo", "Compress or format code cleanly in-browser with size savings.", [
+T("HTML / CSS / JS Minifier & Beautifier", "seo", "Compress or format HTML, CSS and JavaScript cleanly in-browser with live size-savings readout.", [
   FIELD.select("lang", "Language", "js", [["js", "JavaScript"], ["css", "CSS"], ["html", "HTML"]]), FIELD.select("mode", "Mode", "minify", [["minify", "Minify"], ["pretty", "Beautify"]]), FIELD.textarea("code", "Code input", "const reel = { hook: 2, captions: true };\nfunction exportVideo(formats) { return formats.map(f => `reel_${f}.mp4`); }", { rows: 9 })
 ], (v) => {
   const src = String(v.code || ""); let out = src;
@@ -888,7 +887,7 @@ T("JSON Formatter & JSON ↔ CSV Converter", "seo", "Pretty/minify JSON, convert
   return { text: out, actions: [{ label: "Download JSON", run: () => downloadText("formatted.json", out, "application/json;charset=utf-8") }] };
 });
 
-T("Base64 & Image-to-DataURI Converter", "seo", "UTF-8 safe text encode/decode or convert an image file to a data URI.", [
+T("Base64 & Image-to-DataURI Converter", "seo", "UTF-8 safe text encode/decode or convert an image file to a data URI without uploading it.", [
   FIELD.select("mode", "Mode", "encode", [["encode", "Encode text"], ["decode", "Decode text"], ["image", "Image → Data URI"]]), FIELD.textarea("text", "Text input", "Natwar Creative World — Hisar to the world ₹", { rows: 4 }), FIELD.file("image", "Image file")
 ], async (v) => {
   if (v.mode === "image") { const f = v.image?.[0] || v.image; if (!(f instanceof File)) throw new Error("Choose an image file for Data URI mode."); const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); }); return { text: url, actions: [{ label: "Download data-uri .txt", run: () => downloadText("image-data-uri.txt", url) }] }; }
@@ -934,7 +933,7 @@ function printableDoc(title, bodyText) {
   return { label: "Open print / PDF view", run: () => { const w = window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank"); if (!w) toast("Allow popups to open the print view."); } };
 }
 
-T("Indian GST Calculator", "business", "Add or remove GST at 3/5/12/18/28% with CGST+SGST vs IGST split.", [
+T("Indian GST Calculator", "business", "Add or remove GST at 3/5/12/18/28% with CGST+SGST vs IGST split and clear tax breakdown.", [
   FIELD.number("amount", "Base amount (₹)", 10000, { min: 0 }), FIELD.select("rate", "GST rate", "18", [["3", "3%"], ["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"]]), FIELD.select("mode", "Mode", "add", [["add", "Add GST"], ["remove", "Remove GST (reverse)"]]), FIELD.select("type", "Supply type", "intra", [["intra", "Intra-state CGST+SGST"], ["inter", "Inter-state IGST"]])
 ], (v) => {
   const amt = num(v.amount), rate = num(v.rate, 18); const base = v.mode === "remove" ? amt / (1 + rate / 100) : amt; const tax = v.mode === "remove" ? amt - base : amt * rate / 100; const total = base + tax;
@@ -951,7 +950,7 @@ T("GST Tax Invoice & Bill Generator", "business", "Seller/buyer/GSTIN invoice wi
   return { text, actions: [printableDoc(`Invoice ${v.invNo || ""}`, text), { label: "Download invoice .txt", run: () => downloadText(`invoice-${slugify(v.invNo || "bill")}.txt`, text) }] };
 });
 
-T("Professional Quotation & Estimate Maker", "business", "Itemized quote with discount, GST, validity and terms — print-ready.", [
+T("Professional Quotation & Estimate Maker", "business", "Itemized quote with discount, GST, validity and terms — print-ready for clients worldwide.", [
   FIELD.text("client", "Client", "ABC Dental Clinic"), FIELD.text("ref", "Quote ref", "CW-Q-2026-01"), FIELD.textarea("items", "Items: description | qty | rate", "Logo & brand kit | 1 | 4999\nReels pack (monthly) | 1 | 9999", { rows: 5 }), FIELD.number("discount", "Discount %", 0, { min: 0, max: 90 }), FIELD.select("gst", "GST %", "18", [["0", "0%"], ["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"]]), FIELD.number("validDays", "Validity (days)", 15, { min: 1, max: 180 }), FIELD.text("terms", "Terms note", "50% advance to start. Revisions as per scope.")
 ], (v) => {
   const items = parseItemLines(v.items); const subtotal = items.reduce((a, it) => a + it.qty * it.rate, 0); const disc = subtotal * num(v.discount) / 100; const taxable = subtotal - disc; const tax = taxable * num(v.gst, 18) / 100; const total = Math.round(taxable + tax);
@@ -959,14 +958,14 @@ T("Professional Quotation & Estimate Maker", "business", "Itemized quote with di
   return { text, actions: [printableDoc(`Quotation ${v.ref || ""}`, text)] };
 });
 
-T("Payment Receipt & Voucher Generator", "business", "Clean payment receipt with amount in words and signature/print view.", [
+T("Payment Receipt & Voucher Generator", "business", "Clean payment receipt with amount in words and signature/print view for your records.", [
   FIELD.text("from", "Received from", "ABC Dental Clinic"), FIELD.number("amount", "Amount received (₹)", 5000, { min: 0 }), FIELD.select("method", "Payment method", "UPI", [["UPI", "UPI"], ["Bank transfer", "Bank transfer"], ["Cash", "Cash"], ["Card", "Card"]]), FIELD.text("ref", "Reference / txn ID", ""), FIELD.date("date", "Date", new Date().toISOString().slice(0, 10)), FIELD.text("towards", "Towards", "Advance for logo and reels project")
 ], (v) => {
   const amt = num(v.amount); const text = `PAYMENT RECEIPT\n\nReceived from: ${v.from}\nAmount: ${money(amt)} (Rupees ${numberToIndianWords(amt)} only)\nMethod: ${v.method}${v.ref ? " · Ref " + v.ref : ""}\nDate: ${v.date || new Date().toISOString().slice(0, 10)}\nTowards: ${v.towards}\n\nFor Natwar Creative World\nSignature: ______________________`;
   return { text, actions: [printableDoc("Payment receipt", text)] };
 });
 
-T("Break-Even & Profit Margin Calculator", "business", "Units needed to cover fixed costs, plus margin/markup at your price.", [
+T("Break-Even & Profit Margin Calculator", "business", "Units needed to cover fixed costs, plus margin/markup at your price — instant break-even readout.", [
   FIELD.number("fixed", "Fixed costs (₹/month)", 30000, { min: 0 }), FIELD.number("price", "Selling price per unit (₹)", 999, { min: 0 }), FIELD.number("variable", "Variable cost per unit (₹)", 350, { min: 0 }), FIELD.number("targetUnits", "Planned units/month", 80, { min: 0 })
 ], (v) => {
   const F = num(v.fixed), P = num(v.price), Vc = num(v.variable), contrib = P - Vc; const be = contrib > 0 ? F / contrib : Infinity;
@@ -999,7 +998,7 @@ T("Indian CTC to In-Hand Salary Calculator", "business", "Estimate monthly take-
   return `Annual CTC: ${money(ctc)}\nBasic pay (est.): ${money(basic)}/year · Employee EPF: ${money(epfEmp)}/year\nMonthly gross cash: ${money(monthlyGross)}\nIncome tax (est., ${v.regime} regime): ${money(incomeTax)}/year (${money(monthlyTax)}/month)\nProfessional tax: ${money(num(v.pt, 200))}/month\n\nEstimated monthly in-hand: ${money(Math.max(0, inHand))}\n\nEstimate only — actual slabs, deductions (80C/HRA), employer PF wage cap and state PT vary. Verify with payroll.`;
 });
 
-T("SIP & Mutual Fund Wealth Calculator", "business", "Future value of a monthly SIP with optional yearly step-up.", [
+T("SIP & Mutual Fund Wealth Calculator", "business", "Future value of a monthly SIP with optional yearly step-up, total invested and estimated returns.", [
   FIELD.number("monthly", "Monthly SIP (₹)", 5000, { min: 0 }), FIELD.number("years", "Duration (years)", 10, { min: 1, max: 40 }), FIELD.number("ret", "Expected return % p.a.", 12, { min: 1, max: 30, step: .5 }), FIELD.number("stepup", "Yearly step-up %", 0, { min: 0, max: 30 })
 ], (v) => {
   const monthly0 = num(v.monthly, 5000); let corpus = 0, invested = 0; const r = num(v.ret, 12) / 1200; const rows = [];
@@ -1007,7 +1006,7 @@ T("SIP & Mutual Fund Wealth Calculator", "business", "Future value of a monthly 
   return `Total invested: ${money(invested)}\nEstimated value: ${money(corpus)}\nWealth gained: ${money(corpus - invested)} (${invested ? fmt((corpus - invested) / invested * 100, 1) : 0}%)\n\n${rows.join("\n")}\n\nReturns are assumed, not guaranteed.`;
 });
 
-T("Home / Business Loan EMI Calculator", "business", "Monthly EMI, total interest and amortization-style yearly summary.", [
+T("Home / Business Loan EMI Calculator", "business", "Monthly EMI, total interest and amortization-style yearly summary for home or business loans.", [
   FIELD.number("principal", "Loan amount (₹)", 500000, { min: 0 }), FIELD.number("annualRate", "Annual interest %", 9.5, { min: 0, step: .1 }), FIELD.number("years", "Tenure (years)", 5, { min: .5, max: 30, step: .5 })
 ], (v) => {
   const P = num(v.principal), r = num(v.annualRate, 9.5) / 1200, n = Math.max(1, Math.round(num(v.years, 5) * 12));
@@ -1016,7 +1015,7 @@ T("Home / Business Loan EMI Calculator", "business", "Monthly EMI, total interes
   return `Monthly EMI: ${money(emi)}\nTotal payable: ${money(total)}\nTotal interest: ${money(total - P)}\n\n${yearly.join("\n")}`;
 });
 
-T("FD & RD Maturity Calculator", "business", "Fixed and recurring deposit maturity with compounding estimates.", [
+T("FD & RD Maturity Calculator", "business", "Fixed and recurring deposit maturity with compounding estimates and total interest earned.", [
   FIELD.select("kind", "Deposit type", "FD", [["FD", "Fixed Deposit"], ["RD", "Recurring Deposit"]]), FIELD.number("principal", "FD principal / RD monthly (₹)", 100000, { min: 0 }), FIELD.number("rate", "Annual rate %", 6.5, { min: .5, max: 15, step: .1 }), FIELD.number("years", "Duration (years)", 3, { min: .25, max: 20, step: .25 })
 ], (v) => {
   const r = num(v.rate, 6.5) / 100, t = num(v.years, 3);
@@ -1025,14 +1024,14 @@ T("FD & RD Maturity Calculator", "business", "Fixed and recurring deposit maturi
   return `FD principal: ${money(num(v.principal))} for ${fmt(t, 2)} years @ ${v.rate}% (quarterly compounding)\nEstimated maturity: ${money(maturity)}\nInterest earned: ${money(maturity - num(v.principal))}`;
 });
 
-T("Freelance Hourly & Project Rate Calculator", "business", "Target income to a sustainable hourly, day and project rate.", [
+T("Freelance Hourly & Project Rate Calculator", "business", "Target income to a sustainable hourly, day and project rate — plus buffer for taxes and leave.", [
   FIELD.number("income", "Target monthly income (₹)", 80000, { min: 0 }), FIELD.number("days", "Working days/month", 22, { min: 1, max: 31 }), FIELD.number("billable", "Billable hours/day", 5, { min: .5, max: 16, step: .5 }), FIELD.number("expenses", "Monthly expenses (₹)", 18000, { min: 0 }), FIELD.number("buffer", "Buffer % (tax/leave)", 20, { min: 0, max: 80 })
 ], (v) => {
   const hours = Math.max(1, num(v.days, 22) * num(v.billable, 5)); const need = (num(v.income, 80000) + num(v.expenses, 18000)) * (1 + num(v.buffer, 20) / 100); const hourly = need / hours;
   return `Billable hours: ${fmt(hours, 0)}h/month\nRequired revenue: ${money(need)}\nSustainable hourly rate: ${money(hourly)}\nDay rate: ${money(hourly * num(v.billable, 5))}\n5h project: ${money(hourly * 5)} · 20h project: ${money(hourly * 20)}`;
 });
 
-T("ROI & ROAS Ad Spend Calculator", "business", "Return on ad spend, cost per lead, CTR and net profit.", [
+T("ROI & ROAS Ad Spend Calculator", "business", "Return on ad spend, cost per lead, CTR and net profit — check campaign efficiency before scaling.", [
   FIELD.number("spend", "Ad spend (₹)", 10000, { min: 0 }), FIELD.number("revenue", "Revenue attributed (₹)", 42000, { min: 0 }), FIELD.number("clicks", "Clicks", 850, { min: 0 }), FIELD.number("impressions", "Impressions", 40000, { min: 0 }), FIELD.number("conversions", "Conversions", 42, { min: 0 }), FIELD.number("margin", "Gross margin %", 45, { min: 0, max: 100 })
 ], (v) => {
   const spend = num(v.spend), rev = num(v.revenue); const roas = spend ? rev / spend : 0; const profit = rev * num(v.margin, 45) / 100 - spend;
@@ -1047,12 +1046,12 @@ T("Indian Rupee Cash Denomination Counter", "business", "Note/coin counts to a c
   return `${denoms.map(([d, c]) => `₹${d} × ${int(num(c))} = ${money(d * num(c))}`).join("\n")}\n\nTotal cash: ${money(total)}\nAmount in words: Rupees ${numberToIndianWords(total)} only`;
 });
 
-T("Number to Indian Words Converter", "business", "Rupees in Lakhs/Crores words for invoices, cheques and vouchers.", [
+T("Number to Indian Words Converter", "business", "Rupees in Lakhs/Crores words for invoices, cheques and vouchers — Indian numbering ready to paste.", [
   FIELD.number("amount", "Amount (₹)", 1250000, { min: 0 })
 ], (v) => `Amount: ${money(num(v.amount))}\nIn words: Rupees ${numberToIndianWords(num(v.amount))} only\n\nCheque line:\nRupees ${numberToIndianWords(num(v.amount))} Only`);
 
 /* Embedded full app (hosted under /apps/) */
-T("MarketPulse Pro", "business", "Live stock & crypto analyzer: candlestick charts, RSI/MACD/Bollinger signals, signal score, up/down probability, backtest, risk calculator, watchlist and news sentiment. Runs in your browser on public market data.", [], () => ({
+T("MarketPulse Pro", "business", "Live stock & crypto analyzer: candlestick charts, RSI/MACD/Bollinger signals, signal score, risk calculator, watchlist and news sentiment — in your browser.", [], () => ({
   html: `<iframe class="ncw-app-frame" src="/apps/marketpulse-pro/index.html?embed=1" title="MarketPulse Pro — live stock and crypto analyzer" loading="lazy" allow="clipboard-write"></iframe>`
 }), { app: true, keywords: "stock market crypto bitcoin trading chart RSI MACD bollinger signal backtest risk calculator watchlist nifty sensex binance" });
 
@@ -1067,7 +1066,7 @@ T("Image Format Converter", "image", "Convert JPG/PNG/WebP in-browser with quali
   return { text: `Converted to ${ext.toUpperCase()}: ${fmt(blob.size / 1024, 1)} KB · ${c.width}×${c.height}px`, html: `<canvas class="ncw-canvas" width="${c.width}" height="${c.height}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: `Download ${ext.toUpperCase()}`, run: () => downloadBlob(`image.${ext}`, blob) }] };
 });
 
-T("Image Compressor", "image", "Batch-style single image compression with live KB savings readout.", [
+T("Image Compressor", "image", "Batch-style single image compression with live KB savings readout and instant download.", [
   FIELD.file("image", "Image"), FIELD.range("quality", "Quality %", 72, { min: 5, max: 100 }), FIELD.number("maxDim", "Max dimension px (0 = original)", 1600, { min: 0, max: 6000 }), FIELD.select("format", "Output", "image/webp", [["image/webp", "WebP (smallest)"], ["image/jpeg", "JPG"], ["image/png", "PNG (lossless)"]])
 ], async (v) => {
   const file = v.image?.[0] || v.image; const src = await imageCanvas(file instanceof File ? file : null, 1400); let c = src; const maxDim = Math.round(num(v.maxDim, 1600));
@@ -1097,7 +1096,7 @@ T("Photo Collage & Grid Maker", "image", "Combine 2–6 photos into a clean Inst
   return { text: `Collage: ${files.length} photos · ${cols}×${rows} grid · ${c.width}×${c.height}px`, html: `<canvas class="ncw-canvas" width="${c.width}" height="${c.height}" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download collage PNG", run: () => canvasDownload(c, "photo-collage.png") }] };
 });
 
-T("Image Splitter & Instagram Carousel Slicer", "image", "Split a wide image into 2, 3 or 4 seamless swipeable carousel slides.", [
+T("Image Splitter & Instagram Carousel Slicer", "image", "Split a wide image into 2, 3 or 4 seamless carousel slide photos for Instagram — no upload.", [
   FIELD.file("image", "Wide image"), FIELD.select("parts", "Slides", "3", [["2", "2 slides"], ["3", "3 slides"], ["4", "4 slides"]])
 ], async (v) => {
   const src = await imageCanvas(v.image?.[0] || v.image, 1600); const parts = clamp(Math.round(num(v.parts, 3)), 2, 4); const sliceW = Math.floor(src.width / parts); const slices = [];
@@ -1131,7 +1130,7 @@ T("Meme & Quote Card Maker", "image", "Top/bottom impact text or a styled quote 
   return { text: "Meme/quote card rendered at 1080×1080.", html: `<canvas class="ncw-canvas" width="1080" height="1080" data-source-canvas></canvas>`, canvas: c, actions: [{ label: "Download card PNG", run: () => canvasDownload(c, "meme-card.png") }] };
 });
 
-T("Passport Size Photo Sheet Maker", "image", "Crop a portrait onto 4×6 or A4 print sheets with cut guides.", [
+T("Passport Size Photo Sheet Maker", "image", "Crop a portrait onto 4×6 or A4 print sheets with cut guides and passport-size presets.", [
   FIELD.file("image", "Portrait photo"), FIELD.select("sheet", "Sheet size", "4x6", [["4x6", "4×6 inch sheet"], ["A4", "A4 sheet"]]), FIELD.select("size", "Photo size", "51x51", [["51x51", "51×51 mm"], ["35x45", "35×45 mm (common IN passport)"]])
 ], async (v) => {
   const src = await imageCanvas(v.image?.[0] || v.image, 900);
@@ -1290,7 +1289,7 @@ T("NDA & Freelance Contract Clause Generator", "pdf", "Basic NDA/service-agreeme
   return { text: out, actions: [printableDoc("NDA & service terms (template)", out), { label: "Download template .txt", run: () => downloadText("nda-template.txt", out) }] };
 });
 
-T("Invoice & Order CSV Batch Report Generator", "pdf", "Turn tabular line items into a cleaned CSV and totals summary report.", [
+T("Invoice & Order CSV Batch Report Generator", "pdf", "Turn tabular line items into a cleaned CSV and totals summary report for invoices and orders.", [
   FIELD.select("sep", "Input separator", ",", [["comma", "Comma (CSV)"], ["tab", "Tab / pasted spreadsheet"], ["pipe", "Pipe |"]]), FIELD.textarea("rows", "Rows: name, qty, rate (header optional)", "item,qty,rate\nLogo design,1,4999\nReel editing,4,999\nThumbnail,2,499", { rows: 6 })
 ], (v) => {
   const sep = v.sep === "tab" ? "\t" : v.sep === "pipe" ? "|" : ",";
@@ -1412,7 +1411,7 @@ T("Random Name Picker & Giveaway Winner Selector", "text", "Fair crypto-random s
   return `Entries: ${entries.length} line(s) · ${new Set(entries).size} unique\n\nWINNERS\n${winners.map((w, i) => `${i + 1}. ${w}`).join("\n")}`;
 });
 
-T("Pomodoro Focus Timer & Task Sprint Tracker", "text", "Work/break cycles with Web Audio chime and session log.", [
+T("Pomodoro Focus Timer & Task Sprint Tracker", "text", "Work/break cycles with Web Audio chime and session log to keep focused sprints on track.", [
   FIELD.number("work", "Work minutes", 25, { min: 1, max: 180 }), FIELD.number("breakMins", "Break minutes", 5, { min: 1, max: 60 }), FIELD.number("cycles", "Cycles", 4, { min: 1, max: 12 }), FIELD.text("task", "Focus task", "Edit reel v2")
 ], (v) => ({ html: `<div class="ncw-timer-box"><div class="ncw-timer-display" data-pomo-display>${pad2(Math.round(num(v.work, 25)))}:00</div><p data-pomo-label>Ready — ${esc(v.task || "Focus session")}</p><div class="ncw-timer-actions"><button type="button" class="btn btn--primary btn--small" data-pomo-start>Start / Pause</button><button type="button" class="btn btn--tonal btn--small" data-pomo-reset>Reset</button></div><div class="ncw-pomo-log" data-pomo-log></div></div>`, text: `Pomodoro plan\nWork: ${v.work} min × ${v.cycles} cycles\nBreak: ${v.breakMins} min\nTask: ${v.task}` }), { mount(root, ctx) {
   let interval = null, remaining = 0, phase = "work", cycle = 1;
@@ -1458,7 +1457,7 @@ T("Brick & Mortar Wall Calculator", "construction", "Bricks, cement bags and san
   return `Wall area: ${fmt(area, 1)} sq ft · Thickness: ${v.thick} in\nWall volume: ${fmt(wallM3, 3)} m³\nBricks needed (+${v.wastage}% wastage): ${int(bricks)} bricks\nMortar (${v.mix}): wet ${fmt(wetMortar, 3)} m³ · dry ${fmt(dry, 3)} m³\nCement: ${fmt(cementVol, 3)} m³ ≈ ${fmt(bags, 1)} bags (50kg)\nSand: ${fmt(sandVol, 3)} m³ ≈ ${fmt(sandVol * 35.3147, 1)} cft\n\nSite estimate only — confirm brick size, joint and mix with your mason/engineer.`;
 });
 
-T("Concrete Volume & Mix Calculator", "construction", "Cement bags, sand and aggregate for M10–M25 grades.", [
+T("Concrete Volume & Mix Calculator", "construction", "Cement bags, sand and aggregate for M10–M25 grades with ready-mix volume breakdown.", [
   FIELD.number("vol", "Wet concrete volume (m³)", 2, { min: 0, step: .1 }), FIELD.select("grade", "Grade", "M20", [["M10", "M10 (1:3:6)"], ["M15", "M15 (1:2:4)"], ["M20", "M20 (1:1.5:3)"], ["M25", "M25 (1:1:2)"]]), FIELD.number("wastage", "Wastage %", 5, { min: 0, max: 30 })
 ], (v) => {
   const ratios = { M10: [1, 3, 6], M15: [1, 2, 4], M20: [1, 1.5, 3], M25: [1, 1, 2] }[v.grade]; const [c, s, a] = ratios; const sum = c + s + a;
@@ -1467,7 +1466,7 @@ T("Concrete Volume & Mix Calculator", "construction", "Cement bags, sand and agg
   return `${v.grade} concrete · Wet volume ${fmt(wet, 3)} m³ (incl. wastage)\nDry volume: ${fmt(dry, 3)} m³\nCement: ${fmt(cementVol, 3)} m³ ≈ ${fmt(cementVol * 1440 / 50, 1)} bags (50kg) ≈ ${fmt(cementVol * 1440, 0)} kg\nSand: ${fmt(sandVol, 3)} m³ ≈ ${fmt(sandVol * 1600, 0)} kg\nAggregate: ${fmt(aggVol, 3)} m³ ≈ ${fmt(aggVol * 1500, 0)} kg`;
 });
 
-T("Floor & Wall Tile Calculator", "construction", "Tiles and boxes for any room with common Indian tile sizes.", [
+T("Floor & Wall Tile Calculator", "construction", "Tiles and boxes for any room with common Indian tile sizes, wastage buffer and cost estimate.", [
   FIELD.number("lenFt", "Room length (ft)", 12, { min: 0, step: .1 }), FIELD.number("widFt", "Room width (ft)", 10, { min: 0, step: .1 }), FIELD.select("tile", "Tile size", "60x60", [["30x30", "30×30 cm"], ["60x60", "60×60 cm"], ["60x120", "60×120 cm"], ["60x40", "40×60 cm"]]), FIELD.number("wastage", "Wastage %", 7, { min: 0, max: 30 }), FIELD.number("perBox", "Tiles per box", 4, { min: 1 })
 ], (v) => {
   const [tw, th] = String(v.tile).split("x").map(Number); const tileAreaSqft = (tw / 100 * 3.28084) * (th / 100 * 3.28084); const roomArea = num(v.lenFt) * num(v.widFt);
@@ -1498,14 +1497,14 @@ T("Carpet, Built-Up & Super Built-Up Area Calculator", "construction", "RERA car
   return `${rooms.map((r) => `${r.name}: ${fmt(r.area, 1)} sq ft`).join("\n")}\n\nCarpet area: ${fmt(carpet, 1)} sq ft (${fmt(carpet / 9, 1)} sq yd)\nBuilt-up (+${v.loading}% loading): ${fmt(built, 1)} sq ft\nSuper built-up (+${v.common}% common): ${fmt(superBuilt, 1)} sq ft`;
 });
 
-T("FAR / FSI & Ground Coverage Calculator", "construction", "Maximum floor area, footprint and floors from plot size and FAR.", [
+T("FAR / FSI & Ground Coverage Calculator", "construction", "Maximum floor area, footprint and floors from plot size and FAR under local building rules.", [
   FIELD.number("plot", "Plot area (sq ft)", 2400, { min: 0 }), FIELD.number("far", "FAR / FSI (%)", 150, { min: 0 }), FIELD.number("coverage", "Max ground coverage (%)", 60, { min: 0, max: 100 }), FIELD.number("floors", "Proposed floors", 3, { min: 1, max: 60 })
 ], (v) => {
   const plot = num(v.plot); const maxBuilt = plot * num(v.far, 150) / 100; const footprint = plot * clamp(num(v.coverage, 60), 0, 100) / 100; const floorsByFar = footprint ? maxBuilt / footprint : 0;
   return `Plot: ${fmt(plot, 0)} sq ft\nMaximum built-up at ${v.far}% FAR: ${fmt(maxBuilt, 0)} sq ft\nMax footprint at ${v.coverage}% coverage: ${fmt(footprint, 0)} sq ft\nFloors supportable by FAR at max footprint: ${fmt(floorsByFar, 1)}\nProposed ${v.floors} floors → avg floor plate needed: ${fmt(maxBuilt / Math.max(1, num(v.floors, 3)), 0)} sq ft\n\nCheck local bye-laws for setbacks, height and parking before designing.`;
 });
 
-T("Plastering & Flooring Mortar Calculator", "construction", "Cement and sand for internal/external wall plaster.", [
+T("Plastering & Flooring Mortar Calculator", "construction", "Cement and sand for internal/external wall plaster, flooring and mortar with bag estimates.", [
   FIELD.number("area", "Plaster area (sq ft)", 500, { min: 0 }), FIELD.number("thick", "Thickness (mm)", 12, { min: 6, max: 25 }), FIELD.select("mix", "Mix (cement:sand)", "1:4", [["1:3", "1:3 rich"], ["1:4", "1:4 standard"], ["1:6", "1:6 external lean"]]), FIELD.number("wastage", "Wastage %", 10, { min: 0, max: 40 })
 ], (v) => {
   const wet = num(v.area) * .092903 * (num(v.thick, 12) / 1000) * (1 + num(v.wastage, 10) / 100); const dry = wet * 1.3; const [c, s] = String(v.mix).split(":").map(Number); const sum = c + s;
@@ -1530,7 +1529,7 @@ T("Water Tank Capacity & Staircase Step Calculator", "construction", "Tank litre
    Everything runs client-side: parsing, formatting and two public CORS APIs.
    ========================================================================== */
 
-T("Trend Scout — Last 30 Days", "creator", "Live research brief: what is trending on GitHub and Hacker News right now — repos and stories from the last 30 days, ranked by momentum, ready to turn into content.", [
+T("Trend Scout — Last 30 Days", "creator", "Live research brief: what is trending on GitHub and Hacker News now — repos and stories from the last 30 days, ranked by momentum for your next post.", [
   FIELD.select("source", "Source", "both", [["both", "GitHub + Hacker News"], ["github", "GitHub repositories"], ["hn", "Hacker News stories"]]),
   FIELD.text("topic", "Topic filter (optional)", ""),
   FIELD.number("top", "Items per source", 8, { min: 3, max: 20, step: 1 })
@@ -1605,7 +1604,7 @@ T("Trend Scout — Last 30 Days", "creator", "Live research brief: what is trend
   ] };
 }, { live: false, keywords: "trend research last 30 days github hacker news viral content ideas newsletter brief what is trending now startup repos" });
 
-T("Social Share Link Cleaner", "seo", "Strip tracking junk from Instagram, YouTube, X, Facebook, TikTok and Amazon share links — igshid, fbclid, gclid, si, utm_* — and normalise them to clean canonical URLs before you repost, save or download.", [
+T("Social Share Link Cleaner", "seo", "Strip tracking junk from Instagram, YouTube, X, Facebook, TikTok and Amazon share links — igshid, fbclid, gclid, si, utm_* — into clean canonical URLs.", [
   FIELD.textarea("urls", "Share link(s), one per line", "https://www.instagram.com/reel/CxYz123AbC/?igsh=xyz789&utm_source=share&utm_medium=copy_link\nhttps://youtu.be/abcDEF12345?si=tracking456", { rows: 5 }),
   FIELD.check("aggressive", "Aggressive — remove ALL non-essential parameters (test before posting)", false)
 ], (v) => {
@@ -1675,7 +1674,7 @@ T("Social Share Link Cleaner", "seo", "Strip tracking junk from Instagram, YouTu
   ] };
 }, { keywords: "clean url strip tracking remove utm igshid fbclid gclid parameters share link instagram youtube x facebook tiktok amazon canonical tidy short link" });
 
-T("Embed Code Builder", "seo", "Turn a YouTube, Instagram, TikTok, Vimeo, Dailymotion or X post into a paste-ready embed — responsive iframe or official snippet, with ratio, size and muted-autoplay controls.", [
+T("Embed Code Builder", "seo", "Turn a YouTube, Instagram, TikTok, Vimeo or X post into a paste-ready embed — responsive iframe or official snippet with ratio and autoplay controls.", [
   FIELD.text("url", "Post / video link", "https://www.youtube.com/watch?v=lGnm84B0OEY"),
   FIELD.select("ratio", "Aspect ratio", "16:9", [["16:9", "16:9 — standard video"], ["1:1", "1:1 — square"], ["9:16", "9:16 — vertical / Reels"]]),
   FIELD.number("width", "Width (px, fixed mode)", 560, { min: 240, max: 1280, step: 10 }),
@@ -1760,7 +1759,7 @@ T("Embed Code Builder", "seo", "Turn a YouTube, Instagram, TikTok, Vimeo, Dailym
   ] };
 }, { keywords: "embed iframe code youtube instagram tiktok vimeo dailymotion x twitter post video responsive autoplay website blog paste" });
 
-T("Caption & Hashtag Formatter", "creator", "Clean a caption for posting: platform character limits, hashtag extraction, dedupe and a ready-to-paste first-comment block — Instagram, X, LinkedIn, YouTube, Threads.", [
+T("Caption & Hashtag Formatter", "creator", "Clean a caption for posting: platform limits, hashtag extraction, dedupe and a paste-ready first-comment block for Instagram, X, LinkedIn and YouTube.", [
   FIELD.textarea("caption", "Caption / post text", "Shot on a Tuesday. Cut on Thursday. Live by Friday.\n\nThis is how a 10-year studio actually ships: brief → rough → mastered → measured.\n\n#reelsediting #filmmaking #hisar #creativeagency #natwarcreative #videoproduction #colorgrading #reelsediting", { rows: 7 }),
   FIELD.select("platform", "Target platform", "instagram", [["instagram", "Instagram (2,200 chars)"], ["x", "X (280 chars)"], ["linkedin", "LinkedIn (3,000 chars)"], ["youtube", "YouTube description (5,000)"], ["threads", "Threads (500 chars)"], ["facebook", "Facebook (63,206 chars)"]]),
   FIELD.check("dedupe", "Remove duplicate hashtags", true),
@@ -1811,7 +1810,7 @@ T("Caption & Hashtag Formatter", "creator", "Clean a caption for posting: platfo
   return { text: report, html, actions };
 }, { keywords: "caption hashtag formatter instagram first comment character limit x linkedin threads youtube description dedupe clean emoji spacing post copy" });
 
-T("Link-in-Bio Page Builder", "brand", "A single-file link-in-bio page from your name and link list — live preview, copy the HTML or download it. Hosts anywhere: Cloudflare Pages, GitHub Pages, Netlify.", [
+T("Link-in-Bio Page Builder", "brand", "A single-file link-in-bio page from your name and links — live preview, copy HTML or download. Hosts anywhere: Cloudflare Pages, GitHub Pages or Netlify.", [
   FIELD.text("name", "Your name / handle", "Natwar Rathore"),
   FIELD.text("tagline", "Tagline", "Creative studio · Hisar → Worldwide"),
   FIELD.textarea("links", "Links — Label | URL (one per line)", "WhatsApp me | https://wa.me/919241111191\nBook a project brief | https://natwarrathore.in/\nYouTube | https://www.youtube.com/@natwarcreative\nInstagram | https://www.instagram.com/natwarcreative\nCreator Lab — free tools | https://natwarrathore.in/tools/", { rows: 7 }),
@@ -2200,7 +2199,7 @@ const NCW_FILTERS = {
   vintage: "sepia(.55) contrast(.92) brightness(1.05)"
 };
 
-T("Browser Video Studio — Edit & Export Free", "creator", "A ChatCut/Videoleap-style editor that lives in your browser: trim, speed, filters, 9:16/1:1/16:9 reframe with blurred fill, text + caption burn-in, mute, Ken Burns for photos — export WebM free, no login, nothing uploads.", [
+T("Browser Video Studio — Edit & Export Free", "creator", "Browser video editor: trim, speed, filters, 9:16/1:1/16:9 reframe, captions, mute and Ken Burns — export WebM free, no login, nothing uploads.", [
   FIELD.file("media", "Video or image file", "video/*,image/*"),
   FIELD.select("ratio", "Output frame", "source", [["source", "Keep source ratio"], ["9:16", "9:16 — Reels / Shorts / TikTok"], ["16:9", "16:9 — YouTube"], ["1:1", "1:1 — Square post"], ["4:5", "4:5 — Portrait post"]]),
   FIELD.select("filter", "Filter", "none", [["none", "None"], ["vivid", "Vivid"], ["mono", "Mono"], ["warm", "Warm"], ["cool", "Cool"], ["vintage", "Vintage"]]),
@@ -2430,7 +2429,7 @@ T("Browser Video Studio — Edit & Export Free", "creator", "A ChatCut/Videoleap
   if (typeof MutationObserver !== "undefined") { const obs = new MutationObserver(tryInitStudio); obs.observe(ctx.outputEl, { childList: true }); ctx.cleanup.push(() => obs.disconnect()); }
 } });
 
-T("Faceless Video Maker — Script to Scenes + Voice", "creator", "Zebracat/FluxNote-style faceless workflow, free in your browser: paste a script → timed scenes, hook check, browser voice preview (50+ system voices), SRT captions file, and a scene-text video export (WebM).", [
+T("Faceless Video Maker — Script to Scenes + Voice", "creator", "Faceless workflow: paste a script → timed scenes, hook check, browser voice preview, SRT captions and a scene-text video export — free in your browser.", [
   FIELD.textarea("script", "Your script (one scene per line)", "STOP scrolling — your clinic is losing patients every single day.\nHere is the one reel system we install for clinics in 7 days.\nReal footage. Real Hindi captions. Zero medical claims.\nWatch till the end — the offer is in the last frame.\nSend us your raw clips today. We return the finished reel in 48 hours.", { rows: 6 }),
   FIELD.select("layout", "Scene layout", "brand", [["brand", "Brand gradient (violet → magenta)"], ["dark", "Dark studio"], ["light", "Minimal light"], ["bold", "Bold centre"]]),
   FIELD.file("image", "Background photo for all scenes (optional)"),
@@ -2620,7 +2619,7 @@ T("Faceless Video Maker — Script to Scenes + Voice", "creator", "Zebracat/Flux
   if (typeof MutationObserver !== "undefined") { const obs = new MutationObserver(tryInitFaceless); obs.observe(ctx.outputEl, { childList: true }); ctx.cleanup.push(() => obs.disconnect()); }
 } });
 
-T("Shorts Clip Maker — Long Video to 9:16 Clips", "creator", "Wayin/ChatCut-style long-to-shorts in your browser: load a long video, mark clip ranges with captions, preview the 9:16 reframe (focal offset control), export a clip WebM free — or download the clip list (EDL) for your editor.", [
+T("Shorts Clip Maker — Long Video to 9:16 Clips", "creator", "Long-to-shorts in your browser: load a video, mark clip ranges with captions, preview the 9:16 reframe and export WebM or the clip list (EDL).", [
   FIELD.file("video", "Long video file", "video/*"),
   FIELD.select("dur", "Clip length preset", "30", [["15", "15 seconds"], ["30", "30 seconds"], ["45", "45 seconds"], ["60", "60 seconds"]]),
   FIELD.range("focusX", "Reframe focal point X", 50, { min: 0, max: 100 }),
@@ -2801,7 +2800,7 @@ T("Shorts Clip Maker — Long Video to 9:16 Clips", "creator", "Wayin/ChatCut-st
   if (typeof MutationObserver !== "undefined") { const obs = new MutationObserver(tryInitClips); obs.observe(ctx.outputEl, { childList: true }); ctx.cleanup.push(() => obs.disconnect()); }
 } });
 
-T("Story & Reel Template Studio — 9:16", "creator", "InStories-style story maker, free in your browser: 1080×1920 templates (Sale, Quote, Clinic Offer, Fitness, Minimal), your photo or brand gradient, big headline + CTA pill, story progress bars — export PNG.", [
+T("Story & Reel Template Studio — 9:16", "creator", "Story maker: 1080×1920 templates (Sale, Quote, Clinic Offer, Fitness, Minimal), your photo or brand gradient, headline, CTA and progress bars — export PNG.", [
   FIELD.file("image", "Background photo (optional)"),
   FIELD.select("template", "Template", "sale", [["sale", "Bold Sale"], ["quote", "Minimal Quote"], ["clinic", "Clinic Offer"], ["fitness", "Fitness Dark"], ["festival", "Festival Glow"]]),
   FIELD.text("headline", "Headline", "50% OFF THIS WEEK"),
@@ -2902,7 +2901,7 @@ T("Story & Reel Template Studio — 9:16", "creator", "InStories-style story mak
   };
 }, { keywords: "story maker reels template 9:16 instories instagram story post template headline cta sale clinic fitness festival free" });
 
-T("Headshot Studio — Pro Portraits From Your Photo", "image", "MagicShot-style headshot flow without AI generation: upload a portrait, we cut the plain background, reframe head-and-shoulders, enhance light/colour, and seat you on a studio backdrop (blur, white, brand gradient) — export PNG file.", [
+T("Headshot Studio — Pro Portraits From Your Photo", "image", "Headshot studio: upload a portrait, cut the plain background, reframe head-and-shoulders, enhance light and colour, seat on a studio backdrop — export PNG.", [
   FIELD.file("image", "Portrait photo"),
   FIELD.select("bg", "Backdrop", "gradient", [["blur", "Blurred original"], ["white", "Studio white"], ["gradient", "Brand gradient"], ["navy", "Deep navy"], ["warm", "Warm grey"]]),
   FIELD.select("size", "Crop", "square", [["square", "Square 1:1 — LinkedIn / DP"], ["portrait", "Portrait 4:5"], ["wide", "Wide 16:9 — banner"]]),
@@ -2978,6 +2977,7 @@ T("Headshot Studio — Pro Portraits From Your Photo", "image", "MagicShot-style
 /* ---------- Engine: rendering, search, modal, favorites ---------- */
 const toolState = { cat: "all", q: "", initialized: false };
 let activeTool = null;
+let activeToolId = "";
 let toolReturnFocus = null;
 let activeCtx = null;
 let lastOutputText = "";
@@ -3256,12 +3256,13 @@ function resetToolSeo() {
     delete el.dataset.ncwParked;
   });
 }
-function openTool(toolOrQuery) {
+function openTool(toolOrQuery, trigger) {
   const tool = typeof toolOrQuery === "object" ? toolOrQuery : findTool(toolOrQuery);
   if (!tool) { toast("Tool not found."); return false; }
   closeTool(true);
-  activeTool = tool; rememberTool(tool.id);
-  toolReturnFocus = document.activeElement;
+  activeTool = tool; activeToolId = tool.id; rememberTool(tool.id);
+  const opener = trigger && trigger.focus ? trigger : document.activeElement;
+  toolReturnFocus = opener && opener !== document.body && opener !== document.documentElement ? opener : null;
   const modal = $("#tool-modal"), body = $("#tool-modal-body"), title = $("#tool-modal-title");
   if (!modal || !body) return false;
   title.textContent = `${pad2(TOOLS.indexOf(tool) + 1)}. ${tool.name}`;
@@ -3322,7 +3323,7 @@ function openTool(toolOrQuery) {
 function closeTool(silent = false) {
   if (activeCtx?.cleanup) activeCtx.cleanup.forEach((fn) => { try { fn(); } catch {} });
   const modal = $("#tool-modal"); if (modal) { modal.hidden = true; modal.setAttribute("aria-hidden", "true"); }
-  document.body.style.overflow = ""; activeTool = null; activeCtx = null; lastResult = null;
+  document.body.style.overflow = ""; const closedId = activeToolId; activeTool = null; activeToolId = ""; activeCtx = null; lastResult = null;
   window.CWMeta?.reset();
   resetToolSeo();
   try {
@@ -3334,7 +3335,11 @@ function closeTool(silent = false) {
   } catch (e) { /* ignore */ }
   if (!silent) {
     if (toolReturnFocus && document.contains(toolReturnFocus)) { try { toolReturnFocus.focus({ preventScroll: true }); } catch (e) { /* noop */ } }
-    else { const card = $(`[data-tool-id="${CSS.escape(location.hash.slice(1))}"] .tool-card__link`); if (card) card.focus?.({ preventScroll: true }); }
+    else {
+      const id = closedId || location.hash.replace(/^#tool-/, "");
+      const card = id ? $(`[data-tool-id="${CSS.escape(id)}"] .tool-card__link`) : null;
+      if (card) { try { card.focus({ preventScroll: true }); card.scrollIntoView?.({ block: "nearest" }); } catch (e) { /* noop */ } }
+    }
   }
   toolReturnFocus = null;
 }
@@ -3361,7 +3366,7 @@ function initTools() {
       if (!card) return;
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
-      openTool(card.dataset.toolId);
+      openTool(card.dataset.toolId, card.querySelector(".tool-card__link") || card);
     });
   }
   $("#tool-modal-close")?.addEventListener("click", () => closeTool());

@@ -60,7 +60,8 @@ const ctx = {
 ctx.window = ctx;
 ctx.globalThis = ctx;
 const engineSource = read("js/blogs-500-engine.js");
-const assetVersion = (engineSource.match(/const ART_ASSET_VERSION = "([^"]+)"/) || [])[1] || "20261220e";
+const assetVersion = (engineSource.match(/const ART_ASSET_VERSION = "([^"]+)"/) || [])[1] || "20261220f";
+const engineVersion = (engineSource.match(/const BLOG_ENGINE_VERSION = "([^"]+)"/) || [])[1] || assetVersion;
 vm.runInNewContext(engineSource, ctx, { filename: "blogs-500-engine.js" });
 
 const escXml = (s) => String(s ?? "")
@@ -117,7 +118,7 @@ let blogHtml = read("blog/index.html");
 const gridRe = /(<section class="blog-grid" id="blog-grid" aria-live="polite">\n\s*)[\s\S]*?(\n\s*<\/section>\n\s*<nav class="blog-pagination")/;
 if (!gridRe.test(blogHtml)) throw new Error("Could not find #blog-grid in blog/index.html");
 blogHtml = blogHtml.replace(gridRe, `$1${cardsHtml}$2`);
-blogHtml = blogHtml.replace(/\/js\/blogs-500-engine\.js\?v=[a-z0-9]+/i, `/js/blogs-500-engine.js?v=${assetVersion}`);
+blogHtml = blogHtml.replace(/\/js\/blogs-500-engine\.js\?v=[a-z0-9]+/i, `/js/blogs-500-engine.js?v=${engineVersion}`);
 write("blog/index.html", blogHtml);
 
 const rssItems = allSorted.slice(0, 30).map((a) => {
@@ -136,13 +137,13 @@ const rssItems = allSorted.slice(0, 30).map((a) => {
 const feedXml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
-  <title>Natwar Rathore Creative World — Logo & Brand Identity Journal</title>
+  <title>Natwar Rathore Creative World — Logo &amp; Brand Identity Journal</title>
   <link>https://natwarrathore.in/blog/</link>
   <description>10,100+ practical guides on logo design, brand identity, packaging, pricing and remote client work for founders and local businesses worldwide — by Natwar Singh Rathore.</description>
-  <language>en</language>
-  <copyright>© 2026 Natwar Rathore Creative World</copyright>
+  <language>en-IN</language>
+  <copyright>© ${new Date().getFullYear()} Natwar Rathore Creative World</copyright>
   <managingEditor>nsrrocks@gmail.com (Natwar Singh Rathore)</managingEditor>
-  <lastBuildDate>Sun, 20 Dec 2026 00:00:00 GMT</lastBuildDate>
+  <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
   <atom:link href="https://natwarrathore.in/feed.xml" rel="self" type="application/rss+xml"/>
 ${rssItems}
 </channel>

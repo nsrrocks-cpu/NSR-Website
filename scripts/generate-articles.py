@@ -4,7 +4,7 @@
 Deterministic, reproducible, first person ("I", Natwar Singh Rathore).
 Outputs:
   data/articles/index.json            compact index for the blog grid/search
-  data/articles/bodies/chunk-NNN.json 100 full articles per chunk (lazy loaded)
+  data/articles/bodies/chunk-NNN.json 20 full articles per chunk (lazy loaded)
   media/articles/<id>.svg              1 unique new cover illustration per article
   media/article-art/<topic>-N.svg      new topical illustration sets (6 each)
   sitemap-core.xml + sitemap-articles-N.xml + sitemap.xml (index)
@@ -20,7 +20,7 @@ OUT_BODIES = os.path.join(ROOT, "data/articles/bodies")
 OUT_COVERS = os.path.join(ROOT, "media/articles")
 OUT_ART = os.path.join(ROOT, "media/article-art")
 N_ARTICLES = 9000
-CHUNK = 100
+CHUNK = 20
 ORIGIN = "https://natwarrathore.in"
 
 # --------------------------------------------------------------------------

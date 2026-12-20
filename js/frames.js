@@ -178,7 +178,7 @@
     const art = DATA[slug];
     if (!art) return;
     lastTrigger = trigger || null;
-    lbImg.src = `/media/art/${slug === 'portal' ? '08-portal' : slug}.webp`;
+    lbImg.src = `/media/art/${art.no}-${slug}.webp?v=20261220f`;
     lbImg.alt = `${art.title} — ${art.meta} art direction`;
     lbTitle.textContent = art.title;
     lbMeta.textContent = `Direction ${art.no} · ${art.meta}`;
@@ -219,11 +219,16 @@
 
   lbClose.addEventListener('click', closeArt);
   lbBack.addEventListener('click', closeArt);
-  dialog.addEventListener('cancel', () => {
-    document.body.classList.remove('fr-locked');
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    closeArt();
   });
   dialog.addEventListener('close', () => {
     document.body.classList.remove('fr-locked');
+    if (history.replaceState && location.search.includes('art=')) {
+      try { history.replaceState(null, '', location.pathname); } catch (_) {}
+    }
+    if (lastTrigger) lastTrigger.focus();
   });
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) closeArt();

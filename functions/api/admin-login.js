@@ -1,11 +1,17 @@
-const DEFAULT_ID = "natwar";
-const DEFAULT_PASS = "nrworld2026";
-
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
   });
+}
+
+function timingSafeEqual(a, b) {
+  const x = String(a ?? "");
+  const y = String(b ?? "");
+  let diff = x.length ^ y.length;
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) diff |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0);
+  return diff === 0;
 }
 
 async function sign(payload, secret) {
@@ -20,10 +26,15 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
   const id = String(body.id || "").trim();
   const pass = String(body.password || "");
-  const adminId = env.ADMIN_ID || DEFAULT_ID;
-  const adminPass = env.ADMIN_PASSWORD || DEFAULT_PASS;
+  const adminId = env.ADMIN_ID;
+  const adminPass = env.ADMIN_PASSWORD;
+  if (!adminId || !adminPass) {
+    return json({ ok: false, error: "Admin login is not configured. Set ADMIN_ID and ADMIN_PASSWORD in Cloudflare Pages environment variables." }, 503);
+  }
   const secret = env.ADMIN_SECRET || adminPass;
-  if (id !== adminId || pass !== adminPass) return json({ ok: false, error: "Incorrect login ID or password." }, 401);
+  const idOk = timingSafeEqual(id, adminId);
+  const passOk = timingSafeEqual(pass, adminPass);
+  if (!(idOk && passOk)) return json({ ok: false, error: "Incorrect login ID or password." }, 401);
 
   const exp = Date.now() + 1000 * 60 * 60 * 12; // 12h
   const payload = JSON.stringify({ id, exp });

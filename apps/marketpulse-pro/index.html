@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
 <head>
     <script src="/js/ga-init.js?v=20261216a" defer></script>
 
@@ -39,6 +39,8 @@
 {"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://natwarrathore.in/"},{"@type":"ListItem","position":2,"name":"MarketPulse Pro","item":"https://natwarrathore.in/apps/marketpulse-pro/"}]}
 ]}
 </script>
+<meta property="og:image:type" content="image/jpeg" />
+<meta name="twitter:image:alt" content="MarketPulse Pro free stock and crypto market analyzer" />
 </head>
 <body>
 <div id="fx-prog"></div>
@@ -292,8 +294,8 @@
       <section class="panel">
         <h2>⭐ Watchlist &amp; Portfolio</h2>
         <div class="wladd">
-          <input id="wlQty" type="number" placeholder="Qty" step="any" min="0" style="width:80px">
-          <input id="wlBuy" type="number" placeholder="Buy price" step="any" min="0" style="flex:1;min-width:90px">
+          <input id="wlQty" type="number" placeholder="Qty" step="any" min="0" aria-label="Watchlist quantity" style="width:80px">
+          <input id="wlBuy" type="number" placeholder="Buy price" step="any" min="0" aria-label="Watchlist buy price" style="flex:1;min-width:90px">
           <button id="wlAdd" class="primary">+ Watch</button>
         </div>
         <div id="pfSummary" class="muted small">Star a symbol to track it here. Add qty + buy price to see live P&amp;L (saved in your browser).</div>
@@ -303,7 +305,7 @@
         <h3>🔔 Price alert (this symbol)</h3>
         <div class="wladd">
           <select id="alSide" aria-label="Alert side"><option value="above">Above</option><option value="below">Below</option></select>
-          <input id="alPrice" type="number" step="any" placeholder="Alert price" style="flex:1;min-width:90px">
+          <input id="alPrice" type="number" step="any" placeholder="Alert price" aria-label="Price alert threshold" style="flex:1;min-width:90px">
           <button id="alAdd" class="ghost">Set alert</button>
         </div>
         <div id="alList" class="muted small"></div>

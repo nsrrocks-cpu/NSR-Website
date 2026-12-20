@@ -401,8 +401,8 @@ html[data-theme="light"] .fr-eyebrow { color: #6d28d9; }
 }
 .fr-filters button:hover { color: var(--fr-ink); border-color: var(--fr-line-hi); }
 .fr-filters button[aria-pressed="true"] {
-  background: var(--fr-violet);
-  border-color: var(--fr-violet);
+  background: #6d28d9;
+  border-color: #6d28d9;
   color: #fff;
 }
 html[data-theme="light"] .fr-filters button[aria-pressed="true"] {
@@ -587,7 +587,10 @@ html[data-theme="light"] .fr-filters button[aria-pressed="true"] {
   font-family: var(--fr-mono);
   font-size: 11px;
   letter-spacing: 0.14em;
-  color: #6b36c9; /* 6.4:1 on the white card (was 3.9:1) */
+  color: #b794ff; /* 7.4:1 on the dark card */
+}
+html[data-theme="light"] .fr-step__n {
+  color: #6b36c9; /* 6.4:1 on the white card */
 }
 .fr-step h3 {
   font-family: var(--fr-display);

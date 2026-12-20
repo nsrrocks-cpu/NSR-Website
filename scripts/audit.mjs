@@ -166,8 +166,11 @@ for (const [label, src] of [["index.html", html], ["home/index.html", homeHtml],
 }
 
 /* Sitemaps, headers, robots, feed, favicons, brand */
-check("_headers CSP allows GA4 and SAMEORIGIN framing",
-  headersSrc.includes("X-Frame-Options: SAMEORIGIN") &&
+check("_headers CSP allows GA4 and denies framing",
+  headersSrc.includes("X-Frame-Options: DENY") &&
+  headersSrc.includes("frame-ancestors 'none'") &&
+  headersSrc.includes("object-src 'none'") &&
+  headersSrc.includes("worker-src 'self' blob:") &&
   headersSrc.includes("https://www.google-analytics.com") &&
   headersSrc.includes("https://*.google-analytics.com") &&
   headersSrc.includes("https://*.analytics.google.com"));

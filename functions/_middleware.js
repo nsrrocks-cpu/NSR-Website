@@ -32,7 +32,8 @@ function escAttr(str) {
 
 export function buildToolSeo(id, tool) {
   const canonical = `${ORIGIN}/tools/?tool=${encodeURIComponent(id)}`;
-  const title = `${tool.n} — Free Tool | Natwar Rathore Creative World`;
+  const baseTitle = `${tool.n} — Free Tool`;
+  const title = baseTitle.length <= 46 ? `${baseTitle} | Natwar Rathore` : baseTitle;
   return {
     url: canonical,
     title,
@@ -58,7 +59,7 @@ export function buildToolSeo(id, tool) {
           operatingSystem: "Any (web browser)",
           isAccessibleForFree: true,
           offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
-          inLanguage: "en",
+          inLanguage: "en-IN",
           isPartOf: { "@id": `${ORIGIN}/tools/#webpage` },
           publisher: { "@id": `${ORIGIN}/#business` }
         },
@@ -105,6 +106,7 @@ export function buildArticleSeo(id, article) {
       "@graph": [
         {
           "@type": "BlogPosting",
+          "@id": `${canonical}#article`,
           headline: article.t,
           description: article.x,
           image: article.iw && article.ih
@@ -116,7 +118,7 @@ export function buildArticleSeo(id, article) {
           dateModified: isoDate,
           mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
           articleSection: article.c || "Journal",
-          inLanguage: "en",
+          inLanguage: "en-IN",
           ...(Array.isArray(article.k) && article.k.length ? { keywords: article.k.join(", ") } : {}),
           ...(article.w ? { wordCount: article.w } : {})
         },
