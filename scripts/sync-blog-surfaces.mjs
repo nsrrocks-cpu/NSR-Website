@@ -60,7 +60,7 @@ const ctx = {
 ctx.window = ctx;
 ctx.globalThis = ctx;
 const engineSource = read("js/blogs-500-engine.js");
-const assetVersion = (engineSource.match(/const ART_ASSET_VERSION = "([^"]+)"/) || [])[1] || "20261220c";
+const assetVersion = (engineSource.match(/const ART_ASSET_VERSION = "([^"]+)"/) || [])[1] || "20261220d";
 vm.runInNewContext(engineSource, ctx, { filename: "blogs-500-engine.js" });
 
 const escXml = (s) => String(s ?? "")

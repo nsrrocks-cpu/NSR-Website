@@ -41,7 +41,7 @@ function upsertMeta(attr, key, content) {
 function articleCanonical(article) {
   return `${SEO_ORIGIN}/blog/?article=${encodeURIComponent(article.id)}`;
 }
-const ART_ASSET_VERSION = "20261220c";
+const ART_ASSET_VERSION = "20261220d";
 /* Every article and every section renders through the deterministic /art/
    Pages Function, keyed by article id + heading, so no two cards or figures
    reuse the old pooled /media/articles placeholders. The version query busts
