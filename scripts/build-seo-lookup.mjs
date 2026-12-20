@@ -150,6 +150,17 @@ for (const a of builtIn) {
 }
 
 const extraIndex = JSON.parse(read("data/articles/index.json"));
+/* Indexed-article word counts live in the body chunks; surface them in the
+   shards so every BlogPosting can carry an accurate wordCount. */
+const extraWordCounts = {};
+try {
+  const bodiesDir = path.join(ROOT, "data/articles/bodies");
+  for (const f of fs.readdirSync(bodiesDir).filter((x) => /^chunk-\d+\.json$/.test(x))) {
+    for (const row of JSON.parse(fs.readFileSync(path.join(bodiesDir, f), "utf8"))) {
+      if (row.id && row.wordCount) extraWordCounts[row.id] = row.wordCount;
+    }
+  }
+} catch { /* wordCount then stays builtin-only */ }
 const catLabels = {
   reels: "Instagram Reels & Short-Form Video",
   youtube: "YouTube Growth & Long-Form Video",
@@ -178,7 +189,8 @@ for (const r of extraIndex) {
     d: r.d || "2026-12-16",
     c: catLabels[r.c] || r.s || "Journal",
     k: Array.isArray(r.k) ? r.k.slice(0, 6) : [],
-    ...(edims ? { iw: edims[0], ih: edims[1] } : {})
+    ...(edims ? { iw: edims[0], ih: edims[1] } : {}),
+    ...(extraWordCounts[r.id] ? { w: extraWordCounts[r.id] } : {})
   };
 }
 
