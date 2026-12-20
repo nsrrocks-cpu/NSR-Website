@@ -1,6 +1,6 @@
 # Natwar Rathore Creative World
 
-> Independent creative studio directed by Natwar Singh Rathore (based in Hisar, India; logo & identity packages for the UK, US, Australia, UAE & worldwide): video production, commercial ad films, Instagram Reels & YouTube editing, logo design, brand identity systems, and 119 free private browser tools + a 270+ free creative asset vault.
+> Independent creative studio directed by Natwar Singh Rathore (based in Hisar, India; logo & identity packages for the UK, US, Australia, UAE & worldwide): video production, commercial ad films, Instagram Reels & YouTube editing, logo design, brand identity systems, and 123 free private browser tools + a 270+ free creative asset vault.
 
 ## Studio & Services
 - [Home & Studio Quote Configurator](https://natwarrathore.in/): Overview, selected work, logo wall, fixed-scope quote estimator (USD/INR), and FAQ.
@@ -10,7 +10,7 @@
 - Contact: nsrrocks@gmail.com · +91 92411 11191 · https://wa.me/919241111191
 
 ## Free Tools & Resource Directories
-- [Creator Lab — 119 Free Browser Tools](https://natwarrathore.in/tools/): On-device tools for AI media, branding, video production, SEO & web dev, Indian GST & business math, image utilities, PDF/docs, text/Hinglish, and construction calculators. Zero sign-up, zero uploads.
+- [Creator Lab — 123 Free Browser Tools](https://natwarrathore.in/tools/): On-device tools for AI media, branding, video production, SEO & web dev, Indian GST & business math, image utilities, PDF/docs, text/Hinglish, and construction calculators. Zero sign-up, zero uploads.
 - [Free Creative Asset Vault (270+ Resources)](https://natwarrathore.in/tools/#vault): Curated directory of CC0, MIT, OFL, and free stock photos, SVG illustrations, patterns, mockups, videos, audio/SFX, fonts, and icon packs filterable by licence.
 - [Browser Video Editor](https://natwarrathore.in/tools/video-editor/): Free client-side video editor with zero uploads and zero watermarks.
 - [MarketPulse Pro](https://natwarrathore.in/apps/marketpulse-pro/): Free stock and crypto market analyzer with INR conversion and scanner.

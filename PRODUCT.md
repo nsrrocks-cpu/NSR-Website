@@ -20,7 +20,7 @@ A one-person creative studio run by Natwar Singh Rathore in Hisar, India. It sel
 
 ## Positioning
 
-One senior creative director personally owns strategy, design, edit and delivery. No hand-offs, no junior layers, no account-manager markup. The studio also ships a free 119-tool browser lab as proof of craft and as a lead magnet.
+One senior creative director personally owns strategy, design, edit and delivery. No hand-offs, no junior layers, no account-manager markup. The studio also ships a free 123-tool browser lab as proof of craft and as a lead magnet.
 
 ## Operating Context
 
@@ -30,7 +30,7 @@ Clients arrive from Instagram, YouTube, Google Business Profile, referrals and W
 
 - 100+ delivered projects across healthcare, fintech, D2C, real estate, education, hospitality and SaaS.
 - Services: brand identity and logo systems, social and performance creatives, Reels / YouTube / commercial film, high-speed websites and local SEO.
-- Free Creator Lab: 119 browser-side tools across AI, brand, creator, SEO, business, image, PDF, text and construction. No uploads, no accounts.
+- Free Creator Lab: 123 browser-side tools across AI, brand, creator, SEO, business, image, PDF, text and construction. No uploads, no accounts.
 - AI Creative Director widget generates a starting concept, hook, beats and palette.
 - Contact: WhatsApp `wa.me/919241111191`, email `nsrrocks@gmail.com`, based in Hisar, Haryana.
 - Real client work and media galleries must not be removed or downgraded.
@@ -41,14 +41,14 @@ Clients arrive from Instagram, YouTube, Google Business Profile, referrals and W
 - Name: Natwar Singh Rathore / Natwar Rathore Creative World.
 - Voice: direct, senior, bilingual Hindi–English, no agency jargon.
 - WhatsApp is the primary conversion path.
-- The 119 free tools are a permanent part of the offer.
+- The 123 free tools are a permanent part of the offer.
 
 ## Evidence on Hand
 
 - Case studies and stills in `/media/` for Fast Feed, Zuflo Coin (CNBC), Fabricare, healthcare Reels, real estate, and more.
 - Client testimonials from a multispeciality hospital, Zuflo Coin and Fast Feed.
 - Live showreel and YouTube background video.
-- 119 working browser tools, verified end-to-end.
+- 123 working browser tools, verified end-to-end.
 - No fabricated logos, benchmarks or press beyond the existing site copy.
 
 ## Product Principles

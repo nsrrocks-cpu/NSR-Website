@@ -85,8 +85,8 @@ check("index.html JSON-LD valid with geo on ProfessionalService and URL Person.s
 })());
 
 /* Privacy policy accuracy */
-check("privacy/index.html discloses GA4, self-hosted fonts, 119 tools, no owner comment",
-  privacyHtml.includes("G-5T498MC9MQ") && privacyHtml.includes("/assets/fonts/") && privacyHtml.includes("119 free tools") && !privacyHtml.includes("Owner note (not visible)"));
+check("privacy/index.html discloses GA4, self-hosted fonts, 123 tools, no owner comment",
+  privacyHtml.includes("G-5T498MC9MQ") && privacyHtml.includes("/assets/fonts/") && privacyHtml.includes("123 free tools") && !privacyHtml.includes("Owner note (not visible)"));
 
 /* Blog filtering & prerendered markup */
 check("blog engine does not hide reels, youtube, videoediting",
@@ -184,7 +184,7 @@ check("sitemap.xml is valid sitemapindex and sub-sitemaps exist", (() => {
 })());
 check("sitemap-core.xml lists tool deep links and /logo-design/ and excludes noindex /motion/",
   sitemapCoreSrc.includes("?tool=") && sitemapCoreSrc.includes("https://natwarrathore.in/logo-design/") && !sitemapCoreSrc.includes("/motion/"));
-check("sitemaps cover all 10,106 articles with cover images and all 119 tools without duplicate locs", (() => {
+check("sitemaps cover all 10,106 articles with cover images and all 123 tools without duplicate locs", (() => {
   try {
     const files = fs.readdirSync(ROOT).filter((f) => /^sitemap-(core|articles-\d+)\.xml$/.test(f));
     const coreLocs = [...read("sitemap-core.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
@@ -199,7 +199,7 @@ check("sitemaps cover all 10,106 articles with cover images and all 119 tools wi
       imageCount += (src.match(/<image:loc>/g) || []).length;
       allLocs.push(...locs);
     }
-    return toolLocs.length === 119 && new Set(toolLocs).size === 119 &&
+    return toolLocs.length === 123 && new Set(toolLocs).size === 123 &&
       articleCount === 10106 && imageCount === 10106 &&
       new Set(allLocs).size === allLocs.length;
   } catch { return false; }
@@ -395,11 +395,11 @@ await import("file://" + path.join(base, "ai-assistant.js"));
 await import("file://" + path.join(base, "experience.js"));
 await import("file://" + path.join(base, "hero-3d.js"));
 
-/* ---------- 4. Tools audit (119 tools) ---------- */
+/* ---------- 4. Tools audit (123 tools) ---------- */
 const tools = globalThis.NCW_TOOLS || globalThis.CWTools?.tools;
-check("NCW_TOOLS is 119", Array.isArray(tools) && tools.length === 119, String(tools?.length));
-check("tool IDs unique", new Set(tools.map((t) => t.id)).size === 119);
-const catExpected = { ai: 13, brand: 15, creator: 20, seo: 15, business: 16, image: 11, pdf: 8, text: 11, construction: 10 };
+check("NCW_TOOLS is 123", Array.isArray(tools) && tools.length === 123, String(tools?.length));
+check("tool IDs unique", new Set(tools.map((t) => t.id)).size === 123);
+const catExpected = { ai: 15, brand: 16, creator: 21, seo: 15, business: 16, image: 11, pdf: 8, text: 11, construction: 10 };
 const catCounts = {};
 tools.forEach((t) => { catCounts[t.cat] = (catCounts[t.cat] || 0) + 1; });
 check("tool category split matches spec", Object.entries(catExpected).every(([k, v]) => catCounts[k] === v), JSON.stringify(catCounts));
@@ -443,9 +443,9 @@ for (const tool of tools) {
     if (!validation.test(msg)) toolFailures.push(`${tool.id}: ${msg.slice(0, 120)}`);
   }
 }
-check("all 119 tools execute without unexpected runtime errors", toolFailures.length === 0, toolFailures.slice(0, 8).join(" | "));
+check("all 123 tools execute without unexpected runtime errors", toolFailures.length === 0, toolFailures.slice(0, 8).join(" | "));
 if (OFFLINE && realFetch) globalThis.fetch = realFetch;
-check("all 119 tools resolve by deep-link id", tools.every((t) => globalThis.CWTools?.findTool(t.id)?.id === t.id));
+check("all 123 tools resolve by deep-link id", tools.every((t) => globalThis.CWTools?.findTool(t.id)?.id === t.id));
 const toolIcons = tools.map((t) => globalThis.CWTools.iconSvg(t));
 check("every tool has an SVG icon", toolIcons.every((svg) => svg.includes("<svg") && svg.includes("linearGradient")), String(toolIcons.filter((x) => !x).length));
 const normalizedIcons = toolIcons.map((svg) => svg.replace(/tg\d+/g, "tg"));
@@ -454,6 +454,54 @@ check("tool icon gradient ids are unique", new Set(toolIcons.map((svg) => (svg.m
 const marketPulse = tools.find((t) => t.id === "marketpulse-pro");
 const mpOut = marketPulse?.run?.({}, { root: document.body, outputEl: new El("div"), values: () => ({}), cleanup: [], run: () => {} });
 check("MarketPulse Pro embedded app tool present", Boolean(marketPulse) && marketPulse.app === true && String(mpOut?.html || "").includes("<iframe"));
+
+// New Creator Lab suite checks (Diagram Design, Humanizer, Ollama, OpenMontage Studio)
+const diagTool = tools.find((t) => t.id === "editorial-diagram-generator");
+const diagOut = diagTool?.run?.({
+  layout: "architecture",
+  title: "Edge Flow",
+  subtitle: "4PX GRID",
+  theme: "light",
+  accent: "#ff3b1d",
+  nodes: "* Client | Static\n* Edge | Middleware\n* Extra | Ignored focal\nCDN | Cache"
+}, { root: document.body, outputEl: new El("div"), values: () => ({}), cleanup: [], run: () => {} });
+check("Editorial Diagram Generator builds zero-shadow SVG & caps focal accents at 2",
+  Boolean(diagTool) && diagTool.cat === "brand" &&
+  String(diagOut?.html || "").includes("<svg") &&
+  String(diagOut?.text || "").includes("2/2 focal accents") &&
+  Array.isArray(diagOut?.actions) && diagOut.actions.some((a) => a.label === "Download HTML") && diagOut.actions.some((a) => a.label === "Download PNG (2×)"));
+
+const humTool = tools.find((t) => t.id === "ai-prose-humanizer");
+const humOut = humTool?.run?.({
+  draft: "In today's fast-paced digital landscape, leveraging `npm run build` at https://natwarrathore.in/tools/ saves $1,200. In conclusion, I hope this helps!",
+  tone: "editorial",
+  audience: "founders"
+}, { root: document.body, outputEl: new El("div"), values: () => ({}), cleanup: [], run: () => {} });
+check("AI Prose Humanizer detects tells & preserves code/URLs/numbers",
+  Boolean(humTool) && humTool.cat === "ai" &&
+  String(humOut?.html || "").includes("ncw-hum-mark") &&
+  String(humOut?.text || "").includes("`npm run build`") &&
+  String(humOut?.text || "").includes("https://natwarrathore.in/tools/") &&
+  String(humOut?.text || "").includes("$1,200") &&
+  !String(humOut?.text || "").includes("In conclusion,"));
+
+const ollamaTool = tools.find((t) => t.id === "local-ai-ollama-connector");
+let ollamaPrivacyBlocked = false;
+try {
+  globalThis.CWOllama?.normalizeLocalUrl("https://evil.example.com:11434");
+} catch { ollamaPrivacyBlocked = true; }
+const ollamaOut = ollamaTool?.run?.(defaultValues(ollamaTool), { root: document.body, outputEl: new El("div"), values: () => ({}), cleanup: [], run: () => {} });
+check("Local AI Ollama Connector enforces loopback lock & provides OLLAMA_ORIGINS instructions",
+  Boolean(ollamaTool) && ollamaTool.cat === "ai" && ollamaPrivacyBlocked &&
+  String(ollamaOut?.html || "").includes("OLLAMA_ORIGINS"));
+
+const omTool = tools.find((t) => t.id === "openmontage-studio-brief-pipeline-builder");
+const omOut = omTool?.run?.(defaultValues(omTool), { root: document.body, outputEl: new El("div"), values: () => ({}), cleanup: [], run: () => {} });
+check("OpenMontage Studio Builder outputs 6-stage pipeline YAML/MD/JSON + GitHub link",
+  Boolean(omTool) && omTool.cat === "creator" &&
+  ["research:", "script:", "scene_plan:", "assets:", "edit:", "compose:"].every((k) => String(omOut?.text || "").includes(k)) &&
+  String(omOut?.html || "").includes("github.com/OpenMontageInc/OpenMontage") &&
+  Array.isArray(omOut?.actions) && omOut.actions.some((a) => a.label === "Download YAML") && omOut.actions.some((a) => a.label === "Download JSON"));
 check("popular tool ids all exist", (globalThis.CWTools?.popular || []).every((id) => tools.some((t) => t.id === id)));
 let toolOpenOk = true;
 for (const id of [tools[0].id, "qr-code-generator", "indian-gst-calculator"]) {

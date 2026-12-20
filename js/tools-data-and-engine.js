@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Natwar Rathore Creative World — 119 Tool Data & Engine
+   Natwar Rathore Creative World — 123 Tool Data & Engine
    Every tool runs locally in the browser: canvas, SVG, DOM, regex and math.
    Registry entries use: name, category, description, keyword list, form
    fields and a real run/mount implementation.
@@ -38,7 +38,8 @@ const NCW_POPULAR = new Set([
   "qr-code-generator", "image-compressor", "indian-gst-calculator", "video-timecode-frame-counter-calculator",
   "social-share-link-cleaner", "embed-code-builder",
   "shoot-day-weather-planner", "public-api-finder",
-  "browser-video-studio-edit-export-free", "shorts-clip-maker-long-video-to-9-16-clips"
+  "browser-video-studio-edit-export-free", "shorts-clip-maker-long-video-to-9-16-clips",
+  "editorial-diagram-generator", "ai-prose-humanizer"
 ]);
 const TOOLS = [];
 const $ = (s, r = document) => r.querySelector(s);
@@ -3442,6 +3443,758 @@ T("Drag & Drop Image Analysis", "ai", "Pick or drop an image (JPG/PNG/WebP, up t
     actions: [{ label: "Download palette (.txt)", run: () => downloadText("image-palette.txt", `Dominant colours for ${file.name}:\n${topColors.join("\n")}`) }]
   };
 }, { keywords: "image analysis dimensions dominant colors palette drop upload jpg png webp inspector metadata" });
+
+/* ---------- Shared Local Ollama Bridge (localhost-only, zero external uploads) ---------- */
+const CWOllama = (() => {
+  const PREFS_KEY = "cw-ollama-prefs";
+  const DEFAULT_URL = "http://localhost:11434";
+  const state = { url: DEFAULT_URL, model: "", models: [], connected: false, lastError: "" };
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      if (saved.url) state.url = String(saved.url);
+      if (saved.model) state.model = String(saved.model);
+    }
+  } catch { /* ignore storage errors */ }
+
+  function save() {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ url: state.url, model: state.model })); } catch { /* ignore */ }
+  }
+  function normalizeLocalUrl(raw) {
+    const input = String(raw || DEFAULT_URL).trim().replace(/\/+$/, "");
+    let u;
+    try { u = new URL(input); } catch { throw new Error("Enter a valid local URL such as http://localhost:11434."); }
+    if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error("Only http:// or https:// loopback URLs are allowed.");
+    const host = u.hostname.toLowerCase();
+    if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1" && host !== "[::1]") {
+      throw new Error("Privacy lock: Ollama connector only permits local loopback hosts (localhost or 127.0.0.1).");
+    }
+    return u.origin;
+  }
+  async function listModels(rawUrl) {
+    const base = normalizeLocalUrl(rawUrl || state.url);
+    state.url = base;
+    try {
+      const sig = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined;
+      const res = await fetch(`${base}/api/tags`, { signal: sig });
+      if (!res || !res.ok) throw new Error(`HTTP ${res?.status || 0}`);
+      const data = await res.json();
+      const models = Array.isArray(data?.models) ? data.models.map((m) => String(m.name || m.model || "")).filter(Boolean) : [];
+      state.connected = true;
+      state.models = models;
+      if (!state.model || (models.length && !models.includes(state.model))) state.model = models[0] || state.model;
+      state.lastError = "";
+      save();
+      return { ok: true, url: base, models, model: state.model };
+    } catch (e) {
+      state.connected = false;
+      state.models = [];
+      state.lastError = e?.message || "Connection refused";
+      save();
+      return { ok: false, url: base, models: [], error: state.lastError };
+    }
+  }
+  async function generate({ prompt, system = "", model, url } = {}) {
+    const base = normalizeLocalUrl(url || state.url);
+    const chosen = String(model || state.model || "").trim();
+    if (!chosen) throw new Error("Select or enter an installed local Ollama model first.");
+    const sig = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined;
+    const res = await fetch(`${base}/api/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: chosen, prompt: String(prompt || ""), system: String(system || ""), stream: false }),
+      signal: sig
+    });
+    if (!res || !res.ok) throw new Error(`Ollama returned HTTP ${res?.status || 0}`);
+    const data = await res.json();
+    state.connected = true;
+    state.model = chosen;
+    state.lastError = "";
+    save();
+    return { ok: true, model: chosen, text: String(data?.response || "").trim(), evalCount: data?.eval_count || 0, durationMs: Math.round((data?.total_duration || 0) / 1e6) };
+  }
+  function setActiveModel(model) {
+    state.model = String(model || "").trim();
+    save();
+  }
+  return {
+    getConfig: () => ({ ...state }),
+    setActiveModel,
+    normalizeLocalUrl,
+    listModels,
+    generate
+  };
+})();
+window.CWOllama = CWOllama;
+
+/* ---------- Tool 120: Editorial Diagram Generator (inspired by diagram-design) ---------- */
+const DIAGRAM_PRESETS = {
+  flowchart: {
+    title: "Client Production Pipeline",
+    subtitle: "FLOWCHART · 4PX SPATIAL GRID · ZERO SHADOWS",
+    nodes: "01 Brief Intake | Fixed scope in 15 min\n* 02 Storyboard & Hook | 2-second visual lock\n03 Edit & Color Grade | 24–48h first cut\n* 04 Client Review | Consolidated feedback\n05 Final Export | 9:16 + 16:9 masters"
+  },
+  architecture: {
+    title: "Zero-Upload Browser Stack",
+    subtitle: "ARCHITECTURE · CLIENT-SIDE + EDGE SSR",
+    nodes: "Browser UI | Canvas, SVG, LocalStorage\n* Edge Middleware | Cloudflare HTMLRewriter\nStatic CDN | Immutable Assets + Shards\n* Local Ollama | Optional localhost:11434"
+  },
+  sequence: {
+    title: "Brief-to-Delivery Sequence",
+    subtitle: "SEQUENCE · ASYNC CLIENT HANDOFF",
+    nodes: "Client -> Studio | Send scope via WhatsApp\n* Studio -> Client | Fixed quote + timeline\nEditor -> Studio | Cut + audio ducking (-16 dB)\n* Studio -> Client | Master files + usage sheet"
+  },
+  funnel: {
+    title: "Creator Lab Conversion Funnel",
+    subtitle: "FUNNEL · ORGANIC SEARCH TO STUDIO BRIEF",
+    nodes: "100% Search & Social | Free tools + 270+ Vault\n* 42% Tool Run | Zero sign-up utility value\n14% Scope Estimator | Instant INR / USD ballpark\n* 4.8% Qualified Lead | Pre-filled WhatsApp brief"
+  },
+  timeline: {
+    title: "5-Day Brand Identity Sprint",
+    subtitle: "TIMELINE · STRATEGY TO VECTOR MASTERS",
+    nodes: "Day 1 | Audit & competitor map\n* Day 2 | Pencil directions + 16px test\nDay 3 | Vector geometry + monochrome\nDay 4 | Palette, type scale & mockups\n* Day 5 | AI/SVG/PNG + usage sheet"
+  },
+  comparison: {
+    title: "Generic Agency vs Direct Studio",
+    subtitle: "COMPARISON · SPEED, COST & ACCOUNTABILITY",
+    nodes: "Account Managers :: Direct Creative Director\nHourly Billing :: Fixed Written Quote\n* 10–14 Day Turnaround :: 24–48h Reels / 3–5d Brand\n* Raster JPG Exports :: Full AI / SVG / CMYK Masters"
+  }
+};
+
+function parseDiagramNodes(raw) {
+  const lines = String(raw || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 8);
+  let focalUsed = 0;
+  return lines.map((line, idx) => {
+    let focal = false;
+    let clean = line;
+    if (clean.startsWith("*")) {
+      clean = clean.replace(/^\*+\s*/, "");
+      if (focalUsed < 2) { focal = true; focalUsed++; }
+    }
+    if (clean.includes("::")) {
+      const [left, right] = clean.split("::").map((s) => s.trim());
+      return { id: idx + 1, label: left || `Before ${idx + 1}`, sub: right || "", focal };
+    }
+    if (clean.includes("->")) {
+      const [pair, msg] = clean.split("|").map((s) => s.trim());
+      const [from, to] = (pair || "").split("->").map((s) => s.trim());
+      return { id: idx + 1, label: from || "Sender", sub: to || "Receiver", msg: msg || pair, focal };
+    }
+    const [label, sub] = clean.split("|").map((s) => s.trim());
+    return { id: idx + 1, label: label || `Step ${idx + 1}`, sub: sub || "", focal };
+  });
+}
+
+function buildEditorialDiagram(v) {
+  const layout = String(v.layout || "flowchart");
+  const title = String(v.title || "Editorial Diagram").trim();
+  const subtitle = String(v.subtitle || "4PX SPATIAL GRID · ZERO SHADOWS").trim();
+  const accent = /^#[0-9a-f]{6}$/i.test(String(v.accent || "").trim()) ? String(v.accent).trim() : "#ff3b1d";
+  const themeMap = {
+    light: { bg: "#F7F5F0", panel: "#FFFFFF", ink: "#141413", muted: "#5C5B55", rule: "#D8D3C8", grid: "#ECE8DF", accentInk: "#FFFFFF" },
+    dark: { bg: "#0E1015", panel: "#151821", ink: "#F5F2EB", muted: "#A3A8B4", rule: "#2B303D", grid: "#1A1E29", accentInk: "#FFFFFF" },
+    editorial: { bg: "#F4EFE6", panel: "#FAF7F2", ink: "#1B1917", muted: "#686259", rule: "#DDD4C4", grid: "#EAE2D3", accentInk: "#FFFFFF" }
+  };
+  const pal = themeMap[v.theme] || themeMap.light;
+  const items = parseDiagramNodes(v.nodes);
+  if (!items.length) throw new Error("Add at least one node line to render the diagram.");
+
+  const W = 880;
+  const snap4 = (n) => Math.round(n / 4) * 4;
+  const parts = [];
+  const headerH = 96;
+  let H = 400;
+
+  parts.push(`<defs><pattern id="ncw-grid-4" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M 16 0 L 0 0 0 16" fill="none" stroke="${pal.grid}" stroke-width="1"/></pattern><marker id="ncw-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="${pal.muted}"/></marker><marker id="ncw-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="${accent}"/></marker></defs>`);
+
+  const headerSvg = () => [
+    `<rect x="0" y="0" width="${W}" height="${H}" fill="${pal.bg}"/>`,
+    `<rect x="0" y="0" width="${W}" height="${H}" fill="url(#ncw-grid-4)" opacity="0.85"/>`,
+    `<rect x="24" y="20" width="${W - 48}" height="${H - 40}" fill="${pal.panel}" stroke="${pal.rule}" stroke-width="1"/>`,
+    `<text x="48" y="48" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" letter-spacing="1.6" fill="${accent}">${esc(subtitle.slice(0, 68))}</text>`,
+    `<text x="48" y="76" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="${pal.ink}">${esc(title.slice(0, 64))}</text>`,
+    `<line x1="48" y1="${headerH}" x2="${W - 48}" y2="${headerH}" stroke="${pal.rule}" stroke-width="1"/>`
+  ].join("");
+
+  const body = [];
+  if (layout === "flowchart") {
+    const cols = items.length <= 3 ? items.length : 3;
+    const boxW = snap4((W - 144 - (cols - 1) * 32) / cols);
+    const boxH = 88;
+    const rows = Math.ceil(items.length / cols);
+    H = snap4(headerH + 40 + rows * boxH + (rows - 1) * 40 + 44);
+    items.forEach((it, idx) => {
+      const r = Math.floor(idx / cols), c = idx % cols;
+      const x = snap4(48 + c * (boxW + 32));
+      const y = snap4(headerH + 32 + r * (boxH + 40));
+      const stroke = it.focal ? accent : pal.rule;
+      const sw = it.focal ? 2 : 1;
+      const fill = it.focal ? pal.panel : pal.bg;
+      body.push(`<rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`);
+      if (it.focal) body.push(`<rect x="${x}" y="${y}" width="6" height="${boxH}" rx="2" fill="${accent}"/>`);
+      body.push(`<text x="${x + 16}" y="${y + 24}" font-family="ui-monospace, monospace" font-size="10" fill="${it.focal ? accent : pal.muted}">${pad2(it.id)}${it.focal ? " · FOCAL" : ""}</text>`);
+      body.push(`<text x="${x + 16}" y="${y + 46}" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="${pal.ink}">${esc(it.label.slice(0, 28))}</text>`);
+      if (it.sub) body.push(`<text x="${x + 16}" y="${y + 68}" font-family="system-ui, sans-serif" font-size="12" fill="${pal.muted}">${esc(it.sub.slice(0, 34))}</text>`);
+      if (idx < items.length - 1) {
+        const nextR = Math.floor((idx + 1) / cols);
+        if (nextR === r) {
+          body.push(`<line x1="${x + boxW}" y1="${y + boxH / 2}" x2="${x + boxW + 30}" y2="${y + boxH / 2}" stroke="${it.focal ? accent : pal.muted}" stroke-width="1.5" marker-end="url(#${it.focal ? "ncw-arrow-accent" : "ncw-arrow"})"/>`);
+        } else {
+          const midY = y + boxH + 20;
+          const nextX = snap4(48 + boxW / 2);
+          body.push(`<path d="M ${x + boxW / 2} ${y + boxH} L ${x + boxW / 2} ${midY} L ${nextX} ${midY} L ${nextX} ${y + boxH + 38}" fill="none" stroke="${pal.muted}" stroke-width="1.5" marker-end="url(#ncw-arrow)"/>`);
+        }
+      }
+    });
+  } else if (layout === "architecture") {
+    const rowH = 72;
+    H = snap4(headerH + 36 + items.length * (rowH + 24) + 28);
+    items.forEach((it, idx) => {
+      const x = 64, w = W - 128, y = snap4(headerH + 28 + idx * (rowH + 24));
+      body.push(`<rect x="${x}" y="${y}" width="${w}" height="${rowH}" rx="4" fill="${it.focal ? pal.panel : pal.bg}" stroke="${it.focal ? accent : pal.rule}" stroke-width="${it.focal ? 2 : 1}"/>`);
+      body.push(`<rect x="${x + 12}" y="${y + 14}" width="84" height="24" rx="4" fill="${it.focal ? accent : pal.grid}"/>`);
+      body.push(`<text x="${x + 54}" y="${y + 30}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="${it.focal ? pal.accentInk : pal.muted}">L${pad2(it.id)}</text>`);
+      body.push(`<text x="${x + 116}" y="${y + 32}" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="${pal.ink}">${esc(it.label.slice(0, 48))}</text>`);
+      if (it.sub) body.push(`<text x="${x + 116}" y="${y + 52}" font-family="system-ui, sans-serif" font-size="12" fill="${pal.muted}">${esc(it.sub.slice(0, 68))}</text>`);
+      if (idx < items.length - 1) {
+        body.push(`<line x1="${W / 2}" y1="${y + rowH}" x2="${W / 2}" y2="${y + rowH + 22}" stroke="${it.focal ? accent : pal.muted}" stroke-width="1.5" marker-end="url(#${it.focal ? "ncw-arrow-accent" : "ncw-arrow"})"/>`);
+      }
+    });
+  } else if (layout === "sequence") {
+    const actors = [...new Set(items.flatMap((it) => [it.label, it.sub || "Studio"]))].slice(0, 4);
+    const stepH = 60;
+    H = snap4(headerH + 88 + items.length * stepH + 40);
+    const colX = (name) => {
+      const i = Math.max(0, actors.indexOf(name));
+      return snap4(120 + i * ((W - 240) / Math.max(1, actors.length - 1)));
+    };
+    actors.forEach((act) => {
+      const cx = colX(act);
+      body.push(`<rect x="${cx - 72}" y="${headerH + 24}" width="144" height="36" rx="4" fill="${pal.bg}" stroke="${pal.rule}" stroke-width="1"/>`);
+      body.push(`<text x="${cx}" y="${headerH + 47}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="${pal.ink}">${esc(act.slice(0, 18))}</text>`);
+      body.push(`<line x1="${cx}" y1="${headerH + 60}" x2="${cx}" y2="${H - 44}" stroke="${pal.rule}" stroke-width="1" stroke-dasharray="4 4"/>`);
+    });
+    items.forEach((it, idx) => {
+      const y = snap4(headerH + 92 + idx * stepH);
+      const x1 = colX(it.label), x2 = colX(it.sub || actors[1] || actors[0]);
+      const same = x1 === x2;
+      const stroke = it.focal ? accent : pal.muted;
+      if (same) {
+        body.push(`<path d="M ${x1} ${y} h 56 v 24 h -54" fill="none" stroke="${stroke}" stroke-width="1.5" marker-end="url(#${it.focal ? "ncw-arrow-accent" : "ncw-arrow"})"/>`);
+        body.push(`<text x="${x1 + 64}" y="${y + 16}" font-family="system-ui, sans-serif" font-size="12" font-weight="${it.focal ? "700" : "500"}" fill="${it.focal ? accent : pal.ink}">${pad2(it.id)}. ${esc((it.msg || it.label).slice(0, 36))}</text>`);
+      } else {
+        const dir = x2 > x1 ? -2 : 2;
+        body.push(`<line x1="${x1}" y1="${y + 12}" x2="${x2 + dir}" y2="${y + 12}" stroke="${stroke}" stroke-width="1.5" marker-end="url(#${it.focal ? "ncw-arrow-accent" : "ncw-arrow"})"/>`);
+        body.push(`<text x="${(x1 + x2) / 2}" y="${y + 4}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="${it.focal ? "700" : "500"}" fill="${it.focal ? accent : pal.ink}">${pad2(it.id)}. ${esc((it.msg || it.label).slice(0, 40))}</text>`);
+      }
+    });
+  } else if (layout === "funnel") {
+    const stageH = 68;
+    H = snap4(headerH + 36 + items.length * (stageH + 16) + 28);
+    items.forEach((it, idx) => {
+      const ratio = 1 - idx * (0.48 / Math.max(1, items.length - 1));
+      const w = snap4((W - 144) * ratio);
+      const x = snap4((W - w) / 2);
+      const y = snap4(headerH + 28 + idx * (stageH + 16));
+      body.push(`<rect x="${x}" y="${y}" width="${w}" height="${stageH}" rx="4" fill="${it.focal ? pal.panel : pal.bg}" stroke="${it.focal ? accent : pal.rule}" stroke-width="${it.focal ? 2 : 1}"/>`);
+      body.push(`<text x="${W / 2}" y="${y + 28}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="${it.focal ? accent : pal.ink}">${esc(it.label.slice(0, 44))}</text>`);
+      if (it.sub) body.push(`<text x="${W / 2}" y="${y + 50}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="${pal.muted}">${esc(it.sub.slice(0, 56))}</text>`);
+    });
+  } else if (layout === "timeline") {
+    const cols = items.length;
+    const colW = snap4((W - 112) / cols);
+    H = 340;
+    const railY = 172;
+    body.push(`<line x1="56" y1="${railY}" x2="${W - 56}" y2="${railY}" stroke="${pal.rule}" stroke-width="2"/>`);
+    items.forEach((it, idx) => {
+      const cx = snap4(56 + colW * idx + colW / 2);
+      const boxW = Math.max(112, colW - 16);
+      const bx = snap4(cx - boxW / 2);
+      const top = idx % 2 === 0;
+      const by = top ? railY - 56 : railY + 28;
+      body.push(`<circle cx="${cx}" cy="${railY}" r="${it.focal ? 7 : 5}" fill="${it.focal ? accent : pal.panel}" stroke="${it.focal ? accent : pal.ink}" stroke-width="2"/>`);
+      body.push(`<rect x="${bx}" y="${by}" width="${boxW}" height="88" rx="4" fill="${it.focal ? pal.panel : pal.bg}" stroke="${it.focal ? accent : pal.rule}" stroke-width="${it.focal ? 2 : 1}"/>`);
+      body.push(`<text x="${bx + 12}" y="${by + 24}" font-family="ui-monospace, monospace" font-size="10" fill="${it.focal ? accent : pal.muted}">${pad2(it.id)}</text>`);
+      body.push(`<text x="${bx + 12}" y="${by + 46}" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="${pal.ink}">${esc(it.label.slice(0, 18))}</text>`);
+      if (it.sub) body.push(`<text x="${bx + 12}" y="${by + 68}" font-family="system-ui, sans-serif" font-size="11" fill="${pal.muted}">${esc(it.sub.slice(0, 22))}</text>`);
+    });
+  } else {
+    // comparison
+    const rowH = 56;
+    H = snap4(headerH + 80 + items.length * (rowH + 12) + 32);
+    const colW = snap4((W - 128) / 2);
+    body.push(`<text x="64" y="${headerH + 36}" font-family="ui-monospace, monospace" font-size="11" letter-spacing="1.2" fill="${pal.muted}">BASELINE / BEFORE</text>`);
+    body.push(`<text x="${64 + colW + 24}" y="${headerH + 36}" font-family="ui-monospace, monospace" font-size="11" letter-spacing="1.2" fill="${accent}">UPGRADED / AFTER</text>`);
+    items.forEach((it, idx) => {
+      const y = snap4(headerH + 52 + idx * (rowH + 12));
+      body.push(`<rect x="48" y="${y}" width="${colW}" height="${rowH}" rx="4" fill="${pal.bg}" stroke="${pal.rule}" stroke-width="1"/>`);
+      body.push(`<text x="64" y="${y + 33}" font-family="system-ui, sans-serif" font-size="13" fill="${pal.muted}">${esc(it.label.slice(0, 42))}</text>`);
+      body.push(`<rect x="${48 + colW + 32}" y="${y}" width="${colW}" height="${rowH}" rx="4" fill="${it.focal ? pal.panel : pal.bg}" stroke="${it.focal ? accent : pal.rule}" stroke-width="${it.focal ? 2 : 1}"/>`);
+      body.push(`<text x="${64 + colW + 32}" y="${y + 33}" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="${it.focal ? accent : pal.ink}">${esc((it.sub || it.label).slice(0, 42))}</text>`);
+    });
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}">${parts.join("")}${headerSvg()}${body.join("")}</svg>`;
+  const standaloneHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{margin:0;padding:32px 16px;background:${pal.bg};color:${pal.ink};font-family:system-ui,-apple-system,sans-serif;display:grid;place-items:center}main{max-width:920px;width:100%}svg{width:100%;height:auto;display:block}</style></head><body><main>${svg}</main></body></html>`;
+  return { svg, standaloneHtml, width: W, height: H, bg: pal.bg, items, title, layout };
+}
+
+function downloadSvgAsPng(svgText, width, height, bg, filename) {
+  const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const scale = 2;
+    const c = document.createElement("canvas");
+    c.width = width * scale; c.height = height * scale;
+    const ctx2 = c.getContext("2d");
+    ctx2.fillStyle = bg || "#F7F5F0";
+    ctx2.fillRect(0, 0, c.width, c.height);
+    ctx2.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    canvasDownload(c, filename);
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast("PNG export requires a browser canvas."); };
+  img.src = url;
+}
+
+T("Editorial Diagram Generator", "brand", "Generate crisp, zero-shadow HTML & SVG editorial diagrams on a 4px spatial grid — flowchart, architecture, sequence, funnel, timeline or comparison — export HTML, SVG or PNG.", [
+  FIELD.select("layout", "Diagram type", "flowchart", [["flowchart", "Flowchart"], ["architecture", "Architecture"], ["sequence", "Sequence"], ["funnel", "Funnel"], ["timeline", "Timeline"], ["comparison", "Comparison"]]),
+  FIELD.text("title", "Diagram title", DIAGRAM_PRESETS.flowchart.title),
+  FIELD.text("subtitle", "Subtitle / grid eyebrow", DIAGRAM_PRESETS.flowchart.subtitle),
+  FIELD.select("theme", "Surface theme", "light", [["light", "Light Paper (Zero Shadow)"], ["editorial", "Warm Editorial"], ["dark", "Void Dark"]]),
+  FIELD.color("accent", "Focal accent colour (max 2 highlights)", "#ff3b1d"),
+  FIELD.textarea("nodes", "Nodes / steps (prefix * for focal accent, max 2; use | for sublabel or :: for comparison)", DIAGRAM_PRESETS.flowchart.nodes, { rows: 6 })
+], (v) => {
+  const d = buildEditorialDiagram(v);
+  const presetBtns = Object.keys(DIAGRAM_PRESETS).map((k) => `<button type="button" class="chip ${d.layout === k ? "chip--active" : ""}" data-diag-preset="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("");
+  const focalInfo = d.items.filter((x) => x.focal).length;
+  return {
+    text: `Editorial ${d.layout} diagram (${d.width}×${d.height}px, 4px spatial grid, zero shadows, ${d.items.length} nodes, ${focalInfo}/2 focal accents).`,
+    html: `<div class="ncw-preset-row" role="group" aria-label="Diagram presets">${presetBtns}</div><div class="ncw-diag-stage">${d.svg}</div>`,
+    actions: [
+      { label: "Download SVG", run: () => downloadText("editorial-diagram.svg", d.svg, "image/svg+xml;charset=utf-8") },
+      { label: "Download HTML", run: () => downloadText("editorial-diagram.html", d.standaloneHtml, "text/html;charset=utf-8") },
+      { label: "Download PNG (2×)", run: () => downloadSvgAsPng(d.svg, d.width, d.height, d.bg, "editorial-diagram.png") },
+      { label: "Copy SVG", run: () => copyText(d.svg, "SVG markup copied") }
+    ]
+  };
+}, {
+  keywords: "diagram design editorial flowchart architecture sequence funnel timeline comparison svg html png 4px grid zero shadow",
+  mount(root, ctx) {
+    root.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-diag-preset]");
+      if (!btn) return;
+      const key = btn.dataset.diagPreset;
+      const preset = DIAGRAM_PRESETS[key];
+      if (!preset) return;
+      const set = (k, val) => { const el = $(`[data-field="${k}"]`, root); if (el) el.value = val; };
+      set("layout", key);
+      set("title", preset.title);
+      set("subtitle", preset.subtitle);
+      set("nodes", preset.nodes);
+      ctx.run();
+    });
+  }
+});
+
+/* ---------- Tool 121: AI Prose Humanizer (inspired by blader/humanizer) ---------- */
+const HUMANIZER_RULES = [
+  { kind: "Filler opener", re: /\bIn today'?s (?:fast-paced|ever-evolving|digital|modern) (?:world|landscape|era),?\s*/gi, rep: "" },
+  { kind: "Filler phrase", re: /\bIt is (?:important|worth) noting that\s*/gi, rep: "" },
+  { kind: "Filler phrase", re: /\bNeedless to say,?\s*/gi, rep: "" },
+  { kind: "Sign-off fluff", re: /(?:^|\n|\.\s*)(?:In conclusion,|To summarize,|Ultimately,|All in all,)\s*/gi, rep: " " },
+  { kind: "Sign-off fluff", re: /\s*I hope this helps!?/gi, rep: "" },
+  { kind: "Meta-commentary", re: /\bIn this (?:comprehensive |detailed )?(?:guide|article|post), we will (?:explore|delve into|discuss|examine)\s+/gi, rep: "Here is how to " },
+  { kind: "Meta-commentary", re: /\bLet'?s dive (?:right )?in\.?\s*/gi, rep: "" },
+  { kind: "Buzzword", re: /\bdelve into\b/gi, rep: "examine" },
+  { kind: "Buzzword", re: /\bleveraging\b/gi, rep: "using" },
+  { kind: "Buzzword", re: /\bleverage\b/gi, rep: "use" },
+  { kind: "Buzzword", re: /\butilize\b/gi, rep: "use" },
+  { kind: "Buzzword", re: /\butilizing\b/gi, rep: "using" },
+  { kind: "Buzzword", re: /\bcutting-edge\b/gi, rep: "modern" },
+  { kind: "Buzzword", re: /\bgame-changer\b/gi, rep: "major shift" },
+  { kind: "Buzzword", re: /\brevolutionize\b/gi, rep: "change" },
+  { kind: "Buzzword", re: /\bseamless(?:ly)?\b/gi, rep: "smooth" },
+  { kind: "Buzzword", re: /\brobust\b/gi, rep: "reliable" },
+  { kind: "Buzzword", re: /\bholistic\b/gi, rep: "complete" },
+  { kind: "Buzzword", re: /\btapestry\b/gi, rep: "mix" },
+  { kind: "Buzzword", re: /\btestament to\b/gi, rep: "proof of" },
+  { kind: "Buzzword", re: /\bparamount\b/gi, rep: "essential" },
+  { kind: "Buzzword", re: /\bplethora of\b/gi, rep: "many" },
+  { kind: "Buzzword", re: /\bmyriad(?: of)?\b/gi, rep: "many" },
+  { kind: "Buzzword", re: /\bembark on\b/gi, rep: "start" },
+  { kind: "Buzzword", re: /\belevate\b/gi, rep: "improve" },
+  { kind: "Buzzword", re: /\bfoster\b/gi, rep: "build" },
+  { kind: "Wordiness", re: /\bin order to\b/gi, rep: "to" },
+  { kind: "Wordiness", re: /\bdue to the fact that\b/gi, rep: "because" },
+  { kind: "Wordiness", re: /\ba wide range of\b/gi, rep: "many" },
+  { kind: "Transition bloat", re: /\b(Furthermore|Moreover|Additionally),\s+/gi, rep: "Also, " }
+];
+
+function protectSpans(input) {
+  const tokens = [];
+  const stash = (m) => {
+    const key = `__NCW_KEEP_${tokens.length}__`;
+    tokens.push(m);
+    return key;
+  };
+  let text = String(input || "");
+  text = text.replace(/^---\r?\n[\s\S]*?\r?\n---/m, stash);
+  text = text.replace(/```[\s\S]*?```/g, stash);
+  text = text.replace(/`[^`\n]+`/g, stash);
+  text = text.replace(/https?:\/\/[^\s)>\]]+/g, stash);
+  text = text.replace(/(?:₹|\$|€|£)?\b\d[\d.,–-]*%?\b/g, stash);
+  return { masked: text, restore: (s) => String(s).replace(/__NCW_KEEP_(\d+)__/g, (_, i) => tokens[Number(i)] ?? "") };
+}
+
+function humanizeDraft(raw, tone = "editorial") {
+  const { masked, restore } = protectSpans(raw);
+  const hits = [];
+  let clean = masked;
+
+  for (const rule of HUMANIZER_RULES) {
+    clean = clean.replace(rule.re, (m) => {
+      hits.push({ kind: rule.kind, match: restore(m).trim() });
+      return rule.rep;
+    });
+  }
+  if (tone === "casual" || tone === "founder") {
+    clean = clean.replace(/\bdo not\b/gi, "don't").replace(/\bcannot\b/gi, "can't").replace(/\bit is\b/gi, "it's");
+  }
+  clean = clean
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ ([.,!?;:])/g, "$1")
+    .replace(/(^|\n|[.!?]\s+)([a-z])/g, (_, pre, ch) => pre + ch.toUpperCase())
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  const restored = restore(clean);
+  const sents = sentencesOf(restored);
+  const starters = sents.map((s) => (s.split(/\s+/)[0] || "").toLowerCase());
+  let repeatedStarts = 0;
+  for (let i = 1; i < starters.length; i++) if (starters[i] && starters[i] === starters[i - 1]) repeatedStarts++;
+
+  let highlighted = esc(masked);
+  for (const rule of HUMANIZER_RULES) {
+    highlighted = highlighted.replace(rule.re, (m) => `<mark class="ncw-hum-mark" title="${esc(rule.kind)}">${m}</mark>`);
+  }
+  highlighted = restore(highlighted);
+
+  const score = Math.min(100, hits.length * 14 + repeatedStarts * 10);
+  return { original: raw, cleaned: restored, highlighted, hits, repeatedStarts, score, sents: sents.length };
+}
+
+const HUMANIZER_SAMPLE = `In today's fast-paced digital landscape, it is worth noting that leveraging cutting-edge workflows can revolutionize how teams ship $1,200 launches.
+
+In this comprehensive guide, we will explore a wide range of robust strategies in order to elevate your content at https://natwarrathore.in/tools/. Furthermore, keeping code snippets like \`npm run build\` intact is paramount.
+
+In conclusion, I hope this helps!`;
+
+T("AI Prose Humanizer", "ai", "Detect & highlight AI writing tells (filler openers, buzzwords, meta-commentary, cadence loops) and rewrite cleanly in-browser — preserves code blocks, numbers, metadata and URLs.", [
+  FIELD.textarea("draft", "Paste draft text (Markdown, code blocks, numbers & URLs stay untouched)", HUMANIZER_SAMPLE, { rows: 7 }),
+  FIELD.select("tone", "Tone preset", "editorial", [["editorial", "Direct Editorial"], ["founder", "Founder First-Person"], ["technical", "Crisp Technical"], ["casual", "Conversational"]]),
+  FIELD.select("audience", "Audience", "founders", [["founders", "Founders & Business Owners"], ["developers", "Engineers & Builders"], ["clients", "Studio Clients"], ["general", "General Readers"]])
+], (v) => {
+  const raw = String(v.draft || "").trim();
+  if (!raw) throw new Error("Paste a draft above to scan for AI patterns and humanize it.");
+  const res = humanizeDraft(raw, v.tone);
+  const ol = CWOllama.getConfig();
+  const tellLabel = res.score >= 50 ? "High AI Tells" : res.score >= 20 ? "Moderate Tells" : "Clean Human Prose";
+  const pillCls = res.score >= 20 ? "ncw-hum-pill--warn" : "ncw-hum-pill--ok";
+  const olStatus = ol.connected && ol.model ? `Local Ollama ready: ${ol.model}` : "Rule-based mode (optional Local Ollama offline)";
+  const html = `
+    <div class="ncw-hum-metrics">
+      <span class="ncw-hum-pill ${pillCls}">AI Tell Score: ${res.score}/100 (${tellLabel})</span>
+      <span class="ncw-hum-pill">${res.hits.length} patterns caught</span>
+      <span class="ncw-hum-pill">${res.repeatedStarts} repeated openers</span>
+      <span class="ncw-hum-pill">${esc(olStatus)}</span>
+    </div>
+    <div class="ncw-hum-grid">
+      <div class="ncw-hum-pane"><h5>Original (AI Tells Highlighted)</h5><div class="ncw-hum-prose">${res.highlighted}</div></div>
+      <div class="ncw-hum-pane"><h5>Humanized Output (Code/URLs/Numbers Locked)</h5><div class="ncw-hum-prose" data-hum-out>${esc(res.cleaned)}</div></div>
+    </div>`;
+  return {
+    text: res.cleaned,
+    html,
+    actions: [
+      { label: "Copy humanized text", run: () => copyText(res.cleaned, "Humanized prose copied") },
+      { label: "Download .md", run: () => downloadText("humanized-draft.md", res.cleaned, "text/markdown;charset=utf-8") },
+      {
+        label: ol.connected && ol.model ? `Polish with Ollama (${ol.model})` : "Polish with Local Ollama",
+        run: async (vals, ctx) => {
+          const cfg = CWOllama.getConfig();
+          if (!cfg.model) {
+            const probed = await CWOllama.listModels();
+            if (!probed.ok || !probed.model) { toast("Start Ollama locally & connect in Local AI Ollama Connector first."); return; }
+          }
+          const { masked, restore } = protectSpans(res.cleaned);
+          const outEl = $("[data-hum-out]", ctx.outputEl);
+          if (outEl) outEl.textContent = "Rewriting locally via Ollama…";
+          const gen = await CWOllama.generate({
+            system: `Rewrite in a ${vals.tone || "editorial"} voice for ${vals.audience || "founders"}. Keep every __NCW_KEEP_N__ token verbatim. Output only the rewritten prose.`,
+            prompt: masked
+          });
+          const finalProse = restore(gen.text || masked);
+          if (outEl) outEl.textContent = finalProse;
+          lastOutputText = finalProse;
+          toast(`Polished locally with ${gen.model}`);
+        }
+      }
+    ]
+  };
+}, { keywords: "humanizer ai prose rewrite detector buzzwords filler diff markdown code preserve ollama" });
+
+/* ---------- Tool 122: Local AI (Ollama) Connector & Model Runner ---------- */
+const OLLAMA_CORS_CMD = 'OLLAMA_ORIGINS="https://natwarrathore.in,http://localhost:*" ollama serve';
+
+T("Local AI Ollama Connector", "ai", "Connect privately from your browser to local Ollama (localhost:11434) — inspect installed models, test prompts, and power Humanizer & OpenMontage locally.", [
+  FIELD.text("endpoint", "Local Ollama endpoint (loopback only)", CWOllama.getConfig().url || "http://localhost:11434"),
+  FIELD.text("model", "Active model (auto-filled when connected)", CWOllama.getConfig().model || "qwen2.5:7b"),
+  FIELD.textarea("system", "System instruction (optional)", "Answer concisely in plain English. Keep numbers and facts accurate.", { rows: 2 }),
+  FIELD.textarea("prompt", "Private local prompt", "Give 3 short, concrete Instagram Reel hooks for a dental clinic in Hisar.", { rows: 4 })
+], (v) => {
+  const cfg = CWOllama.getConfig();
+  const safeUrl = CWOllama.normalizeLocalUrl(v.endpoint || cfg.url);
+  if (v.model) CWOllama.setActiveModel(v.model);
+  const modelsHtml = cfg.models.length
+    ? cfg.models.map((m) => `<button type="button" class="chip ${cfg.model === m ? "chip--active" : ""}" data-ollama-pick="${esc(m)}">${esc(m)}</button>`).join("")
+    : `<span class="ncw-hum-pill">No models detected yet — start Ollama with CORS enabled below</span>`;
+  const statusPill = cfg.connected
+    ? `<span class="ncw-hum-pill ncw-hum-pill--ok">Connected · ${cfg.models.length} local model${cfg.models.length === 1 ? "" : "s"}</span>`
+    : `<span class="ncw-hum-pill ncw-hum-pill--warn">Offline / Not Connected (${esc(cfg.lastError || "click Connect to probe")})</span>`;
+  const html = `
+    <div class="ncw-ollama-card">
+      <div class="ncw-ollama-head">
+        ${statusPill}
+        <button type="button" class="btn btn--tonal btn--small" data-ollama-connect>Connect &amp; Refresh Models</button>
+      </div>
+      <div class="ncw-ollama-models" data-ollama-models>${modelsHtml}</div>
+      <p class="ncw-tool-desc">Active model shared with <strong>AI Prose Humanizer</strong> &amp; <strong>OpenMontage Studio</strong>: <code data-ollama-active>${esc(CWOllama.getConfig().model || "none selected")}</code></p>
+      <div class="ncw-code-box" data-ollama-reply>Click <strong>Run Local Prompt</strong> below when Ollama is running on ${esc(safeUrl)}. Nothing ever leaves your machine.</div>
+      <details>
+        <summary>CORS setup for macOS / Linux / Windows</summary>
+        <pre class="ncw-code-box">${esc(OLLAMA_CORS_CMD)}</pre>
+        <p class="ncw-tool-desc">Windows PowerShell: <code>$env:OLLAMA_ORIGINS="https://natwarrathore.in,http://localhost:*"; ollama serve</code></p>
+      </details>
+    </div>`;
+  return {
+    text: `Ollama endpoint: ${safeUrl}\nStatus: ${cfg.connected ? `Connected (${cfg.models.length} models)` : "Offline (graceful local fallback active)"}\nActive model: ${CWOllama.getConfig().model || "(not set)"}\nCORS command: ${OLLAMA_CORS_CMD}`,
+    html,
+    actions: [
+      {
+        label: "Run Local Prompt",
+        run: async (vals, ctx) => {
+          const replyEl = $("[data-ollama-reply]", ctx.outputEl);
+          if (replyEl) replyEl.textContent = "Generating locally…";
+          const res = await CWOllama.generate({ url: vals.endpoint, model: vals.model, system: vals.system, prompt: vals.prompt });
+          if (replyEl) replyEl.textContent = res.text || "(empty response)";
+          lastOutputText = res.text || "";
+          toast(`Generated locally via ${res.model} (${res.durationMs} ms)`);
+        }
+      },
+      { label: "Copy CORS command", run: () => copyText(OLLAMA_CORS_CMD, "CORS command copied") }
+    ]
+  };
+}, {
+  keywords: "ollama local ai llm deepseek qwen gemma llama localhost 11434 cors private offline model runner",
+  mount(root, ctx) {
+    const refresh = async () => {
+      const ep = $(`[data-field="endpoint"]`, root)?.value;
+      const res = await CWOllama.listModels(ep);
+      if (res.ok && res.model) {
+        const mEl = $(`[data-field="model"]`, root);
+        if (mEl && !mEl.value) mEl.value = res.model;
+      }
+      ctx.run();
+    };
+    root.addEventListener("click", (e) => {
+      if (e.target.closest("[data-ollama-connect]")) { refresh(); return; }
+      const pickBtn = e.target.closest("[data-ollama-pick]");
+      if (pickBtn) {
+        const name = pickBtn.dataset.ollamaPick;
+        CWOllama.setActiveModel(name);
+        const mEl = $(`[data-field="model"]`, root);
+        if (mEl) mEl.value = name;
+        ctx.run();
+        toast(`Active Ollama model: ${name}`);
+      }
+    });
+  }
+});
+
+/* ---------- Tool 123: OpenMontage Studio Brief & Pipeline Builder ---------- */
+function buildOpenMontagePipeline(v) {
+  const idea = String(v.idea || "").trim();
+  if (!idea) throw new Error("Enter a plain-language video idea or reference concept first.");
+  const format = String(v.format || "9:16 Reels");
+  const dur = clamp(num(v.duration, 60), 15, 600);
+  const ratio = format.includes("9:16") ? "1080x1920" : "1920x1080";
+  const fps = format.includes("Ad Film") ? 24 : 30;
+  const pacingMap = { fast: "1.5–2.5s average cut", balanced: "3–5s average cut", cinematic: "5–8s story hold" };
+  const hookNote = {
+    result: "Open frame 1 on the finished transformation or proof metric before any intro.",
+    problem: "Call out the exact costly mistake in the first 2 seconds, then show the fix.",
+    contrarian: "Start with a clear pattern interrupt challenging the common myth.",
+    demo: "Show raw-to-final side-by-side motion proof in the opening 2 seconds."
+  }[v.hook] || "Lead with immediate visual proof in the first 2 seconds.";
+
+  const scenes = [
+    { id: "S01", time: `00:00–00:${pad2(Math.min(5, Math.round(dur * 0.08)))}`, role: "Hook", visual: `${v.visual} — opening focal proof frame (${ratio})`, caption: "2–4 bold words inside center safe zone", audio: "Punch riser + crisp opening line" },
+    { id: "S02", time: `00:${pad2(Math.min(5, Math.round(dur * 0.08)))}–00:${pad2(Math.round(dur * 0.35))}`, role: "Problem & Context", visual: "B-roll cutaways matching voiceover beats", caption: `${v.captions} treatment`, audio: `${v.audio}` },
+    { id: "S03", time: `00:${pad2(Math.round(dur * 0.35))}–00:${pad2(Math.round(dur * 0.78))}`, role: "Core Proof / Payoff", visual: "Step-by-step product/process reveal + callout labels", caption: "Highlight numbers & key outcomes", audio: "Music lift (+3 dB) between lines" },
+    { id: "S04", time: `00:${pad2(Math.round(dur * 0.78))}–${pad2(Math.floor(dur / 60))}:${pad2(dur % 60)}`, role: "Direct CTA", visual: "End card with offer, handle & next step", caption: "Clear single action (WhatsApp / Save / Subscribe)", audio: "Clean tail out at -1 dBTP" }
+  ];
+
+  const pipeline = {
+    studio: "OpenMontage Studio",
+    repo: "https://github.com/OpenMontageInc/OpenMontage",
+    project: {
+      idea,
+      format,
+      resolution: ratio,
+      fps,
+      duration_seconds: dur,
+      pacing: pacingMap[v.pacing] || pacingMap.fast,
+      hook_style: v.hook,
+      visual_treatment: v.visual,
+      captions: v.captions,
+      audio_design: v.audio
+    },
+    stages: {
+      research: { audience_promise: idea, angle_hook: hookNote, deliverables: ["3 competitor hooks", "1 primary viewer outcome", "verified proof facts"] },
+      script: { word_budget: Math.round(dur * 2.3), structure: ["01 Hook (2s)", "02 Context", "03 Proof", "04 Single CTA"], hook_line: hookNote },
+      scene_plan: scenes,
+      assets: { aspect_ratio: ratio, safe_zones: format.includes("9:16") ? "Keep top 14% / bottom 24% clear" : "16:9 title-safe 90%", required: ["A-roll / base footage", "Topical B-roll plates", "Vector logo + brand palette", "Licensed music + SFX"] },
+      edit: { cut_rhythm: pacingMap[v.pacing] || pacingMap.fast, captions: v.captions, audio_target: "-14 LUFS / -1 dBTP peak", music_ducking: "-16 dB under speech" },
+      compose: { target_app: "OpenMontage Studio Desktop", render_mode: "Local desktop composition (zero server upload)", export_preset: `H.264 MP4 · ${ratio} · ${fps}fps` }
+    }
+  };
+
+  const q = (s) => JSON.stringify(String(s ?? ""));
+  const yaml = [
+    `studio: ${q(pipeline.studio)}`,
+    `repo: ${q(pipeline.repo)}`,
+    `project:`,
+    `  idea: ${q(idea)}`,
+    `  format: ${q(format)}`,
+    `  resolution: ${q(ratio)}`,
+    `  fps: ${fps}`,
+    `  duration_seconds: ${dur}`,
+    `  pacing: ${q(pipeline.project.pacing)}`,
+    `  hook_style: ${q(v.hook)}`,
+    `  visual_treatment: ${q(v.visual)}`,
+    `  captions: ${q(v.captions)}`,
+    `  audio_design: ${q(v.audio)}`,
+    `stages:`,
+    `  research:`,
+    `    angle_hook: ${q(hookNote)}`,
+    `  script:`,
+    `    word_budget: ${pipeline.stages.script.word_budget}`,
+    `  scene_plan:`,
+    ...scenes.map((s) => `    - id: ${s.id}\n      time: ${q(s.time)}\n      role: ${q(s.role)}\n      visual: ${q(s.visual)}\n      caption: ${q(s.caption)}\n      audio: ${q(s.audio)}`),
+    `  assets:`,
+    `    aspect_ratio: ${q(ratio)}`,
+    `    safe_zones: ${q(pipeline.stages.assets.safe_zones)}`,
+    `  edit:`,
+    `    cut_rhythm: ${q(pipeline.stages.edit.cut_rhythm)}`,
+    `    audio_target: ${q(pipeline.stages.edit.audio_target)}`,
+    `  compose:`,
+    `    render_mode: ${q(pipeline.stages.compose.render_mode)}`,
+    `    export_preset: ${q(pipeline.stages.compose.export_preset)}`
+  ].join("\n");
+
+  const markdown = [
+    `# OpenMontage Studio Production Brief`,
+    ``,
+    `- **Concept:** ${idea}`,
+    `- **Format:** ${format} (${ratio} @ ${fps}fps, ${dur}s)`,
+    `- **Pacing:** ${pipeline.project.pacing} · **Hook:** ${v.hook}`,
+    `- **Visual:** ${v.visual} · **Captions:** ${v.captions} · **Audio:** ${v.audio}`,
+    ``,
+    `## 1. Research`,
+    `- ${hookNote}`,
+    ``,
+    `## 2. Script (~${pipeline.stages.script.word_budget} words)`,
+    `- Structure: ${pipeline.stages.script.structure.join(" → ")}`,
+    ``,
+    `## 3. Scene Plan`,
+    ...scenes.map((s) => `- **${s.id} (${s.time}) ${s.role}:** ${s.visual} | Captions: ${s.caption} | Audio: ${s.audio}`),
+    ``,
+    `## 4. Assets`,
+    `- ${pipeline.stages.assets.required.join(", ")}`,
+    ``,
+    `## 5. Edit`,
+    `- Cut rhythm: ${pipeline.stages.edit.cut_rhythm}; Loudness: ${pipeline.stages.edit.audio_target}; Music ducking: ${pipeline.stages.edit.music_ducking}`,
+    ``,
+    `## 6. Compose (Desktop)`,
+    `- Open in OpenMontage Studio desktop (${pipeline.repo}) — ${pipeline.stages.compose.export_preset}`
+  ].join("\n");
+
+  return { pipeline, yaml, markdown, json: JSON.stringify(pipeline, null, 2), scenes, ratio, fps, dur, hookNote };
+}
+
+T("OpenMontage Studio Brief & Pipeline Builder", "creator", "Turn a plain-language video idea into a 6-stage OpenMontage Studio production pipeline (research → script → scene_plan → assets → edit → compose) in YAML, Markdown & JSON.", [
+  FIELD.textarea("idea", "Plain-language video idea or reference concept", "60-second launch reel for a dental implant clinic in Hisar showing before/after patient confidence, 3D crown visual, and a WhatsApp booking CTA.", { rows: 3 }),
+  FIELD.select("format", "Output format", "9:16 Reels", [["9:16 Reels", "9:16 Reels / Shorts"], ["16:9 YouTube", "16:9 YouTube"], ["Explainer", "Explainer (16:9)"], ["Product Demo", "Product Demo"], ["Ad Film", "Commercial Ad Film"]]),
+  FIELD.select("duration", "Target duration", "60", [["30", "30 seconds"], ["45", "45 seconds"], ["60", "60 seconds"], ["120", "2 minutes"], ["300", "5 minutes"]]),
+  FIELD.select("pacing", "Cut pacing", "fast", [["fast", "Fast (1.5–2.5s cuts)"], ["balanced", "Balanced (3–5s cuts)"], ["cinematic", "Cinematic (5–8s holds)"]]),
+  FIELD.select("hook", "Hook style", "result", [["result", "Result First"], ["problem", "Problem → Fix"], ["contrarian", "Pattern Interrupt"], ["demo", "Live Visual Proof"]]),
+  FIELD.select("visual", "Visual treatment", "hybrid", [["hybrid", "Live Shoot + Motion Graphics"], ["motion", "Typography & 3D Product Motion"], ["talking-head", "Talking Head + B-Roll"], ["faceless", "Faceless Stock/AI B-Roll + VO"]]),
+  FIELD.select("captions", "Caption style", "bold-kinetic", [["bold-kinetic", "Bold Kinetic Word-Highlight"], ["clean-subs", "Clean Bottom Subtitles"], ["bilingual", "Bilingual English / Hindi"], ["none", "Clean Master (No Burned Subs)"]]),
+  FIELD.select("audio", "Voiceover & sound design", "vo-ducked", [["vo-ducked", "Voiceover + Ducked Music (-16 dB) + SFX"], ["founder-sync", "Founder Mic + Ambient Bed + Risers"], ["music-led", "Beat-Synced Music + Title Cards"]])
+], (v) => {
+  const om = buildOpenMontagePipeline(v);
+  const ol = CWOllama.getConfig();
+  const stageCards = [
+    { k: "01 · research", t: "Research & Hook", b: om.hookNote },
+    { k: "02 · script", t: `Script (~${om.pipeline.stages.script.word_budget} words)`, b: om.pipeline.stages.script.structure.join(" → ") },
+    { k: "03 · scene_plan", t: `${om.scenes.length} Timed Scenes`, b: `<ul>${om.scenes.map((s) => `<li><strong>${esc(s.time)}</strong> ${esc(s.role)}: ${esc(s.visual)}</li>`).join("")}</ul>` },
+    { k: "04 · assets", t: `Assets (${om.ratio})`, b: om.pipeline.stages.assets.required.join(" · ") },
+    { k: "05 · edit", t: "Edit & Mix", b: `${om.pipeline.stages.edit.cut_rhythm} · ${om.pipeline.stages.edit.audio_target}` },
+    { k: "06 · compose", t: "Local Desktop Compose", b: `${om.pipeline.stages.compose.export_preset} — rendered locally in OpenMontage Studio` }
+  ];
+  const html = `
+    <div class="ncw-om-setup">
+      <div class="ncw-ollama-head">
+        <strong>OpenMontage Studio Desktop Pipeline</strong>
+        <a class="btn btn--tonal btn--small" href="https://github.com/OpenMontageInc/OpenMontage" target="_blank" rel="noopener noreferrer">OpenMontage GitHub ↗</a>
+      </div>
+      <p class="ncw-tool-desc">All planning runs in your browser with zero server video rendering. Export <code>openmontage-pipeline.yaml</code> (or JSON/Markdown) and compose locally in the desktop app.</p>
+    </div>
+    <div class="ncw-om-stages">${stageCards.map((c) => `<div class="ncw-om-stage"><p class="ncw-om-stage__kicker">${esc(c.k)}</p><h5 class="ncw-om-stage__title">${esc(c.t)}</h5><div data-om-body>${c.b.startsWith("<ul>") ? c.b : `<p>${esc(c.b)}</p>`}</div></div>`).join("")}</div>`;
+  return {
+    text: om.yaml,
+    html,
+    actions: [
+      { label: "Download YAML", run: () => downloadText("openmontage-pipeline.yaml", om.yaml, "application/x-yaml;charset=utf-8") },
+      { label: "Download Markdown", run: () => downloadText("openmontage-brief.md", om.markdown, "text/markdown;charset=utf-8") },
+      { label: "Download JSON", run: () => downloadText("openmontage-pipeline.json", om.json, "application/json;charset=utf-8") },
+      {
+        label: ol.connected && ol.model ? `Expand Script via Ollama (${ol.model})` : "Expand Script via Local Ollama",
+        run: async (vals, ctx) => {
+          const cfg = CWOllama.getConfig();
+          if (!cfg.model) {
+            const probed = await CWOllama.listModels();
+            if (!probed.ok || !probed.model) { toast("Start Ollama locally & connect in Local AI Ollama Connector first."); return; }
+          }
+          const gen = await CWOllama.generate({
+            system: "You are a senior commercial video director. Write a tight spoken script + shot notes matching the exact duration.",
+            prompt: `Format: ${vals.format}, Duration: ${vals.duration}s, Hook: ${vals.hook}, Visual: ${vals.visual}. Idea: ${vals.idea}`
+          });
+          const pre = $(".ncw-output-text", ctx.outputEl);
+          if (pre && gen.text) {
+            const combined = `${om.yaml}\n\n# --- Local Ollama Script Draft (${gen.model}) ---\n${gen.text}`;
+            pre.textContent = combined;
+            lastOutputText = combined;
+          }
+          toast(`Script expanded locally via ${gen.model}`);
+        }
+      }
+    ]
+  };
+}, { keywords: "openmontage studio video brief pipeline yaml markdown json script scene plan edit compose reels youtube" });
+
 window.NCW_TOOLS = TOOLS;
 window.CWTools = { tools: TOOLS, categories: NCW_CATEGORIES, openTool, closeTool, findTool, filterTools, renderTools, popular: [...NCW_POPULAR], iconSvg: toolIconSvg };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTools, { once: true }); else initTools();
