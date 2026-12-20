@@ -80,7 +80,26 @@ function formatDisplayTitle(title) {
 }
 
 const articles = ctx.NCW_BLOG_ARTICLES || [];
-const branding12 = articles.filter((a) => a.category === "branding").slice(0, 12);
+const extraRows = JSON.parse(read("data/articles/index.json"));
+const extra = extraRows.map((r) => ({
+  id: r.id, title: r.t, category: r.c, short: r.s, date: r.d, readMins: r.r,
+  excerpt: r.x, images: [r.i], tags: r.k, chunk: r.b, lazy: true,
+  format: r.f, angle: r.g, audience: r.u, categoryLabel: (ctx.NCW_BLOG_CATEGORIES?.[r.c]?.label) || r.s || r.c
+}));
+/* Lead the journal with the international logo/identity playbooks, then the
+   latest rewritten guides, so page one never opens on legacy topics. */
+const LEAD_IDS = [
+  "logo-design-packages-for-uk-us-australian-uae-brands",
+  "logo-and-brand-packages-for-uk-startups-pricing-and-files",
+  "branding-and-logo-packages-for-dubai-and-uae-businesses",
+  "logo-and-brand-design-costs-in-australia-packages-and-timelines",
+  "branding-cafe-logos-caf-s-restaurants-local-language-edit-workflow-3272",
+  "logo-colours-that-work-for-clinics-a-palette-patients-trust"
+];
+const byDate = (a, b) => String(b.date || "").localeCompare(String(a.date || ""));
+const rank = (a) => { const i = LEAD_IDS.indexOf(a.id); return i === -1 ? LEAD_IDS.length : i; };
+const allSorted = articles.concat(extra).sort((a, b) => rank(a) - rank(b) || byDate(a, b));
+const branding12 = allSorted.filter((a) => a.category === "branding").slice(0, 12);
 
 const cardsHtml = branding12.map((a, i) => {
   const cover = ctx.CWBlogs.cover(a, false, i === 0);
@@ -96,10 +115,10 @@ let blogHtml = read("blog/index.html");
 const gridRe = /(<section class="blog-grid" id="blog-grid" aria-live="polite">\n\s*)[\s\S]*?(\n\s*<\/section>\n\s*<nav class="blog-pagination")/;
 if (!gridRe.test(blogHtml)) throw new Error("Could not find #blog-grid in blog/index.html");
 blogHtml = blogHtml.replace(gridRe, `$1${cardsHtml}$2`);
-blogHtml = blogHtml.replace(/\/js\/blogs-500-engine\.js\?v=[a-z0-9]+/i, "/js/blogs-500-engine.js?v=20261217f");
+blogHtml = blogHtml.replace(/\/js\/blogs-500-engine\.js\?v=[a-z0-9]+/i, "/js/blogs-500-engine.js?v=20261220a");
 write("blog/index.html", blogHtml);
 
-const rssItems = articles.slice(0, 30).map((a) => {
+const rssItems = allSorted.slice(0, 30).map((a) => {
   const url = `https://natwarrathore.in/blog/?article=${encodeURIComponent(a.id)}`;
   const pub = new Date(`${a.date}T09:00:00+05:30`).toUTCString();
   return `  <item>
@@ -115,13 +134,13 @@ const rssItems = articles.slice(0, 30).map((a) => {
 const feedXml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
-  <title>Natwar Rathore Creative World — Journal</title>
+  <title>Natwar Rathore Creative World — Logo & Brand Identity Journal</title>
   <link>https://natwarrathore.in/blog/</link>
-  <description>10,100+ practical guides on Reels, YouTube, branding, AI video, local marketing, SEO and freelancing from Hisar, India — by Natwar Singh Rathore.</description>
-  <language>en-IN</language>
+  <description>10,100+ practical guides on logo design, brand identity, packaging, pricing and remote client work for founders and local businesses worldwide — by Natwar Singh Rathore.</description>
+  <language>en</language>
   <copyright>© 2026 Natwar Rathore Creative World</copyright>
   <managingEditor>nsrrocks@gmail.com (Natwar Singh Rathore)</managingEditor>
-  <lastBuildDate>Thu, 17 Dec 2026 00:00:00 GMT</lastBuildDate>
+  <lastBuildDate>Sun, 20 Dec 2026 00:00:00 GMT</lastBuildDate>
   <atom:link href="https://natwarrathore.in/feed.xml" rel="self" type="application/rss+xml"/>
 ${rssItems}
 </channel>
@@ -129,4 +148,4 @@ ${rssItems}
 `;
 write("feed.xml", feedXml);
 
-console.log(`Synced blog/index.html (12 cards) and feed.xml (30 items).`);
+console.log(`Synced blog/index.html (12 latest branding cards) and feed.xml (30 latest items).`);

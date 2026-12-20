@@ -5,12 +5,12 @@
   var DEFAULT = {
     studio: {
       name: "Natwar Rathore Creative World",
-      location: "Hisar, India → Worldwide",
+      location: "Studio base: Hisar, India · Working worldwide",
       email: "nsrrocks@gmail.com",
       phone: "+91 92411 11191",
       whatsapp: "919241111191"
     },
-    stats: { experience: "10+", projects: "140+", brands: "20+", turnaround: "24–48 Hr" },
+    stats: { experience: "10+", projects: "140+", brands: "20+", turnaround: "3–5 days" },
     turnaround: { reels: "24–48h", branding: "3–5 days", youtube: "3–7 days", film: "project-quoted", websites: "project-quoted" },
     nav: [
       { id: "work", label: "Work", href: "/#work" },
@@ -19,7 +19,7 @@
       { id: "lab", label: "Creator Lab", href: "/#lab" },
       { id: "faq", label: "FAQ", href: "/#faq" }
     ],
-    contact: { brief: "/#configure", whatsappText: "Hi Natwar, I visited Natwar Creative World and want to discuss a project." }
+    contact: { brief: "/#configure", whatsappText: "Hi Natwar, I visited Natwar Creative World and want a logo & brand identity package quote. I'm in [UK / US / Australia / UAE]." }
   };
 
   function apply(data) {

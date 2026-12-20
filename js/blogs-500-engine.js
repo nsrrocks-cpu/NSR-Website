@@ -1,7 +1,7 @@
 /* ==========================================================================
    Natwar Rathore Creative World — Article Content Hub Engine
    Deterministic, categorized article dataset (10 niches, 1,100 built-in +
-   9,001 indexed entries) with generated SVG/editorial previews, search,
+   9,006 indexed entries) with generated SVG/editorial previews, search,
    filters, pagination and a full reader modal.
    ========================================================================== */
 
@@ -168,10 +168,10 @@ const BLOG_CATEGORIES = {
     tools: ["ai-video-prompt-b-roll-shot-list-generator", "ai-photo-enhancer", "ai-brand-analyzer", "word-character-sentence-counter", "ai-auto-captions-srt-vtt-formatter", "ai-voiceover-script-pacer-teleprompter"]
   },
   local: {
-    label: "Local Business Marketing — Hisar, Haryana & Tier-2 India", short: "Local Marketing", count: 72, hue: "#1E78FF",
-    topics: ["clinic marketing in Hisar", "café launch campaigns", "property lead reels", "school admissions content", "restaurant offers", "gym membership drives", "jewellery festival campaigns", "diagnostic centre awareness", "coaching enrolment reels", "salon launch content", "pharmacy trust content", "hotel weekend offers"],
+    label: "Local Business Marketing — UK, US, Australia & UAE", short: "Local Marketing", count: 72, hue: "#1E78FF",
+    topics: ["local clinic marketing", "café launch campaigns", "property lead reels", "school admissions content", "restaurant offers", "gym membership drives", "jewellery festival campaigns", "diagnostic centre awareness", "coaching enrolment reels", "salon launch content", "pharmacy trust content", "hotel weekend offers"],
     angles: ["Offer-Led Reels", "Google Discovery Content", "WhatsApp-First Funnels", "Festival Campaign Systems", "Review-to-Reel Repurposing", "Walk-In Friendly Content", "Retargeting Creative Sets", "Hyperlocal Storytelling"],
-    audiences: ["clinics in Hisar", "cafés & restaurants", "real-estate dealers", "schools & coaching", "local retailers", "salons & gyms"],
+    audiences: ["local clinics", "cafés & restaurants", "real-estate dealers", "schools & coaching", "local retailers", "salons & gyms"],
     outcomes: ["more calls and walk-ins", "clearer offers", "better Google visibility", "repeat weekly content", "trust before purchase", "measurable enquiries"],
     problems: ["Local buyers decide fast and trust people they can recognize.", "Generic brand posts rarely mention the offer, place or next step.", "Websites without updated posts look closed even when they are open."],
     steps: [
@@ -179,10 +179,10 @@ const BLOG_CATEGORIES = {
       "Film where customers already are: entrance, counter, treatment room, table, site office. Real places build local trust.",
       "Publish the same core message as a reel, a Google post and a WhatsApp status. Consistency creates recognition.",
       "Show proof ethically: team, process, before-care routines and frequently asked questions — never invented results.",
-      "Use Hindi/Hinglish captions where your customers actually speak. Local language is a targeting feature, not a compromise.",
+      "Caption in the language your customers actually use at home — bilingual captions where the market expects them. Local language is a targeting feature, not a compromise.",
       "Track calls, directions and WhatsApp taps weekly. Repeat the creative that produced enquiries, not just likes."
     ],
-    mistakes: ["Posting offers without date, place or CTA.", "Stock photos that locals cannot recognize.", "No Google Business Profile updates.", "English-only copy for a Hindi-first market.", "Boosting a weak creative because it is cheap."],
+    mistakes: ["Posting offers without date, place or CTA.", "Stock photos that locals cannot recognize.", "No Google Business Profile updates.", "English-only copy for a multilingual neighbourhood.", "Boosting a weak creative because it is cheap."],
     checklist: ["Offer + date + place clear", "Real location filmed", "WhatsApp/call tap tested", "Google post published", "Captions in customer language", "Enquiries tracked"],
     metrics: ["calls + directions", "WhatsApp taps", "walk-ins from content"],
     tools: ["whatsapp-direct-link-message-generator", "fancy-unicode-font-bio-styler", "on-page-seo-html-auditor", "printable-weekly-content-planner-generator", "ai-ad-copy-a-b-hook-generator", "ai-caption-hashtag-generator"]
@@ -564,7 +564,12 @@ const BLOG_NICHE_HIT = new Map();
     }
   });
   NCW_BLOG_ARTICLES.forEach((a) => {
-    a.images = [blogPhoto(a, 1400)];
+    /* Built-in rows had no per-article file, so covers and related thumbs all
+       fell back to a handful of shared stock photos. Point every one at the
+       deterministic /art/ function; keep a pooled photo as an offline fallback. */
+    const heading = (a.title || a.topic || "Brand identity field notes").slice(0, 110);
+    a._fallbackPhoto = blogPhoto(a, 1400);
+    a.images = [`/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category || "branding")}&h=${encodeURIComponent(heading)}`];
   });
 })();
 
@@ -596,11 +601,12 @@ function articleCover(article, large = false, wide = false) {
   /* the feature card spans two columns, so it needs a wider source than the
      standard card — otherwise a 900px asset is upscaled to ~1140px and softens */
   const w = large ? 1600 : wide ? 1400 : 900;
-  const h = Math.round(w * 9 / 16);
   const eager = large || wide;
   const imgSrc = resolvedArticleImage(article, w);
+  const h = Math.round(w * (imgSrc.startsWith("/art/") ? 520 / 900 : 9 / 16));
+  const fallbackAttr = article._fallbackPhoto ? ` data-blog-alt-src="${esc(article._fallbackPhoto)}"` : "";
   return `<div class="article-cover${large ? " article-cover--lg" : ""}${wide ? " article-cover--wide" : ""}" style="--pill:${cat.hue}">
-    <img src="${imgSrc}" alt="${esc(article.topic || article.title)} for ${esc(article.audience || article.categoryLabel)}" loading="${eager ? "eager" : "lazy"}" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
+    <img src="${imgSrc}"${fallbackAttr} alt="${esc(article.topic || article.title)} for ${esc(article.audience || article.categoryLabel)}" loading="${eager ? "eager" : "lazy"}" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
     <span class="article-cover__shade"></span>
     <span class="article-cover__grid" aria-hidden="true"></span>
     <span class="article-cover__scan" aria-hidden="true"></span>
@@ -659,17 +665,32 @@ function articlePreviewSvg(article, large = false) {
   </svg>`;
 }
 const BLOG_HIDDEN_CATS = [];
+/* Flagship international logo/identity guides lead page one (mirrors
+   scripts/sync-blog-surfaces.mjs so prerendered cards and hydrated JS agree). */
+const BLOG_LEAD_IDS = [
+  "logo-design-packages-for-uk-us-australian-uae-brands",
+  "logo-and-brand-packages-for-uk-startups-pricing-and-files",
+  "branding-and-logo-packages-for-dubai-and-uae-businesses",
+  "logo-and-brand-design-costs-in-australia-packages-and-timelines",
+  "branding-cafe-logos-caf-s-restaurants-local-language-edit-workflow-3272",
+  "logo-colours-that-work-for-clinics-a-palette-patients-trust"
+];
+function blogLeadRank(id) { const i = BLOG_LEAD_IDS.indexOf(id); return i === -1 ? BLOG_LEAD_IDS.length : i; }
 function filteredArticles() {
   if (blogState.q && window.CWFuzzy) {
     const fused = window.CWFuzzy.articles(allArticles(), blogState.q);
     if (fused) return fused.filter((a) => blogState.cat === "all" || (blogState.cat === "pinned" ? pinnedArticles().has(a.id) : a.category === blogState.cat));
   }
-  return allArticles().filter((a) => {
+  const list = allArticles().filter((a) => {
     if (blogState.cat === "pinned" ? !pinnedArticles().has(a.id) : blogState.cat !== "all" && a.category !== blogState.cat) return false;
     if (!blogState.q) return true;
     const hay = `${a.title} ${a.excerpt} ${a.categoryLabel} ${a.tags.join(" ")} ${a.audience} ${a.topic} ${a.angle}`.toLowerCase();
     return blogState.q.split(/\s+/).every((w) => hay.includes(w));
   });
+  /* Latest first so the freshest rewritten guides lead every category and
+     old built-in rows no longer sit on page one. Search keeps Fuse relevance. */
+  if (!blogState.q) list.sort((a, b) => blogLeadRank(a.id) - blogLeadRank(b.id) || String(b.date || "").localeCompare(String(a.date || "")));
+  return list;
 }
 function renderBlogFilters() {
   const wrap = $("#blog-filters"); if (!wrap) return;
@@ -721,12 +742,29 @@ function renderSectionBody(body) {
   }).join("");
 }
 function articleInlineFigure(article, i) {
-  const src = Array.isArray(article.images) && article.images.length > 1 ? article.images[i + 1] : null;
-  if (!src) return "";
-  const cap = (article.imageCaptions || [])[i + 1] || "";
+  const sec = Array.isArray(article.sections) ? article.sections[i] : null;
+  const heading = sec && sec.heading ? sec.heading : "";
+  const stored = Array.isArray(article.images) && article.images.length > 1 ? article.images[i + 1] : "";
+  /* Only the pilot/rewrite batches ship per-article section files under
+     /media/articles/. Older rows point at shared topic pools (article-art),
+     which is why thousands of posts showed identical pictures. Those now
+     render through the deterministic /art/ Pages Function, so every section
+     of every article gets a unique, cached SVG (with the pooled file kept as
+     an onerror fallback for non-function environments). */
+  const uniqueStored = stored && stored.startsWith("/media/articles/");
+  const headingSeed = heading || article.topic || article.title || "field notes";
+  const dynamic = `/art/${encodeURIComponent(article.id)}-s${i + 1}.svg?c=${encodeURIComponent(article.category || "branding")}&h=${encodeURIComponent(headingSeed.slice(0, 120))}`;
+  const src = uniqueStored ? stored : dynamic;
+  const altSrc = !uniqueStored && stored && stored !== src ? stored : "";
+  const alt = uniqueStored
+    ? ((article.imageAlts || [])[i + 1] || "")
+    : `${headingSeed} — illustration for ${article.audience || article.categoryLabel || "brand and marketing teams"}`;
+  const cap = uniqueStored
+    ? ((article.imageCaptions || [])[i + 1] || "")
+    : (headingSeed || "Natwar Rathore Creative World");
   const isJpg = /\.jpe?g$/i.test(src);
   const srcset = isJpg && src.includes("-1400.jpg") ? `${esc(src.replace("-1400.jpg", "-800.jpg"))} 800w, ${esc(src)} 1400w` : "";
-  return `<figure class="ncw-inline-fig"><img src="${esc(src)}"${srcset ? ` srcset="${srcset}" sizes="(max-width: 720px) 92vw, 900px"` : ""} alt="${esc((article.imageAlts || [])[i + 1] || "")}" loading="lazy" decoding="async" width="${isJpg ? 1400 : 900}" height="${isJpg ? 788 : 520}" data-blog-fallback="1">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
+  return `<figure class="ncw-inline-fig"><img src="${esc(src)}"${srcset ? ` srcset="${srcset}" sizes="(max-width: 720px) 92vw, 900px"` : ""}${altSrc ? ` data-blog-alt-src="${esc(altSrc)}"` : ""} alt="${esc(alt)}" loading="lazy" decoding="async" width="${isJpg ? 1400 : 900}" height="${isJpg ? 788 : 520}" data-blog-fallback="1">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
 }
 function renderBlogGrid() {
   const grid = $("#blog-grid"); if (!grid) return;
@@ -738,7 +776,7 @@ function renderBlogGrid() {
     ${articleCover(a, false, i === 0)}
     <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min</span></div><h3>${esc(formatDisplayTitle(a.title))}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read article →</span></div>
     </a>
-  </article>`).join("") : `<div class="ncw-empty">No articles match that search. Try “reels”, “logo”, “SEO” or “pricing”.</div>`; grid.classList.add("articles-loaded");
+  </article>`).join("") : `<div class="ncw-empty">No articles match that search. Try “logo”, “brand identity”, “packaging” or “pricing”.</div>`; grid.classList.add("articles-loaded");
   renderBlogPagination(pages);
 }
 function renderBlogPagination(pages) {
@@ -762,6 +800,22 @@ function toolNameById(id) {
     .replace(/\bTiktok\b/g, "TikTok")
     .replace(/\bLinkedin\b/g, "LinkedIn");
 }
+function relatedArticles(article, limit = 4) {
+  const tags = new Set(article.tags || []);
+  const stamp = Date.parse(article.date || "") || 0;
+  return allArticles()
+    .filter((a) => a.id !== article.id && a.category === article.category)
+    .map((a) => {
+      const shared = (a.tags || []).filter((t) => tags.has(t)).length;
+      const ownCover = String(a.images?.[0] || "").startsWith("/media/articles/") ? 1 : 0;
+      const days = stamp ? Math.abs(stamp - (Date.parse(a.date || "") || stamp)) / 86400000 : 0;
+      const score = shared * 12 + ownCover * 5 - Math.min(days / 14, 12) + (a.audience && a.audience === article.audience ? 2 : 0);
+      return { a, score };
+    })
+    .sort((x, y) => y.score - x.score || String(y.a.date || "").localeCompare(String(x.a.date || "")))
+    .slice(0, limit)
+    .map((x) => x.a);
+}
 async function openArticle(articleOrId) {
   const modal = $("#blog-modal"), body = $("#blog-modal-body");
   const article = typeof articleOrId === "object" ? articleOrId : findById(articleOrId);
@@ -773,7 +827,7 @@ async function openArticle(articleOrId) {
     await hydrateArticle(article);
     if (modal.hidden) return false;
   }
-  const related = allArticles().filter((a) => a.category === article.category && a.id !== article.id).slice(0, 4);
+  const related = relatedArticles(article, 4);
   const peers = allArticles().filter((a) => a.category === article.category);
   const peerIdx = peers.findIndex((a) => a.id === article.id);
   const prevArticle = peerIdx > 0 ? peers[peerIdx - 1] : null;
@@ -792,9 +846,9 @@ async function openArticle(articleOrId) {
     <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(cleanBulletText(x, article.topic))}</li>`).join("")}</ul>
     ${Array.isArray(article.faq) && article.faq.length ? `<div class="ncw-faq"><h3>Frequently asked questions</h3>${article.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>` : ""}
     <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${[...new Set(article.tools || [])].map((id) => `<a class="chip" href="/tools/?tool=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(toolNameById(id))} ↗</a>`).join("")}</div></div>
-    <div class="ncw-article-cta"><p>Want this done for your brand? Send the article title and your goal — Natwar will reply with a quote path.</p><a class="btn-primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I read “${displayTitle}” and want help with ${article.topic} for ${article.audience}.`)}">Continue on WhatsApp ↗</a></div>
+    <div class="ncw-article-cta"><p>Need a logo or brand identity for your business? Send your country and industry — Natwar replies with a fixed logo &amp; identity package quote for the UK, US, Australia, UAE &amp; worldwide.</p><a class="btn-primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I'm in [UK / US / Australia / UAE / Other] and I need a logo & brand identity package. I was reading “${displayTitle}”.`)}">Get a logo quote on WhatsApp ↗</a></div>
     ${articleNav}
-    ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}"><strong>${esc(formatDisplayTitle(r.title))}</strong><span>${esc(r.excerpt)}</span></button>`).join("")}</div>` : ""}`;
+    ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}">${r.images?.[0] ? `<img class="ncw-related-thumb" src="${esc(resolvedArticleImage(r, 400))}"${r._fallbackPhoto ? ` data-blog-alt-src="${esc(r._fallbackPhoto)}"` : ""} alt="" width="144" height="81" loading="lazy" decoding="async">` : ""}<span class="ncw-related-copy"><strong>${esc(formatDisplayTitle(r.title))}</strong><span>${esc(r.excerpt)}</span></span></button>`).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";
   const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — Natwar Rathore Creative World\n${articleUrl}`)}`;
   document.querySelector("#ncw-blog-schema")?.remove();
@@ -814,7 +868,7 @@ async function openArticle(articleOrId) {
     dateModified: `${article.date}T09:30:00+05:30`,
     mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl },
     articleSection: article.categoryLabel,
-    inLanguage: "en-IN",
+    inLanguage: "en",
     keywords: article.tags.join(", ")
   });
   document.head.appendChild(script);
@@ -920,29 +974,33 @@ function coverPlate(label, hue) {
     <circle cx="838" cy="96" r="150" fill="rgba(255,255,255,.06)"/>
     <rect x="56" y="60" width="46" height="3" fill="rgba(255,255,255,.55)"/>
     <text x="56" y="300" fill="#fff" font-family="Sora,Arial,sans-serif" font-size="40" font-weight="700">${safe}</text>
-    <text x="56" y="344" fill="rgba(255,255,255,.62)" font-family="ui-monospace,Menlo,monospace" font-size="17" letter-spacing="5">NATWAR CREATIVE WORLD · HISAR</text>
+    <text x="56" y="344" fill="rgba(255,255,255,.62)" font-family="ui-monospace,Menlo,monospace" font-size="17" letter-spacing="4">NATWAR RATHORE CREATIVE WORLD</text>
   </svg>`;
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
-document.addEventListener("error", (event) => {
-  const img = event.target;
+function applyBlogImageFallback(img) {
   if (!img || img.tagName !== "IMG" || img.dataset.blogFallbackApplied === "1") return;
+  /* First try the article's own pooled file (useful when /art/ is not served,
+     e.g. a plain static preview); if that also fails, use the branded plate. */
+  const altSrc = img.dataset.blogAltSrc;
+  if (altSrc) {
+    img.removeAttribute("data-blog-alt-src");
+    img.src = altSrc;
+    return;
+  }
   img.dataset.blogFallbackApplied = "1";
   const cover = img.closest(".article-cover");
   const hue = cover ? getComputedStyle(cover).getPropertyValue("--pill").trim() : "";
   const label = img.dataset.fallbackLabel || img.alt || "Natwar Rathore Creative World";
   img.src = coverPlate(label, hue);
   img.removeAttribute("srcset");
+}
+document.addEventListener("error", (event) => {
+  applyBlogImageFallback(event.target);
 }, true);
 function sweepBlogImages(scope = document) {
   scope.querySelectorAll("img").forEach((img) => {
-    if (img.complete && img.naturalWidth === 0 && img.dataset.blogFallbackApplied !== "1") {
-      img.dataset.blogFallbackApplied = "1";
-      const cover = img.closest(".article-cover");
-      const hue = cover ? getComputedStyle(cover).getPropertyValue("--pill").trim() : "";
-      img.src = coverPlate(img.dataset.fallbackLabel || img.alt || "Natwar Rathore Creative World", hue);
-      img.removeAttribute("srcset");
-    }
+    if (img.complete && img.naturalWidth === 0 && img.dataset.blogFallbackApplied !== "1") applyBlogImageFallback(img);
   });
 }
 document.addEventListener("DOMContentLoaded", () => sweepBlogImages(), { once: true });

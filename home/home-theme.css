@@ -306,3 +306,7 @@ html[data-theme="light"] .home-theme-toggle .icon-moon { display: none; }
     color: var(--color-accent-ink);
   }
 }
+
+/* Journal covers use 1200x675 SVG artwork — keep the full 16:9 frame. */
+.journal__media,
+.journal__card--lead .journal__media { aspect-ratio: 16 / 9; }

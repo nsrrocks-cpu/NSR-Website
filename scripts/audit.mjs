@@ -97,8 +97,8 @@ check("blog page size options clean (12/24/48, no 10/20/50 duplicates)",
 check("blog grid has no nested .blog-grid wrapper",
   !blogHtml.includes('<section class="blog-grid" id="blog-grid" aria-live="polite">\n    <div class="blog-grid">') &&
   !blogsSrc.includes('pageItems.length ? `<div class="blog-grid">`'));
-check("blog/index.html prerendered chips include reels, youtube, videoediting and 10101 total",
-  blogHtml.includes('data-blog-cat="all">All <span class="ncw-count">10101</span>') &&
+check("blog/index.html prerendered chips include reels, youtube, videoediting and 10106 total",
+  blogHtml.includes('data-blog-cat="all">All <span class="ncw-count">10106</span>') &&
   blogHtml.includes('data-blog-cat="reels"') && blogHtml.includes('data-blog-cat="youtube"') && blogHtml.includes('data-blog-cat="videoediting"') &&
   blogHtml.includes("1503 articles") && blogHtml.includes('data-page="126"'));
 
@@ -141,7 +141,7 @@ check("MarketPulse top-picks scanner", read("apps/marketpulse-pro/index.html").i
 check("INR conversion across price displays", read("apps/marketpulse-pro/app.js").includes("function fmtPriceInr") && (read("apps/marketpulse-pro/app.js").match(/fmtPriceInr\(/g) || []).length >= 30);
 
 /* CSS braces */
-for (const cssFile of ["css/styles.css", "css/cinematic.css", "css/blog.css", "css/tools.css", "css/frames.css", "assets/css/unseen-motion.css"]) {
+for (const cssFile of ["css/styles.css", "css/cinematic.css", "css/blog.css", "css/logo-design.css", "css/tools.css", "css/frames.css", "assets/css/unseen-motion.css"]) {
   const c = read(cssFile);
   const open = (c.match(/{/g) || []).length;
   const close = (c.match(/}/g) || []).length;
@@ -149,7 +149,7 @@ for (const cssFile of ["css/styles.css", "css/cinematic.css", "css/blog.css", "c
 }
 
 /* IDs, anchors, and local assets on index.html and home/index.html */
-for (const [label, src] of [["index.html", html], ["home/index.html", homeHtml], ["blog/index.html", blogHtml], ["tools/index.html", toolsHtml]]) {
+for (const [label, src] of [["index.html", html], ["home/index.html", homeHtml], ["blog/index.html", blogHtml], ["logo-design/index.html", read("logo-design/index.html")], ["tools/index.html", toolsHtml]]) {
   const ids = [...src.matchAll(/(?<![a-zA-Z-])id="([^"]+)"/g)].map((m) => m[1]);
   const dupIds = ids.filter((id, i) => ids.indexOf(id) !== i);
   check(`no duplicate element IDs (${label})`, dupIds.length === 0, dupIds.join(", "));
@@ -178,8 +178,8 @@ check("sitemap.xml is valid sitemapindex and sub-sitemaps exist", (() => {
   const locs = [...sitemapSrc.matchAll(/<loc>https:\/\/natwarrathore\.in\/([^<]+)<\/loc>/g)].map((m) => m[1]);
   return locs.length >= 11 && locs.every((f) => exists(f) && read(f).includes("<urlset") && read(f).includes("</urlset>"));
 })());
-check("sitemap-core.xml lists tool deep links and excludes noindex /motion/",
-  sitemapCoreSrc.includes("?tool=") && !sitemapCoreSrc.includes("/motion/"));
+check("sitemap-core.xml lists tool deep links and /logo-design/ and excludes noindex /motion/",
+  sitemapCoreSrc.includes("?tool=") && sitemapCoreSrc.includes("https://natwarrathore.in/logo-design/") && !sitemapCoreSrc.includes("/motion/"));
 check("llms.txt, IndexNow key, and edge SEO lookup files exist",
   exists("llms.txt") && exists("c7e4a92f1d8b4063a5f9e2c1b7d4a803.txt") && exists("data/seo-tools.json") &&
   Array.from({ length: 16 }, (_, i) => `data/seo-articles-${i.toString(16)}.json`).every(exists));
@@ -188,7 +188,7 @@ check("feed.xml updated to 10,100+ and natwarrathore.in",
 
 /* Favicons across all pages */
 const faviconPages = [
-  "home/index.html", "index.html", "blog/index.html", "tools/index.html",
+  "home/index.html", "index.html", "blog/index.html", "logo-design/index.html", "tools/index.html",
   "tools/video-editor/index.html", "apps/marketpulse-pro/index.html",
   "frames/index.html", "motion/index.html", "privacy/index.html",
   "404.html", "admin/index.html", "studio/index.html"
@@ -465,7 +465,7 @@ if (globalThis.CWCaseStudies && Array.isArray(cases)) {
   check("all 8 case study modals open & close without errors", openOk);
 }
 
-/* ---------- 5. Blog audit (1,100 built-in + 9,001 indexed = 10,101) ---------- */
+/* ---------- 5. Blog audit (1,100 built-in + 9,006 indexed = 10,106) ---------- */
 const articles = globalThis.NCW_BLOG_ARTICLES;
 check("blog built-in dataset has 1,100 articles", Array.isArray(articles) && articles.length === 1100, String(articles?.length));
 check("blog built-in IDs unique", new Set(articles.map((a) => a.id)).size === 1100);
@@ -474,9 +474,11 @@ check("every built-in article has rich body", articles.every((a) => a.sections?.
 const badCovers = articles.filter((a) => {
   let c = "";
   try { c = globalThis.CWBlogs?.cover ? globalThis.CWBlogs.cover(a) : ""; } catch { c = ""; }
-  return !c || !c.includes("<img") || !c.includes("article-cat-pill") || !c.includes("article-format-pill") || !c.includes("article-cover__angle") || !c.includes('src="/media/');
+  const ownArt = c.includes(`src="/art/${encodeURIComponent(a.id)}-cover.svg?`);
+  const fallback = c.includes('data-blog-alt-src="/media/');
+  return !c || !c.includes("<img") || !c.includes("article-cat-pill") || !c.includes("article-format-pill") || !c.includes("article-cover__angle") || !ownArt || !fallback;
 });
-check("all 1,100 built-in articles have local editorial covers", badCovers.length === 0, `${badCovers.length} bad`);
+check("all 1,100 built-in articles have local editorial covers with per-article /art/ artwork + local fallback", badCovers.length === 0, `${badCovers.length} bad`);
 const reelSample = articles.filter((a) => a.category === "reels").slice(0, 12);
 const reelCovers = reelSample.map((a) => globalThis.CWBlogs?.cover?.(a) || "");
 const coverPhotos = reelCovers.map((c) => (c.match(/<img src="([^"]+)"/) || [])[1]);
@@ -489,8 +491,8 @@ check("all 1,100 built-in guides resolve by deep-link id", articles.every((a) =>
 
 const extraIndex = JSON.parse(read("data/articles/index.json"));
 const combinedIds = new Set([...articles.map((a) => a.id), ...extraIndex.map((r) => r.id)]);
-check("total article library is 10,101 with unique IDs",
-  extraIndex.length === 9001 && combinedIds.size === 10101,
+check("total article library is 10,106 with unique IDs",
+  extraIndex.length === 9006 && combinedIds.size === 10106,
   `${articles.length} built-in + ${extraIndex.length} indexed = ${combinedIds.size} unique`);
 
 const verticalGuards = [
@@ -510,19 +512,28 @@ const sampledIndexed = extraIndex.filter((_, idx) => idx % 10 === 0).map((r) => 
   id: r.id, title: r.t, category: r.c, short: r.s, date: r.d, readMins: r.r,
   excerpt: r.x, images: [r.i], tags: r.k, audience: r.u
 }));
+const bogusIntroGuard = /(?:^|\/)media\/(?:cw_reels|cw_grading|cw_hero|cw_logo|cw_design|pf-[a-z-]+|blog\/[a-z0-9-]+)\.webp(?:$|\?)/i;
 const photoAuditSet = [...articles, ...sampledIndexed];
 const photoMismatches = [];
+const auditCoverImages = new Set();
 for (const a of photoAuditSet) {
   const coverHtml = globalThis.CWBlogs?.cover?.(a) || "";
   const img = (coverHtml.match(/<img src="([^"]+)"/) || [])[1] || "";
-  if (!img.endsWith(".webp")) { photoMismatches.push(`${a.id}: non-webp ${img}`); continue; }
-  const text = `${a.topic || ""} ${a.title || ""} ${a.audience || ""}`;
-  for (const [needle, okFn] of verticalGuards) {
-    if (img.includes(needle) && !okFn(text)) photoMismatches.push(`${a.id}: ${img} vs ${text.slice(0, 60)}`);
+  const fallback = (coverHtml.match(/data-blog-alt-src="([^"]+)"/) || [])[1] || "";
+  auditCoverImages.add(img);
+  if (!img) { photoMismatches.push(`${a.id}: missing cover image`); continue; }
+  if (bogusIntroGuard.test(img)) { photoMismatches.push(`${a.id}: shared stock pool image ${img}`); continue; }
+  if (articles.includes(a)) {
+    const own = `/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category)}&h=`;
+    if (!img.startsWith(own) || img.length <= own.length) photoMismatches.push(`${a.id}: dynamic art mismatch ${img}`);
+    if (!fallback.startsWith("/media/") || !exists(fallback.split("?")[0].replace(/^\//, ""))) photoMismatches.push(`${a.id}: missing local fallback ${fallback}`);
+  } else {
+    if (!/^\/media\/articles\/[a-z0-9-]+\.svg$/.test(img) || !exists(img.replace(/^\//, ""))) photoMismatches.push(`${a.id}: indexed cover not local/unique ${img}`);
   }
 }
-check("blog image-to-content matching accurate across 1,100 built-in + 901 sampled indexed articles",
-  photoMismatches.length === 0, photoMismatches.slice(0, 5).join(" | "));
+check("blog covers are unique per-article artwork (built-in /art/ + indexed /media/articles/) across 1,100 + 901 sampled",
+  photoMismatches.length === 0 && auditCoverImages.size === photoAuditSet.length,
+  `${auditCoverImages.size} unique / ${photoAuditSet.length} | ${photoMismatches.slice(0, 5).join(" | ")}`);
 
 const verticalClashGuards = [
   ["clinic", /\b(clinic|clinics|hospital|hospitals|doctor|doctors|medical|health|healthcare|dental|diagnostic|diagnostics|pharmacy|pharma)\b/i],
@@ -551,22 +562,30 @@ const catAudienceIssues = Object.entries(globalThis.CWBlogs?.categories || {}).f
 }).map(([catId]) => catId);
 check("all 10 blog categories rotate across every configured audience", catAudienceIssues.length === 0, catAudienceIssues.join(", "));
 
+const indexById = new Map(extraIndex.map((r) => [r.id, r]));
+const expectedCover = (id) => {
+  const row = indexById.get(decodeURIComponent(id));
+  if (row) return row.i;
+  const a = globalThis.CWBlogs?.findArticle(id);
+  return a ? globalThis.CWBlogs.resolvedImage(a) : "";
+};
 const prerenderCards = [...blogHtml.matchAll(/<article class="article-card[^"]*" data-article-id="([^"]+)">[\s\S]*?<img src="([^"]+)"/g)];
 const prerenderMismatch = prerenderCards.filter((m) => {
-  const a = globalThis.CWBlogs?.findArticle(m[1]);
-  return !a || m[2] !== globalThis.CWBlogs.photo(a);
+  const expected = expectedCover(m[1]);
+  return !expected || m[2] !== expected;
 });
-check("blog/index.html 12 prerendered covers match CWBlogs.photo(a) 100%",
+check("blog/index.html 12 prerendered covers match article index / resolvedImage 100%",
   prerenderCards.length === 12 && prerenderMismatch.length === 0,
   `${prerenderCards.length} cards, ${prerenderMismatch.length} mismatches`);
 
 const homeJournalCards = [...homeHtml.matchAll(/<article class="journal__card[^"]*"[^>]*><a class="journal__media" href="\/blog\/\?article=([^"]+)"[^>]*><img src="([^"]+)"/g)];
 const homeJournalMismatch = homeJournalCards.filter((m) => {
   const id = decodeURIComponent(m[1]);
-  const a = globalThis.CWBlogs?.findArticle(id);
-  return !a || m[2] !== globalThis.CWBlogs.photo(a) || !homeBundle.includes(`id:\`${id}\``) || !homeBundle.includes(`image:\`${m[2]}\``);
+  const expected = expectedCover(id);
+  const inBundle = homeBundle.includes(`"id":"${id}"`) && homeBundle.includes(`"image":"${m[2]}"`);
+  return !expected || m[2] !== expected || !inBundle;
 });
-check("home/index.html & bundle journal covers match CWBlogs.photo(a) 100%",
+check("home/index.html & bundle journal covers match article index / resolvedImage 100%",
   homeJournalCards.length === 6 && homeJournalMismatch.length === 0,
   `${homeJournalCards.length} cards, ${homeJournalMismatch.length} mismatches`);
 

@@ -98,7 +98,7 @@
 
   var meta = doc.createElement("p");
   meta.className = "site-drawer__meta";
-  meta.textContent = "Hisar, India → Worldwide";
+  meta.textContent = "Logo & identity studio · Working worldwide";
   panel.appendChild(meta);
 
   drawer.appendChild(scrim);

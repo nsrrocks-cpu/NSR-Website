@@ -54,7 +54,7 @@ export function buildToolSeo(id, tool) {
           operatingSystem: "Any (web browser)",
           isAccessibleForFree: true,
           offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
-          inLanguage: "en-IN",
+          inLanguage: "en",
           isPartOf: { "@id": `${ORIGIN}/tools/#webpage` },
           publisher: { "@id": `${ORIGIN}/#business` }
         },
@@ -76,7 +76,7 @@ export function buildArticleSeo(id, article) {
   const title = `${article.t} | Natwar Rathore Creative World`;
   const imgPath = article.i && article.i.startsWith("/") ? article.i : "/media/og-cover.jpg";
   const schemaImg = `${ORIGIN}${imgPath}`;
-  const socialImg = imgPath.endsWith(".svg") ? DEFAULT_OG_IMAGE : schemaImg;
+  const socialImg = /\.svg(?:\?|$)/i.test(imgPath) ? DEFAULT_OG_IMAGE : schemaImg;
   const isoDate = `${article.d || "2026-12-16"}T09:30:00+05:30`;
   return {
     url: canonical,
@@ -100,7 +100,7 @@ export function buildArticleSeo(id, article) {
           dateModified: isoDate,
           mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
           articleSection: article.c || "Journal",
-          inLanguage: "en-IN"
+          inLanguage: "en"
         },
         {
           "@type": "BreadcrumbList",

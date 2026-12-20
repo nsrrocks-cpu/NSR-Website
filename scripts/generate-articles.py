@@ -43,8 +43,8 @@ CLUSTERS = [
  ("design", "Design", "social creatives", ["carousel posts","offer posters","social grid systems","ad creatives","quote cards","event graphics"], "clearer offers", "offer response rate"),
  ("ai", "AI Film", "clinics & doctors", ["doctor avatar explainers","AI clinic B-roll","multilingual health clips","AI voiceover reels","AI patient FAQs","AI awareness posters"], "safer, faster publishing", "production hours saved"),
  ("ai", "AI Film", "ecommerce & product brands", ["AI product shoots","AI packshots","AI ad videos","AI demo clips","AI catalogue visuals","AI festival posters"], "lower reshoot cost", "cost per finished minute"),
- ("local", "Local", "Hisar businesses", ["Hisar clinic marketing","Hisar cafe launches","Hisar property leads","Hisar school admissions","Hisar shop offers","Hisar restaurant promotions"], "more calls and walk-ins", "calls + directions"),
- ("local", "Local", "Tier-2 India", ["local SEO posts","WhatsApp funnels","Google Business updates","festival campaigns","review repurposing","hyperlocal storytelling"], "measurable enquiries", "WhatsApp taps"),
+ ("local", "Local", "local businesses", ["local clinic marketing","local cafe launches","local property leads","local school admissions","local shop offers","local restaurant promotions"], "more calls and walk-ins", "calls + directions"),
+ ("local", "Local", "local businesses", ["local SEO posts","WhatsApp funnels","Google Business updates","seasonal campaigns","review repurposing","hyperlocal storytelling"], "measurable enquiries", "WhatsApp taps"),
  ("seo", "SEO", "local businesses", ["Google Business posts","local landing pages","schema markup","page speed fixes","review signals","citation consistency"], "better Google visibility", "map-pack views"),
  ("seo", "SEO", "service websites", ["service page SEO","blog clusters","internal linking","meta tags","image SEO","Core Web Vitals"], "more organic enquiries", "organic click-through rate"),
  ("freelance", "Guide", "hiring editors", ["video editor hiring","reel editor pricing","logo designer selection","retainer scope","portfolio checks","brief writing"], "better hires", "cost per deliverable"),
@@ -58,7 +58,7 @@ ANGLES = ["Strategy-First Plan","Hook in 2 Seconds","Caption-Led Clarity","Proof
           "Batch Production","One-Variable Test","Local Language Edit","Review-Ready Export",
           "Checklist System","Mistake Audit","Metric Review","Reusable Template"]
 FORMATS = ["Playbook","Checklist","Workflow","Field Notes","Mistake Audit"]
-CITIES = ["Hisar", "Delhi NCR", "Pune", "Jaipur", "Chandigarh", "Gurgaon", "Panipat", "Ambala"]
+CITIES = ["London", "New York", "Sydney", "Dubai", "Toronto", "Manchester", "Melbourne", "Abu Dhabi"]
 
 TOOL_IDS = ["ai-reel-script-storyboard-maker","ai-auto-captions-srt-vtt-formatter",
             "video-thumbnail-frame-grabber","youtube-instagram-safe-zone-overlay-checker",
@@ -70,7 +70,7 @@ TOOL_IDS = ["ai-reel-script-storyboard-maker","ai-auto-captions-srt-vtt-formatte
 CATEGORY_LABELS = {
  "reels":"Instagram Reels & Short-Form Video","youtube":"YouTube Growth & Long-Form Video",
  "branding":"Logo Design & Brand Identity Systems","ai":"AI Video, Avatars & Creative Automation",
- "local":"Local Business Marketing — Hisar, Haryana & Tier-2 India",
+ "local":"Local Business Marketing — UK, US, Australia & UAE",
  "design":"Graphic Design, Print & Social Media Creatives","seo":"SEO & Web Visibility",
  "freelance":"Hiring & Freelance Guides","videoediting":"Video Editing Workflows","hiring":"Agency & Studio Guides"}
 
@@ -87,7 +87,7 @@ SECTION_BANK = {
  "why": [
   "I wrote this after seeing the same issue in {topic} for {audience}: {problem}",
   "When a {audience} team asks me about {topic}, I start by asking what the viewer should do next. {problem}",
-  "In my Hisar edit suite, {topic} comes up every week. {problem}",
+  "In my studio, {topic} comes up every week. {problem}",
   "Here is the thing I tell every {audience} client before we touch {topic}: {problem}",
  ],
  "brief": [
@@ -102,7 +102,7 @@ SECTION_BANK = {
   "For {topic}, I use a repeatable sequence: hook, context, proof, payoff, action. I keep each beat between two and six seconds for short-form, or one clear chapter for long-form. I write captions before I finalise the edit, not after, because caption rhythm changes pacing. Then I export a review copy and ask one person outside the project to tell me the message in their own words.",
  ],
  "field": [
-  "On a recent {topic} project for {audience}, I filmed three versions of the opening and kept the one where the result appeared in the first two seconds. The rest of the edit was ordinary — a clear middle and one CTA — but the first decision changed everything. I also added on-screen text in the language the customer actually speaks, which is often Hinglish for {city} businesses.",
+  "On a recent {topic} project for {audience}, I filmed three versions of the opening and kept the one where the result appeared in the first two seconds. The rest of the edit was ordinary — a clear middle and one CTA — but the first decision changed everything. I also added on-screen text in the language the customer actually speaks, which is often the local customer language for {city} businesses.",
   "I remember a {topic} job where the client wanted a longer intro. We tested two cuts: the original with a fifteen-second setup and a shorter one that opened on the problem. The shorter version held more viewers and produced more {outcome}. That is the pattern I now use with {audience}: prove early, explain afterwards.",
   "A {city} client once sent me a {topic} brief with a single line of copy. I asked for ten customer questions instead. Those questions became the structure of the whole piece, and because they came from real enquiries, the result felt specific rather than generic. That is my favourite shortcut for {audience} work.",
  ],
@@ -234,7 +234,7 @@ def build_articles():
                     faq = [
                       {"q": f"How long does {topic} take you?", "a": f"For {audience}, I block one session for the brief, one for the build and one for review. The exact time depends on source material, but the three-session structure stays the same."},
                       {"q": f"What do you need before starting {topic}?", "a": f"A one-line outcome, brand assets, two references and the raw files. I also ask which {metric} matters so the first draft can be judged fairly."},
-                      {"q": f"Do you work with {audience} outside {city}?", "a": "Yes — most of my work is remote. I keep the same briefing and review steps whether the client is in Hisar or another city."},
+                      {"q": f"Do you work with {audience} outside {city}?", "a": "Yes — most of my work is remote. I keep the same briefing and review steps whether the client is in {city} or another city."},
                       {"q": f"How do you know {topic} worked?", "a": f"I compare the stated promise against {metric} and one qualitative signal (a message, a call or a comment). I change exactly one variable before the next round."},
                     ]
                     date = start + datetime.timedelta(days=(n * 7) % 730)
@@ -291,7 +291,7 @@ def cover_svg(a):
 <rect width="{W}" height="{H}" fill="url(#g)"/>{''.join(shapes)}{motif}
 <text x="60" y="90" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#fff" opacity=".95">{a['short'].upper()} · {a['format'].upper()}</text>
 <text x="60" y="600" font-family="Arial,sans-serif" font-size="46" font-weight="700" fill="#fff">{label}</text>
-<text x="60" y="645" font-family="Arial,sans-serif" font-size="24" fill="#fff" opacity=".8">by Natwar Singh Rathore · Hisar, India</text>
+<text x="60" y="645" font-family="Arial,sans-serif" font-size="24" fill="#fff" opacity=".8">by Natwar Singh Rathore · Worldwide</text>
 </svg>'''
 
 
