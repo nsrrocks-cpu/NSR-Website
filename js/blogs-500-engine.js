@@ -41,10 +41,19 @@ function upsertMeta(attr, key, content) {
 function articleCanonical(article) {
   return `${SEO_ORIGIN}/blog/?article=${encodeURIComponent(article.id)}`;
 }
+const ART_ASSET_VERSION = "20261220b";
+/* Pilot media paths shipped before the XML-escape fix and are cached
+   immutable at the edge; a version query forces fresh copies without
+   renaming the files on disk. Dynamic /art/ URLs already vary by heading. */
+function withArtVersion(url) {
+  if (typeof url !== "string") return url;
+  if (!url.startsWith("/media/articles/") && !url.startsWith("/media/article-art/")) return url;
+  return /[?&]v=/.test(url) ? url : url + (url.includes("?") ? "&" : "?") + "v=" + ART_ASSET_VERSION;
+}
 function resolvedArticleImage(article, w = 1400) {
   const raw = article?.images?.[0];
-  if (raw) return raw;              // the article's own topical cover (svg/webp)
-  return blogPhoto(article, w);     // category-photo fallback only
+  if (raw) return withArtVersion(raw); // the article's own topical cover (svg/webp)
+  return blogPhoto(article, w);        // category-photo fallback only
 }
 function setArticleSeo(article) {
   const url = articleCanonical(article);
@@ -754,8 +763,8 @@ function articleInlineFigure(article, i) {
   const uniqueStored = stored && stored.startsWith("/media/articles/");
   const headingSeed = heading || article.topic || article.title || "field notes";
   const dynamic = `/art/${encodeURIComponent(article.id)}-s${i + 1}.svg?c=${encodeURIComponent(article.category || "branding")}&h=${encodeURIComponent(headingSeed.slice(0, 120))}`;
-  const src = uniqueStored ? stored : dynamic;
-  const altSrc = !uniqueStored && stored && stored !== src ? stored : "";
+  const src = uniqueStored ? withArtVersion(stored) : dynamic;
+  const altSrc = !uniqueStored && stored && stored !== src ? withArtVersion(stored) : "";
   const alt = uniqueStored
     ? ((article.imageAlts || [])[i + 1] || "")
     : `${headingSeed} — illustration for ${article.audience || article.categoryLabel || "brand and marketing teams"}`;

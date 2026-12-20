@@ -528,7 +528,7 @@ for (const a of photoAuditSet) {
     if (!img.startsWith(own) || img.length <= own.length) photoMismatches.push(`${a.id}: dynamic art mismatch ${img}`);
     if (!fallback.startsWith("/media/") || !exists(fallback.split("?")[0].replace(/^\//, ""))) photoMismatches.push(`${a.id}: missing local fallback ${fallback}`);
   } else {
-    if (!/^\/media\/articles\/[a-z0-9-]+\.svg$/.test(img) || !exists(img.replace(/^\//, ""))) photoMismatches.push(`${a.id}: indexed cover not local/unique ${img}`);
+    if (!/^\/media\/articles\/[a-z0-9-]+\.svg(?:\?v=[a-z0-9]+)?$/.test(img) || !exists(img.split("?")[0].replace(/^\//, ""))) photoMismatches.push(`${a.id}: indexed cover not local/unique ${img}`);
   }
 }
 check("blog covers are unique per-article artwork (built-in /art/ + indexed /media/articles/) across 1,100 + 901 sampled",
@@ -563,18 +563,19 @@ const catAudienceIssues = Object.entries(globalThis.CWBlogs?.categories || {}).f
 check("all 10 blog categories rotate across every configured audience", catAudienceIssues.length === 0, catAudienceIssues.join(", "));
 
 const indexById = new Map(extraIndex.map((r) => [r.id, r]));
+const coverBase = (u) => String(u || "").split("?")[0];
 const expectedCover = (id) => {
   const row = indexById.get(decodeURIComponent(id));
-  if (row) return row.i;
+  if (row) return coverBase(row.i);
   const a = globalThis.CWBlogs?.findArticle(id);
-  return a ? globalThis.CWBlogs.resolvedImage(a) : "";
+  return a ? coverBase(globalThis.CWBlogs.resolvedImage(a)) : "";
 };
 const prerenderCards = [...blogHtml.matchAll(/<article class="article-card[^"]*" data-article-id="([^"]+)">[\s\S]*?<img src="([^"]+)"/g)];
 const prerenderMismatch = prerenderCards.filter((m) => {
   const expected = expectedCover(m[1]);
-  return !expected || m[2] !== expected;
+  return !expected || coverBase(m[2]) !== expected;
 });
-check("blog/index.html 12 prerendered covers match article index / resolvedImage 100%",
+check("blog/index.html 12 prerendered covers match article index / resolvedImage 100% (versioned URLs)",
   prerenderCards.length === 12 && prerenderMismatch.length === 0,
   `${prerenderCards.length} cards, ${prerenderMismatch.length} mismatches`);
 
@@ -583,7 +584,7 @@ const homeJournalMismatch = homeJournalCards.filter((m) => {
   const id = decodeURIComponent(m[1]);
   const expected = expectedCover(id);
   const inBundle = homeBundle.includes(`"id":"${id}"`) && homeBundle.includes(`"image":"${m[2]}"`);
-  return !expected || m[2] !== expected || !inBundle;
+  return !expected || coverBase(m[2]) !== expected || !inBundle;
 });
 check("home/index.html & bundle journal covers match article index / resolvedImage 100%",
   homeJournalCards.length === 6 && homeJournalMismatch.length === 0,

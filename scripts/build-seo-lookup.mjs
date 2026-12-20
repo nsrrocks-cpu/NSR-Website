@@ -2,7 +2,7 @@
 /**
  * Generate compact edge SEO metadata lookups for Cloudflare Pages middleware:
  * - data/seo-tools.json (all 119 tools)
- * - data/seo-articles-<0..f>.json (16 FNV-1a hash shards covering all 10,101 articles)
+ * - data/seo-articles-<0..f>.json (16 FNV-1a hash shards covering all 10,106 articles)
  *
  * Run: node scripts/build-seo-lookup.mjs
  */
@@ -148,9 +148,12 @@ for (const r of extraIndex) {
   const s = shards[parseInt(fnv1aShard(r.id), 16)];
   if (s[r.id]) continue;
   const pseudo = { id: r.id, title: r.t, category: r.c, audience: r.u, short: r.s, images: r.i ? [r.i] : [] };
-  const img = (blogsCtx.CWBlogs && blogsCtx.CWBlogs.resolvedImage)
+  const rawImg = (blogsCtx.CWBlogs && blogsCtx.CWBlogs.resolvedImage)
     ? blogsCtx.CWBlogs.resolvedImage(pseudo, 1400)
     : (r.i || "/media/og-cover.jpg");
+  const img = rawImg && rawImg.startsWith("/media/articles/") && !rawImg.includes("?")
+    ? rawImg + "?v=20261220b"
+    : rawImg;
   s[r.id] = {
     t: r.t,
     x: r.x,
