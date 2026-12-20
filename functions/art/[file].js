@@ -116,7 +116,7 @@ export function renderArt({ seed = "article", section = 1, category = "branding"
       }).join("")}
       <rect x="64" y="316" width="${Math.round(280 + rand() * 70)}" height="4" fill="${c2}"/>
       ${line1.map((l, i) => `<text x="64" y="${364 + i * 38}" font-family="'Sora','Arial Black',Arial,sans-serif" font-weight="700" font-size="30" fill="${light}">${escXml(l)}</text>`).join("")}
-      <text x="64" y="108" font-family="ui-monospace,Menlo,monospace" font-size="15" letter-spacing="4" fill="${rgba(light, 0.62)}">FIELD NOTE ${num}</text>`;
+      <text x="64" y="132" font-family="ui-monospace,Menlo,monospace" font-size="15" letter-spacing="4" fill="${rgba(light, 0.62)}">FIELD NOTE ${num}</text>`;
   } else if (layout === 1) {
     /* Type specimen / highlight bars */
     const bw = 64 + Math.round(rand() * 120);
@@ -138,10 +138,10 @@ export function renderArt({ seed = "article", section = 1, category = "branding"
     const startX = 64, sw = 104, gap = 18;
     const line1 = wrapTitle(heading, 560, 30);
     body = `
-      <text x="64" y="100" font-family="'Sora','Arial Black',Arial,sans-serif" font-weight="800" font-size="30" fill="${light}">${escXml(line1[0])}</text>
-      ${line1[1] ? `<text x="64" y="140" font-family="'Sora','Arial Black',Arial,sans-serif" font-weight="800" font-size="30" fill="${rgba(light, 0.72)}">${escXml(line1[1])}</text>` : ""}
+      <text x="64" y="148" font-family="'Sora','Arial Black',Arial,sans-serif" font-weight="800" font-size="30" fill="${light}">${escXml(line1[0])}</text>
+      ${line1[1] ? `<text x="64" y="186" font-family="'Sora','Arial Black',Arial,sans-serif" font-weight="800" font-size="30" fill="${rgba(light, 0.72)}">${escXml(line1[1])}</text>` : ""}
       ${swatches.map((swatch, i) => {
-        const h = 128 + Math.round(rand() * 80);
+        const h = 112 + Math.round(rand() * 56);
         const y = 392 - h;
         return `<rect x="${startX + i * (sw + gap)}" y="${y}" width="${sw}" height="${h}" rx="12" fill="${swatch}" opacity="${0.82 + (i % 2) * 0.18}"/>
           <text x="${startX + i * (sw + gap)}" y="${y + h + 22}" font-family="ui-monospace,Menlo,monospace" font-size="12" fill="${rgba(light, 0.65)}">0${i + 1}</text>`;
@@ -154,7 +154,7 @@ export function renderArt({ seed = "article", section = 1, category = "branding"
     /* Layout grid / social template cards */
     const cards = Array.from({ length: 5 }, (_, i) => {
       const col = i % 3, row = Math.floor(i / 3);
-      const x = 452 + col * 136, y = 84 + row * 148;
+      const x = 452 + col * 136, y = 112 + row * 146;
       const fill = i === Math.floor(rand() * 5) ? c2 : rgba(light, i % 2 ? 0.12 : 0.2);
       const stroke = i === 0 ? c1 : "none";
       return `<g transform="rotate(${i === 2 ? rot : 0} ${x + 56} ${y + 62})">
@@ -165,10 +165,10 @@ export function renderArt({ seed = "article", section = 1, category = "branding"
     }).join("");
     const line1 = wrapTitle(heading, 350, 30);
     body = `
-      <text x="64" y="100" font-family="ui-monospace,Menlo,monospace" font-size="14" letter-spacing="4" fill="${rgba(light, 0.62)}">LAYOUT SYSTEM · ${num}</text>
-      ${line1.map((l, i) => `<text x="64" y="${180 + i * 38}" font-family="'Sora','Arial Black',Arial,sans-serif" font-weight="800" font-size="30" fill="${light}">${escXml(l)}</text>`).join("")}
-      <rect x="64" y="254" width="${120 + Math.round(rand() * 120)}" height="6" fill="${c2}"/>
-      <text x="64" y="294" font-family="ui-monospace,Menlo,monospace" font-size="13" letter-spacing="3" fill="${rgba(light, 0.6)}">${escXml(detail)}</text>
+      <text x="64" y="142" font-family="ui-monospace,Menlo,monospace" font-size="14" letter-spacing="4" fill="${rgba(light, 0.62)}">LAYOUT SYSTEM · ${num}</text>
+      ${line1.map((l, i) => `<text x="64" y="${212 + i * 38}" font-family="'Sora','Arial Black',Arial,sans-serif" font-weight="800" font-size="30" fill="${light}">${escXml(l)}</text>`).join("")}
+      <rect x="64" y="286" width="${120 + Math.round(rand() * 120)}" height="6" fill="${c2}"/>
+      <text x="64" y="326" font-family="ui-monospace,Menlo,monospace" font-size="13" letter-spacing="3" fill="${rgba(light, 0.6)}">${escXml(detail)}</text>
       ${cards}
       <path d="M64 420 C 200 396, 300 448, 420 424" stroke="${rgba(c2, 0.7)}" stroke-width="2.5" fill="none"/>`;
   } else if (layout === 4) {
@@ -188,13 +188,13 @@ export function renderArt({ seed = "article", section = 1, category = "branding"
     /* Process path with nodes */
     const pts = Array.from({ length: 5 }, (_, i) => ({
       x: 96 + i * 176,
-      y: 300 - Math.sin(i * 1.15 + rand() * 1.4) * 55 - (i % 2) * 12
+      y: 310 - Math.sin(i * 1.15 + rand() * 1.4) * 50 - (i % 2) * 10
     }));
     const path = "M" + pts.map((p) => `${p.x.toFixed(0)} ${p.y.toFixed(0)}`).join(" L ");
     const line1 = wrapTitle(heading, 770, 32);
     body = `
-      <text x="64" y="86" font-family="ui-monospace,Menlo,monospace" font-size="14" letter-spacing="4" fill="${rgba(light, 0.62)}">PROCESS · ${num}</text>
-      ${line1.map((l, i) => `<text x="64" y="${138 + i * 40}" font-family="'Sora','Arial Black',Arial,sans-serif" font-weight="800" font-size="32" fill="${light}">${escXml(l)}</text>`).join("")}
+      <text x="64" y="126" font-family="ui-monospace,Menlo,monospace" font-size="14" letter-spacing="4" fill="${rgba(light, 0.62)}">PROCESS · ${num}</text>
+      ${line1.map((l, i) => `<text x="64" y="${172 + i * 40}" font-family="'Sora','Arial Black',Arial,sans-serif" font-weight="800" font-size="32" fill="${light}">${escXml(l)}</text>`).join("")}
       <path d="${path}" fill="none" stroke="${rgba(c2, 0.7)}" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
       ${pts.map((p, i) => `<circle cx="${p.x.toFixed(0)}" cy="${p.y.toFixed(0)}" r="${i === 2 ? 15 : 10}" fill="${i === 2 ? light : c1}" stroke="${rgba(light, 0.65)}" stroke-width="2"/>
         <text x="${p.x.toFixed(0)}" y="${(p.y + 38).toFixed(0)}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" fill="${rgba(light, 0.6)}">STEP 0${i + 1}</text>`).join("")}
@@ -223,7 +223,6 @@ export function renderArt({ seed = "article", section = 1, category = "branding"
   <rect width="${W}" height="${H}" fill="url(#g${gid})"/>
   ${shapes}
   ${body}
-  <text x="64" y="${H - 24}" font-family="'Sora',Arial,sans-serif" font-size="13" font-weight="600" letter-spacing="2" fill="${rgba(light, 0.55)}">NATWAR RATHORE CREATIVE WORLD</text>
 </svg>`;
 }
 
