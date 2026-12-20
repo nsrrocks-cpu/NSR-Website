@@ -159,7 +159,8 @@ for (const [label, src] of [["index.html", html], ["home/index.html", homeHtml],
   check(`all in-page anchors resolve (${label})`, missingAnchors.length === 0, missingAnchors.join(", "));
   const localRefs = [...src.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1])
     .filter((r) => !r.startsWith("http") && !r.startsWith("mailto:") && !r.startsWith("tel:") && !r.startsWith("#") && !r.startsWith("data:"));
-  const missingFiles = [...new Set(localRefs.map((r) => r.replace(/^\//, "").split("#")[0].split("?")[0]))].filter((r) => r && !exists(r));
+  const missingFiles = [...new Set(localRefs.map((r) => r.replace(/^\//, "").split("#")[0].split("?")[0]))]
+    .filter((r) => r && !(r.startsWith("art/") && exists("functions/art/[file].js")) && !exists(r));
   check(`no missing local asset references (${label})`, missingFiles.length === 0, missingFiles.join(", "));
   check(`no empty src/href (${label})`, !/(?:src|href)=""/.test(src));
 }
@@ -528,10 +529,12 @@ for (const a of photoAuditSet) {
     if (!img.startsWith(own) || img.length <= own.length) photoMismatches.push(`${a.id}: dynamic art mismatch ${img}`);
     if (!fallback.startsWith("/media/") || !exists(fallback.split("?")[0].replace(/^\//, ""))) photoMismatches.push(`${a.id}: missing local fallback ${fallback}`);
   } else {
-    if (!/^\/media\/articles\/[a-z0-9-]+\.svg(?:\?v=[a-z0-9]+)?$/.test(img) || !exists(img.split("?")[0].replace(/^\//, ""))) photoMismatches.push(`${a.id}: indexed cover not local/unique ${img}`);
+    const own = `/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category)}&h=`;
+    if (!img.startsWith(own) || img.length <= own.length) photoMismatches.push(`${a.id}: indexed dynamic art mismatch ${img}`);
+    if (!fallback.startsWith("/media/articles/") || !exists(fallback.split("?")[0].replace(/^\//, ""))) photoMismatches.push(`${a.id}: indexed local fallback missing ${fallback}`);
   }
 }
-check("blog covers are unique per-article artwork (built-in /art/ + indexed /media/articles/) across 1,100 + 901 sampled",
+check("blog covers are unique per-article /art/ artwork across 1,100 built-in + 901 sampled indexed with local fallbacks",
   photoMismatches.length === 0 && auditCoverImages.size === photoAuditSet.length,
   `${auditCoverImages.size} unique / ${photoAuditSet.length} | ${photoMismatches.slice(0, 5).join(" | ")}`);
 
@@ -564,11 +567,14 @@ check("all 10 blog categories rotate across every configured audience", catAudie
 
 const indexById = new Map(extraIndex.map((r) => [r.id, r]));
 const coverBase = (u) => String(u || "").split("?")[0];
-const expectedCover = (id) => {
-  const row = indexById.get(decodeURIComponent(id));
-  if (row) return coverBase(row.i);
-  const a = globalThis.CWBlogs?.findArticle(id);
-  return a ? coverBase(globalThis.CWBlogs.resolvedImage(a)) : "";
+const expectedCover = (id, raw = false) => {
+  const cleanId = decodeURIComponent(id);
+  const row = indexById.get(cleanId);
+  const source = row
+    ? { id: row.id, title: row.t, category: row.c }
+    : globalThis.CWBlogs?.findArticle(cleanId);
+  const url = source ? globalThis.CWBlogs?.resolvedImage(source) : "";
+  return raw ? url : String(url || "").split("?")[0];
 };
 const prerenderCards = [...blogHtml.matchAll(/<article class="article-card[^"]*" data-article-id="([^"]+)">[\s\S]*?<img src="([^"]+)"/g)];
 const prerenderMismatch = prerenderCards.filter((m) => {

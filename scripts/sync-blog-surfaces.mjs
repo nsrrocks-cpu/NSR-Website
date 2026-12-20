@@ -59,7 +59,9 @@ const ctx = {
 };
 ctx.window = ctx;
 ctx.globalThis = ctx;
-vm.runInNewContext(read("js/blogs-500-engine.js"), ctx, { filename: "blogs-500-engine.js" });
+const engineSource = read("js/blogs-500-engine.js");
+const assetVersion = (engineSource.match(/const ART_ASSET_VERSION = "([^"]+)"/) || [])[1] || "20261220c";
+vm.runInNewContext(engineSource, ctx, { filename: "blogs-500-engine.js" });
 
 const escXml = (s) => String(s ?? "")
   .replace(/&/g, "&amp;")
@@ -115,7 +117,7 @@ let blogHtml = read("blog/index.html");
 const gridRe = /(<section class="blog-grid" id="blog-grid" aria-live="polite">\n\s*)[\s\S]*?(\n\s*<\/section>\n\s*<nav class="blog-pagination")/;
 if (!gridRe.test(blogHtml)) throw new Error("Could not find #blog-grid in blog/index.html");
 blogHtml = blogHtml.replace(gridRe, `$1${cardsHtml}$2`);
-blogHtml = blogHtml.replace(/\/js\/blogs-500-engine\.js\?v=[a-z0-9]+/i, "/js/blogs-500-engine.js?v=20261220b");
+blogHtml = blogHtml.replace(/\/js\/blogs-500-engine\.js\?v=[a-z0-9]+/i, `/js/blogs-500-engine.js?v=${assetVersion}`);
 write("blog/index.html", blogHtml);
 
 const rssItems = allSorted.slice(0, 30).map((a) => {

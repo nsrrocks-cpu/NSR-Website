@@ -41,24 +41,38 @@ function upsertMeta(attr, key, content) {
 function articleCanonical(article) {
   return `${SEO_ORIGIN}/blog/?article=${encodeURIComponent(article.id)}`;
 }
-const ART_ASSET_VERSION = "20261220b";
-/* Pilot media paths shipped before the XML-escape fix and are cached
-   immutable at the edge; a version query forces fresh copies without
-   renaming the files on disk. Dynamic /art/ URLs already vary by heading. */
+const ART_ASSET_VERSION = "20261220c";
+/* Every article and every section renders through the deterministic /art/
+   Pages Function, keyed by article id + heading, so no two cards or figures
+   reuse the old pooled /media/articles placeholders. The version query busts
+   any previously cached /art/ output without renaming files on disk. */
 function withArtVersion(url) {
   if (typeof url !== "string") return url;
   if (!url.startsWith("/media/articles/") && !url.startsWith("/media/article-art/")) return url;
   return /[?&]v=/.test(url) ? url : url + (url.includes("?") ? "&" : "?") + "v=" + ART_ASSET_VERSION;
 }
+function articleArtHeading(article) {
+  return String(article?.title || article?.topic || "Brand identity field notes").slice(0, 110);
+}
+function articleArtUrl(article, suffix) {
+  const cat = encodeURIComponent(article?.category || "branding");
+  const heading = encodeURIComponent(articleArtHeading(article));
+  return `/art/${encodeURIComponent(article.id)}-${suffix}.svg?c=${cat}&h=${heading}&v=${ART_ASSET_VERSION}`;
+}
+function articleFallbackSrc(article, primary) {
+  if (article?._fallbackPhoto) return article._fallbackPhoto;
+  const stored = article?.images?.[0];
+  return stored && stored !== primary && !String(stored).startsWith("/art/") ? withArtVersion(stored) : "";
+}
 function resolvedArticleImage(article, w = 1400) {
+  if (article?.id) return articleArtUrl(article, "cover");
   const raw = article?.images?.[0];
-  if (raw) return withArtVersion(raw); // the article's own topical cover (svg/webp)
-  return blogPhoto(article, w);        // category-photo fallback only
+  return raw ? withArtVersion(raw) : blogPhoto(article, w);
 }
 function setArticleSeo(article) {
   const url = articleCanonical(article);
   const coverImg = resolvedArticleImage(article, 1400);
-  const absImg = coverImg ? SEO_ORIGIN + coverImg : BLOG_SEO.ogImage;
+  const absImg = coverImg && !/\.svg(?:\?|$)/i.test(coverImg) ? SEO_ORIGIN + coverImg : BLOG_SEO.ogImage;
   document.title = `${article.title} | Natwar Rathore Creative World`;
   setHead('meta[name="description"]', "content", article.excerpt);
   setHead('meta[name="robots"]', "content", BLOG_SEO.robots);
@@ -573,12 +587,10 @@ const BLOG_NICHE_HIT = new Map();
     }
   });
   NCW_BLOG_ARTICLES.forEach((a) => {
-    /* Built-in rows had no per-article file, so covers and related thumbs all
-       fell back to a handful of shared stock photos. Point every one at the
-       deterministic /art/ function; keep a pooled photo as an offline fallback. */
-    const heading = (a.title || a.topic || "Brand identity field notes").slice(0, 110);
+    /* Built-in rows keep a pooled photo only as an offline fallback; every
+       displayed cover is the deterministic per-article /art/ illustration. */
     a._fallbackPhoto = blogPhoto(a, 1400);
-    a.images = [`/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category || "branding")}&h=${encodeURIComponent(heading)}`];
+    a.images = [articleArtUrl(a, "cover")];
   });
 })();
 
@@ -613,7 +625,8 @@ function articleCover(article, large = false, wide = false) {
   const eager = large || wide;
   const imgSrc = resolvedArticleImage(article, w);
   const h = Math.round(w * (imgSrc.startsWith("/art/") ? 520 / 900 : 9 / 16));
-  const fallbackAttr = article._fallbackPhoto ? ` data-blog-alt-src="${esc(article._fallbackPhoto)}"` : "";
+  const fallbackSrc = articleFallbackSrc(article, imgSrc);
+  const fallbackAttr = fallbackSrc ? ` data-blog-alt-src="${esc(fallbackSrc)}"` : "";
   return `<div class="article-cover${large ? " article-cover--lg" : ""}${wide ? " article-cover--wide" : ""}" style="--pill:${cat.hue}">
     <img src="${imgSrc}"${fallbackAttr} alt="${esc(article.topic || article.title)} for ${esc(article.audience || article.categoryLabel)}" loading="${eager ? "eager" : "lazy"}" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
     <span class="article-cover__shade"></span>
@@ -754,23 +767,14 @@ function articleInlineFigure(article, i) {
   const sec = Array.isArray(article.sections) ? article.sections[i] : null;
   const heading = sec && sec.heading ? sec.heading : "";
   const stored = Array.isArray(article.images) && article.images.length > 1 ? article.images[i + 1] : "";
-  /* Only the pilot/rewrite batches ship per-article section files under
-     /media/articles/. Older rows point at shared topic pools (article-art),
-     which is why thousands of posts showed identical pictures. Those now
-     render through the deterministic /art/ Pages Function, so every section
-     of every article gets a unique, cached SVG (with the pooled file kept as
-     an onerror fallback for non-function environments). */
-  const uniqueStored = stored && stored.startsWith("/media/articles/");
+  /* Every section renders through the deterministic /art/ Pages Function so
+     each article + heading gets its own cached illustration. Legacy pooled
+     files and pilot section SVGs stay only as an onerror fallback. */
   const headingSeed = heading || article.topic || article.title || "field notes";
-  const dynamic = `/art/${encodeURIComponent(article.id)}-s${i + 1}.svg?c=${encodeURIComponent(article.category || "branding")}&h=${encodeURIComponent(headingSeed.slice(0, 120))}`;
-  const src = uniqueStored ? withArtVersion(stored) : dynamic;
-  const altSrc = !uniqueStored && stored && stored !== src ? withArtVersion(stored) : "";
-  const alt = uniqueStored
-    ? ((article.imageAlts || [])[i + 1] || "")
-    : `${headingSeed} — illustration for ${article.audience || article.categoryLabel || "brand and marketing teams"}`;
-  const cap = uniqueStored
-    ? ((article.imageCaptions || [])[i + 1] || "")
-    : (headingSeed || "Natwar Rathore Creative World");
+  const src = `/art/${encodeURIComponent(article.id)}-s${i + 1}.svg?c=${encodeURIComponent(article.category || "branding")}&h=${encodeURIComponent(headingSeed.slice(0, 120))}&v=${ART_ASSET_VERSION}`;
+  const altSrc = stored && stored !== src ? withArtVersion(stored) : "";
+  const alt = `${headingSeed} — illustration for ${article.audience || article.categoryLabel || "brand and marketing teams"}`;
+  const cap = headingSeed || "Natwar Rathore Creative World";
   const isJpg = /\.jpe?g$/i.test(src);
   const srcset = isJpg && src.includes("-1400.jpg") ? `${esc(src.replace("-1400.jpg", "-800.jpg"))} 800w, ${esc(src)} 1400w` : "";
   return `<figure class="ncw-inline-fig"><img src="${esc(src)}"${srcset ? ` srcset="${srcset}" sizes="(max-width: 720px) 92vw, 900px"` : ""}${altSrc ? ` data-blog-alt-src="${esc(altSrc)}"` : ""} alt="${esc(alt)}" loading="lazy" decoding="async" width="${isJpg ? 1400 : 900}" height="${isJpg ? 788 : 520}" data-blog-fallback="1">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
@@ -857,14 +861,14 @@ async function openArticle(articleOrId) {
     <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${[...new Set(article.tools || [])].map((id) => `<a class="chip" href="/tools/?tool=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(toolNameById(id))} ↗</a>`).join("")}</div></div>
     <div class="ncw-article-cta"><p>Need a logo or brand identity for your business? Send your country and industry — Natwar replies with a fixed logo &amp; identity package quote for the UK, US, Australia, UAE &amp; worldwide.</p><a class="btn-primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I'm in [UK / US / Australia / UAE / Other] and I need a logo & brand identity package. I was reading “${displayTitle}”.`)}">Get a logo quote on WhatsApp ↗</a></div>
     ${articleNav}
-    ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}">${r.images?.[0] ? `<img class="ncw-related-thumb" src="${esc(resolvedArticleImage(r, 400))}"${r._fallbackPhoto ? ` data-blog-alt-src="${esc(r._fallbackPhoto)}"` : ""} alt="" width="144" height="81" loading="lazy" decoding="async">` : ""}<span class="ncw-related-copy"><strong>${esc(formatDisplayTitle(r.title))}</strong><span>${esc(r.excerpt)}</span></span></button>`).join("")}</div>` : ""}`;
+    ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => { const art = resolvedArticleImage(r, 400); const fb = articleFallbackSrc(r, art); return `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}">${r.images?.[0] || fb ? `<img class="ncw-related-thumb" src="${esc(art)}"${fb ? ` data-blog-alt-src="${esc(fb)}"` : ""} alt="" width="144" height="81" loading="lazy" decoding="async">` : ""}<span class="ncw-related-copy"><strong>${esc(formatDisplayTitle(r.title))}</strong><span>${esc(r.excerpt)}</span></span></button>`; }).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";
   const share = $("#blog-modal-share"); if (share) share.href = `https://wa.me/?text=${encodeURIComponent(`${article.title} — Natwar Rathore Creative World\n${articleUrl}`)}`;
   document.querySelector("#ncw-blog-schema")?.remove();
   const script = document.createElement("script"); script.type = "application/ld+json"; script.id = "ncw-blog-schema";
   const coverImg = resolvedArticleImage(article, 1400);
-  const nonSvgImages = (article.images || []).filter((u) => u && !String(u).toLowerCase().endsWith(".svg"));
-  const schemaImages = nonSvgImages.length ? nonSvgImages.map((u) => SEO_ORIGIN + u) : [coverImg ? SEO_ORIGIN + coverImg : BLOG_SEO.ogImage];
+  const nonSvgImages = (article.images || []).filter((u) => u && !/\.svg(?:\?|$)/i.test(String(u)));
+  const schemaImages = nonSvgImages.length ? nonSvgImages.map((u) => SEO_ORIGIN + u) : [BLOG_SEO.ogImage];
   script.textContent = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "BlogPosting",

@@ -151,9 +151,7 @@ for (const r of extraIndex) {
   const rawImg = (blogsCtx.CWBlogs && blogsCtx.CWBlogs.resolvedImage)
     ? blogsCtx.CWBlogs.resolvedImage(pseudo, 1400)
     : (r.i || "/media/og-cover.jpg");
-  const img = rawImg && rawImg.startsWith("/media/articles/") && !rawImg.includes("?")
-    ? rawImg + "?v=20261220b"
-    : rawImg;
+  const img = rawImg || "/media/og-cover.jpg";
   s[r.id] = {
     t: r.t,
     x: r.x,
