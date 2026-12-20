@@ -71,9 +71,11 @@ for (let i = 0; i < sorted.length; i += 1000) {
   for (const [id, a] of sorted.slice(i, i + 1000)) {
     const loc = `${ORIGIN}/blog/?article=${encodeURIComponent(id)}`;
     const lastmod = /^\d{4}-\d{2}-\d{2}$/.test(a.d || "") ? a.d : TODAY;
-    const imgPath = String(a.i || "").split("?")[0];
-    const img = imgPath.startsWith("/")
-      ? `\n    <image:image><image:loc>${escXml(ORIGIN + imgPath)}</image:loc><image:title>${escXml(String(a.t || "").slice(0, 120))}</image:title></image:image>`
+    /* Keep the ?c=&h=&v= query: it carries the article category, title and
+       version so the dynamic /art/ SVG renders the correct unique cover. */
+    const imgLoc = String(a.i || "");
+    const img = imgLoc.startsWith("/")
+      ? `\n    <image:image><image:loc>${escXml(ORIGIN + imgLoc)}</image:loc><image:title>${escXml(String(a.t || "").slice(0, 120))}</image:title></image:image>`
       : "";
     xml += `  <url><loc>${escXml(loc)}</loc><lastmod>${lastmod}</lastmod>${img}\n  </url>\n`;
   }

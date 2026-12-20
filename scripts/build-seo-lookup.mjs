@@ -130,21 +130,31 @@ function dimsFor(img) {
 
 const shards = Array.from({ length: 16 }, () => ({}));
 const builtIn = blogsCtx.NCW_BLOG_ARTICLES || [];
+const ART_DIMS = [900, 520];
+function socialFor(article, fallback = "/media/og-cover.jpg") {
+  if (blogsCtx.CWBlogs && blogsCtx.CWBlogs.socialImage) return blogsCtx.CWBlogs.socialImage(article) || fallback;
+  if (blogsCtx.CWBlogs && blogsCtx.CWBlogs.photo) return blogsCtx.CWBlogs.photo(article, 0) || fallback;
+  return fallback;
+}
 for (const a of builtIn) {
   const s = shards[parseInt(fnv1aShard(a.id), 16)];
   const img = (blogsCtx.CWBlogs && blogsCtx.CWBlogs.resolvedImage)
     ? blogsCtx.CWBlogs.resolvedImage(a, 1400)
     : ((a.images && a.images[0]) || "/media/og-cover.jpg");
-  const bdims = dimsFor(img);
+  const photo = socialFor(a);
+  const pdims = dimsFor(photo);
   const bwords = [a.excerpt || "", ...(a.sections || []).map((sec) => sec.body || ""), ...(a.checklist || []), ...(a.takeaways || [])].join(" ").split(/\s+/).filter(Boolean).length;
   s[a.id] = {
     t: a.title,
     x: a.excerpt,
     i: img || "/media/og-cover.jpg",
+    p: photo,
+    iw: ART_DIMS[0],
+    ih: ART_DIMS[1],
+    ...(pdims ? { pw: pdims[0], ph: pdims[1] } : {}),
     d: a.date || "2026-12-06",
     c: a.categoryLabel || a.category || "Journal",
     k: Array.isArray(a.tags) ? a.tags.slice(0, 6) : [],
-    ...(bdims ? { iw: bdims[0], ih: bdims[1] } : {}),
     ...(bwords ? { w: bwords } : {})
   };
 }
@@ -181,15 +191,19 @@ for (const r of extraIndex) {
     ? blogsCtx.CWBlogs.resolvedImage(pseudo, 1400)
     : (r.i || "/media/og-cover.jpg");
   const img = rawImg || "/media/og-cover.jpg";
-  const edims = dimsFor(img);
+  const photo = socialFor(pseudo);
+  const pdims = dimsFor(photo);
   s[r.id] = {
     t: r.t,
     x: r.x,
     i: img || "/media/og-cover.jpg",
+    p: photo,
+    iw: ART_DIMS[0],
+    ih: ART_DIMS[1],
+    ...(pdims ? { pw: pdims[0], ph: pdims[1] } : {}),
     d: r.d || "2026-12-16",
     c: catLabels[r.c] || r.s || "Journal",
     k: Array.isArray(r.k) ? r.k.slice(0, 6) : [],
-    ...(edims ? { iw: edims[0], ih: edims[1] } : {}),
     ...(extraWordCounts[r.id] ? { w: extraWordCounts[r.id] } : {})
   };
 }

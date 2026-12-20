@@ -121,6 +121,39 @@ blogHtml = blogHtml.replace(gridRe, `$1${cardsHtml}$2`);
 blogHtml = blogHtml.replace(/\/js\/blogs-500-engine\.js\?v=[a-z0-9]+/i, `/js/blogs-500-engine.js?v=${engineVersion}`);
 write("blog/index.html", blogHtml);
 
+/* ---- home journal (6 lead guides) + React bundle data ---- */
+const homePosts = LEAD_IDS.map((id) => allSorted.find((a) => a.id === id)).filter(Boolean);
+if (homePosts.length !== LEAD_IDS.length) throw new Error("Could not resolve all 6 home journal posts");
+let homeHtml = read("home/index.html");
+for (let i = 0; i < homePosts.length; i++) {
+  const a = homePosts[i];
+  const img = ctx.CWBlogs.resolvedImage(a, 900);
+  const re = new RegExp(`(<a class="journal__media" href="/blog/\\?article=${a.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*><img )([^>]*?)(/?>)`);
+  if (!re.test(homeHtml)) throw new Error(`Could not find home journal card for ${a.id}`);
+  const alt = `${a.title} — ${a.categoryLabel || "Journal"} guide from Natwar Rathore Creative World`;
+  const attrs = `src="${escHtml(img)}" alt="${escHtml(alt)}" width="900" height="520" loading="${i === 0 ? "eager" : "lazy"}" decoding="async"`;
+  homeHtml = homeHtml.replace(re, `$1${attrs}$3`);
+}
+homeHtml = homeHtml.replace(/\/assets\/index-bn71q_cy\.js\?v=[a-z0-9]+/i, `/assets/index-bn71q_cy.js?v=${engineVersion}`);
+write("home/index.html", homeHtml);
+
+let homeBundle = read("assets/index-bn71q_cy.js");
+const meMatch = homeBundle.match(/var me=(\[\{"id":"logo-design-packages[\s\S]*?\]);/);
+if (!meMatch) throw new Error("Could not find journal array in assets/index-bn71q_cy.js");
+const journal = JSON.parse(meMatch[1]);
+for (const item of journal) {
+  const post = allSorted.find((a) => a.id === item.id);
+  if (!post) throw new Error(`Journal bundle article missing from engine: ${item.id}`);
+  item.image = ctx.CWBlogs.resolvedImage(post, 900);
+}
+homeBundle = homeBundle.replace(meMatch[0], `var me=${JSON.stringify(journal)};`);
+/* Responsive srcset variants only exist for /media/...webp; /art/ SVGs render at 900x520. */
+const oldSe = 'srcSet:(u=>{const i=u.indexOf(`?`),b=i<0?u:u.slice(0,i),q=i<0?``:u.slice(i),s=b.replace(/\\.webp$/i,``);return `${s}-480.webp${q} 480w, ${s}-800.webp${q} 800w, ${b}${q} 1400w`;})(e.image),sizes:t?`(max-width: 900px) 100vw, 960px`:`(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 640px`,alt:`${e.title} — ${e.categoryLabel} guide from Natwar Rathore Creative World`,width:`1400`,height:`788`,loading:t?`eager`:`lazy`,decoding:`async`';
+const newSe = 'srcSet:(u=>u.includes(`/art/`)?undefined:(i=>{const b=i<0?u:u.slice(0,i),q=i<0?``:u.slice(i),s=b.replace(/\\.webp$/i,``);return `${s}-480.webp${q} 480w, ${s}-800.webp${q} 800w, ${b}${q} 1400w`;})(u.indexOf(`?`)))(e.image),sizes:e.image.includes(`/art/`)?undefined:t?`(max-width: 900px) 100vw, 960px`:`(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 640px`,alt:`${e.title} — ${e.categoryLabel} guide from Natwar Rathore Creative World`,width:e.image.includes(`/art/`)?`900`:`1400`,height:e.image.includes(`/art/`)?`520`:`788`,loading:t?`eager`:`lazy`,decoding:`async`';
+if (!homeBundle.includes(oldSe)) throw new Error("Could not patch home journal image component");
+homeBundle = homeBundle.replace(oldSe, newSe);
+write("assets/index-bn71q_cy.js", homeBundle);
+
 const rssItems = allSorted.slice(0, 30).map((a) => {
   const url = `https://natwarrathore.in/blog/?article=${encodeURIComponent(a.id)}`;
   const pub = new Date(`${a.date}T09:00:00+05:30`).toUTCString();
@@ -151,4 +184,4 @@ ${rssItems}
 `;
 write("feed.xml", feedXml);
 
-console.log(`Synced blog/index.html (12 latest branding cards) and feed.xml (30 latest items).`);
+console.log(`Synced blog/index.html (12 latest branding cards), home journal covers, and feed.xml (30 latest items).`);

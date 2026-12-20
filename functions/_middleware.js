@@ -79,15 +79,24 @@ export function buildToolSeo(id, tool) {
 export function buildArticleSeo(id, article) {
   const canonical = `${ORIGIN}/blog/?article=${encodeURIComponent(id)}`;
   const title = `${article.t} | Natwar Rathore Creative World`;
-  const imgPath = article.i && article.i.startsWith("/") ? article.i : "/media/og-cover.jpg";
+  /* The article's displayed cover (`article.i`) is the unique per-article
+     /art/ SVG illustration. Crawlers and social scrapers need a raster
+     photograph, so OG/Twitter and schema use the article's topically matched
+     local photo (`article.p` webp) when present, falling back to og-cover. */
+  const artPath = article.i && article.i.startsWith("/") ? article.i : "";
+  const photoPath = article.p && article.p.startsWith("/") ? article.p
+    : artPath && !/\.svg(?:\?|$)/i.test(artPath) ? artPath : "";
+  const imgPath = photoPath || "/media/og-cover.jpg";
   const schemaImg = `${ORIGIN}${imgPath}`;
-  const socialImg = /\.svg(?:\?|$)/i.test(imgPath) ? DEFAULT_OG_IMAGE : schemaImg;
-  const useDefault = socialImg === DEFAULT_OG_IMAGE;
+  const socialImg = schemaImg;
+  const useDefault = !photoPath;
   const imageType = useDefault ? "image/jpeg"
     : /\.webp(?:\?|$)/i.test(imgPath) ? "image/webp"
     : /\.png(?:\?|$)/i.test(imgPath) ? "image/png" : "image/jpeg";
-  const imageWidth = article.iw || (useDefault ? 1200 : undefined);
-  const imageHeight = article.ih || (useDefault ? 630 : undefined);
+  const imageWidth = (useDefault ? 1200 : (article.pw || article.iw)) || undefined;
+  const imageHeight = (useDefault ? 630 : (article.ph || article.ih)) || undefined;
+  const schemaWidth = imageWidth;
+  const schemaHeight = imageHeight;
   const isoDate = `${article.d || "2026-12-16"}T09:30:00+05:30`;
   return {
     url: canonical,
@@ -109,8 +118,8 @@ export function buildArticleSeo(id, article) {
           "@id": `${canonical}#article`,
           headline: article.t,
           description: article.x,
-          image: article.iw && article.ih
-            ? [{ "@type": "ImageObject", url: schemaImg, width: article.iw, height: article.ih }]
+          image: schemaWidth && schemaHeight
+            ? [{ "@type": "ImageObject", url: schemaImg, width: schemaWidth, height: schemaHeight }]
             : [schemaImg],
           author: { "@type": "Person", "@id": `${ORIGIN}/#person`, name: "Natwar Singh Rathore", url: `${ORIGIN}/`, jobTitle: "Logo & brand identity designer; video editor & producer" },
           publisher: { "@type": "Organization", "@id": `${ORIGIN}/#business`, name: "Natwar Rathore Creative World", logo: { "@type": "ImageObject", url: `${ORIGIN}/media/nr-logo.webp`, width: 661, height: 345 } },
