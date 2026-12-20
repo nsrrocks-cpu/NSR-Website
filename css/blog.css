@@ -213,3 +213,9 @@ html[data-theme="light"] .chip--active{color:#fff}
 @media(max-width:720px){.blog-nav{display:none}.blog-main{padding-top:32px}}
 @media(max-width:900px){.blog-modal{padding:0}.blog-modal__panel{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;border:0}.blog-modal__body{max-height:100dvh;padding:0 20px 56px}.reader-progress,.ncw-article-preview{margin-left:-20px;margin-right:-20px}}
 @media(max-width:640px){.ncw-article-cta .btn-primary{width:100%}}
+
+/* Crawlable category navigation (static anchors; JS chips re-render above). */
+.blog-catnav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.blog-catnav a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;border-radius:999px;border:1px solid var(--line);color:var(--text);font-size:13px;font-weight:600;text-decoration:none}
+.blog-catnav a:hover{border-color:var(--violet)}
+.blog-catnav a span{font-size:11px;opacity:.65;font-weight:600}

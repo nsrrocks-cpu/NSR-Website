@@ -40,6 +40,10 @@ export function buildToolSeo(id, tool) {
     ogType: "website",
     description: tool.d,
     image: DEFAULT_OG_IMAGE,
+    imageType: "image/jpeg",
+    imageWidth: 1200,
+    imageHeight: 630,
+    imageAlt: `${tool.n} — free browser tool by Natwar Rathore Creative World`,
     schemaId: "ncw-tool-schema",
     schema: {
       "@context": "https://schema.org",
@@ -77,6 +81,12 @@ export function buildArticleSeo(id, article) {
   const imgPath = article.i && article.i.startsWith("/") ? article.i : "/media/og-cover.jpg";
   const schemaImg = `${ORIGIN}${imgPath}`;
   const socialImg = /\.svg(?:\?|$)/i.test(imgPath) ? DEFAULT_OG_IMAGE : schemaImg;
+  const useDefault = socialImg === DEFAULT_OG_IMAGE;
+  const imageType = useDefault ? "image/jpeg"
+    : /\.webp(?:\?|$)/i.test(imgPath) ? "image/webp"
+    : /\.png(?:\?|$)/i.test(imgPath) ? "image/png" : "image/jpeg";
+  const imageWidth = article.iw || (useDefault ? 1200 : undefined);
+  const imageHeight = article.ih || (useDefault ? 630 : undefined);
   const isoDate = `${article.d || "2026-12-16"}T09:30:00+05:30`;
   return {
     url: canonical,
@@ -85,6 +95,10 @@ export function buildArticleSeo(id, article) {
     ogType: "article",
     description: article.x,
     image: socialImg,
+    imageType,
+    imageWidth,
+    imageHeight,
+    imageAlt: article.t,
     schemaId: "ncw-blog-schema",
     schema: {
       "@context": "https://schema.org",
@@ -93,14 +107,18 @@ export function buildArticleSeo(id, article) {
           "@type": "BlogPosting",
           headline: article.t,
           description: article.x,
-          image: [schemaImg],
-          author: { "@type": "Person", "@id": `${ORIGIN}/#person`, name: "Natwar Singh Rathore", url: `${ORIGIN}/` },
-          publisher: { "@type": "Organization", "@id": `${ORIGIN}/#business`, name: "Natwar Rathore Creative World", logo: { "@type": "ImageObject", url: `${ORIGIN}/media/nr-logo.webp` } },
+          image: article.iw && article.ih
+            ? [{ "@type": "ImageObject", url: schemaImg, width: article.iw, height: article.ih }]
+            : [schemaImg],
+          author: { "@type": "Person", "@id": `${ORIGIN}/#person`, name: "Natwar Singh Rathore", url: `${ORIGIN}/`, jobTitle: "Logo & brand identity designer; video editor & producer" },
+          publisher: { "@type": "Organization", "@id": `${ORIGIN}/#business`, name: "Natwar Rathore Creative World", logo: { "@type": "ImageObject", url: `${ORIGIN}/media/nr-logo.webp`, width: 661, height: 345 } },
           datePublished: isoDate,
           dateModified: isoDate,
           mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
           articleSection: article.c || "Journal",
-          inLanguage: "en"
+          inLanguage: "en",
+          ...(Array.isArray(article.k) && article.k.length ? { keywords: article.k.join(", ") } : {}),
+          ...(article.w ? { wordCount: article.w } : {})
         },
         {
           "@type": "BreadcrumbList",
@@ -113,6 +131,16 @@ export function buildArticleSeo(id, article) {
       ]
     }
   };
+}
+
+function imageMetaTags(seo) {
+  const parts = [];
+  if (seo.imageType) parts.push(`<meta property="og:image:type" content="${escAttr(seo.imageType)}" />`);
+  if (seo.imageWidth) parts.push(`<meta property="og:image:width" content="${seo.imageWidth}" />`);
+  if (seo.imageHeight) parts.push(`<meta property="og:image:height" content="${seo.imageHeight}" />`);
+  if (seo.imageAlt) parts.push(`<meta property="og:image:alt" content="${escAttr(seo.imageAlt)}" />`);
+  if (seo.imageAlt) parts.push(`<meta name="twitter:image:alt" content="${escAttr(seo.imageAlt)}" />`);
+  return parts.length ? parts.join("\n") + "\n" : "";
 }
 
 export function applySeoFallback(html, seo) {
@@ -128,8 +156,11 @@ export function applySeoFallback(html, seo) {
   out = out.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escAttr(seo.ogTitle)}" />`);
   out = out.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escAttr(seo.description)}" />`);
   out = out.replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${escAttr(seo.image)}" />`);
+  /* Static pages ship og-cover dimensions (jpeg 1200x630); deep links swap in
+     the article/tool image, so stale type/size/alt tags must not survive. */
+  out = out.replace(/<meta\s+(?:property|name)="(?:og:image:(?:type|width|height|alt)|twitter:image:alt)"[^>]*\/?>/gi, "");
   out = out.replace(/<script\s+type="application\/ld\+json"([^>]*)>/gi, '<script type="application/ld+json-baseline" data-ncw-parked="1"$1>');
-  out = out.replace(/<\/head>/i, `<script type="application/ld+json" id="${seo.schemaId}">${safeJsonLd(seo.schema)}</script>\n</head>`);
+  out = out.replace(/<\/head>/i, `${imageMetaTags(seo)}<script type="application/ld+json" id="${seo.schemaId}">${safeJsonLd(seo.schema)}</script>\n</head>`);
   return out;
 }
 
@@ -147,6 +178,11 @@ function rewriteWithHtmlRewriter(response, seo) {
       .on('meta[name="twitter:title"]', { element(el) { el.setAttribute("content", seo.ogTitle); } })
       .on('meta[name="twitter:description"]', { element(el) { el.setAttribute("content", seo.description); } })
       .on('meta[name="twitter:image"]', { element(el) { el.setAttribute("content", seo.image); } })
+      .on('meta[property="og:image:type"]', { element(el) { el.remove(); } })
+      .on('meta[property="og:image:width"]', { element(el) { el.remove(); } })
+      .on('meta[property="og:image:height"]', { element(el) { el.remove(); } })
+      .on('meta[property="og:image:alt"]', { element(el) { el.remove(); } })
+      .on('meta[name="twitter:image:alt"]', { element(el) { el.remove(); } })
       .on('script[type="application/ld+json"]', {
         element(el) {
           el.setAttribute("type", "application/ld+json-baseline");
@@ -155,7 +191,7 @@ function rewriteWithHtmlRewriter(response, seo) {
       })
       .on("head", {
         element(el) {
-          el.append(`<script type="application/ld+json" id="${seo.schemaId}">${safeJsonLd(seo.schema)}</script>`, { html: true });
+          el.append(`${imageMetaTags(seo)}<script type="application/ld+json" id="${seo.schemaId}">${safeJsonLd(seo.schema)}</script>`, { html: true });
         }
       })
       .transform(response);

@@ -70,6 +70,9 @@ test("tool deep link rewrites canonical, title, OG, and parks baseline schema", 
   assert.match(html, /<meta property="og:url" content="https:\/\/natwarrathore\.in\/tools\/\?tool=ai-caption-hashtag-generator"/);
   assert.match(html, /id="ncw-tool-schema"/);
   assert.match(html, /"@type":"WebApplication"/);
+  assert.match(html, /<meta property="og:image:type" content="image\/jpeg" \/>/);
+  assert.match(html, /<meta property="og:image:width" content="1200" \/>/);
+  assert.doesNotMatch(html, /<meta property="og:image:alt" content="Creator Lab/);
   assert.match(html, /application\/ld\+json-baseline/);
 });
 
@@ -91,4 +94,11 @@ test("article deep link rewrites canonical, OG article type, and BlogPosting sch
   assert.match(html, /id="ncw-blog-schema"/);
   assert.match(html, /"@type":"BlogPosting"/);
   assert.match(html, /application\/ld\+json-baseline/);
+  /* Image tags must describe the article photo, not the static og-cover.jpg. */
+  assert.match(html, /<meta property="og:image:type" content="image\/webp" \/>/);
+  assert.match(html, /<meta property="og:image:width" content="1400" \/>/);
+  assert.doesNotMatch(html, /og:image:type" content="image\/jpeg"/);
+  assert.match(html, /"ImageObject"/);
+  assert.match(html, /"keywords":"[^"]+"/);
+  assert.match(html, /"wordCount":\d+/);
 });

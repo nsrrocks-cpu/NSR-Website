@@ -323,6 +323,11 @@ def sitemaps(rows):
     if os.path.exists(core_path):
         old = open(core_path, encoding="utf-8").read()
         core_urls = re.findall(r"<loc>(.*?)</loc>", old)
+    # Article/tool deep links are owned by scripts/build-sitemaps.mjs (which
+    # also adds the 1,100 built-in articles + cover images this legacy
+    # generator cannot see). Keep them out of core so reruns stay consistent,
+    # and always run build-sitemaps.mjs after this script.
+    core_urls = [u for u in core_urls if "?article=" not in u and "?tool=" not in u]
     core_urls = list(dict.fromkeys(core_urls + [f"{ORIGIN}/blog/"]))
     with open(os.path.join(ROOT, "sitemap-core.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')

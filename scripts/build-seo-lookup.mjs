@@ -115,6 +115,19 @@ for (const t of tools) {
 }
 fs.writeFileSync(path.join(ROOT, "data/seo-tools.json"), JSON.stringify(toolsMap));
 
+/* Exact cover dimensions so edge OG/Twitter tags and ImageObject schema
+   never claim the wrong size or type for an article photograph. */
+const photoDims = { "/media/og-cover.jpg": [1200, 630] };
+try {
+  for (const c of JSON.parse(read("media/photos/credits.json"))) {
+    if (c.file && c.width && c.height) photoDims[c.file] = [c.width, c.height];
+  }
+} catch { /* photos are optional; OG tags then omit dimensions */ }
+function dimsFor(img) {
+  const p = String(img || "").split("?")[0];
+  return photoDims[p] || null;
+}
+
 const shards = Array.from({ length: 16 }, () => ({}));
 const builtIn = blogsCtx.NCW_BLOG_ARTICLES || [];
 for (const a of builtIn) {
@@ -122,12 +135,17 @@ for (const a of builtIn) {
   const img = (blogsCtx.CWBlogs && blogsCtx.CWBlogs.resolvedImage)
     ? blogsCtx.CWBlogs.resolvedImage(a, 1400)
     : ((a.images && a.images[0]) || "/media/og-cover.jpg");
+  const bdims = dimsFor(img);
+  const bwords = [a.excerpt || "", ...(a.sections || []).map((sec) => sec.body || ""), ...(a.checklist || []), ...(a.takeaways || [])].join(" ").split(/\s+/).filter(Boolean).length;
   s[a.id] = {
     t: a.title,
     x: a.excerpt,
     i: img || "/media/og-cover.jpg",
     d: a.date || "2026-12-06",
-    c: a.categoryLabel || a.category || "Journal"
+    c: a.categoryLabel || a.category || "Journal",
+    k: Array.isArray(a.tags) ? a.tags.slice(0, 6) : [],
+    ...(bdims ? { iw: bdims[0], ih: bdims[1] } : {}),
+    ...(bwords ? { w: bwords } : {})
   };
 }
 
@@ -152,12 +170,15 @@ for (const r of extraIndex) {
     ? blogsCtx.CWBlogs.resolvedImage(pseudo, 1400)
     : (r.i || "/media/og-cover.jpg");
   const img = rawImg || "/media/og-cover.jpg";
+  const edims = dimsFor(img);
   s[r.id] = {
     t: r.t,
     x: r.x,
     i: img || "/media/og-cover.jpg",
     d: r.d || "2026-12-16",
-    c: catLabels[r.c] || r.s || "Journal"
+    c: catLabels[r.c] || r.s || "Journal",
+    k: Array.isArray(r.k) ? r.k.slice(0, 6) : [],
+    ...(edims ? { iw: edims[0], ih: edims[1] } : {})
   };
 }
 

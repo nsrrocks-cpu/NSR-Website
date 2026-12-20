@@ -181,6 +181,26 @@ check("sitemap.xml is valid sitemapindex and sub-sitemaps exist", (() => {
 })());
 check("sitemap-core.xml lists tool deep links and /logo-design/ and excludes noindex /motion/",
   sitemapCoreSrc.includes("?tool=") && sitemapCoreSrc.includes("https://natwarrathore.in/logo-design/") && !sitemapCoreSrc.includes("/motion/"));
+check("sitemaps cover all 10,106 articles with cover images and all 119 tools without duplicate locs", (() => {
+  try {
+    const files = fs.readdirSync(ROOT).filter((f) => /^sitemap-(core|articles-\d+)\.xml$/.test(f));
+    const coreLocs = [...read("sitemap-core.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    const toolLocs = coreLocs.filter((u) => u.includes("?tool="));
+    const allLocs = [...coreLocs];
+    let articleCount = 0, imageCount = 0;
+    for (const f of files) {
+      if (!f.startsWith("sitemap-articles")) continue;
+      const src = read(f);
+      const locs = [...src.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+      articleCount += locs.length;
+      imageCount += (src.match(/<image:loc>/g) || []).length;
+      allLocs.push(...locs);
+    }
+    return toolLocs.length === 119 && new Set(toolLocs).size === 119 &&
+      articleCount === 10106 && imageCount === 10106 &&
+      new Set(allLocs).size === allLocs.length;
+  } catch { return false; }
+})(), "core tools + article/image counts");
 check("llms.txt, IndexNow key, and edge SEO lookup files exist",
   exists("llms.txt") && exists("c7e4a92f1d8b4063a5f9e2c1b7d4a803.txt") && exists("data/seo-tools.json") &&
   Array.from({ length: 16 }, (_, i) => `data/seo-articles-${i.toString(16)}.json`).every(exists));
