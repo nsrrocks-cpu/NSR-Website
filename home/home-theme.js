@@ -56,3 +56,23 @@
     bg.style.transform = "translate3d(0, 0, 0)";
   }, { passive: true });
 })();
+
+/* Journal cover photographs fall back to the deterministic /art/ SVG if a
+   local photo ever fails to load (CSP-safe: no inline handlers). */
+(() => {
+  document.addEventListener("error", (event) => {
+    const img = event.target;
+    if (!img || img.tagName !== "IMG") return;
+    const alt = img.getAttribute("data-blog-alt-src");
+    if (alt) {
+      img.removeAttribute("data-blog-alt-src");
+      img.src = alt;
+      return;
+    }
+    if (!img.closest || !img.closest(".journal__media")) return;
+    const link = img.closest("a[href*='?article=']");
+    if (!link) return;
+    const id = decodeURIComponent(link.getAttribute("href").split("article=")[1].split("&")[0] || "");
+    if (id) img.src = `/art/${encodeURIComponent(id)}-cover.svg?v=20261220f`;
+  }, true);
+})();

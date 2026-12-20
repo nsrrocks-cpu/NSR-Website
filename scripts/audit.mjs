@@ -475,11 +475,11 @@ check("every built-in article has rich body", articles.every((a) => a.sections?.
 const badCovers = articles.filter((a) => {
   let c = "";
   try { c = globalThis.CWBlogs?.cover ? globalThis.CWBlogs.cover(a) : ""; } catch { c = ""; }
-  const ownArt = c.includes(`src="/art/${encodeURIComponent(a.id)}-cover.svg?`);
-  const fallback = c.includes('data-blog-alt-src="/media/');
-  return !c || !c.includes("<img") || !c.includes("article-cat-pill") || !c.includes("article-format-pill") || !c.includes("article-cover__angle") || !ownArt || !fallback;
+  const ownPhoto = /<img src="\/media\/photos\/[a-z0-9-]+\/[a-z0-9-]+\.webp\?v=/.test(c);
+  const ownArt = c.includes(`data-blog-alt-src="/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category)}&amp;h=`);
+  return !c || !c.includes("<img") || !c.includes("article-cat-pill") || !c.includes("article-format-pill") || !c.includes("article-cover__angle") || !ownPhoto || !ownArt;
 });
-check("all 1,100 built-in articles have local editorial covers with per-article /art/ artwork + local fallback", badCovers.length === 0, `${badCovers.length} bad`);
+check("all 1,100 built-in articles have local editorial photographs with per-article /art/ fallback", badCovers.length === 0, `${badCovers.length} bad`);
 const reelSample = articles.filter((a) => a.category === "reels").slice(0, 12);
 const reelCovers = reelSample.map((a) => globalThis.CWBlogs?.cover?.(a) || "");
 const coverPhotos = reelCovers.map((c) => (c.match(/<img src="([^"]+)"/) || [])[1]);
@@ -517,6 +517,7 @@ const bogusIntroGuard = /(?:^|\/)media\/(?:cw_reels|cw_grading|cw_hero|cw_logo|c
 const photoAuditSet = [...articles, ...sampledIndexed];
 const photoMismatches = [];
 const auditCoverImages = new Set();
+const coverClusters = new Map();
 for (const a of photoAuditSet) {
   const coverHtml = globalThis.CWBlogs?.cover?.(a) || "";
   const img = (coverHtml.match(/<img src="([^"]+)"/) || [])[1] || "";
@@ -524,19 +525,56 @@ for (const a of photoAuditSet) {
   auditCoverImages.add(img);
   if (!img) { photoMismatches.push(`${a.id}: missing cover image`); continue; }
   if (bogusIntroGuard.test(img)) { photoMismatches.push(`${a.id}: shared stock pool image ${img}`); continue; }
-  if (articles.includes(a)) {
-    const own = `/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category)}&h=`;
-    if (!img.startsWith(own) || img.length <= own.length) photoMismatches.push(`${a.id}: dynamic art mismatch ${img}`);
-    if (!fallback.startsWith("/media/") || !exists(fallback.split("?")[0].replace(/^\//, ""))) photoMismatches.push(`${a.id}: missing local fallback ${fallback}`);
-  } else {
-    const own = `/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category)}&h=`;
-    if (!img.startsWith(own) || img.length <= own.length) photoMismatches.push(`${a.id}: indexed dynamic art mismatch ${img}`);
-    if (!fallback.startsWith("/media/articles/") || !exists(fallback.split("?")[0].replace(/^\//, ""))) photoMismatches.push(`${a.id}: indexed local fallback missing ${fallback}`);
+  const photoMatch = img.match(/^\/media\/photos\/([a-z0-9-]+)\/[a-z0-9-]+\.webp\?v=20261220f$/);
+  if (!photoMatch) { photoMismatches.push(`${a.id}: not a versioned local photograph ${img}`); continue; }
+  coverClusters.set(a.id, photoMatch[1]);
+  if (!exists(img.split("?")[0].replace(/^\//, ""))) photoMismatches.push(`${a.id}: missing photo file ${img}`);
+  const own = `/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category)}&h=`;
+  if (!fallback.replace(/&amp;/g, "&").startsWith(own)) photoMismatches.push(`${a.id}: missing per-article /art/ fallback ${fallback}`);
+}
+const verticalPhotoExpect = [
+  [/\b(laundry|dry[- ]?clean|garments?|apparel)\b/i, new Set(["laundry"])],
+  [/\b(clinic|clinics|hospital|hospitals|doctor|doctors|medical|dental|dentist|dentists|pharmacy|patients?)\b/i, new Set(["clinic"])],
+  [/\b(cafe|cafes|café|cafés|coffee|bakery|bakeries|barista)\b/i, new Set(["cafe"])],
+  [/\b(restaurant|restaurants|chef|chefs|kitchen|dining|catering)\b/i, new Set(["restaurant"])],
+  [/\b(real[- ]?estate|property|properties|villa|villas|apartment|apartments|walkthrough|walkthroughs)\b/i, new Set(["realestate"])],
+  [/\b(fitness|gym|gyms|workout|workouts|yoga|athlete|athletes)\b/i, new Set(["fitness"])],
+  [/\b(salon|salons|spa|barber|jewel(?:ry|lery)|bridal)\b/i, new Set(["salon"])]
+];
+const clusterMismatches = [];
+for (const a of photoAuditSet) {
+  const cluster = coverClusters.get(a.id);
+  if (!cluster) continue;
+  const primary = `${a.topic || a.title || ""}`;
+  for (const [re, allowed] of verticalPhotoExpect) {
+    if (re.test(primary)) {
+      if (!allowed.has(cluster)) clusterMismatches.push(`${a.id}: ${re.source.slice(0, 18)} -> ${cluster}`);
+      break;
+    }
   }
 }
-check("blog covers are unique per-article /art/ artwork across 1,100 built-in + 901 sampled indexed with local fallbacks",
-  photoMismatches.length === 0 && auditCoverImages.size === photoAuditSet.length,
-  `${auditCoverImages.size} unique / ${photoAuditSet.length} | ${photoMismatches.slice(0, 5).join(" | ")}`);
+check("blog covers use real local photographs mapped to topical clusters across built-in + sampled indexed with /art/ fallback",
+  photoMismatches.length === 0 && auditCoverImages.size >= 150 && clusterMismatches.length === 0,
+  `${auditCoverImages.size} distinct photos / ${photoAuditSet.length} | ${photoMismatches.slice(0, 3).join(" | ")} | ${clusterMismatches.slice(0, 3).join(" | ")}`);
+let photoCredits = [];
+try { photoCredits = JSON.parse(read("media/photos/credits.json")); } catch { photoCredits = []; }
+check("internet-sourced photographs carry source, author and free license credits",
+  photoCredits.length >= 150 && exists("media/photos/CREDITS.md") &&
+  photoCredits.every((c) => /^\/media\/photos\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/.test(c.file) && exists(c.file.slice(1)) && c.title && c.artist && c.license && /^https:\/\/commons\.wikimedia\.org\//.test(c.source)),
+  `${photoCredits.length} credits`);
+check("article inline figures render local photographs with per-section /art/ fallback", (() => {
+  const sample = articles.slice(0, 5);
+  return sample.every((a) => {
+    const m = articles.indexOf(a);
+    for (let i = 0; i < (a.sections || []).length; i++) {
+      const fig = globalThis.CWBlogs?.articleFigure ? globalThis.CWBlogs.articleFigure(a, i) : "";
+      if (!fig) return false;
+      if (!/<img src="\/media\/photos\/[a-z0-9-]+\/[a-z0-9-]+\.webp\?v=/.test(fig)) return false;
+      if (!fig.includes(`data-blog-alt-src="/art/${encodeURIComponent(a.id)}-s${i + 1}.svg?`)) return false;
+    }
+    return true;
+  });
+})());
 
 const verticalClashGuards = [
   ["clinic", /\b(clinic|clinics|hospital|hospitals|doctor|doctors|medical|health|healthcare|dental|diagnostic|diagnostics|pharmacy|pharma)\b/i],

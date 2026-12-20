@@ -41,14 +41,54 @@ function upsertMeta(attr, key, content) {
 function articleCanonical(article) {
   return `${SEO_ORIGIN}/blog/?article=${encodeURIComponent(article.id)}`;
 }
-const ART_ASSET_VERSION = "20261220e";
-/* Every article and every section renders through the deterministic /art/
-   Pages Function, keyed by article id + heading, so no two cards or figures
-   reuse the old pooled /media/articles placeholders. The version query busts
-   any previously cached /art/ output without renaming files on disk. */
+const ART_ASSET_VERSION = "20261220f";
+/* Every article cover and inline figure now shows a real, freely licensed
+   photograph sourced from Wikimedia Commons and self-hosted under
+   /media/photos/ (credits in media/photos/CREDITS.md). Selection is
+   deterministic per article: topic/audience rules pick a topical photo
+   cluster, then the article id hashes into that cluster. The deterministic
+   /art/ Pages Function stays as the on-brand SVG fallback if a photo ever
+   fails to load. The version query busts any cached asset without renaming
+   files on disk. */
+const CATEGORY_PHOTO_CLUSTERS = {
+  reels: ["creator", "video-production"],
+  youtube: ["creator", "video-production"],
+  branding: ["brand-design", "studio"],
+  ai: ["ai"],
+  local: ["retail", "cafe", "restaurant"],
+  design: ["brand-design", "studio", "typography"],
+  seo: ["seo"],
+  freelance: ["freelance", "hiring"],
+  videoediting: ["video-production"],
+  hiring: ["hiring", "freelance"]
+};
+const PHOTO_RULES = [
+  { re: /\b(laundry|dry[- ]?clean(?:ing|ers?)?|garments?|apparel|fabricare)\b/i, clusters: ["laundry"] },
+  { re: /\b(clinics?|hospitals?|doctors?|medical|health(?:care)?|dental|dentists?|opd|patients?|pharmac(?:y|ies)|diagnostics?|physio(?:therapy)?|surgeons?|paediatric|pediatric)\b/i, clusters: ["clinic"] },
+  { re: /\bcaf[eé]s?(?![a-z0-9_])|\b(?:coffee|bak(?:ery|eries)|baristas?|espresso|latte|cappuccino|croissants?)\b/i, clusters: ["cafe"] },
+  { re: /\b(restaurants?|foods?|kitchens?|catering|dining|chefs?|cuisines?|bistros?|eater(?:y|ies)|menus?|dishes?)\b/i, clusters: ["restaurant"] },
+  { re: /\b(real[- ]?estate|propert(?:y|ies)|walkthroughs?|villas?|builders?|apartments?|site[- ]?(?:visit|progress|office)|handovers?|neighbourhoods?|neighborhoods?|interiors?|architects?|housing|homes?)\b/i, clusters: ["realestate"] },
+  { re: /\b(fitness|gyms?|workouts?|wellness|athletes?|trainers?|transformations?|yoga|pilates|exercises?|strength)\b/i, clusters: ["fitness"] },
+  { re: /\b(salons?|spas?|jewel(?:ry|lery)?|boutiques?|fashion|beaut(?:y|ies)|hospitality|weddings?|bridal|hotels?|barbers?|hair|makeup|skincare clinics?)\b/i, clusters: ["salon"] },
+  { re: /\b(d2c|e-?commerce|ecommerce|packaging|packaged|labels?|unboxing|packshots?|products?|serums?|bottles?|cosmetics?|cosmeceuticals?|supplements?|merchandise)\b/i, clusters: ["packaging"] },
+  { re: /\b(typography|lettering|fonts?|typefaces?|letterpress|printing|print|brochures?|posters?|flyers?|stationery|business cards?|menus?|catalogues?|catalogs?)\b/i, clusters: ["typography", "brand-design"] },
+  { re: /\b(logos?|wordmarks?|monograms?|brand identit(?:y|ies)|rebrand(?:ing)?|brand marks?|brand stor(?:y|ies)|brand colou?rs?|colou?r palettes?|brand books?|brand guidelines?|visual identity)\b/i, clusters: ["brand-design", "studio"] },
+  { re: /\b(coach(?:ing|es)?|institutes?|courses?|education(?:al)?|edtech|admissions?|tuitions?|academ(?:y|ies)|schools?|students?|faculty|lessons?|tutorials?|classes|classrooms?|teachers?|universit(?:y|ies)|colleges?|exams?|learning)\b/i, clusters: ["education"] },
+  { re: /\b(podcasts?|podcasters?|webinars?|microphones?|recording|youtube|content creators?|vlogs?|influencers?|streaming|creators?)\b/i, clusters: ["creator"] },
+  { re: /\b(ai|artificial intelligence|automation|prompts?|synthetic|multilingual|robots?|3d|render(?:ing)?|generative|machine learning)\b/i, clusters: ["ai"] },
+  { re: /\b(seo|schemas?|sitemaps?|canonicals?|backlinks?|search engine|analytics|rankings?|serp|keywords?|traffic|websites?|web design|landing pages?|page speed|core web vitals|google business|gbp)\b/i, clusters: ["seo"] },
+  { re: /\b(premiere|davinci|capcut|colou?r grading|grading|luts?|audio|sound|thumbnails?|documentar(?:y|ies)|gaming|talking[- ]?head|multicam|transitions?|captions?|subtitles?|j-cuts?|l-cuts?|speed ramp(?:ing)?|slow motion|green screen|jump cuts?|motion graphics|exports?|4k|before[- ]?after|b-roll|retention|shorts?|reels?|video edit(?:ing|ors?)|ugc|aftermovies?|event films?|storytelling|viral video|footage|camera|cinematograph(?:y|er)|film(?:making)?)\b/i, clusters: ["video-production", "creator"] },
+  { re: /\b(freelanc(?:e|ing|ers?)|pric(?:ing|e)|quotes?|retainers?|rate cards?|scopes?|onboarding|payments?|revisions?|hiring|agenc(?:y|ies)|briefs?|portfolios?|milestones?|contracts?|trial projects?|roi|hire|editors?|corporate video|clients?)\b/i, clusters: ["freelance", "hiring"] },
+  { re: /\b(local|shops?|stores?|retails?|festivals?|hisar|whatsapp|tier-2|hyperlocal|directions?|walk-ins?|consulting|hardware|markets?|storefronts?|shopping|supermarkets?|customers?)\b/i, clusters: ["retail", "cafe", "restaurant"] },
+  { re: /\b(graphic design(?:er|ers)?|design studios?|creative|illustrations?|posters?|branding|art direction)\b/i, clusters: ["studio", "brand-design"] }
+];
 function withArtVersion(url) {
   if (typeof url !== "string") return url;
   if (!url.startsWith("/media/articles/") && !url.startsWith("/media/article-art/")) return url;
+  return /[?&]v=/.test(url) ? url : url + (url.includes("?") ? "&" : "?") + "v=" + ART_ASSET_VERSION;
+}
+function withPhotoVersion(url) {
+  if (typeof url !== "string" || !url.startsWith("/media/photos/")) return url;
   return /[?&]v=/.test(url) ? url : url + (url.includes("?") ? "&" : "?") + "v=" + ART_ASSET_VERSION;
 }
 function articleArtHeading(article) {
@@ -59,14 +99,47 @@ function articleArtUrl(article, suffix) {
   const heading = encodeURIComponent(articleArtHeading(article));
   return `/art/${encodeURIComponent(article.id)}-${suffix}.svg?c=${cat}&h=${heading}&v=${ART_ASSET_VERSION}`;
 }
+function photoClustersFor(article) {
+  const lib = typeof PHOTO_LIBRARY !== "undefined" ? PHOTO_LIBRARY : {};
+  const primary = String(article?.topic || article?.title || "");
+  const secondary = String(article?.audience || "");
+  const hit = PHOTO_RULES.find((r) => r.re.test(primary)) || PHOTO_RULES.find((r) => r.re.test(secondary));
+  const wanted = hit ? hit.clusters : (CATEGORY_PHOTO_CLUSTERS[article?.category] || CATEGORY_PHOTO_CLUSTERS.branding);
+  const avail = wanted.filter((c) => Array.isArray(lib[c]) && lib[c].length);
+  if (avail.length) return avail;
+  return Object.keys(lib).filter((c) => Array.isArray(lib[c]) && lib[c].length);
+}
+function articlePhoto(article, offset = 0) {
+  const lib = typeof PHOTO_LIBRARY !== "undefined" ? PHOTO_LIBRARY : {};
+  const clusters = photoClustersFor(article);
+  if (!clusters.length) return "";
+  const key = String(article?.id || article?.title || article?.topic || "journal");
+  let pool = [];
+  for (const c of clusters) if (Array.isArray(lib[c])) pool = pool.concat(lib[c]);
+  if (!pool.length) return "";
+  const idx = (hashStr(key + "|photo11") + offset) % pool.length;
+  return withPhotoVersion(pool[idx]);
+}
+function articleInlineArtUrl(article, i, heading) {
+  const cat = encodeURIComponent(article?.category || "branding");
+  const h = encodeURIComponent(String(heading || articleArtHeading(article)).slice(0, 120));
+  return `/art/${encodeURIComponent(article.id)}-s${i + 1}.svg?c=${cat}&h=${h}&v=${ART_ASSET_VERSION}`;
+}
 function articleFallbackSrc(article, primary) {
+  if (article?.id) {
+    const art = articleArtUrl(article, "cover");
+    if (primary !== art) return art;
+  }
   if (article?._fallbackPhoto) return article._fallbackPhoto;
   const stored = article?.images?.[0];
   return stored && stored !== primary && !String(stored).startsWith("/art/") ? withArtVersion(stored) : "";
 }
 function resolvedArticleImage(article, w = 1400) {
-  if (article?.id) return articleArtUrl(article, "cover");
+  const photo = articlePhoto(article, 0);
+  if (photo) return photo;
   const raw = article?.images?.[0];
+  if (raw && !String(raw).startsWith("/media/articles/") && !String(raw).startsWith("/art/")) return withArtVersion(raw);
+  if (article?.id) return articleArtUrl(article, "cover");
   return raw ? withArtVersion(raw) : blogPhoto(article, w);
 }
 function setArticleSeo(article) {
@@ -513,6 +586,242 @@ async function hydrateArticle(article) {
   return job;
 }
 
+/* PHOTO_LIBRARY_START — generated by scripts/build-photo-library.mjs from media/photos/credits.json */
+const PHOTO_LIBRARY = {
+  "brand-design": [
+    "/media/photos/brand-design/brand-design-01.webp",
+    "/media/photos/brand-design/brand-design-02.webp",
+    "/media/photos/brand-design/brand-design-03.webp",
+    "/media/photos/brand-design/brand-design-04.webp",
+    "/media/photos/brand-design/brand-design-05.webp",
+    "/media/photos/brand-design/brand-design-06.webp",
+    "/media/photos/brand-design/brand-design-07.webp",
+    "/media/photos/brand-design/brand-design-08.webp",
+    "/media/photos/brand-design/brand-design-09.webp",
+    "/media/photos/brand-design/brand-design-10.webp",
+    "/media/photos/brand-design/brand-design-12.webp"
+  ],
+  "packaging": [
+    "/media/photos/packaging/packaging-01.webp",
+    "/media/photos/packaging/packaging-06.webp",
+    "/media/photos/packaging/packaging-10.webp",
+    "/media/photos/packaging/packaging-12.webp",
+    "/media/photos/packaging/packaging-14.webp",
+    "/media/photos/packaging/packaging-15.webp",
+    "/media/photos/packaging/packaging-17.webp",
+    "/media/photos/packaging/packaging-19.webp",
+    "/media/photos/packaging/packaging-20.webp",
+    "/media/photos/packaging/packaging-21.webp"
+  ],
+  "typography": [
+    "/media/photos/typography/typography-02.webp",
+    "/media/photos/typography/typography-03.webp",
+    "/media/photos/typography/typography-04.webp",
+    "/media/photos/typography/typography-08.webp",
+    "/media/photos/typography/typography-09.webp",
+    "/media/photos/typography/typography-10.webp",
+    "/media/photos/typography/typography-11.webp",
+    "/media/photos/typography/typography-12.webp",
+    "/media/photos/typography/typography-13.webp",
+    "/media/photos/typography/typography-14.webp"
+  ],
+  "studio": [
+    "/media/photos/studio/studio-01.webp",
+    "/media/photos/studio/studio-02.webp",
+    "/media/photos/studio/studio-03.webp",
+    "/media/photos/studio/studio-04.webp",
+    "/media/photos/studio/studio-05.webp",
+    "/media/photos/studio/studio-06.webp",
+    "/media/photos/studio/studio-07.webp",
+    "/media/photos/studio/studio-08.webp",
+    "/media/photos/studio/studio-09.webp",
+    "/media/photos/studio/studio-10.webp"
+  ],
+  "video-production": [
+    "/media/photos/video-production/video-production-01.webp",
+    "/media/photos/video-production/video-production-02.webp",
+    "/media/photos/video-production/video-production-04.webp",
+    "/media/photos/video-production/video-production-05.webp",
+    "/media/photos/video-production/video-production-07.webp",
+    "/media/photos/video-production/video-production-08.webp",
+    "/media/photos/video-production/video-production-09.webp",
+    "/media/photos/video-production/video-production-10.webp",
+    "/media/photos/video-production/video-production-11.webp",
+    "/media/photos/video-production/video-production-12.webp",
+    "/media/photos/video-production/video-production-13.webp",
+    "/media/photos/video-production/video-production-14.webp",
+    "/media/photos/video-production/video-production-16.webp"
+  ],
+  "creator": [
+    "/media/photos/creator/creator-01.webp",
+    "/media/photos/creator/creator-02.webp",
+    "/media/photos/creator/creator-03.webp",
+    "/media/photos/creator/creator-04.webp",
+    "/media/photos/creator/creator-05.webp",
+    "/media/photos/creator/creator-06.webp",
+    "/media/photos/creator/creator-07.webp",
+    "/media/photos/creator/creator-08.webp",
+    "/media/photos/creator/creator-09.webp",
+    "/media/photos/creator/creator-10.webp",
+    "/media/photos/creator/creator-11.webp",
+    "/media/photos/creator/creator-12.webp"
+  ],
+  "seo": [
+    "/media/photos/seo/seo-01.webp",
+    "/media/photos/seo/seo-02.webp",
+    "/media/photos/seo/seo-03.webp",
+    "/media/photos/seo/seo-04.webp",
+    "/media/photos/seo/seo-05.webp",
+    "/media/photos/seo/seo-06.webp",
+    "/media/photos/seo/seo-07.webp",
+    "/media/photos/seo/seo-08.webp",
+    "/media/photos/seo/seo-09.webp",
+    "/media/photos/seo/seo-10.webp"
+  ],
+  "freelance": [
+    "/media/photos/freelance/freelance-01.webp",
+    "/media/photos/freelance/freelance-02.webp",
+    "/media/photos/freelance/freelance-03.webp",
+    "/media/photos/freelance/freelance-04.webp",
+    "/media/photos/freelance/freelance-05.webp",
+    "/media/photos/freelance/freelance-06.webp",
+    "/media/photos/freelance/freelance-07.webp",
+    "/media/photos/freelance/freelance-08.webp",
+    "/media/photos/freelance/freelance-09.webp",
+    "/media/photos/freelance/freelance-10.webp"
+  ],
+  "hiring": [
+    "/media/photos/hiring/hiring-02.webp",
+    "/media/photos/hiring/hiring-03.webp",
+    "/media/photos/hiring/hiring-07.webp",
+    "/media/photos/hiring/hiring-08.webp",
+    "/media/photos/hiring/hiring-09.webp",
+    "/media/photos/hiring/hiring-10.webp",
+    "/media/photos/hiring/hiring-12.webp",
+    "/media/photos/hiring/hiring-13.webp"
+  ],
+  "cafe": [
+    "/media/photos/cafe/cafe-01.webp",
+    "/media/photos/cafe/cafe-02.webp",
+    "/media/photos/cafe/cafe-03.webp",
+    "/media/photos/cafe/cafe-04.webp",
+    "/media/photos/cafe/cafe-05.webp",
+    "/media/photos/cafe/cafe-06.webp",
+    "/media/photos/cafe/cafe-07.webp",
+    "/media/photos/cafe/cafe-08.webp",
+    "/media/photos/cafe/cafe-09.webp",
+    "/media/photos/cafe/cafe-10.webp",
+    "/media/photos/cafe/cafe-11.webp",
+    "/media/photos/cafe/cafe-12.webp"
+  ],
+  "restaurant": [
+    "/media/photos/restaurant/restaurant-01.webp",
+    "/media/photos/restaurant/restaurant-02.webp",
+    "/media/photos/restaurant/restaurant-03.webp",
+    "/media/photos/restaurant/restaurant-04.webp",
+    "/media/photos/restaurant/restaurant-05.webp",
+    "/media/photos/restaurant/restaurant-07.webp",
+    "/media/photos/restaurant/restaurant-09.webp",
+    "/media/photos/restaurant/restaurant-11.webp",
+    "/media/photos/restaurant/restaurant-12.webp",
+    "/media/photos/restaurant/restaurant-13.webp"
+  ],
+  "clinic": [
+    "/media/photos/clinic/clinic-01.webp",
+    "/media/photos/clinic/clinic-02.webp",
+    "/media/photos/clinic/clinic-03.webp",
+    "/media/photos/clinic/clinic-06.webp",
+    "/media/photos/clinic/clinic-07.webp",
+    "/media/photos/clinic/clinic-08.webp",
+    "/media/photos/clinic/clinic-09.webp",
+    "/media/photos/clinic/clinic-10.webp",
+    "/media/photos/clinic/clinic-11.webp"
+  ],
+  "salon": [
+    "/media/photos/salon/salon-01.webp",
+    "/media/photos/salon/salon-02.webp",
+    "/media/photos/salon/salon-03.webp",
+    "/media/photos/salon/salon-04.webp",
+    "/media/photos/salon/salon-05.webp",
+    "/media/photos/salon/salon-06.webp",
+    "/media/photos/salon/salon-08.webp",
+    "/media/photos/salon/salon-09.webp",
+    "/media/photos/salon/salon-10.webp"
+  ],
+  "fitness": [
+    "/media/photos/fitness/fitness-01.webp",
+    "/media/photos/fitness/fitness-05.webp",
+    "/media/photos/fitness/fitness-06.webp",
+    "/media/photos/fitness/fitness-07.webp",
+    "/media/photos/fitness/fitness-08.webp",
+    "/media/photos/fitness/fitness-10.webp",
+    "/media/photos/fitness/fitness-12.webp",
+    "/media/photos/fitness/fitness-13.webp",
+    "/media/photos/fitness/fitness-14.webp",
+    "/media/photos/fitness/fitness-15.webp"
+  ],
+  "realestate": [
+    "/media/photos/realestate/realestate-01.webp",
+    "/media/photos/realestate/realestate-02.webp",
+    "/media/photos/realestate/realestate-03.webp",
+    "/media/photos/realestate/realestate-04.webp",
+    "/media/photos/realestate/realestate-06.webp",
+    "/media/photos/realestate/realestate-07.webp",
+    "/media/photos/realestate/realestate-09.webp",
+    "/media/photos/realestate/realestate-10.webp",
+    "/media/photos/realestate/realestate-11.webp",
+    "/media/photos/realestate/realestate-12.webp"
+  ],
+  "retail": [
+    "/media/photos/retail/retail-01.webp",
+    "/media/photos/retail/retail-02.webp",
+    "/media/photos/retail/retail-04.webp",
+    "/media/photos/retail/retail-05.webp",
+    "/media/photos/retail/retail-06.webp",
+    "/media/photos/retail/retail-07.webp",
+    "/media/photos/retail/retail-08.webp",
+    "/media/photos/retail/retail-09.webp",
+    "/media/photos/retail/retail-11.webp",
+    "/media/photos/retail/retail-12.webp",
+    "/media/photos/retail/retail-13.webp",
+    "/media/photos/retail/retail-14.webp"
+  ],
+  "laundry": [
+    "/media/photos/laundry/laundry-01.webp",
+    "/media/photos/laundry/laundry-02.webp",
+    "/media/photos/laundry/laundry-03.webp",
+    "/media/photos/laundry/laundry-04.webp",
+    "/media/photos/laundry/laundry-05.webp",
+    "/media/photos/laundry/laundry-07.webp",
+    "/media/photos/laundry/laundry-08.webp",
+    "/media/photos/laundry/laundry-09.webp",
+    "/media/photos/laundry/laundry-10.webp"
+  ],
+  "education": [
+    "/media/photos/education/education-02.webp",
+    "/media/photos/education/education-03.webp",
+    "/media/photos/education/education-05.webp",
+    "/media/photos/education/education-06.webp",
+    "/media/photos/education/education-08.webp",
+    "/media/photos/education/education-09.webp",
+    "/media/photos/education/education-10.webp",
+    "/media/photos/education/education-13.webp"
+  ],
+  "ai": [
+    "/media/photos/ai/ai-03.webp",
+    "/media/photos/ai/ai-04.webp",
+    "/media/photos/ai/ai-05.webp",
+    "/media/photos/ai/ai-08.webp",
+    "/media/photos/ai/ai-10.webp",
+    "/media/photos/ai/ai-11.webp",
+    "/media/photos/ai/ai-12.webp",
+    "/media/photos/ai/ai-13.webp",
+    "/media/photos/ai/ai-14.webp",
+    "/media/photos/ai/ai-15.webp"
+  ]
+};
+/* PHOTO_LIBRARY_END */
+
 /* ---------- Editorial photography pools (verified local /media assets) ---------- */
 /* Photography pools, one curated set per category.
    Two rules govern these lists:
@@ -590,7 +899,7 @@ const BLOG_NICHE_HIT = new Map();
     /* Built-in rows keep a pooled photo only as an offline fallback; every
        displayed cover is the deterministic per-article /art/ illustration. */
     a._fallbackPhoto = blogPhoto(a, 1400);
-    a.images = [articleArtUrl(a, "cover")];
+    a.images = [articlePhoto(a, 0) || articleArtUrl(a, "cover")];
   });
 })();
 
@@ -766,18 +1075,18 @@ function renderSectionBody(body) {
 function articleInlineFigure(article, i) {
   const sec = Array.isArray(article.sections) ? article.sections[i] : null;
   const heading = sec && sec.heading ? sec.heading : "";
-  const stored = Array.isArray(article.images) && article.images.length > 1 ? article.images[i + 1] : "";
-  /* Every section renders through the deterministic /art/ Pages Function so
-     each article + heading gets its own cached illustration. Legacy pooled
-     files and pilot section SVGs stay only as an onerror fallback. */
+  /* Each section shows a topical local photo from the article's photo
+     cluster (offset by section index so cover and figures differ); the
+     deterministic /art/ section SVG stays as the onerror fallback. */
   const headingSeed = heading || article.topic || article.title || "field notes";
-  const src = `/art/${encodeURIComponent(article.id)}-s${i + 1}.svg?c=${encodeURIComponent(article.category || "branding")}&h=${encodeURIComponent(headingSeed.slice(0, 120))}&v=${ART_ASSET_VERSION}`;
-  const altSrc = stored && stored !== src ? withArtVersion(stored) : "";
-  const alt = `${headingSeed} — illustration for ${article.audience || article.categoryLabel || "brand and marketing teams"}`;
+  const photo = articlePhoto(article, i + 1);
+  const artSrc = articleInlineArtUrl(article, i, headingSeed);
+  const src = photo || artSrc;
+  const altSrc = photo ? artSrc : "";
+  const alt = `${headingSeed} — photograph for ${article.audience || article.categoryLabel || "brand and marketing teams"}`;
   const cap = headingSeed || "Natwar Rathore Creative World";
-  const isJpg = /\.jpe?g$/i.test(src);
-  const srcset = isJpg && src.includes("-1400.jpg") ? `${esc(src.replace("-1400.jpg", "-800.jpg"))} 800w, ${esc(src)} 1400w` : "";
-  return `<figure class="ncw-inline-fig"><img src="${esc(src)}"${srcset ? ` srcset="${srcset}" sizes="(max-width: 720px) 92vw, 900px"` : ""}${altSrc ? ` data-blog-alt-src="${esc(altSrc)}"` : ""} alt="${esc(alt)}" loading="lazy" decoding="async" width="${isJpg ? 1400 : 900}" height="${isJpg ? 788 : 520}" data-blog-fallback="1">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
+  const isPhoto = /^\/media\/photos\//.test(src);
+  return `<figure class="ncw-inline-fig"><img src="${esc(src)}"${altSrc ? ` data-blog-alt-src="${esc(altSrc)}"` : ""} alt="${esc(alt)}" loading="lazy" decoding="async" width="${isPhoto ? 900 : 900}" height="${isPhoto ? 506 : 520}" data-blog-fallback="1">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
 }
 function renderBlogGrid() {
   const grid = $("#blog-grid"); if (!grid) return;
@@ -867,8 +1176,9 @@ async function openArticle(articleOrId) {
   document.querySelector("#ncw-blog-schema")?.remove();
   const script = document.createElement("script"); script.type = "application/ld+json"; script.id = "ncw-blog-schema";
   const coverImg = resolvedArticleImage(article, 1400);
-  const nonSvgImages = (article.images || []).filter((u) => u && !/\.svg(?:\?|$)/i.test(String(u)));
-  const schemaImages = nonSvgImages.length ? nonSvgImages.map((u) => SEO_ORIGIN + u) : [BLOG_SEO.ogImage];
+  const schemaImages = coverImg && !/\.svg(?:\?|$)/i.test(String(coverImg))
+    ? [SEO_ORIGIN + coverImg]
+    : [BLOG_SEO.ogImage];
   script.textContent = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -1020,5 +1330,5 @@ document.addEventListener("DOMContentLoaded", () => sweepBlogImages(), { once: t
 window.addEventListener("load", () => sweepBlogImages(), { once: true });
 setTimeout(() => sweepBlogImages(), 2500);
 
-window.CWBlogs = { articles: NCW_BLOG_ARTICLES, allArticles, loadExtraIndex, extra: EXTRA, categories: BLOG_CATEGORIES, openArticle, closeArticle, findArticle, filterBlogs, renderBlogGrid, cover: articleCover, photo: blogPhoto, resolvedImage: resolvedArticleImage };
+window.CWBlogs = { articles: NCW_BLOG_ARTICLES, allArticles, loadExtraIndex, extra: EXTRA, categories: BLOG_CATEGORIES, openArticle, closeArticle, findArticle, filterBlogs, renderBlogGrid, cover: articleCover, photo: blogPhoto, resolvedImage: resolvedArticleImage, articleFigure: articleInlineFigure, articlePhoto };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initBlogs, { once: true }); else initBlogs();
