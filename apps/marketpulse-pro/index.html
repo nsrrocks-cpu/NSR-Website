@@ -32,7 +32,7 @@
 <link rel="icon" href="/favicon.ico?v=20261217b" sizes="16x16 32x32 48x48" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217b" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest?v=20261217b" />
-<link rel="stylesheet" href="style.css?v=20261217b">
+<link rel="stylesheet" href="style.css?v=20261221b">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebApplication","@id":"https://natwarrathore.in/apps/marketpulse-pro/#app","name":"MarketPulse Pro","url":"https://natwarrathore.in/apps/marketpulse-pro/","applicationCategory":"FinanceApplication","operatingSystem":"Any modern browser","browserRequirements":"Requires JavaScript","description":"Free stock and cryptocurrency analysis with live charts, RSI, MACD, Bollinger bands, candlestick patterns, support and resistance, backtesting, risk calculator, watchlist and news sentiment.","inLanguage":"en-IN","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@id":"https://natwarrathore.in/#business"}},
@@ -55,6 +55,7 @@
     </div>
     <div class="topbtns">
       <button id="fgChip" class="fgchip" title="Crypto Fear & Greed Index">Fear &amp; Greed: …</button>
+      <button id="simpleBtn" class="iconbtn simplebtn" title="Simple / Pro view">📊 Simple</button>
       <button id="themeBtn" class="iconbtn" title="Light / dark">☀️</button>
       <button id="settingsBtn" class="iconbtn" title="Settings">⚙️</button>
     </div>
@@ -91,6 +92,33 @@
       <span id="updatedAt" class="muted small"></span>
       <button id="pauseBtn" class="ghost">⏸ Pause</button>
       <button id="refreshBtn" class="ghost">↻ Refresh</button>
+    </div>
+  </section>
+
+  <!-- SIMPLE VIEW — plain-English signal for quick decisions -->
+  <section class="panel simplepanel" id="simplePanel" hidden>
+    <div class="simplehead">
+      <h2 id="simpleSym">—</h2>
+      <div id="simplePrice" class="simpleprice">—</div>
+      <div id="simpleChange" class="simplechange">—</div>
+    </div>
+    <div class="simplebody">
+      <div class="simplesignal" id="simpleSignal">
+        <span id="simpleSignalIcon">⏳</span>
+        <span id="simpleSignalText">Loading…</span>
+      </div>
+      <div class="simpleadvice" id="simpleAdvice">
+        <p id="simpleAdviceText">Analyzing market data…</p>
+      </div>
+      <div class="simpletargets">
+        <div class="simpletarget"><span>Next target</span><b id="simpleTarget">—</b></div>
+        <div class="simpletarget"><span>Stop loss</span><b id="simpleStop">—</b></div>
+        <div class="simpletarget"><span>Next move (up/down)</span><b id="simplePred">—</b></div>
+      </div>
+      <div class="simplenews">
+        <h4 style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.1em">Latest news</h4>
+        <div id="simpleNews">Loading news…</div>
+      </div>
     </div>
   </section>
 
@@ -354,6 +382,6 @@
 </div>
 
 <div id="toastBox"></div>
-<script src="app.js?v=20261221a"></script>
+<script src="app.js?v=20261221c"></script>
 </body>
 </html>

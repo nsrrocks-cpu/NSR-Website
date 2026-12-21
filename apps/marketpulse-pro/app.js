@@ -125,6 +125,7 @@ var S = {
   chances: null, suggestions: null, newsSentiment: null,
   watch: storage('mp_watch2', []),
   alerts: storage('mp_alerts2', []),
+  simpleView: storage('mp_simpleView', false),
   settings: {
     brand: storage('mp_brand', '') || 'MarketPulse',
     proxy: storage('mp_proxy', '') || '',
@@ -1459,6 +1460,8 @@ function renderNews(items) {
     var sentLab = it.sent > 0 ? '<span class="up">▲ +</span>' : it.sent < 0 ? '<span class="dn">▼ −</span>' : '<span class="muted">●</span>';
     return '<a class="newsitem" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + esc(it.title) + ' ' + sentLab + '<small>' + esc(it.source) + (when ? ' · ' + when : '') + '</small></a>';
   }).join('');
+  S.newsListHtml = $('newsList').innerHTML;
+  if (S.simpleView) renderSimpleView();
 }
 function renderChances() {
   var ch = S.chances;
@@ -1706,12 +1709,78 @@ function showSymbolNotFound(mode, symbol, message) {
   drawChart();
 }
 
+/* ---------- future price prediction (next candle range + targets) ---------- */
+function pricePrediction(candles, ind, scores, chances) {
+  var c = last(candles), price = c.c, atr = last(ind.atr);
+  var upPct = chances && chances.horizons ? chances.horizons[1].p : 50;
+  var out = { price: price, up: upPct, down: 100 - upPct, targetUp: null, targetDown: null, stop: null, signal: 'wait', advice: '', pattern: '' };
+  if (!atr || atr <= 0) return out;
+  var r1 = price + 1.5 * atr, r2 = price + 2.5 * atr, s1 = price - 1.5 * atr, s2 = price - 2.5 * atr;
+  out.targetUp = r1; out.targetDown = s1; out.stop = price - 2 * atr;
+
+  var bullish = scores && scores.overall >= 15;
+  var bearish = scores && scores.overall <= -15;
+  var strongUp = upPct >= 60; var strongDn = upPct <= 40;
+  if (bullish && strongUp) { out.signal = 'buy'; out.advice = 'Trend and momentum are up — consider buying on dips near support.'; }
+  else if (bearish && strongDn) { out.signal = 'sell'; out.advice = 'Trend and momentum are down — avoid buying, wait for a bounce or consider shorts.'; }
+  else { out.signal = 'wait'; out.advice = 'Signals are mixed — best to wait for a clear break above resistance or below support before entering.'; }
+
+  var pats = scores && scores.factors ? scores.factors.filter(function (f) { return f.label.indexOf('Pattern:') === 0; }) : [];
+  if (pats.length) {
+    var best = pats[0];
+    out.pattern = best.detail.replace(/ — .*$/, '');
+    if (out.pattern.length > 60) out.pattern = out.pattern.slice(0, 57) + '…';
+  }
+  return out;
+}
+
+/* ---------- simple view panel ---------- */
+function renderSimpleView() {
+  var panel = $('simplePanel'); if (!panel) return;
+  if (!S.simpleView) { panel.hidden = true; return; }
+  panel.hidden = false;
+  var c = last(S.candles); if (!c) return;
+  var m = S.meta, cur = m.currency || '', price = m.price != null ? m.price : c.c;
+  var prevClose = m.prevClose != null ? m.prevClose : (S.candles.length > 1 ? S.candles[S.candles.length - 2].c : c.o);
+  var chg = prevClose ? (price - prevClose) / prevClose * 100 : 0;
+  var pred = pricePrediction(S.candles, S.ind, S.scores, S.chances);
+
+  $('simpleSym').textContent = (m.name || S.symbol) + ' · ' + S.tf.toUpperCase();
+  $('simplePrice').innerHTML = '<span class="liveprice-dot" aria-hidden="true"></span>' + esc(fmtPrice(price, cur)) + (S.usdInr && cur !== '₹' ? ' <small class="inr-note">≈ ₹' + (price * S.usdInr).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</small>' : '');
+  $('simpleChange').innerHTML = '<span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + (chg >= 0 ? '▲' : '▼') + ' ' + fmtPct(chg, true) + '</span>';
+
+  var sigEl = $('simpleSignal'); sigEl.className = 'simplesignal ' + pred.signal;
+  var icon = pred.signal === 'buy' ? '🟢' : pred.signal === 'sell' ? '🔴' : '🟡';
+  var txt = pred.signal === 'buy' ? 'BUY — trend is up' : pred.signal === 'sell' ? 'SELL / WAIT — trend is down' : 'WAIT — mixed signals';
+  $('simpleSignalIcon').textContent = icon;
+  $('simpleSignalText').textContent = txt;
+
+  $('simpleAdviceText').textContent = pred.advice || 'Loading analysis…';
+
+  $('simpleTarget').textContent = pred.targetUp != null ? fmtPriceInr(pred.targetUp, cur) : '—';
+  $('simpleStop').textContent = pred.stop != null ? fmtPriceInr(pred.stop, cur) : '—';
+  $('simplePred').textContent = pred.up != null ? '▲ ' + pred.up + '% up · ▼ ' + pred.down + '% down' : '—';
+
+  var box = $('simpleNews');
+  if (S.newsSentiment && S.newsListHtml) { box.innerHTML = S.newsListHtml; }
+  else { box.innerHTML = '<span class="muted small">Loading news…</span>'; }
+
+  if (pred.pattern) {
+    var patHtml = '<div style="margin-top:8px;padding:8px;border-radius:8px;background:color-mix(in srgb,var(--ac) 10%,transparent);border:1px solid color-mix(in srgb,var(--ac) 25%,transparent);font-size:12.5px"><span style="color:var(--ac);font-weight:800">Pattern:</span> ' + esc(pred.pattern) + '</div>';
+    var existing = $('simpleAdvice');
+    if (existing && !existing.querySelector('.simplepattern')) {
+      var wrap = document.createElement('div'); wrap.className = 'simplepattern'; wrap.innerHTML = patHtml; existing.appendChild(wrap);
+    }
+  }
+}
+
 function renderAll() {
   S.ind = computeIndicators(S.candles);
   S.scores = scoreAll(S.candles, S.ind, S.tf);
   var off = Math.max(0, S.candles.length - 50);
   S.patterns = detectPatterns(S.candles.slice(off), 14).map(function (p) { p.idx = p.idx + off; p.ago = S.candles.length - 1 - p.idx; return p; }).sort(function (a, b) { return b.idx - a.idx; });
   renderQuote(); renderScores(); renderIndicators(); renderPatterns(); renderLevels();
+  renderSimpleView();
   S._stockCands = [];
   S.chances = computeChances(S.candles, S.ind, S.scores);
   S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances);
@@ -2439,6 +2508,15 @@ function init() {
   // header buttons
   $('themeBtn').addEventListener('click', function () { applyTheme(S.settings.theme === 'light' ? 'dark' : 'light'); });
   $('fgChip').addEventListener('click', loadFG);
+  $('simpleBtn').addEventListener('click', function () {
+    S.simpleView = !S.simpleView;
+    save('mp_simpleView', S.simpleView);
+    $('simpleBtn').classList.toggle('active', S.simpleView);
+    renderSimpleView();
+  });
+  // init simple view state
+  $('simpleBtn').classList.toggle('active', S.simpleView);
+  renderSimpleView();
   $('settingsBtn').addEventListener('click', function () {
     $('brandInput').value = S.settings.brand; $('proxyInput').value = S.settings.proxy; $('refreshSel').value = String(S.settings.refresh);
     $('settingsModal').hidden = false;

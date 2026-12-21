@@ -247,3 +247,34 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
   .picksbar .seg{width:100%}
   .picksbar #picksScan{flex:1}
 }
+
+/* ---------- Simple View panel ---------- */
+.simplepanel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.simplepanel.hidden{display:none}
+.simplehead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.simplehead h2{margin:0;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.simpleprice{font-size:30px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.simplechange{font-size:13px;font-weight:800}
+.simplesignal{display:flex;align-items:center;gap:8px;margin:10px 0 6px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2)}
+.simplesignal .simplebuy{background:color-mix(in srgb,var(--ok) 15%,transparent);border-color:color-mix(in srgb,var(--ok) 35%,transparent);color:var(--ok)}
+.simplesignal .simplesell{background:color-mix(in srgb,var(--bad) 15%,transparent);border-color:color-mix(in srgb,var(--bad) 35%,transparent);color:var(--bad)}
+.simplesignal .simplewait{background:color-mix(in srgb,var(--warn) 12%,transparent);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn)}
+.simplesignal #simpleSignalIcon{font-size:20px}
+.simplesignal #simpleSignalText{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+.simpleadvice{margin:8px 0;font-size:13px;line-height:1.5;color:var(--tx)}
+.simpleadvice p{margin:0 0 6px}
+.simpletargets{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}
+.simpletarget{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px}
+.simpletarget span{display:block;color:var(--mu);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.simpletarget b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.simplenews{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.simplenews h4{font-size:11px}
+#simpleNews{font-size:12.5px;line-height:1.45;color:var(--tx)}
+#simpleNews a{color:var(--ac);text-decoration:none}
+#simpleNews a:hover{text-decoration:underline}
+.simplebtn{position:relative}
+.simplebtn.active{background:var(--ac);color:#04222b;border-color:transparent}
+
+/* Live price dot */
+.liveprice-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block;margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
