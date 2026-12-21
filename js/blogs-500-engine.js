@@ -46,10 +46,10 @@ function upsertMeta(attr, key, content) {
 function articleCanonical(article) {
   return `${SEO_ORIGIN}/blog/?article=${encodeURIComponent(article.id)}`;
 }
-const ART_ASSET_VERSION = "20261220h";
+const ART_ASSET_VERSION = "20261221a";
 const PHOTO_ASSET_VERSION = "20261220f";
-const BLOG_ENGINE_VERSION = "20261220h";
-const ARTICLE_DATA_VERSION = "20261220h";
+const BLOG_ENGINE_VERSION = "20261221a";
+const ARTICLE_DATA_VERSION = "20261221a";
 const PHOTO_DIMS = {
   "/media/photos/brand-design/brand-design-10.webp": [1400, 836],
   "/media/photos/packaging/packaging-10.webp": [1400, 787],
@@ -106,10 +106,13 @@ const PHOTO_RULES = [
   { re: /\b(clinics?|hospitals?|doctors?|medical|health(?:care)?|dental|dentists?|opd|patients?|pharmac(?:y|ies)|diagnostics?|physio(?:therapy)?|surgeons?|paediatric|pediatric)\b/i, clusters: ["clinic"] },
   { re: /\bcaf[eé]s?(?![a-z0-9_])|\b(?:coffee|bak(?:ery|eries)|baristas?|espresso|latte|cappuccino|croissants?)\b/i, clusters: ["cafe"] },
   { re: /\b(restaurants?|foods?|kitchens?|catering|dining|chefs?|cuisines?|bistros?|eater(?:y|ies)|menus?|dishes?)\b/i, clusters: ["restaurant"] },
-  { re: /\b(real[- ]?estate|propert(?:y|ies)|walkthroughs?|villas?|builders?|apartments?|site[- ]?(?:visit|progress|office)|handovers?|neighbourhoods?|neighborhoods?|interiors?|architects?|housing|homes?)\b/i, clusters: ["realestate"] },
+  { re: /\b(real[- ]?estate|propert(?:y|ies)|walkthroughs?|villas?|builders?|apartments?|site[- ]?(?:visit|progress|office)|handovers?|neighbourhoods?|neighborhoods?|interiors?|architects?|housing|homes?|architecture)\b/i, clusters: ["realestate"] },
   { re: /\b(fitness|gyms?|workouts?|wellness|athletes?|trainers?|transformations?|yoga|pilates|exercises?|strength)\b/i, clusters: ["fitness"] },
-  { re: /\b(salons?|spas?|jewel(?:ry|lery)?|boutiques?|fashion|beaut(?:y|ies)|hospitality|weddings?|bridal|hotels?|barbers?|hair|makeup|skincare clinics?)\b/i, clusters: ["salon"] },
+  { re: /\b(salons?|spas?|jewel(?:ry|lery)?|boutiques?|fashion|beaut(?:y|ies)|hospitality|weddings?|bridal|hotels?|venues?|guesthouses?|barbers?|hair|makeup|medspa|skincare clinics?)\b/i, clusters: ["salon"] },
   { re: /\b(d2c|e-?commerce|ecommerce|packaging|packaged|labels?|unboxing|packshots?|products?|serums?|bottles?|cosmetics?|cosmeceuticals?|supplements?|merchandise)\b/i, clusters: ["packaging"] },
+  { re: /\b(plumb(?:er|ing|ers)|electri(?:cal|cians?)|hvac|solar|roof(?:er|ing|ers)|contractors?|construction|trades?|landscap(?:e|ing)|handyman|auto detailing|detailing|car care|garages?|mechanics?|fleet)\b/i, clusters: ["retail", "studio"] },
+  { re: /\b(law firms?|legal|attorneys?|lawyers?|account(?:ant|ants|ing)|cpa|tax|wealth|financial advisors?|advisory)\b/i, clusters: ["hiring", "freelance", "studio"] },
+  { re: /\b(saas|software|tech startups?|web apps?|b2b|dashboards?)\b/i, clusters: ["ai", "seo", "brand-design"] },
   { re: /\b(typography|lettering|fonts?|typefaces?|letterpress|printing|print|brochures?|posters?|flyers?|stationery|business cards?|menus?|catalogues?|catalogs?)\b/i, clusters: ["typography", "brand-design"] },
   { re: /\b(logos?|wordmarks?|monograms?|brand identit(?:y|ies)|rebrand(?:ing)?|brand marks?|brand stor(?:y|ies)|brand colou?rs?|colou?r palettes?|brand books?|brand guidelines?|visual identity)\b/i, clusters: ["brand-design", "studio"] },
   { re: /\b(coach(?:ing|es)?|institutes?|courses?|education(?:al)?|edtech|admissions?|tuitions?|academ(?:y|ies)|schools?|students?|faculty|lessons?|tutorials?|classes|classrooms?|teachers?|universit(?:y|ies)|colleges?|exams?|learning)\b/i, clusters: ["education"] },
@@ -165,17 +168,23 @@ function articleInlineArtUrl(article, i, heading) {
   return `/art/${encodeURIComponent(article.id)}-s${i + 1}.svg?c=${cat}&h=${h}&v=${ART_ASSET_VERSION}`;
 }
 function articleFallbackSrc(article, primary) {
-  const photo = articlePhoto(article, 0);
-  if (photo && photo !== primary) return photo;
+  if (article?.id) {
+    const art = articleArtUrl(article, "cover");
+    if (primary !== art) return art;
+  }
   if (article?._fallbackPhoto && article._fallbackPhoto !== primary) return article._fallbackPhoto;
   const stored = article?.images?.[0];
   return stored && stored !== primary && !String(stored).startsWith("/art/") ? withArtVersion(stored) : "";
 }
 function resolvedArticleImage(article, w = 1400) {
-  /* Primary display cover: unique per-article /art/ illustration keyed by id. */
-  if (article?.id) return articleArtUrl(article, "cover");
+  /* Primary display cover: real, curated Wikimedia Commons photograph matched
+     to the article's industry/topic cluster, with responsive -480/-800 WebP variants.
+     /art/<id>-cover.svg acts as the guaranteed offline/error fallback. */
+  const photo = articlePhoto(article, 0);
+  if (photo) return photo;
   const raw = article?.images?.[0];
   if (raw && !String(raw).startsWith("/media/articles/") && !String(raw).startsWith("/art/")) return withArtVersion(raw);
+  if (article?.id) return articleArtUrl(article, "cover");
   return raw ? withArtVersion(raw) : blogPhoto(article, w);
 }
 function articleSocialImage(article) {
@@ -320,7 +329,7 @@ const BLOG_CATEGORIES = {
     tools: ["ai-video-prompt-b-roll-shot-list-generator", "ai-photo-enhancer", "ai-brand-analyzer", "word-character-sentence-counter", "ai-auto-captions-srt-vtt-formatter", "ai-voiceover-script-pacer-teleprompter"]
   },
   local: {
-    label: "Local Business Marketing — UK, US, Australia & UAE", short: "Local Marketing", count: 72, hue: "#1E78FF",
+    label: "Local Business Marketing & Neighbourhood Growth", short: "Local Marketing", count: 72, hue: "#1E78FF",
     topics: ["local clinic marketing", "café launch campaigns", "property lead reels", "school admissions content", "restaurant offers", "gym membership drives", "jewellery festival campaigns", "diagnostic centre awareness", "coaching enrolment reels", "salon launch content", "pharmacy trust content", "hotel weekend offers"],
     angles: ["Offer-Led Reels", "Google Discovery Content", "WhatsApp-First Funnels", "Festival Campaign Systems", "Review-to-Reel Repurposing", "Walk-In Friendly Content", "Retargeting Creative Sets", "Hyperlocal Storytelling"],
     audiences: ["local clinics", "cafés & restaurants", "real-estate dealers", "schools & coaching", "local retailers", "salons & gyms"],
@@ -1059,14 +1068,20 @@ function articlePreviewSvg(article, large = false) {
   </svg>`;
 }
 const BLOG_HIDDEN_CATS = [];
-/* Flagship international logo/identity guides lead page one (mirrors
-   scripts/sync-blog-surfaces.mjs so prerendered cards and hydrated JS agree). */
+/* Flagship industry-focused branding & local business guides lead page one
+   (mirrors scripts/sync-blog-surfaces.mjs so SSR cards and hydrated JS agree). */
 const BLOG_LEAD_IDS = [
-  "logo-design-packages-for-uk-us-australian-uae-brands",
-  "logo-and-brand-packages-for-uk-startups-pricing-and-files",
-  "branding-and-logo-packages-for-dubai-and-uae-businesses",
-  "logo-and-brand-design-costs-in-australia-packages-and-timelines",
-  "branding-cafe-logos-caf-s-restaurants-local-language-edit-workflow-3272",
+  "dental-and-medical-clinic-logo-design-patient-trust-guide",
+  "bakery-and-coffee-shop-brand-identity-cups-windows-guide",
+  "hair-salon-and-medspa-brand-identity-monograms-foil-guide",
+  "real-estate-and-architecture-firm-branding-hoardings-brochures",
+  "law-firm-and-accounting-practice-logo-design-authority-type",
+  "b2b-and-saas-startup-wordmarks-favicon-legibility-dark-mode",
+  "gym-and-pilates-studio-logo-systems-apparel-wall-stencils",
+  "jewellery-and-boutique-retail-identity-box-foiling-tags",
+  "branding-pharmacy-branding-clinics-hospitals-one-variable-test-workflow-3087",
+  "branding-dental-clinic-logos-clinics-hospitals-caption-led-clarity-workflow-3132",
+  "branding-restaurant-identity-systems-caf-s-restaurants-proof-before-promise-workflow-3317",
   "logo-colours-that-work-for-clinics-a-palette-patients-trust"
 ];
 function blogLeadRank(id) { const i = BLOG_LEAD_IDS.indexOf(id); return i === -1 ? BLOG_LEAD_IDS.length : i; }
@@ -1138,15 +1153,14 @@ function renderSectionBody(body) {
 function articleInlineFigure(article, i) {
   const sec = Array.isArray(article.sections) ? article.sections[i] : null;
   const heading = sec && sec.heading ? sec.heading : "";
-  /* Each section gets its own deterministic /art/ illustration keyed by the
-     article id + section number + heading; a topical local photograph from
-     the article's cluster stays as the onerror fallback. */
+  /* Each section pulls a distinct curated photograph from the article's industry
+     cluster (offset by section index), with per-section /art/ SVG as fallback. */
   const headingSeed = heading || article.topic || article.title || "field notes";
   const photo = articlePhoto(article, i + 1);
   const artSrc = articleInlineArtUrl(article, i, headingSeed);
-  const src = artSrc;
-  const altSrc = photo && photo !== src ? photo : "";
-  const alt = `${headingSeed} — illustration for ${article.audience || article.categoryLabel || "brand and marketing teams"}`;
+  const src = photo || artSrc;
+  const altSrc = photo ? artSrc : "";
+  const alt = `${headingSeed} — editorial visual for ${article.audience || article.categoryLabel || "local business teams"}`;
   const cap = headingSeed || "Natwar Rathore Creative World";
   const isPhoto = /^\/media\/photos\//.test(src);
   const respAttrs = responsiveImageAttrs(src, "(max-width: 900px) 100vw, 860px");
@@ -1254,7 +1268,7 @@ async function openArticle(articleOrId) {
     <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(cleanBulletText(x, article.topic))}</li>`).join("")}</ul>
     ${Array.isArray(article.faq) && article.faq.length ? `<div class="ncw-faq"><h3>Frequently asked questions</h3>${article.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>` : ""}
     <div class="ncw-related-tools"><h3>Try the matching free tools</h3><div class="ncw-chip-row">${[...new Set(article.tools || [])].map((id) => `<a class="chip" href="/tools/?tool=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(toolNameById(id))} ↗</a>`).join("")}</div></div>
-    <div class="ncw-article-cta"><p>Need a logo or brand identity for your business? Send your country and industry — Natwar replies with a fixed logo &amp; identity package quote for the UK, US, Australia, UAE &amp; worldwide.</p><a class="btn-primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I'm in [UK / US / Australia / UAE / Other] and I need a logo & brand identity package. I was reading “${displayTitle}”.`)}">Get a logo quote on WhatsApp ↗</a></div>
+    <div class="ncw-article-cta"><p>Need a logo, brand identity or visuals for your business? Tell us your industry and city — Natwar replies with a fixed quote in USD, GBP, AUD, AED or EUR.</p><a class="btn-primary btn--small" target="_blank" rel="noopener" href="https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I need a logo & brand identity quote for my business. I was reading “${displayTitle}”.`)}">Get a logo quote on WhatsApp ↗</a></div>
     ${articleNav}
     ${related.length ? `<div class="ncw-related"><h3>Related reading</h3>${related.map((r) => { const art = resolvedArticleImage(r, 400); const fb = articleFallbackSrc(r, art); const thumbResp = responsiveImageAttrs(art, "96px"); return `<button type="button" class="ncw-related-card" data-open-article="${esc(r.id)}">${r.images?.[0] || fb ? `<img class="ncw-related-thumb" src="${esc(art)}"${thumbResp}${fb ? ` data-blog-alt-src="${esc(fb)}"` : ""} alt="" width="144" height="81" loading="lazy" decoding="async">` : ""}<span class="ncw-related-copy"><strong>${esc(formatDisplayTitle(r.title))}</strong><span>${esc(r.excerpt)}</span></span></button>`; }).join("")}</div>` : ""}`;
   modal.hidden = false; document.body.style.overflow = "hidden";

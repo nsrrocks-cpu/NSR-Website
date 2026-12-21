@@ -89,18 +89,27 @@ const extra = extraRows.map((r) => ({
   excerpt: r.x, images: [r.i], tags: r.k, chunk: r.b, lazy: true,
   format: r.f, angle: r.g, audience: r.u, categoryLabel: (ctx.NCW_BLOG_CATEGORIES?.[r.c]?.label) || r.s || r.c
 }));
-/* Lead the journal with the international logo/identity playbooks, then the
-   latest rewritten guides, so page one never opens on legacy topics. */
+/* Lead the journal with industry-specific branding & identity playbooks so page one
+   and the homepage showcase real craftsmanship across every local business vertical. */
 const LEAD_IDS = [
-  "logo-design-packages-for-uk-us-australian-uae-brands",
-  "logo-and-brand-packages-for-uk-startups-pricing-and-files",
-  "branding-and-logo-packages-for-dubai-and-uae-businesses",
-  "logo-and-brand-design-costs-in-australia-packages-and-timelines",
-  "branding-cafe-logos-caf-s-restaurants-local-language-edit-workflow-3272",
+  "dental-and-medical-clinic-logo-design-patient-trust-guide",
+  "bakery-and-coffee-shop-brand-identity-cups-windows-guide",
+  "hair-salon-and-medspa-brand-identity-monograms-foil-guide",
+  "real-estate-and-architecture-firm-branding-hoardings-brochures",
+  "law-firm-and-accounting-practice-logo-design-authority-type",
+  "b2b-and-saas-startup-wordmarks-favicon-legibility-dark-mode"
+];
+const BLOG_LEAD_IDS = [
+  ...LEAD_IDS,
+  "gym-and-pilates-studio-logo-systems-apparel-wall-stencils",
+  "jewellery-and-boutique-retail-identity-box-foiling-tags",
+  "branding-pharmacy-branding-clinics-hospitals-one-variable-test-workflow-3087",
+  "branding-dental-clinic-logos-clinics-hospitals-caption-led-clarity-workflow-3132",
+  "branding-restaurant-identity-systems-caf-s-restaurants-proof-before-promise-workflow-3317",
   "logo-colours-that-work-for-clinics-a-palette-patients-trust"
 ];
 const byDate = (a, b) => String(b.date || "").localeCompare(String(a.date || ""));
-const rank = (a) => { const i = LEAD_IDS.indexOf(a.id); return i === -1 ? LEAD_IDS.length : i; };
+const rank = (a) => { const i = BLOG_LEAD_IDS.indexOf(a.id); return i === -1 ? BLOG_LEAD_IDS.length : i; };
 const allSorted = articles.concat(extra).sort((a, b) => rank(a) - rank(b) || byDate(a, b));
 const branding12 = allSorted.filter((a) => a.category === "branding").slice(0, 12);
 
@@ -124,34 +133,44 @@ write("blog/index.html", blogHtml);
 /* ---- home journal (6 lead guides) + React bundle data ---- */
 const homePosts = LEAD_IDS.map((id) => allSorted.find((a) => a.id === id)).filter(Boolean);
 if (homePosts.length !== LEAD_IDS.length) throw new Error("Could not resolve all 6 home journal posts");
-let homeHtml = read("home/index.html");
-for (let i = 0; i < homePosts.length; i++) {
-  const a = homePosts[i];
-  const img = ctx.CWBlogs.resolvedImage(a, 900);
-  const re = new RegExp(`(<a class="journal__media" href="/blog/\\?article=${a.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*><img )([^>]*?)(/?>)`);
-  if (!re.test(homeHtml)) throw new Error(`Could not find home journal card for ${a.id}`);
+
+function buildHomeCardHtml(a, i) {
+  const img = ctx.CWBlogs.resolvedImage(a, 1400);
+  const fb = ctx.CWBlogs.fallbackImage ? ctx.CWBlogs.fallbackImage(a, img) : "";
+  const resp = img.includes("/media/") ? ((u) => {
+    const q = u.indexOf("?");
+    const b = q < 0 ? u : u.slice(0, q);
+    const qs = q < 0 ? "" : u.slice(q);
+    const s = b.replace(/\.webp$/i, "");
+    return ` srcset="${escHtml(s + "-480.webp" + qs)} 480w, ${escHtml(s + "-800.webp" + qs)} 800w, ${escHtml(b + qs)} 1400w" sizes="${i === 0 ? "(max-width: 900px) 100vw, 960px" : "(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 640px"}"`;
+  })(img) : "";
   const alt = `${a.title} — ${a.categoryLabel || "Journal"} guide from Natwar Rathore Creative World`;
-  const attrs = `src="${escHtml(img)}" alt="${escHtml(alt)}" width="900" height="520" loading="${i === 0 ? "eager" : "lazy"}" decoding="async"`;
-  homeHtml = homeHtml.replace(re, `$1${attrs}$3`);
+  const cls = `journal__card${i === 0 ? " journal__card--lead" : ""}`;
+  const href = `/blog/?article=${encodeURIComponent(a.id)}`;
+  return `<article class="${cls}" data-reveal="true"><a class="journal__media" href="${href}" aria-label="Read ${escHtml(a.title)}"><img src="${escHtml(img)}"${resp}${fb ? ` data-blog-alt-src="${escHtml(fb)}"` : ""} alt="${escHtml(alt)}" width="1400" height="788" loading="${i === 0 ? "eager" : "lazy"}" decoding="async"/><span class="journal__cat">${escHtml(a.short || "Branding")}</span></a><div class="journal__body"><p class="journal__meta"><time dateTime="${escHtml(a.date)}">${escHtml(new Date(a.date + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }))}</time><span aria-hidden="true">·</span><span>${a.readMins}<!-- --> min read</span></p><h3 class="journal__title"><a href="${href}">${escHtml(a.title)}</a></h3><p class="journal__excerpt">${escHtml(a.excerpt)}</p><a class="journal__link" href="${href}">Read the note <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg></a></div></article>`;
 }
+
+let homeHtml = read("home/index.html");
+const jGridRe = /(<div class="journal__grid">)[\s\S]*?(<\/div><div class="journal__foot")/;
+if (!jGridRe.test(homeHtml)) throw new Error("Could not find .journal__grid in home/index.html");
+homeHtml = homeHtml.replace(jGridRe, `$1${homePosts.map(buildHomeCardHtml).join("")}$2`);
 homeHtml = homeHtml.replace(/\/assets\/index-bn71q_cy\.js\?v=[a-z0-9]+/i, `/assets/index-bn71q_cy.js?v=${engineVersion}`);
 write("home/index.html", homeHtml);
 
 let homeBundle = read("assets/index-bn71q_cy.js");
-const meMatch = homeBundle.match(/var me=(\[\{"id":"logo-design-packages[\s\S]*?\]);/);
+const meMatch = homeBundle.match(/var me=(\[\{"id":[\s\S]*?\]);function he/);
 if (!meMatch) throw new Error("Could not find journal array in assets/index-bn71q_cy.js");
-const journal = JSON.parse(meMatch[1]);
-for (const item of journal) {
-  const post = allSorted.find((a) => a.id === item.id);
-  if (!post) throw new Error(`Journal bundle article missing from engine: ${item.id}`);
-  item.image = ctx.CWBlogs.resolvedImage(post, 900);
-}
-homeBundle = homeBundle.replace(meMatch[0], `var me=${JSON.stringify(journal)};`);
-/* Responsive srcset variants only exist for /media/...webp; /art/ SVGs render at 900x520. */
-const oldSe = 'srcSet:(u=>{const i=u.indexOf(`?`),b=i<0?u:u.slice(0,i),q=i<0?``:u.slice(i),s=b.replace(/\\.webp$/i,``);return `${s}-480.webp${q} 480w, ${s}-800.webp${q} 800w, ${b}${q} 1400w`;})(e.image),sizes:t?`(max-width: 900px) 100vw, 960px`:`(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 640px`,alt:`${e.title} — ${e.categoryLabel} guide from Natwar Rathore Creative World`,width:`1400`,height:`788`,loading:t?`eager`:`lazy`,decoding:`async`';
-const newSe = 'srcSet:(u=>u.includes(`/art/`)?undefined:(i=>{const b=i<0?u:u.slice(0,i),q=i<0?``:u.slice(i),s=b.replace(/\\.webp$/i,``);return `${s}-480.webp${q} 480w, ${s}-800.webp${q} 800w, ${b}${q} 1400w`;})(u.indexOf(`?`)))(e.image),sizes:e.image.includes(`/art/`)?undefined:t?`(max-width: 900px) 100vw, 960px`:`(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 640px`,alt:`${e.title} — ${e.categoryLabel} guide from Natwar Rathore Creative World`,width:e.image.includes(`/art/`)?`900`:`1400`,height:e.image.includes(`/art/`)?`520`:`788`,loading:t?`eager`:`lazy`,decoding:`async`';
-if (!homeBundle.includes(oldSe)) throw new Error("Could not patch home journal image component");
-homeBundle = homeBundle.replace(oldSe, newSe);
+const journal = homePosts.map((post) => ({
+  id: post.id,
+  title: post.title,
+  excerpt: post.excerpt,
+  category: post.category,
+  categoryLabel: post.short || "Branding",
+  date: post.date,
+  readMins: post.readMins,
+  image: ctx.CWBlogs.resolvedImage(post, 1400)
+}));
+homeBundle = homeBundle.replace(`var me=${meMatch[1]};`, `var me=${JSON.stringify(journal)};`);
 write("assets/index-bn71q_cy.js", homeBundle);
 
 const rssItems = allSorted.slice(0, 30).map((a) => {

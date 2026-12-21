@@ -26,6 +26,6 @@
     const link = img.closest("a[href*='?article=']");
     if (!link) return;
     const id = decodeURIComponent(link.getAttribute("href").split("article=")[1].split("&")[0] || "");
-    if (id) img.src = `/art/${encodeURIComponent(id)}-cover.svg?v=20261220h`;
+    if (id) img.src = `/art/${encodeURIComponent(id)}-cover.svg?v=20261221a`;
   }, true);
 })();

@@ -1367,7 +1367,7 @@ def scan_library(limit=0):
         with open(sindex, encoding="utf-8") as f:
             refs = re.findall(r"<loc>(.*?)</loc>", f.read())
     art_refs = [r for r in refs if "sitemap-articles-" in r]
-    expect = math.ceil(len(index) / 1000)
+    expect = math.ceil((len(index) + sum(built_in_counts().values())) / 1000)
     if len(art_refs) != expect:
         bad("sitemap index has %d article refs, expected %d" % (len(art_refs), expect))
     sitemap_ids = set()

@@ -97,10 +97,10 @@ check("blog page size options clean (12/24/48, no 10/20/50 duplicates)",
 check("blog grid has no nested .blog-grid wrapper",
   !blogHtml.includes('<section class="blog-grid" id="blog-grid" aria-live="polite">\n    <div class="blog-grid">') &&
   !blogsSrc.includes('pageItems.length ? `<div class="blog-grid">`'));
-check("blog/index.html prerendered chips include reels, youtube, videoediting and 10106 total",
-  blogHtml.includes('data-blog-cat="all">All <span class="ncw-count">10106</span>') &&
+check("blog/index.html prerendered chips include reels, youtube, videoediting and 10120 total",
+  blogHtml.includes('data-blog-cat="all">All <span class="ncw-count">10120</span>') &&
   blogHtml.includes('data-blog-cat="reels"') && blogHtml.includes('data-blog-cat="youtube"') && blogHtml.includes('data-blog-cat="videoediting"') &&
-  blogHtml.includes("1503 articles") && blogHtml.includes('data-page="126"'));
+  blogHtml.includes("1515 articles") && blogHtml.includes('data-page="127"'));
 
 /* Tools & features */
 check("tool category icon badges", toolsSrc.includes("NCW_CAT_ICONS") && toolsSrc.includes("tool-cat-badge"));
@@ -200,7 +200,7 @@ check("sitemaps cover all 10,106 articles with cover images and all 123 tools wi
       allLocs.push(...locs);
     }
     return toolLocs.length === 123 && new Set(toolLocs).size === 123 &&
-      articleCount === 10106 && imageCount === 10106 &&
+      articleCount === 10120 && imageCount === 10120 &&
       new Set(allLocs).size === allLocs.length;
   } catch { return false; }
 })(), "core tools + article/image counts");
@@ -546,15 +546,15 @@ check("every built-in article has rich body", articles.every((a) => a.sections?.
 const badCovers = articles.filter((a) => {
   let c = "";
   try { c = globalThis.CWBlogs?.cover ? globalThis.CWBlogs.cover(a) : ""; } catch { c = ""; }
-  const ownArt = c.includes(`<img src="/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category)}&amp;h=`) && c.includes("&amp;v=20261220h");
-  const ownPhoto = /data-blog-alt-src="\/media\/photos\/[a-z0-9-]+\/[a-z0-9-]+\.webp\?v=20261220f"/.test(c);
-  return !c || !c.includes("<img") || !c.includes("article-cat-pill") || !c.includes("article-format-pill") || !c.includes("article-cover__angle") || !ownArt || !ownPhoto;
+  const ownPhoto = /<img src="\/media\/photos\/[a-z0-9-]+\/[a-z0-9-]+\.webp\?v=20261220f"/.test(c);
+  const ownArt = c.includes(`data-blog-alt-src="/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category)}&amp;h=`) && c.includes("&amp;v=20261221a");
+  return !c || !c.includes("<img") || !c.includes("article-cat-pill") || !c.includes("article-format-pill") || !c.includes("article-cover__angle") || !ownPhoto || !ownArt;
 });
-check("all 1,100 built-in articles have unique /art/ covers with local editorial photograph fallback", badCovers.length === 0, `${badCovers.length} bad`);
+check("all 1,100 built-in articles have local editorial photographs with per-article /art/ fallback", badCovers.length === 0, `${badCovers.length} bad`);
 const reelSample = articles.filter((a) => a.category === "reels").slice(0, 12);
 const reelCovers = reelSample.map((a) => globalThis.CWBlogs?.cover?.(a) || "");
 const coverImages = reelCovers.map((c) => (c.match(/<img src="([^"]+)"/) || [])[1]);
-check("blog covers vary image and headline", new Set(coverImages).size === reelSample.length && new Set(reelCovers).size === reelSample.length, `${new Set(coverImages).size} unique covers`);
+check("blog covers vary photography and headline", new Set(coverImages).size >= 10 && new Set(reelCovers).size === reelSample.length, `${new Set(coverImages).size} unique photos`);
 check("blog card excerpts vary", new Set(reelSample.map((a) => a.excerpt)).size >= 8, `${new Set(reelSample.map((a) => a.excerpt)).size} unique`);
 const catCount = {};
 articles.forEach((a) => { catCount[a.category] = (catCount[a.category] || 0) + 1; });
@@ -563,8 +563,8 @@ check("all 1,100 built-in guides resolve by deep-link id", articles.every((a) =>
 
 const extraIndex = JSON.parse(read("data/articles/index.json"));
 const combinedIds = new Set([...articles.map((a) => a.id), ...extraIndex.map((r) => r.id)]);
-check("total article library is 10,106 with unique IDs",
-  extraIndex.length === 9006 && combinedIds.size === 10106,
+check("total article library is 10,120 with unique IDs",
+  extraIndex.length === 9020 && combinedIds.size === 10120,
   `${articles.length} built-in + ${extraIndex.length} indexed = ${combinedIds.size} unique`);
 
 const verticalGuards = [
@@ -598,16 +598,15 @@ for (const a of photoAuditSet) {
   auditCoverImages.add(img);
   if (!img) { coverIssues.push(`${a.id}: missing cover image`); continue; }
   if (bogusIntroGuard.test(img)) { coverIssues.push(`${a.id}: shared stock pool image ${img}`); continue; }
-  const artMatch = img.match(/^\/art\/([^/]+)-cover\.svg\?c=([a-z]+)&h=([^&]+)&v=20261220h$/);
-  if (!artMatch) { coverIssues.push(`${a.id}: not a versioned per-article /art/ cover ${img}`); continue; }
-  if (decodeURIComponent(artMatch[1]) !== a.id) coverIssues.push(`${a.id}: cover filename does not match id ${img}`);
-  if (artMatch[2] !== a.category) coverIssues.push(`${a.id}: cover category mismatch ${img}`);
-  if (!artMatch[3]) coverIssues.push(`${a.id}: cover heading missing ${img}`);
-  const photoMatch = fallback.match(/^\/media\/photos\/([a-z0-9-]+)\/[a-z0-9-]+\.webp\?v=20261220f$/);
-  if (!photoMatch) { coverIssues.push(`${a.id}: missing versioned local photograph fallback ${fallback}`); continue; }
+  const photoMatch = img.match(/^\/media\/photos\/([a-z0-9-]+)\/[a-z0-9-]+\.webp\?v=20261220f$/);
+  if (!photoMatch) { coverIssues.push(`${a.id}: not a versioned local photograph ${img}`); continue; }
   coverClusters.set(a.id, photoMatch[1]);
-  fallbackPhotos.add(fallback);
-  if (!exists(fallback.split("?")[0].replace(/^\//, ""))) coverIssues.push(`${a.id}: missing photo file ${fallback}`);
+  if (!exists(img.split("?")[0].replace(/^\//, ""))) coverIssues.push(`${a.id}: missing photo file ${img}`);
+  const artMatch = fallback.match(/^\/art\/([^/]+)-cover\.svg\?c=([a-z]+)&h=([^&]+)&v=20261221a$/);
+  if (!artMatch) { coverIssues.push(`${a.id}: missing versioned per-article /art/ fallback ${fallback}`); continue; }
+  if (decodeURIComponent(artMatch[1]) !== a.id) coverIssues.push(`${a.id}: fallback cover filename does not match id ${fallback}`);
+  if (artMatch[2] !== a.category) coverIssues.push(`${a.id}: fallback category mismatch ${fallback}`);
+  fallbackPhotos.add(img);
 }
 const verticalPhotoExpect = [
   [/\b(laundry|dry[- ]?clean|garments?|apparel)\b/i, new Set(["laundry"])],
@@ -630,12 +629,12 @@ for (const a of photoAuditSet) {
     }
   }
 }
-check("every article cover is a unique per-article /art/ illustration with topical local photograph fallback",
-  coverIssues.length === 0 && auditCoverImages.size === photoAuditSet.length && fallbackPhotos.size >= 150 && clusterMismatches.length === 0,
-  `${auditCoverImages.size} distinct covers / ${photoAuditSet.length} articles, ${fallbackPhotos.size} fallback photos | ${coverIssues.slice(0, 3).join(" | ")} | ${clusterMismatches.slice(0, 3).join(" | ")}`);
+check("blog covers use real local photographs mapped to topical clusters across built-in + sampled indexed with /art/ fallback",
+  coverIssues.length === 0 && auditCoverImages.size >= 150 && clusterMismatches.length === 0,
+  `${auditCoverImages.size} distinct photos / ${photoAuditSet.length} articles | ${coverIssues.slice(0, 3).join(" | ")} | ${clusterMismatches.slice(0, 3).join(" | ")}`);
 
-/* Every article in the full 10,106 library (built-in + indexed) must resolve
-   to its own unique cover URL, never a shared pooled photo. */
+/* Every article in the full 10,120 library (built-in + indexed) resolves
+   to a verified local topical photograph with a unique /art/ cover fallback. */
 const fullLibrary = [
   ...articles,
   ...extraIndex.map((r) => ({ id: r.id, title: r.t, category: r.c, short: r.s, date: r.d, readMins: r.r, excerpt: r.x, images: [r.i], tags: r.k, audience: r.u }))
@@ -645,12 +644,11 @@ const fullCoverSet = new Set();
 for (const a of fullLibrary) {
   const cover = globalThis.CWBlogs?.resolvedImage?.(a, 1400) || "";
   fullCoverSet.add(cover);
-  const expected = `/art/${encodeURIComponent(a.id)}-cover.svg?c=${encodeURIComponent(a.category)}&h=`;
-  if (!cover.startsWith(expected) || !cover.endsWith("&v=20261220h")) fullCoverIssues.push(`${a.id}: ${cover}`);
+  if (!/^\/media\/photos\/[a-z0-9-]+\/[a-z0-9-]+\.webp\?v=20261220f$/.test(cover)) fullCoverIssues.push(`${a.id}: ${cover}`);
 }
-check("all 10,106 articles resolve to 10,106 unique per-article covers",
-  fullLibrary.length === 10106 && fullCoverSet.size === 10106 && fullCoverIssues.length === 0,
-  `${fullCoverSet.size} unique covers / ${fullLibrary.length} articles | ${fullCoverIssues.slice(0, 3).join(" | ")}`);
+check("all 10,120 articles resolve to verified local photographs",
+  fullLibrary.length === 10120 && fullCoverSet.size >= 150 && fullCoverIssues.length === 0,
+  `${fullCoverSet.size} distinct photos / ${fullLibrary.length} articles | ${fullCoverIssues.slice(0, 3).join(" | ")}`);
 
 let photoCredits = [];
 try { photoCredits = JSON.parse(read("media/photos/credits.json")); } catch { photoCredits = []; }
@@ -658,7 +656,7 @@ check("internet-sourced photographs carry source, author and free license credit
   photoCredits.length >= 150 && exists("media/photos/CREDITS.md") &&
   photoCredits.every((c) => /^\/media\/photos\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/.test(c.file) && exists(c.file.slice(1)) && c.title && c.artist && c.license && /^https:\/\/commons\.wikimedia\.org\//.test(c.source)),
   `${photoCredits.length} credits`);
-check("article inline figures render unique per-section /art/ illustrations with local photo fallback", (() => {
+check("article inline figures render distinct curated photographs with per-section /art/ fallback", (() => {
   const sample = articles.slice(0, 5);
   const seen = new Set();
   const ok = sample.every((a) => {
@@ -666,14 +664,14 @@ check("article inline figures render unique per-section /art/ illustrations with
       const fig = globalThis.CWBlogs?.articleFigure ? globalThis.CWBlogs.articleFigure(a, i) : "";
       if (!fig) return false;
       const primary = (fig.match(/<img src="([^"]+)"/) || [])[1] || "";
-      if (!primary.includes(`/art/${encodeURIComponent(a.id)}-s${i + 1}.svg?c=${encodeURIComponent(a.category)}&amp;h=`) || !primary.includes("&amp;v=20261220h")) return false;
-      if (seen.has(primary)) return false;
+      if (!/^\/media\/photos\/[a-z0-9-]+\/[a-z0-9-]+\.webp\?v=20261220f$/.test(primary)) return false;
       seen.add(primary);
-      if (!/data-blog-alt-src="\/media\/photos\/[a-z0-9-]+\/[a-z0-9-]+\.webp\?v=20261220f"/.test(fig)) return false;
+      const fb = decodeEntities((fig.match(/data-blog-alt-src="([^"]+)"/) || [])[1] || "");
+      if (!fb.includes(`/art/${encodeURIComponent(a.id)}-s${i + 1}.svg?c=${encodeURIComponent(a.category)}&h=`) || !fb.includes("&v=20261221a")) return false;
     }
     return true;
   });
-  return ok && seen.size >= 15;
+  return ok && seen.size >= 8;
 })());
 
 const verticalClashGuards = [
