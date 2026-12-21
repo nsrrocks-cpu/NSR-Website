@@ -347,13 +347,13 @@
     <label>Custom data proxy URL template <span class="muted">(optional — use <code>{url}</code> placeholder; leave empty for built-in fallbacks)</span>
       <input id="proxyInput" type="text" placeholder="https://your-proxy.workers.dev/?url={url}"></label>
     <label>Auto-refresh
-      <select id="refreshSel"><option value="0">Off</option><option value="10">Every 10s</option><option value="15" selected>Every 15s</option><option value="30">Every 30s</option><option value="60">Every 60s</option></select></label>
+      <select id="refreshSel"><option value="0">Off</option><option value="10">Every 10s</option><option value="30">Every 30s</option><option value="60" selected>Every 60s</option></select></label>
     <button id="saveSettings" class="primary">Save settings</button>
     <p class="muted small">Stocks load through public CORS proxies by default. If they are slow, host a tiny proxy (e.g. a Cloudflare Worker) and paste it here — stock lookups then use it first.</p>
   </div>
 </div>
 
 <div id="toastBox"></div>
-<script src="app.js?v=20261217b"></script>
+<script src="app.js?v=20261221a"></script>
 </body>
 </html>

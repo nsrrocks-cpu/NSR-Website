@@ -128,7 +128,7 @@ var S = {
   settings: {
     brand: storage('mp_brand', '') || 'MarketPulse',
     proxy: storage('mp_proxy', '') || '',
-    refresh: storage('mp_refresh', 15),
+    refresh: storage('mp_refresh', 60),
     theme: storage('mp_theme', 'dark')
   }
 };
@@ -297,8 +297,8 @@ function detectPatterns(candles, limit) {
       if (bodyPct < 0.1 && p.upWick > p.body && p.loWick > p.body) add('Doji', 'neutral', 'Indecision — buyers & sellers balanced');
       else if (bodyPct < 0.15 && p.loWick > p.body * 2 && p.upWick < p.body * 0.6) add(p.bull ? 'Hammer' : 'Hammer (rejection)', 'bullish', 'Long lower wick after a dip — buyers rejecting lower prices');
       else if (bodyPct < 0.15 && p.upWick > p.body * 2 && p.loWick < p.body * 0.6) add('Shooting Star', 'bearish', 'Long upper wick — sellers rejecting higher prices');
-      if (bodyPct < 0.1 && p.loWick > p.body * 3 && p.upWick < p.body * 0.3) add('Dragonfly Doji', 'bullish', 'Strong lower-wick rejection at the low');
-      if (bodyPct < 0.1 && p.upWick > p.body * 3 && p.loWick < p.body * 0.3) add('Gravestone Doji', 'bearish', 'Strong upper-wick rejection at the high');
+      else if (bodyPct < 0.1 && p.loWick > p.body * 3 && p.upWick < p.body * 0.3) add('Dragonfly Doji', 'bullish', 'Strong lower-wick rejection at the low');
+      else if (bodyPct < 0.1 && p.upWick > p.body * 3 && p.loWick < p.body * 0.3) add('Gravestone Doji', 'bearish', 'Strong upper-wick rejection at the high');
       if (bodyPct > 0.9 && (p.upWick + p.loWick) < p.body * 0.15) add(p.bull ? 'Bullish Marubozu' : 'Bearish Marubozu', p.bull ? 'bullish' : 'bearish', 'Full-body conviction candle, almost no wicks');
     }
     // engulfing
@@ -432,10 +432,17 @@ function scoreAll(candles, ind, tf) {
       if (ratio > 1.5) F('intra', 'Volume spike', lastC.c >= lastC.o ? 2 : -2, 'Last candle volume ' + ratio.toFixed(1) + '× 20-candle average, ' + (lastC.c >= lastC.o ? 'buying' : 'selling') + ' side');
       var obv = ind.obv, obvNow = last(obv), obv20 = n > 20 ? obv[n - 21] : null;
       if (obv20 != null) F('swing', 'OBV trend (20)', obvNow > obv20 ? 1 : -1, 'OBV ' + (obvNow > obv20 ? 'rising' : 'falling') + ' over 20 candles — ' + (obvNow > obv20 ? 'accumulation' : 'distribution'));
+      if (ratio > 1.4) {
+        var volUp = lastC.c >= lastC.o;
+        var aboveS20 = s20 != null && close > s20;
+        var belowS20 = s20 != null && close < s20;
+        if ((volUp && aboveS20) || (!volUp && belowS20)) F('intra', 'Volume confirms direction', 1, 'Volume ' + ratio.toFixed(1) + '× average on a candle moving with the SMA20 trend');
+        else if (ratio > 1.8) F('intra', 'Volume against direction', -1, 'Heavy volume (' + ratio.toFixed(1) + '× avg) but price fighting the SMA20 trend — possible exhaustion');
+      }
     }
   }
-  // --- recent patterns (last 3 candles) ---
-  var pats = detectPatterns(candles.slice(Math.max(0, n - 12)), 6);
+  // --- recent patterns (last 30 candles) ---
+  var pats = detectPatterns(candles.slice(Math.max(0, n - 30)), 10);
   pats.forEach(function (p) {
     if (p.dir === 'bullish') { F('intra', 'Pattern: ' + p.name, 2, p.desc); F('swing', 'Pattern: ' + p.name, 1, p.desc); }
     else if (p.dir === 'bearish') { F('intra', 'Pattern: ' + p.name, -2, p.desc); F('swing', 'Pattern: ' + p.name, -1, p.desc); }
@@ -447,6 +454,18 @@ function scoreAll(candles, ind, tf) {
     var fromHigh = (close - hi) / hi * 100;
     if (fromHigh < -12) F('long', 'Drawdown from 30-candle high', -1, 'Price is ' + Math.abs(fromHigh).toFixed(1) + '% below the recent high — deep pullback, check fundamentals/news');
     else if (fromHigh > -1.5) F('swing', 'At recent highs', 1, 'Price is within ' + Math.abs(fromHigh).toFixed(1) + '% of the 30-candle high — breakout zone (also chase risk)');
+  }
+
+  // --- confluence: trend + momentum aligned (stronger, cleaner signals) ---
+  var aligned = rsi != null && rsi >= 55 && macdLast != null && sigLast != null && macdLast > sigLast && s20 != null && close > s20;
+  var opposed = rsi != null && rsi <= 45 && macdLast != null && sigLast != null && macdLast < sigLast && s20 != null && close < s20;
+  if (aligned) {
+    F('intra', 'Confluence: bullish alignment', 1, 'Price above SMA20, RSI > 55 and MACD above signal — trend and momentum agree');
+    F('swing', 'Confluence: bullish alignment', 1, 'Price above SMA20 with bullish RSI/MACD alignment');
+  }
+  if (opposed) {
+    F('intra', 'Confluence: bearish alignment', -1, 'Price below SMA20, RSI < 45 and MACD below signal — trend and momentum agree to the downside');
+    F('swing', 'Confluence: bearish alignment', -1, 'Price below SMA20 with bearish RSI/MACD alignment');
   }
 
   function horizon(key, maxPts) {
@@ -1741,7 +1760,8 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     showChartMsg(null);
     ['plEntry', 'plStop', 'plTarget', 'tmEntry', 'tmStop', 'tmTarget'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     renderAll();
-    $('updatedAt').textContent = 'Updated ' + new Date().toLocaleTimeString('en-GB');
+    S.lastUpdate = Date.now();
+    $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB');
     try { var u = new URL(location.href); u.searchParams.set('symbol', symbol); u.searchParams.set('type', mode); u.searchParams.set('tf', S.tf); history.replaceState(null, '', u.toString()); } catch (e) {}
     if (!silent) {
       var q = (S.meta.name || symbol) + (mode === 'crypto' ? ' crypto' : '');
@@ -1792,7 +1812,8 @@ function startPolling() {
       var wasAtEnd = keepEnd === -1 || keepEnd >= S.candles.length;
       renderAll();
       if (!wasAtEnd) { S.viewEnd = keepEnd; drawChart(); }
-      $('updatedAt').textContent = 'Updated ' + new Date().toLocaleTimeString('en-GB');
+      S.lastUpdate = Date.now();
+      $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB');
       refreshWatchPrices();
     }).catch(function () {});
   }, secs * 1000);
@@ -2229,6 +2250,12 @@ function tickClocks() {
   if ($('clockIn')) $('clockIn').textContent = f('Asia/Kolkata');
   if ($('clockUtc')) $('clockUtc').textContent = f('UTC');
   if ($('clockNy')) $('clockNy').textContent = f('America/New_York');
+  // live seconds-since-update counter next to the timestamp
+  if ($('updatedAt') && S.lastUpdate) {
+    var secs = Math.floor((Date.now() - S.lastUpdate) / 1000);
+    var label = secs < 60 ? secs + 's ago' : (Math.floor(secs / 60) + 'm ' + (secs % 60) + 's ago');
+    $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB') + ' · ' + label + (S.paused ? '  (paused)' : '');
+  }
 }
 function loadFG() {
   fetchJSON('https://api.alternative.me/fng/?limit=1').then(function (j) {
