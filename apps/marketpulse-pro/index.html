@@ -6,8 +6,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MarketPulse Pro — Free Stock &amp; Crypto Analyzer | Natwar Rathore</title>
-<meta name="description" content="Free stock &amp; crypto analyzer: live charts, RSI, MACD, candlestick patterns, backtesting, risk calculator and watchlist — in your browser.">
-<meta name="keywords" content="stock analyzer, crypto analyzer, technical analysis, RSI, MACD, Bollinger bands, candlestick patterns, backtesting, risk calculator, watchlist, MarketPulse Pro">
+<meta name="description" content="Free stock &amp; crypto analyzer with Nifty 50 key levels — CPR, pivots, RSI, MACD, patterns, backtesting, risk calculator and watchlist.">
+<meta name="keywords" content="Nifty 50 levels, CPR central pivot range, Camarilla pivots, Fibonacci pivots, stock analyzer, crypto analyzer, technical analysis, RSI, MACD, Bollinger bands, candlestick patterns, backtesting, risk calculator, watchlist, MarketPulse Pro">
 <meta name="author" content="Natwar Singh Rathore">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#070b14">
@@ -16,7 +16,7 @@
 <meta property="og:locale" content="en_IN">
 <meta property="og:type" content="website">
 <meta property="og:title" content="MarketPulse Pro — Free Stock &amp; Crypto Analyzer">
-<meta property="og:description" content="Live charts, RSI, MACD, Bollinger, candlestick patterns, backtesting, trade plans and risk tools in one free browser app.">
+<meta property="og:description" content="Live charts, Nifty 50 key levels, CPR, pivots, RSI, MACD, patterns, backtesting, trade plans and risk tools in one free browser app.">
 <meta property="og:url" content="https://natwarrathore.in/apps/marketpulse-pro/">
 <meta property="og:image" content="https://natwarrathore.in/media/og-cover.jpg">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
 <meta property="og:image:alt" content="MarketPulse Pro free stock and crypto market analyzer">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="MarketPulse Pro — Free Stock &amp; Crypto Analyzer">
-<meta name="twitter:description" content="Free charts, indicators, backtesting and risk tools for stocks and crypto.">
+<meta name="twitter:description" content="Free charts, Nifty 50 levels, indicators, backtesting and risk tools for stocks and crypto.">
 <meta name="twitter:image" content="https://natwarrathore.in/media/og-cover.jpg">
 <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
 <link rel="icon" href="/favicon.svg?v=20261217b" type="image/svg+xml" sizes="any" />
@@ -32,10 +32,10 @@
 <link rel="icon" href="/favicon.ico?v=20261217b" sizes="16x16 32x32 48x48" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217b" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest?v=20261217b" />
-<link rel="stylesheet" href="style.css?v=20261221b">
+<link rel="stylesheet" href="style.css?v=20261223a">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"WebApplication","@id":"https://natwarrathore.in/apps/marketpulse-pro/#app","name":"MarketPulse Pro","url":"https://natwarrathore.in/apps/marketpulse-pro/","applicationCategory":"FinanceApplication","operatingSystem":"Any modern browser","browserRequirements":"Requires JavaScript","description":"Free stock and cryptocurrency analysis with live charts, RSI, MACD, Bollinger bands, candlestick patterns, support and resistance, backtesting, risk calculator, watchlist and news sentiment.","inLanguage":"en-IN","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@id":"https://natwarrathore.in/#business"}},
+{"@type":"WebApplication","@id":"https://natwarrathore.in/apps/marketpulse-pro/#app","name":"MarketPulse Pro","url":"https://natwarrathore.in/apps/marketpulse-pro/","applicationCategory":"FinanceApplication","operatingSystem":"Any modern browser","browserRequirements":"Requires JavaScript","description":"Free stock and cryptocurrency analysis with Nifty 50 key levels — CPR, Camarilla and Fibonacci pivots, previous day/week/month levels, live charts, RSI, MACD, patterns, backtesting and risk tools.","inLanguage":"en-IN","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@id":"https://natwarrathore.in/#business"}},
 {"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://natwarrathore.in/"},{"@type":"ListItem","position":2,"name":"MarketPulse Pro","item":"https://natwarrathore.in/apps/marketpulse-pro/"}]}
 ]}
 </script>
@@ -115,6 +115,7 @@
         <div class="simpletarget"><span>Stop loss</span><b id="simpleStop">—</b></div>
         <div class="simpletarget"><span>Next move (up/down)</span><b id="simplePred">—</b></div>
       </div>
+      <div id="simpleLevels" class="simpletargets" hidden></div>
       <div class="simplenews">
         <h4 style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.1em">Latest news</h4>
         <div id="simpleNews">Loading news…</div>
@@ -145,6 +146,7 @@
         <label class="tgl"><input type="checkbox" id="tgEMA"> EMA</label>
         <label class="tgl"><input type="checkbox" id="tgBB"> Bollinger</label>
         <label class="tgl"><input type="checkbox" id="tgVWAP"> VWAP</label>
+        <label class="tgl"><input type="checkbox" id="tgLevels" checked> Key levels</label>
         <span class="spacer"></span>
         <div class="seg" id="viewSeg">
           <button data-view="50">50</button><button data-view="100">100</button><button data-view="200" class="on">200</button><button data-view="0">All</button>
@@ -159,6 +161,7 @@
       <div class="chartlegend">
         <span class="lg sma20">— SMA20</span><span class="lg sma50">— SMA50</span><span class="lg sma200">— SMA200</span>
         <span class="lg ema">— EMA20</span><span class="lg vwap">— VWAP</span><span class="lg bb">— Bollinger</span>
+        <span class="lg kl">— Key levels (PDH/PDL · CPR · Pivots)</span>
         <span class="muted">Volume at bottom · Last price dashed</span>
       </div>
 
@@ -178,11 +181,26 @@
       <div class="subpane" id="pane-patterns"><div id="patternList" class="patternlist muted">Load a symbol to detect candlestick patterns.</div></div>
 
       <div class="subpane" id="pane-levels" hidden>
+        <div id="lvSummary" class="lvsummary"></div>
         <div class="lvlgrid">
-          <div><h3>Floor pivots (previous candle)</h3><div id="pivotBox"></div></div>
+          <div>
+            <h3 id="pivotTitle">Pivot levels</h3>
+            <div class="seg lvseg" id="pivotSeg" role="group" aria-label="Pivot method">
+              <button data-pm="classic" class="on">Classic</button><button data-pm="camarilla">Camarilla</button><button data-pm="fib">Fibonacci</button>
+            </div>
+            <div id="pivotBox"></div>
+          </div>
+          <div><h3>Central Pivot Range (CPR)</h3><div id="cprBox"></div></div>
           <div><h3>Nearest swing support / resistance</h3><div id="swingBox"></div></div>
+          <div><h3>Previous day · week · month</h3><div id="periodBox"></div></div>
+          <div><h3>Round-number levels</h3><div id="roundBox"></div></div>
           <div><h3>ATR trade plan (suggestion only)</h3><div id="atrBox"></div></div>
         </div>
+        <div class="lvconfluence">
+          <h3>🎯 Confluence zones <span class="muted small">— pivot, CPR, previous high/low, round number or swing levels overlap</span></h3>
+          <div id="confluenceBox" class="conflgroups"></div>
+        </div>
+        <p class="muted small">Levels use completed candles (previous session when daily data is available). Tap 🔔 on any level to set a price alert. Educational only — not financial advice.</p>
       </div>
 
       <div class="subpane" id="pane-backtest" hidden>
@@ -382,6 +400,6 @@
 </div>
 
 <div id="toastBox"></div>
-<script src="app.js?v=20261221c"></script>
+<script src="app.js?v=20261223a"></script>
 </body>
 </html>

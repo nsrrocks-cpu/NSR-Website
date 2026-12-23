@@ -123,6 +123,8 @@ var S = {
   chartType: 'candle', viewCount: 200, viewEnd: -1, hoverIdx: -1,
   compare: [], boardMode: 'gainers', allTickers: null, _loadId: 0, _stockCands: [], _exchPromise: null,
   chances: null, suggestions: null, newsSentiment: null,
+  dailyContext: null, _dailyLoading: null, levelData: null,
+  pivotMethod: storage('mp_pivotMethod', 'classic'),
   watch: storage('mp_watch2', []),
   alerts: storage('mp_alerts2', []),
   simpleView: storage('mp_simpleView', false),
@@ -354,6 +356,128 @@ function swingLevels(candles, price) {
   var above = clustered.filter(function (l) { return l.price > price; }).sort(function (a, b) { return a.price - b.price; }).slice(0, 3);
   var below = clustered.filter(function (l) { return l.price < price; }).sort(function (a, b) { return b.price - a.price; }).slice(0, 3);
   return { above: above, below: below, all: clustered };
+}
+
+/* ---------- session-aware level tools (Nifty 50 / indices) ---------- */
+var INDEX_ALIASES = {
+  'NIFTY': '^NSEI', 'NIFTY50': '^NSEI', 'NIFTY 50': '^NSEI', 'NIFTY-50': '^NSEI', 'NSEI': '^NSEI', 'NIFTY50INDEX': '^NSEI',
+  'BANKNIFTY': '^NIFTYBANK', 'BANK NIFTY': '^NIFTYBANK', 'NIFTYBANK': '^NIFTYBANK', 'NIFTY BANK': '^NIFTYBANK', 'BANKNIFTY50': '^NIFTYBANK',
+  'SENSEX': '^BSESN', 'BSE SENSEX': '^BSESN', 'BSE': '^BSESN'
+};
+var INDEX_LABELS = { '^NSEI': 'NIFTY 50', '^NIFTYBANK': 'BANK NIFTY', '^BSESN': 'SENSEX' };
+function isIndianSymbol(mode, symbol) {
+  return mode === 'stock' && (/\.(NS|BO)$/i.test(symbol || '') || /^\^(NSEI|NIFTYBANK|BSESN)$/.test(symbol || ''));
+}
+function istParts(ms) {
+  var d = new Date((ms == null ? Date.now() : ms) + 19800000);
+  return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+function istDayKey(ms) { var p = istParts(ms); return p.y * 10000 + p.mo * 100 + p.d; }
+function istWeekKey(ms) {
+  var p = istParts(ms), dow = p.wd === 0 ? 7 : p.wd;
+  return istDayKey(ms - (dow - 1) * 86400000);
+}
+function istMonthKey(ms) { var p = istParts(ms); return p.y * 100 + p.mo; }
+function aggregatePeriods(candles, kind) {
+  var out = [], map = {};
+  (candles || []).forEach(function (c) {
+    var k = kind === 'week' ? istWeekKey(c.t) : istMonthKey(c.t);
+    var b = map[k];
+    if (!b) { b = { key: k, t: c.t, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v || 0 }; map[k] = b; out.push(b); }
+    else { b.h = Math.max(b.h, c.h); b.l = Math.min(b.l, c.l); b.c = c.c; b.v += (c.v || 0); }
+  });
+  return out.sort(function (a, b) { return a.t - b.t; });
+}
+function previousDayFromDaily(daily, mode, symbol, tf) {
+  if (!daily || !daily.length) return null;
+  if (daily.length < 2) return daily[0];
+  if (isIndianSymbol(mode, symbol)) {
+    var now = istParts();
+    var todayKey = now.y * 10000 + now.mo * 100 + now.d;
+    var lastKey = istDayKey(daily[daily.length - 1].t);
+    if (lastKey < todayKey) return daily[daily.length - 1];
+    // today's daily candle is partial while the NSE session is still running (closes 15:30 IST)
+    if (now.wd >= 1 && now.wd <= 5 && now.min < 15 * 60 + 30) return daily[daily.length - 2];
+    return daily[daily.length - 1];
+  }
+  if (tf === '1d') return daily[daily.length - 2];
+  var active = last(S.candles);
+  if (active && ['1m', '5m', '15m', '1h', '4h'].indexOf(tf) >= 0 && istDayKey(active.t) === istDayKey(daily[daily.length - 1].t)) return daily[daily.length - 2];
+  return daily[daily.length - 1];
+}
+function previousPeriodFromDaily(daily, kind) {
+  if (!daily || daily.length < 3) return null;
+  var bars = aggregatePeriods(daily, kind);
+  if (!bars.length) return null;
+  var lastBar = bars[bars.length - 1], prevBar = bars.length > 1 ? bars[bars.length - 2] : null;
+  var now = istParts();
+  if (kind === 'week') {
+    if (lastBar.key < istWeekKey(Date.now())) return lastBar;
+    if (now.wd === 0 || now.wd === 6) return lastBar; // Mon–Fri week already finished
+    return prevBar;
+  }
+  if (lastBar.key < now.y * 100 + now.mo) return lastBar;
+  return prevBar;
+}
+function cprPivots(c) {
+  if (!c) return null;
+  var p = (c.h + c.l + c.c) / 3, bc = (c.h + c.l) / 2, tc = 2 * p - bc;
+  if (tc < bc) { var tmp = tc; tc = bc; bc = tmp; }
+  var width = tc - bc, widthPct = p ? width / p * 100 : 0;
+  var cls = widthPct <= 0.20 ? 'Narrow CPR — trending day likely' : widthPct <= 0.45 ? 'Medium CPR — balanced day' : 'Wide CPR — range-bound day likely';
+  return { P: p, TC: tc, BC: bc, width: width, widthPct: widthPct, cls: cls };
+}
+function camarillaPivots(c) {
+  if (!c) return null;
+  var k = (c.h - c.l) * 1.1;
+  return {
+    R4: c.c + k / 2, R3: c.c + k / 4, R2: c.c + k / 6, R1: c.c + k / 12,
+    S1: c.c - k / 12, S2: c.c - k / 6, S3: c.c - k / 4, S4: c.c - k / 2
+  };
+}
+function fibPivots(c) {
+  if (!c) return null;
+  var p = (c.h + c.l + c.c) / 3, r = c.h - c.l;
+  return { R3: p + r, R2: p + 0.618 * r, R1: p + 0.382 * r, P: p, S1: p - 0.382 * r, S2: p - 0.618 * r, S3: p - r };
+}
+function roundStep(price, symbol, mode) {
+  if (symbol === '^NSEI') return 100;
+  if (symbol === '^NIFTYBANK' || symbol === '^BSESN') return 500;
+  if (mode === 'stock' && isIndianSymbol(mode, symbol)) return price >= 10000 ? 500 : price >= 2000 ? 100 : price >= 500 ? 50 : 10;
+  var raw = (price || 100) * 0.005, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+  var f = raw / mag, n = f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10;
+  return n * mag;
+}
+function roundNumberLevels(price, step) {
+  var res = { above: [], below: [], step: step };
+  if (!(step > 0) || !(price > 0)) return res;
+  var dec = step >= 1 ? 0 : Math.min(8, Math.ceil(-Math.log10(step)));
+  function norm(v) { return +Number(v).toFixed(dec); }
+  var base = Math.floor(price / step) * step;
+  for (var i = 0; i < 8; i++) {
+    var up = norm(base + (i + 1) * step);
+    if (up > price && res.above.indexOf(up) < 0) res.above.push(up);
+    var dn = norm(base - i * step);
+    if (dn > 0 && dn < price && res.below.indexOf(dn) < 0) res.below.push(dn);
+    if (res.above.length >= 3 && res.below.length >= 3) break;
+  }
+  res.above = res.above.slice(0, 3); res.below = res.below.slice(0, 3);
+  return res;
+}
+function buildConfluence(price, sources, tolPct) {
+  var tol = Math.max((price || 0) * (tolPct || 0.0015), 1e-9);
+  var list = (sources || []).filter(function (s) { return s && isFinite(s.price) && s.price > 0; })
+    .slice().sort(function (a, b) { return a.price - b.price; });
+  var clusters = [];
+  list.forEach(function (s) {
+    var hit = null;
+    for (var i = clusters.length - 1; i >= 0; i--) if (Math.abs(s.price - clusters[i].avg) <= tol) { hit = clusters[i]; break; }
+    if (!hit) clusters.push({ avg: s.price, sum: s.price, n: 1, labels: [s.label] });
+    else { hit.sum += s.price; hit.n++; hit.avg = hit.sum / hit.n; if (hit.labels.indexOf(s.label) < 0) hit.labels.push(s.label); }
+  });
+  return clusters.map(function (c) {
+    return { price: c.avg, labels: c.labels, count: c.labels.length, distPct: price ? (c.avg - price) / price * 100 : 0 };
+  }).filter(function (c) { return c.count >= 2; });
 }
 
 /* ---------- scoring engine (transparent, rule-based) ---------- */
@@ -1034,6 +1158,7 @@ function coinGeckoSearchSymbol(q) {
 function resolveStockLocal(qRaw) {
   var q = String(qRaw || '').trim().toUpperCase().replace(/\s+/g, ' ');
   if (!q) return null;
+  if (INDEX_ALIASES[q]) return INDEX_ALIASES[q];
   if (RENAMED_TICKERS[q]) return RENAMED_TICKERS[q];
   var i, e;
   for (i = 0; i < STOCK_UNIVERSE.length; i++) if (STOCK_UNIVERSE[i][0] === q) return q; // exact ticker incl. .NS / ^NSEI
@@ -1229,8 +1354,42 @@ function drawChart() {
   if ($('tgEMA').checked) { line(ind.ema20, '#22d3ee', 1.5); line(ind.ema9, '#e879f9', 1.2); }
   if ($('tgVWAP').checked) line(ind.vwap, '#facc15', 1.4, [5, 4]);
 
+  // key levels overlay (previous day / CPR / pivots)
+  var lp = slice[slice.length - 1].c;
+  var tgLv = $('tgLevels');
+  if (tgLv && tgLv.checked && S.levelData && S.levelData.key === levelKey()) {
+    var lvCand = keyLevelLines(S.levelData).filter(function (l) { return l.price > lo && l.price < hi; });
+    lvCand.sort(function (a, b) { return Math.abs(a.price - lp) - Math.abs(b.price - lp); });
+    lvCand = lvCand.slice(0, 6);
+    var usedLblY = [];
+    ctx.save();
+    ctx.font = '10px system-ui';
+    lvCand.forEach(function (l) {
+      var y = Y(l.price);
+      if (y < padT + 5 || y > padT + priceH - 3) return;
+      ctx.strokeStyle = l.color; ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      var lab = l.label + ' ' + fmtPrice(l.price);
+      var ly2 = y - 5;
+      var clash = usedLblY.some(function (uy) { return Math.abs(uy - ly2) < 11; });
+      if (!clash && ly2 > padT + 8) {
+        usedLblY.push(ly2);
+        var tw = ctx.measureText(lab).width;
+        ctx.fillStyle = cssVar('--panel') || '#0d1424';
+        ctx.globalAlpha = 0.78;
+        ctx.fillRect(padL + 2, ly2 - 9, tw + 8, 12);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = l.color;
+        ctx.fillText(lab, padL + 6, ly2);
+      }
+    });
+    ctx.restore();
+    ctx.font = '11px system-ui';
+  }
+
   // last price dashed + tag
-  var lp = slice[slice.length - 1].c, ly = Y(lp);
+  var ly = Y(lp);
   var dayUp = slice[slice.length - 1].c >= slice[slice.length - 1].o;
   ctx.setLineDash([5, 4]); ctx.strokeStyle = dayUp ? '#16c784' : '#ea3943'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(padL, ly); ctx.lineTo(W - padR, ly); ctx.stroke(); ctx.setLineDash([]);
@@ -1379,23 +1538,161 @@ function renderPatterns() {
     return '<div class="pat ' + cls + '"><span>' + (p.dir === 'bullish' ? '🟢' : p.dir === 'bearish' ? '🔴' : '⚪') + '</span><span><b>' + esc(p.name) + '</b><br><small>' + esc(p.desc) + ' · ' + when + '</small></span>' + dirLab + '</div>';
   }).join('');
 }
-function renderLevels() {
-  var c = last(S.candles), prevC = S.candles.length > 1 ? S.candles[S.candles.length - 2] : null;
-  var cur = S.meta.currency || '', price = c.c;
-  var pv = pivots(prevC);
-  if (pv) {
-    $('pivotBox').innerHTML = ['R3', 'R2', 'R1', 'P', 'S1', 'S2', 'S3'].map(function (k) {
-      var dist = (pv[k] - price) / price * 100;
-      return '<div class="kv"><span>' + (k === 'P' ? 'Pivot' : k) + '</span><b>' + fmtPriceInr(pv[k], cur) + ' <small class="' + (dist >= 0 ? 'up' : 'dn') + '">' + (dist >= 0 ? '+' : '') + dist.toFixed(2) + '%</small></b></div>';
-    }).join('');
-  }
+function levelKey() { return S.mode + '|' + S.symbol + '|' + S.tf; }
+function isNifty50() {
+  return S.symbol === '^NSEI' || /nifty\s*50/i.test((S.meta && S.meta.name) || '');
+}
+function getDailyContext() {
+  var dc = S.dailyContext;
+  if (dc && dc.key === S.mode + '|' + S.symbol && dc.candles && dc.candles.length) return dc.candles;
+  if (S.tf === '1d' && S.candles.length) return S.candles;
+  return null;
+}
+/* Fetch daily candles in the background for intraday/weekly/monthly charts so
+   Nifty pivots, CPR and PDH/PDL always come from the previous completed day. */
+function ensureDailyContext() {
+  var key = S.mode + '|' + S.symbol;
+  if (S.tf === '1d') { S.dailyContext = { key: key, candles: S.candles, at: Date.now() }; return; }
+  var dc = S.dailyContext;
+  if (dc && dc.key === key && dc.candles && dc.candles.length && Date.now() - (dc.at || 0) < 5 * 60 * 1000) return;
+  if (S._dailyLoading === key) return;
+  S._dailyLoading = key;
+  loadCandles(S.mode, S.symbol, '1d').then(function (d) {
+    if (S._dailyLoading === key) S._dailyLoading = null;
+    if (!d || !d.candles || d.candles.length < 2) return;
+    if ((S.mode + '|' + S.symbol) !== key) return;
+    S.dailyContext = { key: key, candles: d.candles, at: Date.now() };
+    if (S.candles.length) { renderLevels(); drawChart(); if (S.simpleView) renderSimpleView(); }
+  }).catch(function () { if (S._dailyLoading === key) S._dailyLoading = null; });
+}
+function computeLevelData() {
+  if (!S.candles.length) return null;
+  var c = last(S.candles), price = c.c, cur = (S.meta && S.meta.currency) || '';
+  var daily = getDailyContext();
+  var prevDay = daily ? previousDayFromDaily(daily, S.mode, S.symbol, S.tf) : (S.candles.length > 1 ? S.candles[S.candles.length - 2] : null);
+  var classic = pivots(prevDay), cam = camarillaPivots(prevDay), fib = fibPivots(prevDay), cpr = cprPivots(prevDay);
+  var prevWeek = daily ? previousPeriodFromDaily(daily, 'week') : null;
+  var prevMonth = daily ? previousPeriodFromDaily(daily, 'month') : null;
+  var step = roundStep(price, S.symbol, S.mode);
+  var rounds = roundNumberLevels(price, step);
   var sw = swingLevels(S.candles, price);
-  function row(l) { var dist = (l.price - price) / price * 100; return '<div class="kv"><span>' + fmtPriceInr(l.price, cur) + ' <small class="muted">×' + l.touches + '</small></span><b class="' + (dist >= 0 ? 'up' : 'dn') + '">' + (dist >= 0 ? '+' : '') + dist.toFixed(2) + '%</b></div>'; }
-  $('swingBox').innerHTML =
-    '<div class="small muted" style="margin-bottom:4px">Resistance above</div>' + (sw.above.map(row).join('') || '<div class="muted small">—</div>') +
-    '<div class="small muted" style="margin:8px 0 4px">Support below</div>' + (sw.below.map(row).join('') || '<div class="muted small">—</div>');
   var atr = last(S.ind.atr);
-  if (atr) {
+  var atrPct = atr && price ? atr / price : 0;
+  var tolPct = clamp(atrPct * 0.2, 0.0012, 0.003);
+  var src = [];
+  function addSrc(v, label) { if (v != null && isFinite(v) && v > 0) src.push({ price: v, label: label }); }
+  if (classic) ['R3', 'R2', 'R1', 'P', 'S1', 'S2', 'S3'].forEach(function (k) { addSrc(classic[k], k === 'P' ? 'Pivot P' : 'Pivot ' + k); });
+  if (cpr) { addSrc(cpr.TC, 'CPR TC'); addSrc(cpr.BC, 'CPR BC'); }
+  if (prevDay) { addSrc(prevDay.h, 'PDH'); addSrc(prevDay.l, 'PDL'); addSrc(prevDay.c, 'PDC'); }
+  if (prevWeek) { addSrc(prevWeek.h, 'PWH'); addSrc(prevWeek.l, 'PWL'); addSrc(prevWeek.c, 'PWC'); }
+  if (prevMonth) { addSrc(prevMonth.h, 'PMH'); addSrc(prevMonth.l, 'PML'); addSrc(prevMonth.c, 'PMC'); }
+  rounds.above.concat(rounds.below).forEach(function (v) { addSrc(v, 'Round ' + v.toLocaleString('en-IN')); });
+  sw.above.concat(sw.below).forEach(function (l) { if (l.touches >= 2) addSrc(l.price, 'Swing level'); });
+  var confluence = buildConfluence(price, src, tolPct);
+  var aboveSrc = src.filter(function (s) { return s.price > price; }).sort(function (a, b) { return a.price - b.price; });
+  var belowSrc = src.filter(function (s) { return s.price < price; }).sort(function (a, b) { return b.price - a.price; });
+  return {
+    key: levelKey(), price: price, cur: cur, hasDaily: !!daily,
+    prevDay: prevDay, prevWeek: prevWeek, prevMonth: prevMonth,
+    classic: classic, camarilla: cam, fib: fib, cpr: cpr,
+    swings: sw, rounds: rounds, step: step, atr: atr, tolPct: tolPct,
+    sources: src, confluence: confluence,
+    nearestAbove: aboveSrc.length ? aboveSrc[0] : null,
+    nearestBelow: belowSrc.length ? belowSrc[0] : null
+  };
+}
+function fmtDistParts(level, price) {
+  var diff = level - price, pct = price ? diff / price * 100 : 0, abs = Math.abs(diff);
+  var pts = abs < 1e-9 ? '0.00' : abs >= 100 ? abs.toFixed(0) : abs >= 1 ? abs.toFixed(2) : abs.toFixed(4);
+  return { diff: diff, pct: pct, cls: diff >= 0 ? 'up' : 'dn', pts: pts, side: diff >= 0 ? 'above' : 'below' };
+}
+function lvBell(lvPrice, side) {
+  return '<button type="button" class="lvbell" data-alert="' + lvPrice + '" data-side="' + side + '" title="Set price alert at this level" aria-label="Set alert at ' + fmtPrice(lvPrice) + '">🔔</button>';
+}
+function fmtLevelRow(label, lvPrice, price, opts) {
+  opts = opts || {};
+  var cur = (S.meta && S.meta.currency) || '';
+  var d = fmtDistParts(lvPrice, price);
+  var bell = opts.noBell ? '' : lvBell(lvPrice, d.side);
+  var head = '<span class="lvtop"><b>' + esc(label) + '</b>' + bell + '</span>';
+  var body = '<span class="lvbot">' + (opts.noPrice ? '' : '<span class="lvprice">' + fmtPriceInr(lvPrice, cur) + '</span>') +
+    '<small class="' + d.cls + '">' + (d.diff >= 0 ? '+' : '−') + d.pts + ' pts · ' + (d.pct >= 0 ? '+' : '') + d.pct.toFixed(2) + '%</small></span>';
+  return '<div class="kv lvrow">' + head + body + '</div>';
+}
+function lvRangeBar(price, lo, hi) {
+  if (!(hi > lo)) return '';
+  var pos = clamp((price - lo) / (hi - lo) * 100, 0, 100);
+  var lab = price > hi ? 'Above prev-day high' : price < lo ? 'Below prev-day low' : pos.toFixed(0) + '% of prev-day range';
+  return '<div class="lvrange-wrap"><div class="lvrange"><div class="lvrange-track"></div><div class="lvrange-fill" style="width:' + pos.toFixed(1) + '%"></div><div class="lvrange-dot" style="left:' + pos.toFixed(1) + '%"></div></div>' +
+    '<div class="lvrange-labels"><span>PDL ' + fmtPrice(lo) + '</span><span class="muted">' + lab + '</span><span>PDH ' + fmtPrice(hi) + '</span></div></div>';
+}
+function keyLevelLines(d) {
+  var out = [];
+  function add(v, label, color) { if (v != null && isFinite(v) && v > 0) out.push({ price: v, label: label, color: color }); }
+  if (d.prevDay) { add(d.prevDay.h, 'PDH', '#fb7185'); add(d.prevDay.l, 'PDL', '#16c784'); add(d.prevDay.c, 'PDC', '#94a3b8'); }
+  if (d.cpr) { add(d.cpr.TC, 'CPR-TC', '#a78bfa'); add(d.cpr.BC, 'CPR-BC', '#a78bfa'); add(d.cpr.P, 'Pivot', '#facc15'); }
+  if (d.classic) { add(d.classic.R1, 'R1', '#fb7185'); add(d.classic.S1, 'S1', '#16c784'); }
+  var seen = [];
+  return out.filter(function (l) {
+    if (seen.some(function (p) { return Math.abs(p - l.price) / l.price < 0.0005; })) return false;
+    seen.push(l.price); return true;
+  });
+}
+function renderLevels() {
+  var d = S.levelData = computeLevelData();
+  if (!d) {
+    ['pivotBox', 'cprBox', 'swingBox', 'periodBox', 'roundBox', 'atrBox', 'confluenceBox', 'lvSummary'].forEach(function (id) { var el = $(id); if (el) el.innerHTML = ''; });
+    return;
+  }
+  var price = d.price, cur = d.cur;
+  var method = S.pivotMethod || 'classic';
+  $$('#pivotSeg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-pm') === method); });
+  var basis = d.hasDaily ? 'previous day' : 'previous candle';
+  var methodName = method === 'camarilla' ? 'Camarilla' : method === 'fib' ? 'Fibonacci' : 'Classic floor';
+  if ($('pivotTitle')) $('pivotTitle').textContent = methodName + ' pivots (' + basis + ')';
+  var table = method === 'camarilla' ? d.camarilla : method === 'fib' ? d.fib : d.classic;
+  var keys = method === 'camarilla' ? ['R4', 'R3', 'R2', 'R1', 'S1', 'S2', 'S3', 'S4'] : ['R3', 'R2', 'R1', 'P', 'S1', 'S2', 'S3'];
+  $('pivotBox').innerHTML = table ? keys.map(function (k) { return fmtLevelRow(k === 'P' ? 'Pivot (P)' : k, table[k], price); }).join('') : '<span class="muted">Not enough candles for pivots.</span>';
+
+  if (d.cpr) {
+    var cpr = d.cpr;
+    var bias = price > cpr.TC ? { cls: 'up', txt: 'Above CPR — bullish bias' } : price < cpr.BC ? { cls: 'dn', txt: 'Below CPR — bearish bias' } : { cls: '', txt: 'Inside CPR — neutral / range' };
+    $('cprBox').innerHTML =
+      fmtLevelRow('TC · top central', cpr.TC, price) +
+      fmtLevelRow('Pivot (P)', cpr.P, price) +
+      fmtLevelRow('BC · bottom central', cpr.BC, price) +
+      '<div class="kv"><span>CPR width</span><b>' + cpr.width.toFixed(2) + ' pts <small class="muted">(' + cpr.widthPct.toFixed(2) + '%)</small></b></div>' +
+      '<div class="lvnote ' + bias.cls + '"><b>' + bias.txt + '</b><br><small class="muted">' + esc(cpr.cls) + '</small></div>';
+  } else { $('cprBox').innerHTML = '<span class="muted">—</span>'; }
+
+  var sw = d.swings;
+  function swingRow(l) {
+    var dd = fmtDistParts(l.price, price);
+    return '<div class="kv lvrow lvinline"><span class="lvname"><span class="lvprice">' + fmtPriceInr(l.price, cur) + '</span> <small class="muted">×' + l.touches + '</small></span><span class="lvright"><small class="' + dd.cls + '">' + (dd.pct >= 0 ? '+' : '') + dd.pct.toFixed(2) + '%</small>' + lvBell(l.price, dd.side) + '</span></div>';
+  }
+  $('swingBox').innerHTML =
+    '<div class="lvsub">Resistance above</div>' + (sw.above.map(swingRow).join('') || '<div class="muted small">—</div>') +
+    '<div class="lvsub">Support below</div>' + (sw.below.map(swingRow).join('') || '<div class="muted small">—</div>');
+
+  function periodGroup(title, c, code) {
+    if (!c) return '';
+    return '<div class="lvsub">' + title + '</div>' +
+      fmtLevelRow(code + 'H · high', c.h, price) +
+      fmtLevelRow(code + 'L · low', c.l, price) +
+      fmtLevelRow(code + 'C · close', c.c, price);
+  }
+  $('periodBox').innerHTML = d.hasDaily
+    ? ((periodGroup('Previous day', d.prevDay, 'PD') + periodGroup('Previous week', d.prevWeek, 'PW') + periodGroup('Previous month', d.prevMonth, 'PM')) || '<span class="muted">—</span>')
+    : '<span class="muted small">Loading higher-timeframe daily levels…</span>';
+
+  var rb = [];
+  for (var ri = d.rounds.above.length - 1; ri >= 0; ri--) rb.push(fmtLevelRow('Round ' + d.rounds.above[ri].toLocaleString('en-IN'), d.rounds.above[ri], price, { noPrice: true }));
+  rb.push('<div class="lvsub">Current price ' + fmtPriceInr(price, cur) + '</div>');
+  d.rounds.below.forEach(function (v) { rb.push(fmtLevelRow('Round ' + v.toLocaleString('en-IN'), v, price, { noPrice: true })); });
+  $('roundBox').innerHTML = rb.join('') + '<div class="muted small" style="margin-top:6px">Step ' + d.step.toLocaleString('en-IN') + (S.symbol === '^NSEI' ? ' pts — Nifty 50 psychological levels' : '') + '</div>';
+
+  if (d.atr) {
+    var atr = d.atr;
     var dirn = S.scores && S.scores.overall >= 0 ? 1 : -1;
     var stop = price - dirn * 2 * atr;
     $('atrBox').innerHTML =
@@ -1408,6 +1705,42 @@ function renderLevels() {
     $('rkStop').value = stop.toFixed(stop >= 1 ? 2 : 6);
     $('rkDir').value = dirn > 0 ? 'long' : 'short';
     calcRisk();
+  } else { $('atrBox').innerHTML = '<span class="muted">Not enough candles for ATR plan.</span>'; }
+
+  var conf = d.confluence || [];
+  var confAbove = conf.filter(function (z) { return z.price > price; }).sort(function (a, b) { return a.price - b.price; }).slice(0, 3);
+  var confBelow = conf.filter(function (z) { return z.price < price; }).sort(function (a, b) { return b.price - a.price; }).slice(0, 3);
+  function confCard(z) {
+    var dd = fmtDistParts(z.price, price);
+    var tags = z.labels.map(function (l) { return '<span class="confl-tag">' + esc(l) + '</span>'; }).join('');
+    return '<div class="confl"><div class="confl-top"><b>' + fmtPriceInr(z.price, cur) + '</b><span class="confl-count">' + z.count + ' confluences</span></div>' +
+      '<div class="confl-tags">' + tags + '</div>' +
+      '<div class="confl-bot"><small class="' + dd.cls + '">' + (dd.diff >= 0 ? '+' : '−') + dd.pts + ' pts · ' + (dd.pct >= 0 ? '+' : '') + dd.pct.toFixed(2) + '%</small><button type="button" class="lvbell" data-alert="' + z.price + '" data-side="' + dd.side + '" title="Set price alert at this zone" aria-label="Set alert at ' + fmtPrice(z.price) + '">🔔</button></div></div>';
+  }
+  var confHtml = '';
+  if (confAbove.length) confHtml += '<div class="confl-group"><div class="lvsub">Resistance zones above</div><div class="conflgrid">' + confAbove.map(confCard).join('') + '</div></div>';
+  if (confBelow.length) confHtml += '<div class="confl-group"><div class="lvsub">Support zones below</div><div class="conflgrid">' + confBelow.map(confCard).join('') + '</div></div>';
+  $('confluenceBox').innerHTML = confHtml || '<span class="muted small">No multi-factor confluence near price right now — levels are spread out.</span>';
+
+  var sumEl = $('lvSummary');
+  if (sumEl) {
+    var nifty = isNifty50();
+    var na = d.nearestAbove, nb = d.nearestBelow;
+    var biasTxt = d.cpr ? (price > d.cpr.TC ? 'Above CPR' : price < d.cpr.BC ? 'Below CPR' : 'Inside CPR') : '—';
+    var biasCls = d.cpr ? (price > d.cpr.TC ? 'up' : price < d.cpr.BC ? 'dn' : '') : '';
+    function sumItem(lab, val, sub, cls) {
+      return '<div class="lvsum-item"><small>' + lab + '</small><b class="' + (cls || '') + '">' + val + '</b>' + (sub ? '<small class="muted">' + sub + '</small>' : '') + '</div>';
+    }
+    sumEl.innerHTML =
+      '<div class="lvsum-head"><span class="lvpill">' + (nifty ? 'NIFTY 50' : esc(S.symbol.replace(/USDT$/, ''))) + '</span> <b>' + (nifty ? 'Key levels dashboard' : 'Key levels') + '</b>' +
+      (d.hasDaily && d.prevDay ? '<span class="muted small">· previous session ' + fmtTime(d.prevDay.t, '1d') + '</span>' : '') + '</div>' +
+      '<div class="lvsum-grid">' +
+      sumItem('CPR bias', biasTxt, d.cpr ? ('width ' + d.cpr.widthPct.toFixed(2) + '% · ' + (d.cpr.widthPct <= 0.2 ? 'narrow' : d.cpr.widthPct <= 0.45 ? 'medium' : 'wide')) : '', biasCls) +
+      sumItem('Nearest resistance', na ? fmtPriceInr(na.price, cur) : '—', na ? esc(na.label) + ' · +' + ((na.price - price) / price * 100).toFixed(2) + '%' : '', '') +
+      sumItem('Nearest support', nb ? fmtPriceInr(nb.price, cur) : '—', nb ? esc(nb.label) + ' · ' + ((nb.price - price) / price * 100).toFixed(2) + '%' : '', '') +
+      sumItem('CPR range', d.cpr ? fmtPrice(d.cpr.BC) + ' – ' + fmtPrice(d.cpr.TC) : '—', d.cpr ? 'Pivot ' + fmtPrice(d.cpr.P) : '', '') +
+      '</div>' +
+      (d.prevDay ? lvRangeBar(price, d.prevDay.l, d.prevDay.h) : '');
   }
 }
 function calcRisk() {
@@ -1626,9 +1959,8 @@ function resetPanels(title) {
   $('indicatorGrid').innerHTML = '<span class="muted">—</span>';
   $('statGrid').innerHTML = '<span class="muted">—</span>';
   $('patternList').innerHTML = '<span class="muted">—</span>';
-  $('pivotBox').innerHTML = '<span class="muted">—</span>';
-  $('swingBox').innerHTML = '<span class="muted">—</span>';
-  $('atrBox').innerHTML = '<span class="muted">—</span>';
+  ['pivotBox', 'cprBox', 'swingBox', 'periodBox', 'roundBox', 'atrBox', 'confluenceBox', 'lvSummary'].forEach(function (id) { var el = $(id); if (el) el.innerHTML = id === 'pivotBox' || id === 'swingBox' || id === 'atrBox' ? '<span class="muted">—</span>' : ''; });
+  S.levelData = null;
   $('probMain').innerHTML = '<span class="muted">Load a valid symbol to estimate up/down chances.</span>';
   $('probEvidence').innerHTML = '';
   $('adviceBox').innerHTML = '<span class="muted">—</span>';
@@ -1761,6 +2093,20 @@ function renderSimpleView() {
   $('simpleStop').textContent = pred.stop != null ? fmtPriceInr(pred.stop, cur) : '—';
   $('simplePred').textContent = pred.up != null ? '▲ ' + pred.up + '% up · ▼ ' + pred.down + '% down' : '—';
 
+  var lvBox = $('simpleLevels');
+  if (lvBox) {
+    var ld = S.levelData;
+    if (ld && ld.key === levelKey() && ld.cpr) {
+      var cpr = ld.cpr;
+      var biasTxt = price > cpr.TC ? 'Above CPR' : price < cpr.BC ? 'Below CPR' : 'Inside CPR';
+      lvBox.hidden = false;
+      lvBox.innerHTML =
+        '<div class="simpletarget"><span>Nearest support</span><b class="up">' + (ld.nearestBelow ? fmtPriceInr(ld.nearestBelow.price, cur) : '—') + '</b></div>' +
+        '<div class="simpletarget"><span>Nearest resistance</span><b class="dn">' + (ld.nearestAbove ? fmtPriceInr(ld.nearestAbove.price, cur) : '—') + '</b></div>' +
+        '<div class="simpletarget"><span>CPR bias</span><b>' + biasTxt + '</b></div>';
+    } else { lvBox.hidden = true; }
+  }
+
   var box = $('simpleNews');
   if (S.newsSentiment && S.newsListHtml) { box.innerHTML = S.newsListHtml; }
   else { box.innerHTML = '<span class="muted small">Loading news…</span>'; }
@@ -1777,6 +2123,7 @@ function renderSimpleView() {
 function renderAll() {
   S.ind = computeIndicators(S.candles);
   S.scores = scoreAll(S.candles, S.ind, S.tf);
+  if (S.tf === '1d') S.dailyContext = { key: S.mode + '|' + S.symbol, candles: S.candles, at: Date.now() };
   var off = Math.max(0, S.candles.length - 50);
   S.patterns = detectPatterns(S.candles.slice(off), 14).map(function (p) { p.idx = p.idx + off; p.ago = S.candles.length - 1 - p.idx; return p; }).sort(function (a, b) { return b.idx - a.idx; });
   renderQuote(); renderScores(); renderIndicators(); renderPatterns(); renderLevels();
@@ -1796,7 +2143,7 @@ function setModeUI() {
   $('tabStock').setAttribute('aria-pressed', String(S.mode === 'stock'));
   $('tabCrypto').setAttribute('aria-pressed', String(S.mode === 'crypto'));
   var inp = $('searchInput');
-  inp.placeholder = S.mode === 'crypto' ? 'Search crypto… e.g. BTC, ETH, SOLANA' : 'Search stocks… e.g. RELIANCE, AAPL, TCS.NS';
+  inp.placeholder = S.mode === 'crypto' ? 'Search crypto… e.g. BTC, ETH, SOLANA' : 'Search stocks & indices… e.g. NIFTY 50, RELIANCE, AAPL';
   renderPopChips();
 }
 function renderPopChips() {
@@ -1804,8 +2151,11 @@ function renderPopChips() {
   if (S.mode === 'crypto') {
     box.innerHTML = CRYPTO_POPULAR.slice(0, 10).map(function (x) { return '<button data-sym="' + x[0] + '">' + x[0].replace('USDT', '') + '</button>'; }).join('');
   } else {
-    var picks = ['RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'SBIN.NS', 'AAPL', 'NVDA', 'TSLA', '^NSEI'];
-    box.innerHTML = picks.map(function (s) { return '<button data-sym="' + esc(s) + '">' + esc(s.replace('.NS', '')) + '</button>'; }).join('');
+    var picks = ['^NSEI', '^NIFTYBANK', '^BSESN', 'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'SBIN.NS', 'AAPL', 'NVDA', 'TSLA'];
+    box.innerHTML = picks.map(function (s) {
+      var lab = INDEX_LABELS[s] || s.replace('.NS', '');
+      return '<button data-sym="' + esc(s) + '">' + esc(lab) + '</button>';
+    }).join('');
   }
   $$('#popChips button').forEach(function (b) { b.addEventListener('click', function () { loadSymbol(S.mode, b.getAttribute('data-sym')); }); });
 }
@@ -1815,6 +2165,7 @@ function showChartMsg(msg) {
   el.hidden = false; el.innerHTML = msg;
 }
 function loadSymbol(mode, symbol, tf, silent, retryStage) {
+  if (mode === 'stock') symbol = INDEX_ALIASES[String(symbol || '').trim().toUpperCase()] || symbol;
   S.mode = mode; S.symbol = symbol; if (tf) S.tf = tf;
   setModeUI();
   $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
@@ -1829,6 +2180,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     showChartMsg(null);
     ['plEntry', 'plStop', 'plTarget', 'tmEntry', 'tmStop', 'tmTarget'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     renderAll();
+    ensureDailyContext();
     S.lastUpdate = Date.now();
     $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB');
     try { var u = new URL(location.href); u.searchParams.set('symbol', symbol); u.searchParams.set('type', mode); u.searchParams.set('tf', S.tf); history.replaceState(null, '', u.toString()); } catch (e) {}
@@ -1880,6 +2232,7 @@ function startPolling() {
       S.candles = data.candles; S.meta = data.meta;
       var wasAtEnd = keepEnd === -1 || keepEnd >= S.candles.length;
       renderAll();
+      ensureDailyContext();
       if (!wasAtEnd) { S.viewEnd = keepEnd; drawChart(); }
       S.lastUpdate = Date.now();
       $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB');
@@ -1943,7 +2296,7 @@ function resolveStockAndLoad(q) {
   hideSuggest();
   var local = resolveStockLocal(q);
   if (local) {
-    if (local !== q.toUpperCase()) toast('Found: ' + local);
+    if (local !== q.toUpperCase()) toast('Found: ' + (INDEX_LABELS[local] ? INDEX_LABELS[local] + ' (' + local + ')' : local));
     loadSymbol('stock', local);
     return;
   }
@@ -1978,10 +2331,14 @@ function onSearchInput() {
     }
   } else {
     STOCK_UNIVERSE.forEach(function (x) {
-      if (x[0].toUpperCase().indexOf(q) >= 0 || x[1].toUpperCase().indexOf(q) >= 0) items.push({ label: x[0], sub: x[1], right: x[2] || '', mode: 'stock', symbol: x[0] });
+      if (x[0].toUpperCase().indexOf(q) >= 0 || x[1].toUpperCase().indexOf(q) >= 0) {
+        var lab = INDEX_LABELS[x[0]] || x[0];
+        items.push({ label: lab, sub: x[1] + (INDEX_LABELS[x[0]] ? ' · ' + x[0] : ''), right: x[2] || '', mode: 'stock', symbol: x[0] });
+      }
     });
+    if (INDEX_ALIASES[q]) items.unshift({ label: INDEX_LABELS[INDEX_ALIASES[q]] || INDEX_ALIASES[q], sub: 'Index shortcut · ' + INDEX_ALIASES[q], right: 'INDEX', mode: 'stock', symbol: INDEX_ALIASES[q] });
     items = items.slice(0, 8);
-    if (!items.length || items[0].symbol !== q) items.unshift({ label: q, sub: 'Use typed symbol (Yahoo format, e.g. RELIANCE.NS)', right: '', mode: 'stock', symbol: q });
+    if (!INDEX_ALIASES[q] && (!items.length || items[0].symbol !== q)) items.unshift({ label: q, sub: 'Use typed symbol (Yahoo format, e.g. RELIANCE.NS)', right: '', mode: 'stock', symbol: q });
   }
   renderSuggest(items);
 }
@@ -2416,7 +2773,25 @@ function init() {
       drawChart();
     });
   });
-  ['tgSMA', 'tgEMA', 'tgBB', 'tgVWAP'].forEach(function (id) { $(id).addEventListener('change', drawChart); });
+  ['tgSMA', 'tgEMA', 'tgBB', 'tgVWAP', 'tgLevels'].forEach(function (id) { var el = $(id); if (el) el.addEventListener('change', drawChart); });
+  // pivot method switcher + level alert bells
+  $$('#pivotSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { S.pivotMethod = b.getAttribute('data-pm'); save('mp_pivotMethod', S.pivotMethod); renderLevels(); });
+  });
+  var lvPane = $('pane-levels');
+  if (lvPane) lvPane.addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('[data-alert]') : null;
+    if (!btn || !S.candles.length) return;
+    var level = parseFloat(btn.getAttribute('data-alert'));
+    var side = btn.getAttribute('data-side') || 'above';
+    if (!isFinite(level) || level <= 0) return;
+    var dup = S.alerts.some(function (a) { return a.mode === S.mode && a.symbol === S.symbol && a.side === side && Math.abs(a.price - level) < 1e-6; });
+    if (dup) { toast('Alert already set at ' + fmtPrice(level, S.meta.currency || '')); return; }
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
+    S.alerts.push({ mode: S.mode, symbol: S.symbol, side: side, price: level });
+    saveAlerts(); renderAlerts();
+    toast('🔔 Alert set: ' + S.symbol + ' ' + side + ' ' + fmtPrice(level, S.meta.currency || ''));
+  });
   bindChart();
   if (window.ResizeObserver) new ResizeObserver(function () { drawChart(); }).observe($('chartWrap'));
   window.addEventListener('resize', drawChart);
@@ -2559,6 +2934,10 @@ window.MP = {
   vwap: vwapSeries, obv: obvSeries, adx: adxSeries,
   indicators: computeIndicators, patterns: detectPatterns,
   pivots: pivots, swingLevels: swingLevels, score: scoreAll,
+  cprPivots: cprPivots, camarillaPivots: camarillaPivots, fibPivots: fibPivots,
+  roundStep: roundStep, roundNumberLevels: roundNumberLevels, buildConfluence: buildConfluence,
+  aggregatePeriods: aggregatePeriods, previousDayFromDaily: previousDayFromDaily, previousPeriodFromDaily: previousPeriodFromDaily,
+  isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, INDEX_ALIASES: INDEX_ALIASES,
   chances: computeChances, suggestions: makeSuggestions,
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
   cryptoSuggestions: cryptoSuggestions, stockSuggestions: stockSuggestions,
