@@ -1059,11 +1059,16 @@ function fetchTimeout(url, ms) {
 }
 function fetchJSON(url, ms) { return fetchTimeout(url, ms).then(function (r) { return r.json(); }); }
 
+/* Live-data cache TTL: must stay below the 5s poll interval so every refresh
+   tick re-fetches and the forming candle (and its patterns) update in real
+   time. The cache only dedupes rapid duplicate calls and backs up network
+   errors — never serves data older than one poll cycle. */
+var LIVE_CACHE_MS = 4000;
 function binanceKlines(symbol, interval, limit) {
   var key = 'mp_kl_' + symbol + '_' + interval;
   var cached = null;
   try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { cached = null; }
-  if (cached && cached.rows && cached.rows.length && Date.now() - cached.at < 60000) return Promise.resolve(cached.rows);
+  if (cached && cached.rows && cached.rows.length && Date.now() - cached.at < LIVE_CACHE_MS) return Promise.resolve(cached.rows);
   return fetchJSON('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(symbol) + '&interval=' + interval + '&limit=' + (limit || 500))
     .then(function (rows) {
       if (!Array.isArray(rows)) throw new Error('Unexpected response for ' + symbol);
@@ -1182,7 +1187,7 @@ function yahooChart(symbol, interval, range) {
   var key = 'mp_chart_' + symbol + '_' + interval + '_' + range;
   var cached = null;
   try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { cached = null; }
-  if (cached && cached.result && Date.now() - cached.at < 5 * 60 * 1000) return Promise.resolve(cached.result);
+  if (cached && cached.result && Date.now() - cached.at < LIVE_CACHE_MS) return Promise.resolve(cached.result);
   var base = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?events=div%2Csplit&interval=' + interval + '&range=' + range + '&includePrePost=false';
   return fetchFirstJSON(base, function (j) { return j && j.chart && j.chart.result && j.chart.result[0]; }, 8000)
     .then(function (j) {
@@ -3132,6 +3137,7 @@ window.MP = {
   stoch: stochSeries, bollinger: bollingerSeries, atr: atrSeries,
   vwap: vwapSeries, obv: obvSeries, adx: adxSeries,
   indicators: computeIndicators, patterns: detectPatterns,
+  LIVE_CACHE_MS: LIVE_CACHE_MS,
   pivots: pivots, swingLevels: swingLevels, score: scoreAll,
   cprPivots: cprPivots, camarillaPivots: camarillaPivots, fibPivots: fibPivots,
   roundStep: roundStep, roundNumberLevels: roundNumberLevels, buildConfluence: buildConfluence,
