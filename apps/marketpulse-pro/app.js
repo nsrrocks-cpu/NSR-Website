@@ -1160,6 +1160,7 @@ function proxyURLs(rawUrl) {
   if (S.settings.proxy) urls.push(S.settings.proxy.replace('{url}', encodeURIComponent(rawUrl)));
   if (rawUrl.indexOf('finance.yahoo.com/') >= 0) urls.push('/api/market?url=' + encodeURIComponent(rawUrl));
   urls.push(rawUrl);
+  if (rawUrl.indexOf('query1.finance.yahoo.com') >= 0) urls.push(rawUrl.replace('query1.finance.yahoo.com', 'query2.finance.yahoo.com'));
   urls.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(rawUrl));
   urls.push('https://api.cors.lol/?url=' + encodeURIComponent(rawUrl));
   urls.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(rawUrl));
@@ -1168,27 +1169,41 @@ function proxyURLs(rawUrl) {
   urls.push('https://cors.eu.org/' + rawUrl);
   return urls;
 }
-/* race every proxy route in parallel — fastest working route wins */
+/* Multi-source, best-first: direct origin routes (same-origin serverless
+   proxy, Yahoo query1 + query2) race each other and the first valid payload
+   wins. Public CORS proxies only fire if every direct route fails — they are
+   a fallback, not a per-request fan-out. */
 function fetchFirstJSON(rawUrl, validate, msPer) {
   var urls = proxyURLs(rawUrl);
-  var attempts = urls.map(function (u) {
-    return fetchTimeout(u, msPer || 10000).then(function (r) { return r.json(); }).then(function (j) {
-      if (validate && !validate(j)) throw new Error('Bad response');
-      return j;
+  var custom = S.settings.proxy ? S.settings.proxy.replace('{url}', encodeURIComponent(rawUrl)) : null;
+  var q2 = rawUrl.indexOf('query1.finance.yahoo.com') >= 0 ? rawUrl.replace('query1.finance.yahoo.com', 'query2.finance.yahoo.com') : null;
+  var direct = [], backup = [];
+  urls.forEach(function (u) {
+    var isDirect = u === rawUrl || u === q2 || u === custom || u.indexOf('/api/market?') === 0;
+    (isDirect ? direct : backup).push(u);
+  });
+  function fire(list) {
+    if (!list.length) return Promise.reject(new Error('No routes'));
+    var attempts = list.map(function (u) {
+      return fetchTimeout(u, msPer || 10000).then(function (r) { return r.json(); }).then(function (j) {
+        if (validate && !validate(j)) throw new Error('Bad response');
+        return j;
+      });
     });
-  });
-  if (typeof Promise.any === 'function') return Promise.any(attempts);
-  return new Promise(function (resolve, reject) {
-    var left = attempts.length, errs = [];
-    attempts.forEach(function (p) { p.then(resolve, function (e) { errs.push(e); if (--left === 0) reject(errs[0] || new Error('All routes failed')); }); });
-  });
+    if (typeof Promise.any === 'function') return Promise.any(attempts);
+    return new Promise(function (resolve, reject) {
+      var left = attempts.length, errs = [];
+      attempts.forEach(function (p) { p.then(resolve, function (e) { errs.push(e); if (--left === 0) reject(errs[0] || new Error('All routes failed')); }); });
+    });
+  }
+  return fire(direct).catch(function () { return fire(backup); });
 }
 function yahooChart(symbol, interval, range) {
   var key = 'mp_chart_' + symbol + '_' + interval + '_' + range;
   var cached = null;
   try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { cached = null; }
   if (cached && cached.result && Date.now() - cached.at < LIVE_CACHE_MS) return Promise.resolve(cached.result);
-  var base = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?events=div%2Csplit&interval=' + interval + '&range=' + range + '&includePrePost=false';
+  var base = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?events=div%2Csplit&interval=' + interval + '&range=' + range + '&includePrePost=true';
   return fetchFirstJSON(base, function (j) { return j && j.chart && j.chart.result && j.chart.result[0]; }, 8000)
     .then(function (j) {
       var result = j.chart.result[0];
@@ -1231,6 +1246,7 @@ function stockData(symbol, tf) {
         name: m.longName || m.shortName || symbol,
         currency: ({ INR: '₹', USD: '$', GBP: '£', EUR: '€', JPY: '¥', AUD: 'A$', CAD: 'C$' })[m.currency] || (m.currency ? m.currency + ' ' : ''),
         price: m.regularMarketPrice, prevClose: m.chartPreviousClose || m.previousClose,
+        liveTime: m.regularMarketTime,
         high52: m.fiftyTwoWeekHigh, low52: m.fiftyTwoWeekLow,
         exchange: m.fullExchangeName || m.exchangeName || ''
       }
@@ -1267,16 +1283,17 @@ function cryptoData(symbol, tf) {
       }
     };
   }
-  return Promise.all([
-    binanceKlines(symbol, tf, 500),
-    binanceTicker(symbol).then(function (t) { return t ? { price: +t.lastPrice, prevClose: +t.openPrice, high: +t.highPrice, low: +t.lowPrice, vol: +t.quoteVolume } : null; }).catch(function () { return null; })
-  ]).then(function (r) { return finish(r[0], r[1], 'Binance'); })
-    .catch(function (binanceErr) {
-      // Binance rejected/unreachable (delisted there, geo, outage) — try Bybit spot
-      return Promise.all([bybitKlines(symbol, tf), bybitTicker(symbol)]).then(function (r) {
-        return finish(r[0], r[1], 'Bybit');
-      }).catch(function () { throw binanceErr; });
-    });
+  var binance = function () {
+    return Promise.all([
+      binanceKlines(symbol, tf, 500),
+      binanceTicker(symbol).then(function (t) { return t ? { price: +t.lastPrice, prevClose: +t.openPrice, high: +t.highPrice, low: +t.lowPrice, vol: +t.quoteVolume } : null; }).catch(function () { return null; })
+    ]).then(function (r) { return finish(r[0], r[1], 'Binance'); });
+  };
+  var bybit = function () {
+    return Promise.all([bybitKlines(symbol, tf), bybitTicker(symbol)]).then(function (r) { return finish(r[0], r[1], 'Bybit'); });
+  };
+  // multi-source: race both exchanges, first valid payload wins
+  return raceFirst([binance, bybit], new Error('Crypto data unavailable for ' + symbol));
 }
 function coinGeckoSearchSymbol(q) {
   return fetchJSON('https://api.coingecko.com/api/v3/search?query=' + encodeURIComponent(q), 9000).then(function (j) {
@@ -1328,12 +1345,62 @@ function yahooSearchSymbol(q) {
     };
   }).catch(function () { return null; });
 }
+/* ---------- live-edge helpers: keep the chart's right edge at "now" ---------- */
+function tfMsFor(tf) {
+  return { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000, '1w': 604800000, '1M': 28 * 86400000 }[tf] || null;
+}
+/* Extend the forming candle with the live tick, or bridge forward (in the
+   series' own cadence) when the history feed stops before the live price —
+   so the chart never lags the quote. Only acts when the feed is genuinely
+   live (|now - liveTime| <= 2 min): a stale timestamp means the market is
+   closed or the quote is old, and nothing is ever fabricated then. */
+function patchLiveEdge(candles, price, liveTime, tf) {
+  if (!candles || !candles.length || price == null || !isFinite(price) || price <= 0) return candles;
+  if (!liveTime || !isFinite(liveTime)) return candles;
+  if (Math.abs(Date.now() - liveTime) > 120000) return candles;
+  var ms = tfMsFor(tf);
+  if (ms == null) return candles;
+  var last = candles[candles.length - 1];
+  var k = Math.floor((liveTime - last.t) / ms);
+  if (k < 1) {
+    if (price > last.h) last.h = price;
+    if (price < last.l) last.l = price;
+    last.c = price;
+    return candles;
+  }
+  if (tf === '1M') return candles; // month cadence: patch-only, never append
+  candles.push({ t: last.t + k * ms, o: last.c, h: Math.max(last.c, price), l: Math.min(last.c, price), c: price, v: 0 });
+  return candles;
+}
+/* First source to return a usable payload wins; empty/rejected sources are
+   skipped. Used to race Binance vs Bybit (and any future pair). */
+function raceFirst(fns, err) {
+  return new Promise(function (resolve, reject) {
+    var left = fns.length;
+    if (!left) { reject(err || new Error('No sources')); return; }
+    fns.forEach(function (fn) {
+      Promise.resolve().then(fn).then(function (v) {
+        if (v != null) { resolve(v); return; }
+        if (--left === 0) reject(err || new Error('All sources returned empty'));
+      }, function (e) {
+        if (--left === 0) reject(e || err || new Error('All sources failed'));
+      });
+    });
+  });
+}
 function loadCandles(mode, symbol, tf) {
   var p = mode === 'crypto' ? cryptoData(symbol, tf) : stockData(symbol, tf);
-  if (mode !== 'mcom') return p;
-  // candles from the intl feed (history) + live MCX tick from TradingView
+  if (mode !== 'mcom') return p.then(function (d) {
+    var liveTime = mode === 'crypto' ? (d.meta.price != null ? Date.now() : null) : d.meta.liveTime;
+    patchLiveEdge(d.candles, d.meta.price, liveTime, tf);
+    return d;
+  });
+  // history from the intl feed + live MCX tick from TradingView (multi-source),
+  // then the live edge is pinned to the freshest tick so the chart never lags
   return Promise.all([p, fetchMcomQuote(symbol)]).then(function (r) {
-    return anchorMcomToTv(applyMcomUnits(r[0], symbol), r[1]);
+    var d = anchorMcomToTv(applyMcomUnits(r[0], symbol), r[1]);
+    patchLiveEdge(d.candles, d.meta.price, r[1] ? Date.now() : d.meta.liveTime, tf);
+    return d;
   });
 }
 
@@ -3150,6 +3217,7 @@ window.MP = {
   MCX_UNIVERSE: MCX_UNIVERSE, MCX_ALIASES: MCX_ALIASES,
   MCX_CONVERSION: MCX_CONVERSION, mcomInr: mcomInr, applyMcomUnits: applyMcomUnits,
   MCX_TV: MCX_TV, fetchMcomQuote: fetchMcomQuote, anchorMcomToTv: anchorMcomToTv,
+  patchLiveEdge: patchLiveEdge, raceFirst: raceFirst, tfMsFor: tfMsFor,
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S
 };
