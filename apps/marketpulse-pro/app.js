@@ -115,6 +115,39 @@ var RENAMED_TICKERS = {
   'FB': 'META'
 };
 
+/* ---------- MCX non-agricultural commodities (Yahoo futures symbols) ---------- */
+var MCX_UNIVERSE = [
+  ['GC=F', 'Gold', 'MCX'], ['SI=F', 'Silver', 'MCX'],
+  ['BZ=F', 'Crude Oil (Brent)', 'MCX'], ['CL=F', 'Crude Oil (WTI)', 'MCX'],
+  ['NG=F', 'Natural Gas', 'MCX'], ['HG=F', 'Copper', 'MCX'],
+  ['ZNC=F', 'Zinc', 'MCX'], ['ALI=F', 'Aluminium', 'MCX'],
+  ['PL=F', 'Platinum', 'MCX'], ['PA=F', 'Palladium', 'MCX']
+];
+var MCX_ALIASES = {
+  'GOLD': 'GC=F', 'GOLDMINI': 'GC=F', 'XAU': 'GC=F',
+  'SILVER': 'SI=F', 'SILVERMINI': 'SI=F', 'XAG': 'SI=F',
+  'CRUDE': 'BZ=F', 'CRUDEOIL': 'BZ=F', 'CRUDE OIL': 'BZ=F', 'BRENT': 'BZ=F', 'OIL': 'BZ=F',
+  'WTI': 'CL=F',
+  'NATURALGAS': 'NG=F', 'NATURAL GAS': 'NG=F', 'NATGAS': 'NG=F', 'GAS': 'NG=F',
+  'COPPER': 'HG=F', 'ZINC': 'ZNC=F',
+  'ALUMINIUM': 'ALI=F', 'ALUMINUM': 'ALI=F',
+  'PLATINUM': 'PL=F', 'PALLADIUM': 'PA=F'
+};
+function mcomName(symbol) {
+  var hit = MCX_UNIVERSE.filter(function (x) { return x[0] === symbol; })[0];
+  return hit ? hit[1] : symbol;
+}
+function mcomSuggestions(q) {
+  q = String(q || '').toUpperCase();
+  var out = [];
+  MCX_UNIVERSE.forEach(function (x) { if (x[0].toUpperCase().indexOf(q) >= 0 || x[1].toUpperCase().indexOf(q) >= 0) out.push(x[0]); });
+  if (!out.length) {
+    MCX_UNIVERSE.map(function (x) { return { s: x[0], d: levenshtein(q.replace(/[^A-Z0-9]/g, ''), x[0].replace(/[^A-Z0-9]/g, '')) }; })
+      .sort(function (a, b) { return a.d - b.d; }).slice(0, 4).forEach(function (x) { out.push(x.s); });
+  }
+  return out.slice(0, 5);
+}
+
 /* ---------- state ---------- */
 var S = {
   mode: 'crypto', symbol: 'BTCUSDT', name: 'Bitcoin', tf: '1d',
@@ -1467,10 +1500,10 @@ function renderQuote() {
   $('symChange').innerHTML = chg == null ? '' : '<span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + (chg >= 0 ? '▲' : '▼') + ' ' + fmtPct(chg, true) + '</span>';
   var items = [];
   if (S.usdInr && cur !== '₹') items.push(['USD/INR', '₹' + S.usdInr.toFixed(2)]);
-  if (m.high52 != null && S.mode === 'stock') items.push(['52W High', fmtPriceInr(m.high52, cur)], ['52W Low', fmtPriceInr(m.low52, cur)]);
+  if (m.high52 != null && (S.mode === 'stock' || S.mode === 'mcom')) items.push(['52W High', fmtPriceInr(m.high52, cur)], ['52W Low', fmtPriceInr(m.low52, cur)]);
   if (m.vol != null) items.push(['24h Vol (USDT)', fmtNum(m.vol)]);
   items.push(['Last candle vol', fmtNum(c.v)]);
-  if (S.mode === 'stock' && m.high52 != null && m.low52 != null && m.high52 > m.low52) {
+  if ((S.mode === 'stock' || S.mode === 'mcom') && m.high52 != null && m.low52 != null && m.high52 > m.low52) {
     items.push(['In 52W range', ((price - m.low52) / (m.high52 - m.low52) * 100).toFixed(0) + '%']);
   }
   $('symMeta').innerHTML = items.map(function (x) { return '<span class="mi">' + esc(x[0]) + '<b>' + x[1] + '</b></span>'; }).join('');
@@ -2019,9 +2052,9 @@ function friendlyErrorHTML(mode, symbol, message) {
   else if (/HTTP 400/.test(m)) reason = 'The data source rejected this symbol (HTTP 400).';
   else if (/HTTP 404/.test(m)) reason = 'Symbol not found (404).';
   else if (m) reason = m.replace(/^\{"code".*$/, 'Data-source error.').slice(0, 160);
-  var sugs = mode === 'crypto' ? cryptoSuggestions(symbol) : stockSuggestions(symbol);
+  var sugs = mode === 'crypto' ? cryptoSuggestions(symbol) : mode === 'mcom' ? mcomSuggestions(symbol) : stockSuggestions(symbol);
   var chips = sugs.map(function (s) {
-    var lab = mode === 'crypto' ? s.replace(/USDT$/, '') : s.replace('.NS', '');
+    var lab = mode === 'crypto' ? s.replace(/USDT$/, '') : mode === 'mcom' ? mcomName(s) : s.replace('.NS', '');
     return '<button data-sym="' + esc(s) + '" data-mode="' + mode + '">' + esc(lab) + '</button>';
   }).join('');
   return '⚠️ Could not load <b>' + esc(symbol) + '</b><br><span class="small">' + esc(reason) + '</span>' +
@@ -2140,15 +2173,23 @@ function renderAll() {
 function setModeUI() {
   $('tabStock').classList.toggle('on', S.mode === 'stock');
   $('tabCrypto').classList.toggle('on', S.mode === 'crypto');
+  $('tabMcom').classList.toggle('on', S.mode === 'mcom');
   $('tabStock').setAttribute('aria-pressed', String(S.mode === 'stock'));
   $('tabCrypto').setAttribute('aria-pressed', String(S.mode === 'crypto'));
+  $('tabMcom').setAttribute('aria-pressed', String(S.mode === 'mcom'));
   var inp = $('searchInput');
-  inp.placeholder = S.mode === 'crypto' ? 'Search crypto… e.g. BTC, ETH, SOLANA' : 'Search stocks & indices… e.g. NIFTY 50, RELIANCE, AAPL';
+  inp.placeholder = S.mode === 'crypto' ? 'Search crypto… e.g. BTC, ETH, SOLANA'
+    : S.mode === 'mcom' ? 'Search MCX commodities… e.g. GOLD, CRUDE OIL, NATURAL GAS'
+    : 'Search stocks & indices… e.g. NIFTY 50, RELIANCE, AAPL';
   renderPopChips();
 }
 function renderPopChips() {
   var box = $('popChips'); if (!box) return;
-  if (S.mode === 'crypto') {
+  if (S.mode === 'mcom') {
+    box.innerHTML = ['GC=F', 'SI=F', 'BZ=F', 'NG=F', 'HG=F', 'ZNC=F', 'ALI=F', 'PL=F'].map(function (s) {
+      return '<button data-sym="' + esc(s) + '">' + esc(mcomName(s)) + '</button>';
+    }).join('');
+  } else if (S.mode === 'crypto') {
     box.innerHTML = CRYPTO_POPULAR.slice(0, 10).map(function (x) { return '<button data-sym="' + x[0] + '">' + x[0].replace('USDT', '') + '</button>'; }).join('');
   } else {
     var picks = ['^NSEI', '^NIFTYBANK', '^BSESN', 'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'SBIN.NS', 'AAPL', 'NVDA', 'TSLA'];
@@ -2185,7 +2226,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB');
     try { var u = new URL(location.href); u.searchParams.set('symbol', symbol); u.searchParams.set('type', mode); u.searchParams.set('tf', S.tf); history.replaceState(null, '', u.toString()); } catch (e) {}
     if (!silent) {
-      var q = (S.meta.name || symbol) + (mode === 'crypto' ? ' crypto' : '');
+      var q = (S.meta.name || symbol) + (mode === 'crypto' ? ' crypto' : mode === 'mcom' ? ' MCX commodity' : '');
       $('newsList').textContent = 'Loading news…';
       loadNews(q).then(function (items) {
         renderNews(items);
@@ -2264,6 +2305,7 @@ function pickSuggest(i) {
 function doSearch(raw) {
   var q = (raw || '').trim(); if (!q) return;
   if (S.mode === 'crypto') resolveCryptoAndLoad(q);
+  else if (S.mode === 'mcom') resolveMcomAndLoad(q);
   else resolveStockAndLoad(q);
 }
 function resolveCryptoAndLoad(q) {
@@ -2309,6 +2351,20 @@ function resolveStockAndLoad(q) {
     } else loadSymbol('stock', q.toUpperCase().replace(/\s+/g, ''));
   });
 }
+function resolveMcomAndLoad(q) {
+  hideSuggest();
+  var norm = String(q || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (!norm) return;
+  var alias = MCX_ALIASES[norm] || MCX_ALIASES[norm.replace(/\s+/g, '')];
+  if (alias) { loadSymbol('mcom', alias); return; }
+  var hit = MCX_UNIVERSE.filter(function (x) { return x[0].toUpperCase() === norm || x[1].toUpperCase() === norm; })[0];
+  if (hit) { loadSymbol('mcom', hit[0]); return; }
+  if (norm.indexOf('=') >= 0 && /^[A-Z0-9.\-^=]+$/.test(norm)) { loadSymbol('mcom', norm); return; } // typed Yahoo futures symbol
+  renderSuggest(mcomSuggestions(norm).map(function (s) {
+    return { label: mcomName(s), sub: 'MCX commodity', right: s, mode: 'mcom', symbol: s };
+  }));
+  toast('No exact MCX match for “' + q + '” — pick a suggestion below');
+}
 function onSearchInput() {
   var q = $('searchInput').value.trim().toUpperCase(); if (!q) { hideSuggest(); return; }
   var items = [];
@@ -2329,6 +2385,24 @@ function onSearchInput() {
       cryptoSuggestions(bare).forEach(function (s) { items.push({ label: s.replace(/USDT$/, '') + ' / USDT', sub: 'Closest match', right: s, mode: 'crypto', symbol: s }); });
       if (!items.length) items.push({ label: bare + ' / USDT', sub: 'Use typed symbol', right: bare + 'USDT', mode: 'crypto', symbol: bare + 'USDT' });
     }
+  } else if (S.mode === 'mcom') {
+    var seenSym = {};
+    Object.keys(MCX_ALIASES).forEach(function (a) {
+      if (a === q || a.indexOf(q) === 0) {
+        var sym = MCX_ALIASES[a];
+        if (seenSym[sym]) return; seenSym[sym] = 1;
+        items.push({ label: mcomName(sym), sub: 'MCX alias: ' + a, right: sym, mode: 'mcom', symbol: sym });
+      }
+    });
+    MCX_UNIVERSE.forEach(function (x) {
+      if (seenSym[x[0]]) return;
+      if (x[0].toUpperCase().indexOf(q) >= 0 || x[1].toUpperCase().indexOf(q) >= 0) {
+        seenSym[x[0]] = 1;
+        items.push({ label: x[1], sub: 'Non-agri commodity', right: x[0], mode: 'mcom', symbol: x[0] });
+      }
+    });
+    items = items.slice(0, 8);
+    if (!items.length) items.push({ label: q, sub: 'Use typed Yahoo symbol (e.g. GC=F)', right: '', mode: 'mcom', symbol: q });
   } else {
     STOCK_UNIVERSE.forEach(function (x) {
       if (x[0].toUpperCase().indexOf(q) >= 0 || x[1].toUpperCase().indexOf(q) >= 0) {
@@ -2430,7 +2504,7 @@ function refreshWatchPrices() {
       (arr || []).forEach(function (t) { watchPrices[t.symbol] = { price: +t.lastPrice, chg: +t.priceChangePercent }; });
     }).catch(function () {}));
   }
-  S.watch.filter(function (w) { return w.mode === 'stock'; }).forEach(function (w) {
+  S.watch.filter(function (w) { return w.mode === 'stock' || w.mode === 'mcom'; }).forEach(function (w) {
     jobs.push(stockData(w.symbol, '1d').then(function (d) {
       var c = last(d.candles), prevC = d.candles.length > 1 ? d.candles[d.candles.length - 2].c : null;
       watchPrices[w.symbol] = { price: d.meta.price != null ? d.meta.price : (c && c.c), chg: prevC && c ? (c.c - prevC) / prevC * 100 : null };
@@ -2725,13 +2799,14 @@ function init() {
   applyTheme(S.settings.theme || 'dark');
   var params = new URLSearchParams(location.search);
   if (params.get('embed') === '1') document.body.classList.add('embed');
-  if (params.get('type') === 'stock' || params.get('type') === 'crypto') S.mode = params.get('type');
+  if (['stock', 'crypto', 'mcom'].indexOf(params.get('type')) >= 0) S.mode = params.get('type');
   if (params.get('symbol')) S.symbol = params.get('symbol');
   if (params.get('tf')) S.tf = params.get('tf');
 
   // mode + timeframe
   $('tabStock').addEventListener('click', function () { S.mode = 'stock'; setModeUI(); $('searchInput').focus(); });
   $('tabCrypto').addEventListener('click', function () { S.mode = 'crypto'; setModeUI(); $('searchInput').focus(); });
+  $('tabMcom').addEventListener('click', function () { S.mode = 'mcom'; setModeUI(); $('searchInput').focus(); });
   $$('#tfBar button').forEach(function (b) {
     b.addEventListener('click', function () { loadSymbol(S.mode, S.symbol, b.getAttribute('data-tf')); });
   });
@@ -2941,6 +3016,8 @@ window.MP = {
   chances: computeChances, suggestions: makeSuggestions,
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
   cryptoSuggestions: cryptoSuggestions, stockSuggestions: stockSuggestions,
+  mcomSuggestions: mcomSuggestions, mcomName: mcomName,
+  MCX_UNIVERSE: MCX_UNIVERSE, MCX_ALIASES: MCX_ALIASES,
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S
 };
