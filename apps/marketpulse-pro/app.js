@@ -131,7 +131,7 @@ var S = {
   settings: {
     brand: storage('mp_brand', '') || 'MarketPulse',
     proxy: storage('mp_proxy', '') || '',
-    refresh: storage('mp_refresh', 60),
+    refresh: storage('mp_refresh2', 10),
     theme: storage('mp_theme', 'dark')
   }
 };
@@ -2902,7 +2902,7 @@ function init() {
     S.settings.brand = $('brandInput').value.trim() || 'MarketPulse';
     S.settings.proxy = $('proxyInput').value.trim();
     S.settings.refresh = +$('refreshSel').value;
-    save('mp_brand', S.settings.brand); save('mp_proxy', S.settings.proxy); save('mp_refresh', S.settings.refresh);
+    save('mp_brand', S.settings.brand); save('mp_proxy', S.settings.proxy); save('mp_refresh2', S.settings.refresh);
     applyBrand(); $('settingsModal').hidden = true;
     startPolling();
     toast('Settings saved');
