@@ -197,6 +197,48 @@ function applyMcomUnits(d, symbol) {
   m.exchange = m.exchange ? 'MCX · ' + m.exchange : 'MCX India';
   return d;
 }
+/* TradingView is the feed Moneycontrol and other Indian sites quote MCX from,
+   so the MCX section pulls the live tick straight from TradingView's public
+   scanner (MCX India, INR, continuous front contract "<NAME>1!"). */
+var MCX_TV = {
+  'GC=F': 'MCX:GOLD1!',
+  'SI=F': 'MCX:SILVER1!',
+  'CL=F': 'MCX:CRUDEOIL1!',
+  'NG=F': 'MCX:NATURALGAS1!',
+  'HG=F': 'MCX:COPPER1!',
+  'ZNC=F': 'MCX:ZINC1!',
+  'ALI=F': 'MCX:ALUMINIUM1!'
+};
+function fetchMcomQuote(symbol) {
+  var tv = MCX_TV[symbol];
+  if (!tv) return Promise.resolve(null);
+  return fetchJSON('https://scanner.tradingview.com/symbol?symbol=' + encodeURIComponent(tv) +
+    '&fields=close,change,high,low,volume', 7000)
+    .then(function (j) { return j && j.close != null ? j : null; })
+    .catch(function () { return null; }); // TradingView unreachable -> keep the FX-converted fallback
+}
+/* Re-anchor the FX-converted payload onto the live TradingView MCX tick so the
+   chart, header price and change % match MCX/Moneycontrol exactly. History
+   shape comes from the candle feed; only the scale factor shifts. */
+function anchorMcomToTv(d, tv) {
+  if (!tv || !d || !d.candles || !d.candles.length) return d;
+  var m = d.meta || (d.meta = {});
+  if (m.price == null || !isFinite(m.price) || m.price <= 0 || !isFinite(tv.close) || tv.close <= 0) return d;
+  var ratio = tv.close / m.price;
+  if (Math.abs(ratio - 1) > 1e-6) {
+    d.candles = d.candles.map(function (c) {
+      return { t: c.t, o: c.o * ratio, h: c.h * ratio, l: c.l * ratio, c: c.c * ratio, v: c.v };
+    });
+    ['prevClose', 'high52', 'low52'].forEach(function (k) { if (m[k] != null) m[k] = m[k] * ratio; });
+  }
+  m.price = tv.close;
+  if (tv.change != null && isFinite(tv.change)) m.prevClose = tv.close / (1 + tv.change / 100);
+  if (tv.high != null && isFinite(tv.high)) m.tvHigh = tv.high;
+  if (tv.low != null && isFinite(tv.low)) m.tvLow = tv.low;
+  if (tv.change != null && isFinite(tv.change)) m.tvChange = tv.change;
+  m.src = 'TradingView MCX';
+  return d;
+}
 
 /* ---------- state ---------- */
 var S = {
@@ -1284,7 +1326,10 @@ function yahooSearchSymbol(q) {
 function loadCandles(mode, symbol, tf) {
   var p = mode === 'crypto' ? cryptoData(symbol, tf) : stockData(symbol, tf);
   if (mode !== 'mcom') return p;
-  return p.then(function (d) { return applyMcomUnits(d, symbol); });
+  // candles from the intl feed (history) + live MCX tick from TradingView
+  return Promise.all([p, fetchMcomQuote(symbol)]).then(function (r) {
+    return anchorMcomToTv(applyMcomUnits(r[0], symbol), r[1]);
+  });
 }
 
 /* ---------- news (Google News RSS via proxy, keyword sentiment) ---------- */
@@ -1554,8 +1599,10 @@ function renderQuote() {
   if (S.usdInr && cur !== '₹') items.push(['USD/INR', '₹' + S.usdInr.toFixed(2)]);
   if (S.mode === 'mcom' && m.mcxUnit) { // only for symbols actually mapped to an MCX contract
     if (m.mcxUnit) items.push(['MCX unit', m.mcxUnit]);
+    if (m.tvHigh != null && m.tvLow != null) items.push(['Day Range', fmtPrice(m.tvLow) + ' – ' + fmtPrice(m.tvHigh)]);
     if (m.intlUsd != null) items.push(['Intl ref', fmtPrice(m.intlUsd, '$')]);
     if (S.usdInr) items.push(['USD/INR', '₹' + S.usdInr.toFixed(2)]);
+    if (m.src) items.push(['Price source', m.src]);
   }
   if (m.high52 != null && (S.mode === 'stock' || S.mode === 'mcom')) items.push(['52W High', fmtPriceInr(m.high52, cur)], ['52W Low', fmtPriceInr(m.low52, cur)]);
   if (m.vol != null) items.push(['24h Vol (USDT)', fmtNum(m.vol)]);
@@ -2562,11 +2609,24 @@ function refreshWatchPrices() {
     }).catch(function () {}));
   }
   S.watch.filter(function (w) { return w.mode === 'stock' || w.mode === 'mcom'; }).forEach(function (w) {
+    if (w.mode === 'mcom') {
+      // MCX watch rows quote straight from TradingView (same source as the chart header)
+      jobs.push(fetchMcomQuote(w.symbol).then(function (tv) {
+        if (tv && tv.close != null) {
+          watchPrices[w.symbol] = { price: tv.close, chg: tv.change != null && isFinite(tv.change) ? tv.change : null };
+          return;
+        }
+        return stockData(w.symbol, '1d').then(function (d) {
+          var c = last(d.candles), prevC = d.candles.length > 1 ? d.candles[d.candles.length - 2].c : null;
+          var raw = d.meta.price != null ? d.meta.price : (c && c.c);
+          watchPrices[w.symbol] = { price: mcomInr(w.symbol, raw), chg: prevC && c ? (c.c - prevC) / prevC * 100 : null };
+        });
+      }).catch(function () {}));
+      return;
+    }
     jobs.push(stockData(w.symbol, '1d').then(function (d) {
       var c = last(d.candles), prevC = d.candles.length > 1 ? d.candles[d.candles.length - 2].c : null;
-      var raw = d.meta.price != null ? d.meta.price : (c && c.c);
-      if (w.mode === 'mcom') raw = mcomInr(w.symbol, raw);
-      watchPrices[w.symbol] = { price: raw, chg: prevC && c ? (c.c - prevC) / prevC * 100 : null };
+      watchPrices[w.symbol] = { price: d.meta.price != null ? d.meta.price : (c && c.c), chg: prevC && c ? (c.c - prevC) / prevC * 100 : null };
     }).catch(function () {}));
   });
   Promise.all(jobs).then(renderWatch);
@@ -3083,6 +3143,7 @@ window.MP = {
   mcomSuggestions: mcomSuggestions, mcomName: mcomName,
   MCX_UNIVERSE: MCX_UNIVERSE, MCX_ALIASES: MCX_ALIASES,
   MCX_CONVERSION: MCX_CONVERSION, mcomInr: mcomInr, applyMcomUnits: applyMcomUnits,
+  MCX_TV: MCX_TV, fetchMcomQuote: fetchMcomQuote, anchorMcomToTv: anchorMcomToTv,
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S
 };
