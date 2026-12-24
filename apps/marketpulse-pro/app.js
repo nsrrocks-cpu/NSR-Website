@@ -25,6 +25,7 @@ function inrText(price, cur) {
 }
 function fmtPrice(v, cur) {
   if (v == null || isNaN(v)) return '—';
+  if (S.mode === 'mcom' && !cur) cur = '₹'; // MCX section quotes in INR
   var a = Math.abs(v), s;
   if (a >= 1000) s = Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   else if (a >= 1) s = v.toFixed(2);
@@ -33,7 +34,7 @@ function fmtPrice(v, cur) {
   return (cur || '') + s;
 }
 function inrTag(price, cur) {
-  if (!S.usdInr || cur === '₹' || !isFinite(price)) return '';
+  if (!S.usdInr || cur === '₹' || S.mode === 'mcom' || !isFinite(price)) return '';
   var inr = price * S.usdInr;
   var s = inr >= 1000 ? inr.toLocaleString('en-IN', { maximumFractionDigits: 0 }) : inr >= 1 ? inr.toFixed(2) : inr.toFixed(4);
   return ' <small class="inr-note" title="USD → INR at live rate">≈ ₹' + s + '</small>';
@@ -146,6 +147,53 @@ function mcomSuggestions(q) {
       .sort(function (a, b) { return a.d - b.d; }).slice(0, 4).forEach(function (x) { out.push(x.s); });
   }
   return out.slice(0, 5);
+}
+/* MCX displays Indian prices: convert the intl USD quote into the MCX unit
+   (₹/10g, ₹/kg, ₹/bbl, ₹/mmBtu) using the live USD/INR rate.
+   Unit factors convert the intl quote unit -> MCX unit before FX:
+     GC/PL/PA  $/troy oz  -> ₹ per 10 g   (10 / 31.1034768)
+     SI        $/troy oz  -> ₹ per kg     (31.1034768 * 1000 / 1000 = 32.1507466)
+     BZ/CL     $/barrel   -> ₹ per barrel  (1)
+     NG        $/mmBtu    -> ₹ per mmBtu   (1)
+     HG        $/lb       -> ₹ per kg      (2.20462262)
+     ZNC/ALI   $/tonne    -> ₹ per kg      (0.001) */
+var MCX_CONVERSION = {
+  'GC=F': [0.321507466, '₹/10g'],
+  'SI=F': [32.1507466, '₹/kg'],
+  'BZ=F': [1, '₹/bbl'],
+  'CL=F': [1, '₹/bbl'],
+  'NG=F': [1, '₹/mmBtu'],
+  'HG=F': [2.20462262, '₹/kg'],
+  'ZNC=F': [0.001, '₹/kg'],
+  'ALI=F': [0.001, '₹/kg'],
+  'PL=F': [0.321507466, '₹/10g'],
+  'PA=F': [0.321507466, '₹/10g']
+};
+function mcomRate() {
+  if (!S.usdInr) loadUsdInr(); // fetch the live rate; next 10s refresh re-applies it
+  return S.usdInr || 100;
+}
+function mcomInr(symbol, usd) {
+  var conv = MCX_CONVERSION[symbol];
+  if (!conv || usd == null || !isFinite(usd)) return usd;
+  return usd * conv[0] * mcomRate();
+}
+/* rewrite a stockData() payload (intl USD) into MCX INR units — applied inside
+   loadCandles so chart, indicators, levels, alerts and backtests all run in ₹ */
+function applyMcomUnits(d, symbol) {
+  var conv = MCX_CONVERSION[symbol];
+  if (!conv || !d || !d.candles) return d;
+  var f = conv[0] * mcomRate();
+  d.candles = d.candles.map(function (c) {
+    return { t: c.t, o: c.o * f, h: c.h * f, l: c.l * f, c: c.c * f, v: c.v };
+  });
+  var m = d.meta || (d.meta = {});
+  m.intlUsd = m.price != null ? m.price : null; // original $ quote, shown as reference
+  ['price', 'prevClose', 'high52', 'low52'].forEach(function (k) { if (m[k] != null) m[k] = m[k] * f; });
+  m.currency = '₹';
+  m.mcxUnit = conv[1];
+  m.exchange = m.exchange ? 'MCX · ' + m.exchange : 'MCX India';
+  return d;
 }
 
 /* ---------- state ---------- */
@@ -1232,7 +1280,9 @@ function yahooSearchSymbol(q) {
   }).catch(function () { return null; });
 }
 function loadCandles(mode, symbol, tf) {
-  return mode === 'crypto' ? cryptoData(symbol, tf) : stockData(symbol, tf);
+  var p = mode === 'crypto' ? cryptoData(symbol, tf) : stockData(symbol, tf);
+  if (mode !== 'mcom') return p;
+  return p.then(function (d) { return applyMcomUnits(d, symbol); });
 }
 
 /* ---------- news (Google News RSS via proxy, keyword sentiment) ---------- */
@@ -1494,12 +1544,17 @@ function renderQuote() {
   var price = m.price != null ? m.price : c.c;
   var prevClose = m.prevClose != null ? m.prevClose : (S.candles.length > 1 ? S.candles[S.candles.length - 2].c : c.o);
   var chg = prevClose ? (price - prevClose) / prevClose * 100 : null;
-  $('symTitle').textContent = S.mode === 'crypto' ? S.symbol.replace('USDT', '') + ' / USDT' : S.symbol;
+  $('symTitle').textContent = S.mode === 'crypto' ? S.symbol.replace('USDT', '') + ' / USDT' : S.mode === 'mcom' ? mcomName(S.symbol) : S.symbol;
   $('symName').textContent = (m.name || S.symbol) + (m.exchange ? ' · ' + m.exchange : '') + ' · ' + S.tf.toUpperCase();
   $('symPrice').innerHTML = esc(fmtPrice(price, cur)) + inrTag(price, cur);
   $('symChange').innerHTML = chg == null ? '' : '<span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + (chg >= 0 ? '▲' : '▼') + ' ' + fmtPct(chg, true) + '</span>';
   var items = [];
   if (S.usdInr && cur !== '₹') items.push(['USD/INR', '₹' + S.usdInr.toFixed(2)]);
+  if (S.mode === 'mcom') {
+    if (m.mcxUnit) items.push(['MCX unit', m.mcxUnit]);
+    if (m.intlUsd != null) items.push(['Intl ref', fmtPrice(m.intlUsd, '$')]);
+    if (S.usdInr) items.push(['USD/INR', '₹' + S.usdInr.toFixed(2)]);
+  }
   if (m.high52 != null && (S.mode === 'stock' || S.mode === 'mcom')) items.push(['52W High', fmtPriceInr(m.high52, cur)], ['52W Low', fmtPriceInr(m.low52, cur)]);
   if (m.vol != null) items.push(['24h Vol (USDT)', fmtNum(m.vol)]);
   items.push(['Last candle vol', fmtNum(c.v)]);
@@ -2068,7 +2123,7 @@ function showSymbolNotFound(mode, symbol, message) {
   setModeUI();
   $('searchInput').value = symbol;
   resetPanels('not found');
-  $('symTitle').textContent = mode === 'crypto' ? String(symbol).replace(/USDT$/, '') + ' / USDT' : symbol;
+  $('symTitle').textContent = mode === 'crypto' ? String(symbol).replace(/USDT$/, '') + ' / USDT' : mode === 'mcom' ? mcomName(symbol) : symbol;
   $('symName').textContent = 'Symbol not found — pick a suggestion';
   showChartMsg(friendlyErrorHTML(mode, symbol, message));
   drawChart();
@@ -2472,7 +2527,7 @@ function renderWatch() {
   if (!S.watch.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No symbols yet — click “+ Watch” above.</td></tr>'; $('pfSummary').textContent = 'Star a symbol to track it here. Add qty + buy price to see live P&L (saved in your browser).'; return; }
   var totCost = 0, totVal = 0, totPnl = 0, hasPnl = false;
   body.innerHTML = S.watch.map(function (w, i) {
-    var p = watchPrices[w.symbol], cur = w.mode === 'crypto' ? '$' : (/\.(NS|BO)$/i.test(w.symbol) ? '₹' : '$');
+    var p = watchPrices[w.symbol], cur = w.mode === 'crypto' ? '$' : (w.mode === 'mcom' || /\.(NS|BO)$/i.test(w.symbol) ? '₹' : '$');
     var pnlHtml = '<span class="muted">—</span>';
     if (p && p.price != null && w.qty > 0 && w.buyPrice > 0) {
       var pnl = (p.price - w.buyPrice) * w.qty, pct = (p.price - w.buyPrice) / w.buyPrice * 100;
@@ -2507,7 +2562,9 @@ function refreshWatchPrices() {
   S.watch.filter(function (w) { return w.mode === 'stock' || w.mode === 'mcom'; }).forEach(function (w) {
     jobs.push(stockData(w.symbol, '1d').then(function (d) {
       var c = last(d.candles), prevC = d.candles.length > 1 ? d.candles[d.candles.length - 2].c : null;
-      watchPrices[w.symbol] = { price: d.meta.price != null ? d.meta.price : (c && c.c), chg: prevC && c ? (c.c - prevC) / prevC * 100 : null };
+      var raw = d.meta.price != null ? d.meta.price : (c && c.c);
+      if (w.mode === 'mcom') raw = mcomInr(w.symbol, raw);
+      watchPrices[w.symbol] = { price: raw, chg: prevC && c ? (c.c - prevC) / prevC * 100 : null };
     }).catch(function () {}));
   });
   Promise.all(jobs).then(renderWatch);
@@ -3018,6 +3075,7 @@ window.MP = {
   cryptoSuggestions: cryptoSuggestions, stockSuggestions: stockSuggestions,
   mcomSuggestions: mcomSuggestions, mcomName: mcomName,
   MCX_UNIVERSE: MCX_UNIVERSE, MCX_ALIASES: MCX_ALIASES,
+  MCX_CONVERSION: MCX_CONVERSION, mcomInr: mcomInr, applyMcomUnits: applyMcomUnits,
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S
 };
