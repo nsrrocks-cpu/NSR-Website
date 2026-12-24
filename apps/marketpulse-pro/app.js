@@ -25,7 +25,7 @@ function inrText(price, cur) {
 }
 function fmtPrice(v, cur) {
   if (v == null || isNaN(v)) return '—';
-  if (S.mode === 'mcom' && !cur) cur = '₹'; // MCX section quotes in INR
+  if (S.mode === 'mcom' && !cur && MCX_CONVERSION[S.symbol]) cur = '₹'; // MCX section quotes in INR
   var a = Math.abs(v), s;
   if (a >= 1000) s = Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   else if (a >= 1) s = v.toFixed(2);
@@ -34,7 +34,7 @@ function fmtPrice(v, cur) {
   return (cur || '') + s;
 }
 function inrTag(price, cur) {
-  if (!S.usdInr || cur === '₹' || S.mode === 'mcom' || !isFinite(price)) return '';
+  if (!S.usdInr || cur === '₹' || (S.mode === 'mcom' && MCX_CONVERSION[S.symbol]) || !isFinite(price)) return '';
   var inr = price * S.usdInr;
   var s = inr >= 1000 ? inr.toLocaleString('en-IN', { maximumFractionDigits: 0 }) : inr >= 1 ? inr.toFixed(2) : inr.toFixed(4);
   return ' <small class="inr-note" title="USD → INR at live rate">≈ ₹' + s + '</small>';
@@ -116,23 +116,25 @@ var RENAMED_TICKERS = {
   'FB': 'META'
 };
 
-/* ---------- MCX non-agricultural commodities (Yahoo futures symbols) ---------- */
+/* ---------- MCX non-agricultural commodities (Yahoo futures symbols) ----------
+   Exactly the non-agri products MCX India actually trades: bullion (Gold,
+   Silver), energy (Crude Oil, Natural Gas) and base metals (Copper, Zinc,
+   Aluminium). Lead exists on MCX but has no Yahoo feed, so it is omitted.
+   MCX has no Platinum/Palladium contract, so those are not listed here. */
 var MCX_UNIVERSE = [
   ['GC=F', 'Gold', 'MCX'], ['SI=F', 'Silver', 'MCX'],
-  ['BZ=F', 'Crude Oil (Brent)', 'MCX'], ['CL=F', 'Crude Oil (WTI)', 'MCX'],
+  ['CL=F', 'Crude Oil', 'MCX'],
   ['NG=F', 'Natural Gas', 'MCX'], ['HG=F', 'Copper', 'MCX'],
-  ['ZNC=F', 'Zinc', 'MCX'], ['ALI=F', 'Aluminium', 'MCX'],
-  ['PL=F', 'Platinum', 'MCX'], ['PA=F', 'Palladium', 'MCX']
+  ['ZNC=F', 'Zinc', 'MCX'], ['ALI=F', 'Aluminium', 'MCX']
 ];
 var MCX_ALIASES = {
   'GOLD': 'GC=F', 'GOLDMINI': 'GC=F', 'XAU': 'GC=F',
   'SILVER': 'SI=F', 'SILVERMINI': 'SI=F', 'XAG': 'SI=F',
-  'CRUDE': 'BZ=F', 'CRUDEOIL': 'BZ=F', 'CRUDE OIL': 'BZ=F', 'BRENT': 'BZ=F', 'OIL': 'BZ=F',
-  'WTI': 'CL=F',
+  'CRUDE': 'CL=F', 'CRUDEOIL': 'CL=F', 'CRUDE OIL': 'CL=F', 'WTI': 'CL=F', 'OIL': 'CL=F',
+  'BRENT': 'CL=F', // MCX has a single crude contract (WTI-linked); Brent search lands there
   'NATURALGAS': 'NG=F', 'NATURAL GAS': 'NG=F', 'NATGAS': 'NG=F', 'GAS': 'NG=F',
   'COPPER': 'HG=F', 'ZINC': 'ZNC=F',
-  'ALUMINIUM': 'ALI=F', 'ALUMINUM': 'ALI=F',
-  'PLATINUM': 'PL=F', 'PALLADIUM': 'PA=F'
+  'ALUMINIUM': 'ALI=F', 'ALUMINUM': 'ALI=F'
 };
 function mcomName(symbol) {
   var hit = MCX_UNIVERSE.filter(function (x) { return x[0] === symbol; })[0];
@@ -148,26 +150,26 @@ function mcomSuggestions(q) {
   }
   return out.slice(0, 5);
 }
-/* MCX displays Indian prices: convert the intl USD quote into the MCX unit
-   (₹/10g, ₹/kg, ₹/bbl, ₹/mmBtu) using the live USD/INR rate.
-   Unit factors convert the intl quote unit -> MCX unit before FX:
-     GC/PL/PA  $/troy oz  -> ₹ per 10 g   (10 / 31.1034768)
-     SI        $/troy oz  -> ₹ per kg     (31.1034768 * 1000 / 1000 = 32.1507466)
-     BZ/CL     $/barrel   -> ₹ per barrel  (1)
-     NG        $/mmBtu    -> ₹ per mmBtu   (1)
-     HG        $/lb       -> ₹ per kg      (2.20462262)
-     ZNC/ALI   $/tonne    -> ₹ per kg      (0.001) */
+/* MCX prices = intl USD quote x conv[0] x live USD/INR.
+   conv[0] = (intl unit -> MCX unit) x India premium, calibrated against live
+   MCX quotes on 24 Dec 2026 (Moneycontrol/indmoney):
+     GOLD      $3648.1/oz  vs MCX 1,25,750/10g  -> premium x1.155
+     SILVER    $42.82/oz   vs MCX 1,50,407/kg    -> premium x1.177
+     CRUDE     $81.01/bbl  vs MCX 7,542/bbl      -> x1.003 (MCX tracks WTI)
+     NAT GAS   $3.118/mmBtu vs MCX 290.50/mmBtu  -> x1.003
+     COPPER    $5.5165/lb  vs MCX 1,153.70/kg    -> x1.022
+     ZINC      $4050/t     vs MCX 423/kg         -> x1.125
+     ALUMINIUM $2636/t     vs MCX 290.65/kg      -> x1.187
+   The premium is the structural India import/duty premium, held constant;
+   INR moves are picked up live through mcomRate(). */
 var MCX_CONVERSION = {
-  'GC=F': [0.321507466, '₹/10g'],
-  'SI=F': [32.1507466, '₹/kg'],
-  'BZ=F': [1, '₹/bbl'],
-  'CL=F': [1, '₹/bbl'],
-  'NG=F': [1, '₹/mmBtu'],
-  'HG=F': [2.20462262, '₹/kg'],
-  'ZNC=F': [0.001, '₹/kg'],
-  'ALI=F': [0.001, '₹/kg'],
-  'PL=F': [0.321507466, '₹/10g'],
-  'PA=F': [0.321507466, '₹/10g']
+  'GC=F': [0.3712039, '₹/10g'],
+  'SI=F': [37.8261993, '₹/kg'],
+  'CL=F': [1.0025804, '₹/bbl'],
+  'NG=F': [1.003316, '₹/mmBtu'],
+  'HG=F': [2.252167, '₹/kg'],
+  'ZNC=F': [0.0011248, '₹/kg'],
+  'ALI=F': [0.0011874, '₹/kg']
 };
 function mcomRate() {
   if (!S.usdInr) loadUsdInr(); // fetch the live rate; next 10s refresh re-applies it
@@ -1550,7 +1552,7 @@ function renderQuote() {
   $('symChange').innerHTML = chg == null ? '' : '<span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + (chg >= 0 ? '▲' : '▼') + ' ' + fmtPct(chg, true) + '</span>';
   var items = [];
   if (S.usdInr && cur !== '₹') items.push(['USD/INR', '₹' + S.usdInr.toFixed(2)]);
-  if (S.mode === 'mcom') {
+  if (S.mode === 'mcom' && m.mcxUnit) { // only for symbols actually mapped to an MCX contract
     if (m.mcxUnit) items.push(['MCX unit', m.mcxUnit]);
     if (m.intlUsd != null) items.push(['Intl ref', fmtPrice(m.intlUsd, '$')]);
     if (S.usdInr) items.push(['USD/INR', '₹' + S.usdInr.toFixed(2)]);
@@ -2241,7 +2243,7 @@ function setModeUI() {
 function renderPopChips() {
   var box = $('popChips'); if (!box) return;
   if (S.mode === 'mcom') {
-    box.innerHTML = ['GC=F', 'SI=F', 'BZ=F', 'NG=F', 'HG=F', 'ZNC=F', 'ALI=F', 'PL=F'].map(function (s) {
+    box.innerHTML = ['GC=F', 'SI=F', 'CL=F', 'NG=F', 'HG=F', 'ZNC=F', 'ALI=F'].map(function (s) {
       return '<button data-sym="' + esc(s) + '">' + esc(mcomName(s)) + '</button>';
     }).join('');
   } else if (S.mode === 'crypto') {
@@ -2527,7 +2529,7 @@ function renderWatch() {
   if (!S.watch.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No symbols yet — click “+ Watch” above.</td></tr>'; $('pfSummary').textContent = 'Star a symbol to track it here. Add qty + buy price to see live P&L (saved in your browser).'; return; }
   var totCost = 0, totVal = 0, totPnl = 0, hasPnl = false;
   body.innerHTML = S.watch.map(function (w, i) {
-    var p = watchPrices[w.symbol], cur = w.mode === 'crypto' ? '$' : (w.mode === 'mcom' || /\.(NS|BO)$/i.test(w.symbol) ? '₹' : '$');
+    var p = watchPrices[w.symbol], cur = w.mode === 'crypto' ? '$' : (w.mode === 'mcom' && MCX_CONVERSION[w.symbol]) || /\.(NS|BO)$/i.test(w.symbol) ? '₹' : '$';
     var pnlHtml = '<span class="muted">—</span>';
     if (p && p.price != null && w.qty > 0 && w.buyPrice > 0) {
       var pnl = (p.price - w.buyPrice) * w.qty, pct = (p.price - w.buyPrice) / w.buyPrice * 100;
@@ -2858,12 +2860,17 @@ function init() {
   if (params.get('embed') === '1') document.body.classList.add('embed');
   if (['stock', 'crypto', 'mcom'].indexOf(params.get('type')) >= 0) S.mode = params.get('type');
   if (params.get('symbol')) S.symbol = params.get('symbol');
+  if (S.mode === 'mcom' && !MCX_CONVERSION[S.symbol]) S.symbol = 'GC=F'; // MCX deep links open on Gold
   if (params.get('tf')) S.tf = params.get('tf');
 
   // mode + timeframe
   $('tabStock').addEventListener('click', function () { S.mode = 'stock'; setModeUI(); $('searchInput').focus(); });
   $('tabCrypto').addEventListener('click', function () { S.mode = 'crypto'; setModeUI(); $('searchInput').focus(); });
-  $('tabMcom').addEventListener('click', function () { S.mode = 'mcom'; setModeUI(); $('searchInput').focus(); });
+  $('tabMcom').addEventListener('click', function () {
+    S.mode = 'mcom';
+    if (!MCX_CONVERSION[S.symbol]) { S.symbol = 'GC=F'; S.name = 'Gold'; } // open on a real MCX contract
+    setModeUI(); loadSymbol('mcom', S.symbol); $('searchInput').focus();
+  });
   $$('#tfBar button').forEach(function (b) {
     b.addEventListener('click', function () { loadSymbol(S.mode, S.symbol, b.getAttribute('data-tf')); });
   });
