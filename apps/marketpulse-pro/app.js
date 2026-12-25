@@ -1349,27 +1349,46 @@ function yahooSearchSymbol(q) {
 function tfMsFor(tf) {
   return { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000, '1w': 604800000, '1M': 28 * 86400000 }[tf] || null;
 }
-/* Extend the forming candle with the live tick, or bridge forward (in the
-   series' own cadence) when the history feed stops before the live price —
-   so the chart never lags the quote. Only acts when the feed is genuinely
-   live (|now - liveTime| <= 2 min): a stale timestamp means the market is
-   closed or the quote is old, and nothing is ever fabricated then. */
-function patchLiveEdge(candles, price, liveTime, tf) {
+/* Extend the forming candle with the live tick, then bridge every missing
+   interval (in the series' own cadence) up to the trusted reference time — so
+   the chart's right edge always equals "now" and there is no 1-2 min gap.
+   Nothing is ever fabricated: refTime is only trusted when it is recent
+   (market open / live feed). A stale timestamp (market closed, dead feed)
+   leaves the chart untouched. Bridging is capped at 20 intervals so a long
+   outage never creates fake history. */
+function patchLiveEdge(candles, price, refTime, tf) {
   if (!candles || !candles.length || price == null || !isFinite(price) || price <= 0) return candles;
-  if (!liveTime || !isFinite(liveTime)) return candles;
-  if (Math.abs(Date.now() - liveTime) > 120000) return candles;
+  if (!refTime || !isFinite(refTime)) return candles;
+  var now = Date.now();
+  if (Math.abs(now - refTime) >= 600000) return candles; // 10 min max trust
   var ms = tfMsFor(tf);
   if (ms == null) return candles;
   var last = candles[candles.length - 1];
-  var k = Math.floor((liveTime - last.t) / ms);
-  if (k < 1) {
+  var gap = refTime - last.t;
+  if (gap <= 0) {
+    // last candle is current/future - just fold the live price into it
     if (price > last.h) last.h = price;
     if (price < last.l) last.l = price;
     last.c = price;
     return candles;
   }
-  if (tf === '1M') return candles; // month cadence: patch-only, never append
-  candles.push({ t: last.t + k * ms, o: last.c, h: Math.max(last.c, price), l: Math.min(last.c, price), c: price, v: 0 });
+  var k = Math.floor(gap / ms);
+  if (k < 1) {
+    // still inside the current interval - patch the forming candle
+    if (price > last.h) last.h = price;
+    if (price < last.l) last.l = price;
+    last.c = price;
+    return candles;
+  }
+  if (tf === '1M' || k > 20) return candles; // month cadence or long outage: never fabricate
+  var t = last.t;
+  for (var i = 1; i <= k; i++) {
+    var nt = t + i * ms;
+    var isFinal = (i === k);
+    var cp = isFinal ? price : last.c;
+    candles.push({ t: nt, o: last.c, h: Math.max(last.c, cp), l: Math.min(last.c, cp), c: cp, v: 0 });
+    last = candles[candles.length - 1];
+  }
   return candles;
 }
 /* First source to return a usable payload wins; empty/rejected sources are
@@ -1391,8 +1410,11 @@ function raceFirst(fns, err) {
 function loadCandles(mode, symbol, tf) {
   var p = mode === 'crypto' ? cryptoData(symbol, tf) : stockData(symbol, tf);
   if (mode !== 'mcom') return p.then(function (d) {
-    var liveTime = mode === 'crypto' ? (d.meta.price != null ? Date.now() : null) : d.meta.liveTime;
-    patchLiveEdge(d.candles, d.meta.price, liveTime, tf);
+    // reference time we trust as "now": exchange quote time for stocks
+    // (Yahoo regularMarketTime), wall-clock for 24/7 crypto/MCX feeds
+    var refTime = mode === 'crypto' ? (d.meta.price != null ? Date.now() : null)
+      : d.meta.liveTime;
+    patchLiveEdge(d.candles, d.meta.price, refTime, tf);
     return d;
   });
   // history from the intl feed + live MCX tick from TradingView (multi-source),
