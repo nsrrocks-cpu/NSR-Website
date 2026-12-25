@@ -1173,30 +1173,70 @@ function proxyURLs(rawUrl) {
    proxy, Yahoo query1 + query2) race each other and the first valid payload
    wins. Public CORS proxies only fire if every direct route fails — they are
    a fallback, not a per-request fan-out. */
-function fetchFirstJSON(rawUrl, validate, msPer) {
+/* Top-N live-anchor comparison engine (top 10 sources).
+   Fires every source in parallel, times each, applies the fastest valid
+   result first, then matches/applies the second fastest for validation.
+   Resolves as soon as fastest + second are both known (or all settle).
+   Returns { fastest: {data,url,ms}, second: {data,url,ms}|null,
+             settled: [{ok,data|err,url,ms}] } */
+function fetchFastest(rawUrl, validate, msPer) {
   var urls = proxyURLs(rawUrl);
-  var custom = S.settings.proxy ? S.settings.proxy.replace('{url}', encodeURIComponent(rawUrl)) : null;
-  var q2 = rawUrl.indexOf('query1.finance.yahoo.com') >= 0 ? rawUrl.replace('query1.finance.yahoo.com', 'query2.finance.yahoo.com') : null;
-  var direct = [], backup = [];
-  urls.forEach(function (u) {
-    var isDirect = u === rawUrl || u === q2 || u === custom || u.indexOf('/api/market?') === 0;
-    (isDirect ? direct : backup).push(u);
-  });
-  function fire(list) {
-    if (!list.length) return Promise.reject(new Error('No routes'));
-    var attempts = list.map(function (u) {
-      return fetchTimeout(u, msPer || 10000).then(function (r) { return r.json(); }).then(function (j) {
-        if (validate && !validate(j)) throw new Error('Bad response');
-        return j;
+  var left = urls.length;
+  var settled = [];
+  var fastest = null, second = null;
+  return new Promise(function (resolve) {
+    if (!left) { resolve({ fastest: null, second: null, settled: [] }); return; }
+    function consider(res) {
+      settled.push(res);
+      if (res.ok && res.data != null && (!validate || validate(res.data))) {
+        if (!fastest) fastest = res;
+        else if (!second) second = res;
+      }
+      --left;
+      if ((fastest && second) || left === 0) resolve({ fastest: fastest, second: second, settled: settled });
+    }
+    urls.forEach(function (u) {
+      var st = Date.now();
+      fetchTimeout(u, msPer || 10000).then(function (r) { return r.json(); }).then(function (j) {
+        consider({ ok: true, data: j, url: u, ms: Date.now() - st });
+      }, function (e) {
+        consider({ ok: false, err: e && e.message, url: u, ms: Date.now() - st });
       });
     });
-    if (typeof Promise.any === 'function') return Promise.any(attempts);
-    return new Promise(function (resolve, reject) {
-      var left = attempts.length, errs = [];
-      attempts.forEach(function (p) { p.then(resolve, function (e) { errs.push(e); if (--left === 0) reject(errs[0] || new Error('All routes failed')); }); });
-    });
+  });
+}
+/* Backward-compatible: returns the fastest valid anchor's data. */
+function fetchFirstJSON(rawUrl, validate, msPer) {
+  return fetchFastest(rawUrl, validate, msPer).then(function (r) {
+    if (!r.fastest) {
+      var errs = (r.settled || []).map(function (s) { return (s.err || s.url) + '(' + s.ms + 'ms)'; }).join(', ');
+      throw new Error('All routes failed: ' + errs);
+    }
+    return r.fastest.data;
+  });
+}
+/* Compare fastest vs second-fastest anchor: apply fastest, validate against
+   second. Returns { match, diff, pct, fastestMs, secondMs }. Pass a compare
+   fn to extract a scalar (e.g. last close) from each payload. */
+function matchApply(fastest, second, compare) {
+  var f = compare ? compare(fastest.data) : fastest.data;
+  var s = compare ? compare(second.data) : second.data;
+  var match = false, diff = null, pct = null;
+  if (f != null && s != null && isFinite(f) && isFinite(s)) {
+    diff = Math.abs(f - s);
+    pct = f ? (diff / Math.abs(f) * 100) : null;
+    match = pct == null ? false : pct <= 1; // within 1% = sources agree
   }
-  return fire(direct).catch(function () { return fire(backup); });
+  return { match: match, diff: diff, pct: pct, fastestMs: fastest.ms, secondMs: second ? second.ms : null };
+}
+/* Extract last close price from a Yahoo chart payload for anchor matching. */
+function lastClose(j) {
+  try {
+    var q = (j && j.chart && j.chart.result && j.chart.result[0]) || {};
+    var c = (q.indicators && q.indicators.quote && q.indicators.quote[0]) || {};
+    var close = c.close || [];
+    return close.length ? close[close.length - 1] : null;
+  } catch (e) { return null; }
 }
 function yahooChart(symbol, interval, range) {
   var key = 'mp_chart_' + symbol + '_' + interval + '_' + range;
@@ -3241,7 +3281,8 @@ window.MP = {
   MCX_TV: MCX_TV, fetchMcomQuote: fetchMcomQuote, anchorMcomToTv: anchorMcomToTv,
   patchLiveEdge: patchLiveEdge, raceFirst: raceFirst, tfMsFor: tfMsFor,
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
-  backtest: runBacktest, resample: resample, state: S
+  backtest: runBacktest, resample: resample, state: S,
+  fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose
 };
 if (typeof document !== 'undefined' && document.getElementById('chartCanvas')) init();
 })();
