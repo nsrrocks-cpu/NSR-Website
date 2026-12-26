@@ -53,7 +53,7 @@ function fmtTime(t, tf) {
   if (!isFinite(d.getTime())) return '—';
   if (tf === '1M' || tf === '1w') return d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
   // toLocaleString (not toLocaleDateString) is required for hour/minute/second options
-  if (tf === '1d') return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (tf === '1d') return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
@@ -1988,7 +1988,7 @@ function renderPatterns() {
   $('patternList').innerHTML = pats.map(function (p) {
     var cls = p.dir === 'bullish' ? 'bull' : p.dir === 'bearish' ? 'bear' : '';
     var dirLab = p.dir === 'bullish' ? '<span class="dir u">BULLISH ▲</span>' : p.dir === 'bearish' ? '<span class="dir d">BEARISH ▼</span>' : '<span class="dir">NEUTRAL</span>';
-    var when = p.ago === 0 ? 'latest candle' : p.ago + ' candles ago · ' + fmtTime(p.t, S.tf);
+    var when = p.ago === 0 ? 'latest candle · ' + fmtTime(p.t, S.tf) : p.ago + ' candles ago · ' + fmtTime(p.t, S.tf);
     return '<div class="pat ' + cls + '"><span>' + (p.dir === 'bullish' ? '🟢' : p.dir === 'bearish' ? '🔴' : '⚪') + '</span><span><b>' + esc(p.name) + '</b><br><small>' + esc(p.desc) + ' · ' + when + '</small></span>' + dirLab + '</div>';
   }).join('');
 }
