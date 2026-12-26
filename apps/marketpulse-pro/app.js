@@ -52,7 +52,8 @@ function fmtTime(t, tf) {
   var d = new Date(t);
   if (!isFinite(d.getTime())) return '—';
   if (tf === '1M' || tf === '1w') return d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
-  if (tf === '1d') return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  // toLocaleString (not toLocaleDateString) is required for hour/minute/second options
+  if (tf === '1d') return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
