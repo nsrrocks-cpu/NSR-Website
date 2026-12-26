@@ -1,7 +1,8 @@
 /* Same-origin market-data relay for MarketPulse Pro.
    Yahoo Finance does not send CORS headers to browsers, so the embedded app
    calls /api/market?url=<yahoo-url> and this Cloudflare Pages Function fetches
-   it server-side. Only query1/query2.finance.yahoo.com may be proxied. */
+   it server-side. Only query1/query2.finance.yahoo.com may be proxied.
+   No edge or browser caching so 1-second live sync always receives fresh quotes. */
 
 const YAHOO_HOSTS = /^(query1|query2)\.finance\.yahoo\.com$/;
 
@@ -20,9 +21,10 @@ export async function onRequestGet({ request }) {
     upstream = await fetch(parsed.toString(), {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-        "Accept": "application/json,text/plain,*/*"
+        "Accept": "application/json,text/plain,*/*",
+        "Cache-Control": "no-cache"
       },
-      cf: { cacheTtl: 300, cacheEverything: true }
+      cf: { cacheTtl: 0, cacheEverything: false }
     });
   } catch (err) {
     return new Response("Upstream fetch failed: " + (err?.message || "unknown"), { status: 502 });
@@ -32,7 +34,8 @@ export async function onRequestGet({ request }) {
     status: upstream.status,
     headers: {
       "content-type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
-      "cache-control": "public, max-age=300"
+      "cache-control": "no-store, no-cache, must-revalidate",
+      "pragma": "no-cache"
     }
   });
 }

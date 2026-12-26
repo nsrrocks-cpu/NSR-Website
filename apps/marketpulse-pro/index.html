@@ -32,7 +32,7 @@
 <link rel="icon" href="/favicon.ico?v=20261217b" sizes="16x16 32x32 48x48" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217b" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest?v=20261217b" />
-<link rel="stylesheet" href="style.css?v=20261223a">
+<link rel="stylesheet" href="style.css?v=20261226b">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebApplication","@id":"https://natwarrathore.in/apps/marketpulse-pro/#app","name":"MarketPulse Pro","url":"https://natwarrathore.in/apps/marketpulse-pro/","applicationCategory":"FinanceApplication","operatingSystem":"Any modern browser","browserRequirements":"Requires JavaScript","description":"Free stock and cryptocurrency analysis with Nifty 50 key levels — CPR, Camarilla and Fibonacci pivots, previous day/week/month levels, live charts, RSI, MACD, patterns, backtesting and risk tools.","inLanguage":"en-IN","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@id":"https://natwarrathore.in/#business"}},
@@ -117,8 +117,9 @@
         <div class="simpletarget"><span>Next move (up/down)</span><b id="simplePred">—</b></div>
       </div>
       <div id="simpleLevels" class="simpletargets" hidden></div>
+      <div class="simpletarget" id="simpleNextRow" hidden><span>Next candle timing</span><b id="simpleNextTime">—</b></div>
       <div class="simplenews">
-        <h4 style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.1em">Latest news</h4>
+        <h3 style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.1em">Latest news</h3>
         <div id="simpleNews">Loading news…</div>
       </div>
     </div>
@@ -168,7 +169,7 @@
 
       <!-- sub tabs -->
       <div class="subtabs" id="subTabs">
-        <button data-pane="patterns" class="on">🕯️ Patterns</button>
+        <button data-pane="patterns" class="on">🕯️ Last Candles &amp; Patterns</button>
         <button data-pane="levels">🎯 Levels &amp; Pivots</button>
         <button data-pane="backtest">🧪 Backtest</button>
         <button data-pane="risk">🛡️ Risk Calculator</button>
@@ -179,7 +180,11 @@
         <button data-pane="tm">🎲 Time Machine</button>
       </div>
 
-      <div class="subpane" id="pane-patterns"><div id="patternList" class="patternlist muted">Load a symbol to detect candlestick patterns.</div></div>
+      <div class="subpane" id="pane-patterns">
+        <div id="lastCandlesBox" class="lc-section"><span class="muted small">Load a symbol to see the last candles and their next-candle predictions with exact timings.</span></div>
+        <h3 class="lc-subhead">Classic Candlestick Patterns (Last 50 Candles)</h3>
+        <div id="patternList" class="patternlist muted">Load a symbol to detect candlestick patterns.</div>
+      </div>
 
       <div class="subpane" id="pane-levels" hidden>
         <div id="lvSummary" class="lvsummary"></div>
@@ -401,6 +406,6 @@
 </div>
 
 <div id="toastBox"></div>
-<script src="app.js?v=20261226e"></script>
+<script src="app.js?v=20261226h"></script>
 </body>
 </html>
