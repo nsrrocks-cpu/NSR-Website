@@ -50,9 +50,10 @@ function fmtNum(v) {
 function fmtPct(v, signed) { if (v == null || isNaN(v)) return '—'; return (signed && v > 0 ? '+' : '') + v.toFixed(2) + '%'; }
 function fmtTime(t, tf) {
   var d = new Date(t);
+  if (!isFinite(d.getTime())) return '—';
   if (tf === '1M' || tf === '1w') return d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
-  if (tf === '1d') return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-  return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (tf === '1d') return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 /* ---------- universes for search / boards ---------- */
@@ -1355,7 +1356,8 @@ function stockData(symbol, tf) {
       if (tv.low != null && isFinite(tv.low)) m.tvLow = tv.low;
     } else {
       m.price = m.regularMarketPrice;
-      m.liveTime = m.regularMarketTime;
+      // Yahoo regularMarketTime is Unix seconds — convert to milliseconds for patchLiveEdge
+      m.liveTime = m.regularMarketTime ? m.regularMarketTime * 1000 : null;
     }
     return {
       candles: candles,
