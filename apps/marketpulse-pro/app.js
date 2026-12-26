@@ -256,7 +256,7 @@ var S = {
   settings: {
     brand: storage('mp_brand', '') || 'MarketPulse',
     proxy: storage('mp_proxy', '') || '',
-    refresh: storage('mp_refresh3', 5),
+    refresh: storage('mp_refresh4', 1),
     theme: storage('mp_theme', 'dark')
   }
 };
@@ -1059,7 +1059,41 @@ function fetchTimeout(url, ms) {
 }
 function fetchJSON(url, ms) { return fetchTimeout(url, ms).then(function (r) { return r.json(); }); }
 
-/* Live-data cache TTL: must stay below the 5s poll interval so every refresh
+/* Binance WebSocket state: sock + latest price pushed from Binance.
+   WS.price/WS.time are updated by the onmessage handler so loadCandles can
+   anchor the forming candle to the freshest tick without waiting for a poll. */
+var WS = { sock: null, sym: null, mode: null, cb: null, price: null, time: null, reconnectAt: 0 };
+function wsConnect(mode, symbol, cb) {
+  if (mode !== 'crypto') return; // WebSocket only for crypto (Binance push)
+  if (WS.sym === symbol && WS.mode === mode && WS.sock && WS.sock.readyState === WebSocket.OPEN) { WS.cb = cb; return; }
+  wsDisconnect();
+  WS.sym = symbol; WS.mode = mode; WS.cb = cb;
+  try {
+    WS.sock = new WebSocket('wss://stream.binance.com:9443/ws/' + symbol.toLowerCase() + '@ticker');
+    WS.sock.onopen = function () { WS.reconnectAt = 0; };
+    WS.sock.onmessage = function (ev) {
+      try {
+        var j = JSON.parse(ev.data);
+        if (j.e === '24hrTicker') {
+          WS.price = +j.c; WS.time = +j.E; // latest Binance push
+          if (WS.cb) WS.cb(WS.price, WS.time);
+        }
+      } catch (e) {}
+    };
+    WS.sock.onerror = function () { wsScheduleReconnect(); };
+    WS.sock.onclose = function () { wsScheduleReconnect(); };
+  } catch (e) { wsScheduleReconnect(); }
+}
+function wsScheduleReconnect() {
+  if (Date.now() - WS.reconnectAt < 5000) return;
+  WS.reconnectAt = Date.now();
+  setTimeout(function () { if (WS.sym) wsConnect(WS.mode, WS.sym, WS.cb); }, 1000);
+}
+function wsDisconnect() {
+  if (WS.sock) { try { WS.sock.close(); } catch (e) {} WS.sock = null; }
+  WS.sym = null; WS.mode = null; WS.cb = null; WS.price = null; WS.time = null;
+}
+/* Live-data cache TTL: must stay below the poll interval so every refresh
    tick re-fetches and the forming candle (and its patterns) update in real
    time. The cache only dedupes rapid duplicate calls and backs up network
    errors — never serves data older than one poll cycle. */
@@ -1309,7 +1343,7 @@ function bybitTicker(symbol) {
     return { price: +t.lastPrice, prevClose: +t.prevPrice24h, high: +t.highPrice24h, low: +t.lowPrice24h, vol: +t.turnover24h };
   }).catch(function () { return null; });
 }
-function cryptoData(symbol, tf) {
+function cryptoData(symbol, tf, onPrice) {
   var known = CRYPTO_POPULAR.filter(function (x) { return x[0] === symbol; })[0];
   function finish(candles, tick, source) {
     return {
@@ -1324,16 +1358,24 @@ function cryptoData(symbol, tf) {
     };
   }
   var binance = function () {
-    return Promise.all([
-      binanceKlines(symbol, tf, 500),
-      binanceTicker(symbol).then(function (t) { return t ? { price: +t.lastPrice, prevClose: +t.openPrice, high: +t.highPrice, low: +t.lowPrice, vol: +t.quoteVolume } : null; }).catch(function () { return null; })
-    ]).then(function (r) { return finish(r[0], r[1], 'Binance'); });
+    return binanceKlines(symbol, tf, 500).then(function (candles) {
+      var last = candles[candles.length - 1];
+      return finish(candles, { price: last ? last.c : null, prevClose: null, high: null, low: null, vol: null }, 'Binance');
+    });
   };
   var bybit = function () {
-    return Promise.all([bybitKlines(symbol, tf), bybitTicker(symbol)]).then(function (r) { return finish(r[0], r[1], 'Bybit'); });
+    return bybitKlines(symbol, tf).then(function (candles) {
+      var last = candles[candles.length - 1];
+      return finish(candles, { price: last ? last.c : null, prevClose: null, high: null, low: null, vol: null }, 'Bybit');
+    });
   };
-  // multi-source: race both exchanges, first valid payload wins
-  return raceFirst([binance, bybit], new Error('Crypto data unavailable for ' + symbol));
+  // multi-source: race both exchanges for candles, first valid payload wins
+  var p = raceFirst([binance, bybit], new Error('Crypto data unavailable for ' + symbol));
+  // Binance WebSocket: true real-time price push (no polling gap)
+  if (onPrice) wsConnect(symbol, function (tick) {
+    onPrice(tick);
+  });
+  return p;
 }
 function coinGeckoSearchSymbol(q) {
   return fetchJSON('https://api.coingecko.com/api/v3/search?query=' + encodeURIComponent(q), 9000).then(function (j) {
@@ -1448,13 +1490,27 @@ function raceFirst(fns, err) {
   });
 }
 function loadCandles(mode, symbol, tf) {
-  var p = mode === 'crypto' ? cryptoData(symbol, tf) : stockData(symbol, tf);
+  var p = mode === 'crypto' ? cryptoData(symbol, tf, function (price, time) {
+    wsTick(price, time); // WebSocket push: re-renders quote + chart instantly
+  }) : stockData(symbol, tf);
   if (mode !== 'mcom') return p.then(function (d) {
     // reference time we trust as "now": exchange quote time for stocks
     // (Yahoo regularMarketTime), wall-clock for 24/7 crypto/MCX feeds
-    var refTime = mode === 'crypto' ? (d.meta.price != null ? Date.now() : null)
+    var refTime = mode === 'crypto' ? (WS.price != null ? WS.time : (d.meta.price != null ? Date.now() : null))
       : d.meta.liveTime;
     patchLiveEdge(d.candles, d.meta.price, refTime, tf);
+    // crypto: keep a Binance WS stream open so ticks push instantly
+    // (faster than any poll - chart updates the millisecond a tick arrives)
+    if (mode === 'crypto') {
+      wsConnect('crypto', symbol, function (price, time) {
+        wsTick(price, time);
+      });
+      if (WS.sym === symbol && WS.mode === 'crypto' && WS.price != null) {
+        patchLiveEdge(d.candles, WS.price, WS.time, tf);
+        d.meta.price = WS.price;
+        S.liveWs = { price: WS.price, time: WS.time };
+      }
+    }
     return d;
   });
   // history from the intl feed + live MCX tick from TradingView (multi-source),
@@ -1464,6 +1520,87 @@ function loadCandles(mode, symbol, tf) {
     patchLiveEdge(d.candles, d.meta.price, r[1] ? Date.now() : d.meta.liveTime, tf);
     return d;
   });
+}
+/* ---------- WebSocket live stream: crypto ticks pushed instantly ---------- */
+/* Binance: wss://stream.binance.com:9443/ws/<symbol>@ticker  (lowercase symbol) */
+/* Bybit:   wss://stream.bybit.com/v5/public/spot              (tickers.<symbol>) */
+var WS = { sock: null, sym: null, mode: null, price: null, time: 0, reconnect: 0 };
+function wsSymbolFor(mode, symbol) {
+  if (mode === 'crypto') return symbol.replace(/USDT$/, 'USDT').toLowerCase();
+  return null;
+}
+function wsConnect(mode, symbol, onPrice) {
+  if (typeof WebSocket === 'undefined') return function () {};
+  if (WS.sock && WS.sym === symbol && WS.mode === mode) return function () {};
+  wsDisconnect();
+  var sym = wsSymbolFor(mode, symbol);
+  WS.sym = symbol; WS.mode = mode; WS.reconnect = 0;
+  var url = null;
+  if (mode === 'crypto' && sym) {
+    url = 'wss://stream.binance.com:9443/ws/' + sym + '@ticker';
+  }
+  if (!url) { WS.sym = null; WS.mode = null; return function () {}; }
+  try {
+    WS.sock = new WebSocket(url);
+    WS.sock.onopen = function () { WS.reconnect = 0; };
+    WS.sock.onmessage = function (ev) {
+      try {
+        var j = JSON.parse(ev.data);
+        var price = null, t = Date.now();
+        if (mode === 'crypto') {
+          if (j.c != null) price = +j.c;           // Binance @ticker last price
+          else if (j.lastPrice != null) price = +j.lastPrice;
+        }
+        if (price != null && isFinite(price) && price > 0) {
+          WS.price = price; WS.time = t;
+          if (onPrice) onPrice(price, t);
+        }
+      } catch (e) { /* ignore malformed frames */ }
+    };
+    WS.sock.onerror = function () { WS.sock = null; };
+    WS.sock.onclose = function () {
+      WS.sock = null;
+      WS.reconnect++;
+      if (WS.reconnect < 5) setTimeout(function () { wsConnect(mode, symbol, onPrice); }, 2000);
+    };
+  } catch (e) { WS.sock = null; }
+  return function () { wsDisconnect(); };
+}
+function wsDisconnect() {
+  if (WS.sock) { try { WS.sock.close(); } catch (e) {} WS.sock = null; }
+  WS.sym = null; WS.mode = null; WS.price = null; WS.time = 0;
+}
+/* Lightweight WS tick update: patch the live candle + re-render quote & chart.
+   Much cheaper than renderAll (no indicator/pattern recompute on every tick). */
+function wsTick(price, time) {
+  if (!S.candles || !S.candles.length) return;
+  if (price == null || !isFinite(price) || price <= 0) return;
+  var tf = S.tf;
+  var ms = tfMsFor(tf);
+  if (ms == null) return;
+  var last = S.candles[S.candles.length - 1];
+  var gap = time - last.t;
+  if (gap <= 0) {
+    // same interval - fold into forming candle
+    if (price > last.h) last.h = price;
+    if (price < last.l) last.l = price;
+    last.c = price;
+  } else if (gap < 60 * ms) {
+    // new interval starting - append a forming candle
+    S.candles.push({ t: last.t + ms, o: last.c, h: Math.max(last.c, price), l: Math.min(last.c, price), c: price, v: 0 });
+    last = S.candles[S.candles.length - 1];
+  } else {
+    // too far ahead - just patch the last candle close
+    last.c = price;
+    if (price > last.h) last.h = price;
+    if (price < last.l) last.l = price;
+  }
+  S.meta.price = price;
+  S.liveWs = { price: price, time: time };
+  S.lastUpdate = Date.now();
+  $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB');
+  renderQuote();
+  drawChart();
 }
 
 /* ---------- news (Google News RSS via proxy, keyword sentiment) ---------- */
@@ -2445,6 +2582,8 @@ function showChartMsg(msg) {
 }
 function loadSymbol(mode, symbol, tf, silent, retryStage) {
   if (mode === 'stock') symbol = INDEX_ALIASES[String(symbol || '').trim().toUpperCase()] || symbol;
+  // close crypto WS stream when switching away from crypto (no free WS for stocks/MCX)
+  if (mode !== 'crypto') wsDisconnect();
   S.mode = mode; S.symbol = symbol; if (tf) S.tf = tf;
   setModeUI();
   $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
@@ -3235,7 +3374,7 @@ function init() {
     S.settings.brand = $('brandInput').value.trim() || 'MarketPulse';
     S.settings.proxy = $('proxyInput').value.trim();
     S.settings.refresh = +$('refreshSel').value;
-    save('mp_brand', S.settings.brand); save('mp_proxy', S.settings.proxy); save('mp_refresh3', S.settings.refresh);
+    save('mp_brand', S.settings.brand); save('mp_proxy', S.settings.proxy); save('mp_refresh4', S.settings.refresh);
     applyBrand(); $('settingsModal').hidden = true;
     startPolling();
     toast('Settings saved');
@@ -3282,7 +3421,8 @@ window.MP = {
   patchLiveEdge: patchLiveEdge, raceFirst: raceFirst, tfMsFor: tfMsFor,
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S,
-  fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose
+  fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
+  wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick
 };
 if (typeof document !== 'undefined' && document.getElementById('chartCanvas')) init();
 })();
