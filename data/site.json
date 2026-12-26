@@ -5,20 +5,32 @@
     "email": "nsrrocks@gmail.com",
     "phone": "+91 92411 11191",
     "whatsapp": "919241111191",
-    "turnaround": "3–5 days"
+    "turnaround": "24–72h"
   },
   "stats": {
     "experience": "10+",
     "projects": "140+",
     "brands": "20+",
-    "turnaround": "3–5 days"
+    "turnaround": "24–72h"
   },
   "turnaround": {
     "reels": "24–48h",
-    "branding": "3–5 days",
+    "branding": "24–72h",
     "youtube": "3–7 days",
     "film": "project-quoted",
     "websites": "project-quoted"
+  },
+  "packages": {
+    "starter": { "name": "Starter Logo Pack", "usd": 99, "delivery": "24–48h" },
+    "system": { "name": "Brand Identity System", "usd": 249, "delivery": "48–72h" },
+    "pro": { "name": "Complete Brand + Bilingual", "usd": 499, "delivery": "72h" }
+  },
+  "payments": {
+    "paypalMe": "",
+    "stripeLink": "",
+    "razorpayLink": "",
+    "wiseTag": "nsrrocks@gmail.com",
+    "bookingUrl": ""
   },
   "nav": [
     {

@@ -58,8 +58,8 @@ export function buildToolSeo(id, tool) {
           applicationCategory: "UtilitiesApplication",
           operatingSystem: "Any (web browser)",
           isAccessibleForFree: true,
-          offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
-          inLanguage: "en-IN",
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          inLanguage: "en",
           isPartOf: { "@id": `${ORIGIN}/tools/#webpage` },
           publisher: { "@id": `${ORIGIN}/#business` }
         },
@@ -127,7 +127,7 @@ export function buildArticleSeo(id, article) {
           dateModified: isoDate,
           mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
           articleSection: article.c || "Journal",
-          inLanguage: "en-IN",
+          inLanguage: "en",
           ...(Array.isArray(article.k) && article.k.length ? { keywords: article.k.join(", ") } : {}),
           ...(article.w ? { wordCount: article.w } : {})
         },

@@ -1,34 +1,92 @@
-/* International Logo Design interactive currency switcher & 30-second brief builder. */
+/* International Logo Design currency switcher, live timezone overlap, 30s order builder & checkout flow. */
 (() => {
   const CURRENCIES = {
-    USD: { code: "USD", label: "$ USD", essentials: "$225", system: "$360", bilingual: "from $540", urgentNote: "Urgent 48h (+35%)" },
-    GBP: { code: "GBP", label: "£ GBP", essentials: "£175", system: "£280", bilingual: "from £420", urgentNote: "Urgent 48h (+35%)" },
-    AUD: { code: "AUD", label: "$ AUD", essentials: "A$345", system: "A$550", bilingual: "from A$820", urgentNote: "Urgent 48h (+35%)" },
-    AED: { code: "AED", label: "AED", essentials: "AED 830", system: "AED 1,325", bilingual: "from AED 1,980", urgentNote: "Urgent 48h (+35%)" },
-    EUR: { code: "EUR", label: "€ EUR", essentials: "€210", system: "€335", bilingual: "from €495", urgentNote: "Urgent 48h (+35%)" }
+    USD: { code: "USD", symbol: "$", rate: 1, starter: 99, system: 249, pro: 499, rush: 49, stationery: 49, motion: 79 },
+    GBP: { code: "GBP", symbol: "£", rate: 0.79, starter: 79, system: 199, pro: 395, rush: 39, stationery: 39, motion: 62 },
+    AUD: { code: "AUD", symbol: "A$", rate: 1.5, starter: 149, system: 375, pro: 749, rush: 75, stationery: 75, motion: 119 },
+    AED: { code: "AED", symbol: "AED ", rate: 3.67, starter: 365, system: 915, pro: 1835, rush: 180, stationery: 180, motion: 290 },
+    EUR: { code: "EUR", symbol: "€", rate: 0.92, starter: 89, system: 229, pro: 459, rush: 45, stationery: 45, motion: 72 }
   };
 
   const PKG_LABELS = {
-    essentials: "Logo Essentials",
+    starter: "Starter Logo Pack",
     system: "Brand Identity System",
-    bilingual: "Bilingual / Multi-location Identity"
+    pro: "Complete Brand + Bilingual"
   };
 
+  const ORDER_ID = "NR-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
   let activeCurr = "USD";
+
+  function fmtMoney(cfg, amount) {
+    const rounded = cfg.code === "AED" ? Math.round(amount) : Number(amount.toFixed(2).replace(/\.00$/, ""));
+    return cfg.symbol + rounded.toLocaleString("en-US");
+  }
+
+  function getSiteConfig() {
+    const site = window.NCWSite || {};
+    return {
+      whatsapp: (site.studio && site.studio.whatsapp) || "919241111191",
+      email: (site.studio && site.studio.email) || "nsrrocks@gmail.com",
+      payments: site.payments || {}
+    };
+  }
+
+  function computeOrder() {
+    const brand = (document.getElementById("lb-brand")?.value || "").trim();
+    const email = (document.getElementById("lb-email")?.value || "").trim();
+    const country = document.getElementById("lb-country")?.value || "United States (ET/CT/PT)";
+    const industry = (document.getElementById("lb-industry")?.value || "").trim();
+    const pkgKey = document.getElementById("lb-package")?.value || "system";
+    const currKey = document.getElementById("lb-currency")?.value || activeCurr;
+    const timing = document.getElementById("lb-timing")?.value || "standard";
+    const paySplit = Number(document.getElementById("lb-payplan")?.value || 50);
+    const addStationery = Boolean(document.getElementById("lb-addon-stationery")?.checked);
+    const addMotion = Boolean(document.getElementById("lb-addon-motion")?.checked);
+    const notes = (document.getElementById("lb-notes")?.value || "").trim();
+
+    const cfg = CURRENCIES[currKey] || CURRENCIES.USD;
+    const base = cfg[pkgKey] || cfg.system;
+    const rushCost = timing === "urgent" ? cfg.rush : 0;
+    const statCost = addStationery ? cfg.stationery : 0;
+    const motionCost = addMotion ? cfg.motion : 0;
+    const total = base + rushCost + statCost + motionCost;
+    const dueNow = paySplit === 100 ? total : Number((total / 2).toFixed(2));
+
+    const addons = [];
+    if (timing === "urgent") addons.push(`24h Rush Express (+${fmtMoney(cfg, rushCost)})`);
+    if (addStationery) addons.push(`Stationery Print Kit (+${fmtMoney(cfg, statCost)})`);
+    if (addMotion) addons.push(`Animated Logo Intro (+${fmtMoney(cfg, motionCost)})`);
+
+    return {
+      orderId: ORDER_ID,
+      brand,
+      email,
+      country,
+      industry,
+      pkgKey,
+      pkgName: PKG_LABELS[pkgKey] || PKG_LABELS.system,
+      cfg,
+      timing,
+      paySplit,
+      total,
+      dueNow,
+      addons,
+      notes
+    };
+  }
 
   function applyCurrency(code) {
     const cfg = CURRENCIES[code] || CURRENCIES.USD;
     activeCurr = cfg.code;
 
     document.querySelectorAll("[data-curr-btn]").forEach((btn) => {
-      const pressed = btn.dataset.currBtn === activeCurr;
-      btn.setAttribute("aria-pressed", pressed ? "true" : "false");
+      btn.setAttribute("aria-pressed", btn.dataset.currBtn === activeCurr ? "true" : "false");
     });
 
     document.querySelectorAll("[data-pkg-price]").forEach((el) => {
       const tier = el.dataset.pkgPrice;
-      const val = cfg[tier] || cfg.essentials;
-      el.textContent = tier === "bilingual" ? val : `from ${val}`;
+      const val = cfg[tier] || cfg.starter;
+      el.textContent = fmtMoney(cfg, val);
     });
 
     const briefCurr = document.getElementById("lb-currency");
@@ -36,52 +94,127 @@
     updateBrief();
   }
 
-  function buildBriefText() {
-    const brand = (document.getElementById("lb-brand")?.value || "").trim();
-    const country = document.getElementById("lb-country")?.value || "United Kingdom";
-    const industry = (document.getElementById("lb-industry")?.value || "").trim();
-    const pkgKey = document.getElementById("lb-package")?.value || "system";
-    const currKey = document.getElementById("lb-currency")?.value || activeCurr;
-    const timing = document.getElementById("lb-timing")?.value || "standard";
-    const notes = (document.getElementById("lb-notes")?.value || "").trim();
-
-    const cfg = CURRENCIES[currKey] || CURRENCIES.USD;
-    const price = cfg[pkgKey] || cfg.system;
-    const pkgName = PKG_LABELS[pkgKey] || "Brand Identity System";
-    const timelineText = timing === "urgent" ? "Priority 48h final delivery" : "Standard (48h first concepts · 3–5 days final)";
-
+  function buildBriefText(order) {
+    const timelineText = order.timing === "urgent"
+      ? "Priority 24h Rush Express"
+      : "Standard (24–48h concepts · 48–72h final)";
     return [
+      `Order ID: ${order.orderId}`,
       "Hi Natwar, I want to order a custom logo & brand identity package.",
-      `Brand / Company: ${brand || "(to be finalized)"}`,
-      `Country / Time Zone: ${country}`,
-      `Industry / Niche: ${industry || "(general business)"}`,
-      `Selected Package: ${pkgName} (${price})`,
-      `Currency: ${cfg.code} · Payment: Wise / Card / PayPal / SWIFT`,
+      `Brand / Company: ${order.brand || "(to be finalized)"}`,
+      `Client Email: ${order.email || "(not provided)"}`,
+      `Country / Time Zone: ${order.country}`,
+      `Industry / Niche: ${order.industry || "(general business)"}`,
+      `Package: ${order.pkgName} (${fmtMoney(order.cfg, order.cfg[order.pkgKey])})`,
+      `Add-ons: ${order.addons.length ? order.addons.join(", ") : "None"}`,
+      `Total: ${fmtMoney(order.cfg, order.total)} ${order.cfg.code} · Due Now (${order.paySplit}%): ${fmtMoney(order.cfg, order.dueNow)} ${order.cfg.code}`,
       `Timeline: ${timelineText}`,
-      notes ? `Style & Usage Notes: ${notes}` : "Style & Usage Notes: Please recommend 2–3 strong directions."
+      order.notes ? `Style & Usage Notes: ${order.notes}` : "Style & Usage Notes: Please recommend 2–3 strong directions."
     ].join("\n");
   }
 
   function updateBrief() {
-    const text = buildBriefText();
-    const pkgKey = document.getElementById("lb-package")?.value || "system";
-    const currKey = document.getElementById("lb-currency")?.value || activeCurr;
-    const cfg = CURRENCIES[currKey] || CURRENCIES.USD;
+    const order = computeOrder();
+    const text = buildBriefText(order);
+    const siteCfg = getSiteConfig();
+
+    const orderBadge = document.getElementById("lb-order-id");
+    if (orderBadge) orderBadge.textContent = `ORDER #${order.orderId}`;
 
     const preview = document.getElementById("lb-preview");
     if (preview) preview.textContent = text;
 
     const priceEl = document.getElementById("lb-summary-price");
-    if (priceEl) priceEl.textContent = `${PKG_LABELS[pkgKey] || PKG_LABELS.system} · ${cfg[pkgKey] || cfg.system} (${cfg.code})`;
+    if (priceEl) priceEl.textContent = `${order.pkgName} · ${fmtMoney(order.cfg, order.total)} (${order.cfg.code})`;
+
+    const dueEl = document.getElementById("lb-summary-due");
+    if (dueEl) {
+      const label = order.paySplit === 100 ? "Full payment upfront" : "Due now (50% milestone deposit)";
+      dueEl.innerHTML = `${label}: <strong>${fmtMoney(order.cfg, order.dueNow)} ${order.cfg.code}</strong>`;
+    }
+
+    const payBtn = document.getElementById("lb-pay-btn");
+    if (payBtn) {
+      payBtn.textContent = `Pay ${fmtMoney(order.cfg, order.dueNow)} (${order.paySplit}%) Online →`;
+    }
 
     const waBtn = document.getElementById("lb-wa-btn");
     if (waBtn) {
-      waBtn.href = `https://wa.me/919241111191?text=${encodeURIComponent(text)}`;
+      waBtn.href = `https://wa.me/${siteCfg.whatsapp}?text=${encodeURIComponent(text)}`;
     }
+
     const mailBtn = document.getElementById("lb-mail-btn");
     if (mailBtn) {
-      mailBtn.href = `mailto:nsrrocks@gmail.com?subject=${encodeURIComponent("International Logo Order Brief — " + (document.getElementById("lb-brand")?.value.trim() || "New Brand"))}&body=${encodeURIComponent(text)}`;
+      mailBtn.href = `mailto:${siteCfg.email}?subject=${encodeURIComponent(`Logo Order ${order.orderId} — ${order.brand || "New Brand"}`)}&body=${encodeURIComponent(text)}`;
     }
+
+    const callBtn = document.getElementById("lb-call-btn");
+    if (callBtn) {
+      if (siteCfg.payments.bookingUrl) {
+        callBtn.href = siteCfg.payments.bookingUrl;
+      } else {
+        const callText = `Hi Natwar, I want to book a 15-min logo discovery call for ${order.brand || "my brand"} (${order.country}). Order ref: ${order.orderId}`;
+        callBtn.href = `https://wa.me/${siteCfg.whatsapp}?text=${encodeURIComponent(callText)}`;
+      }
+    }
+
+    const refEl = document.getElementById("lb-checkout-ref");
+    if (refEl) refEl.textContent = `#${order.orderId}`;
+
+    const payWaRail = document.getElementById("lb-rail-wa-pay");
+    if (payWaRail) {
+      const payMsg = `Hi Natwar, please send my instant Card / PayPal / Wise payment link for ${order.orderId} (${order.pkgName} — Due now: ${fmtMoney(order.cfg, order.dueNow)} ${order.cfg.code}). Brand: ${order.brand || "TBD"} (${order.country}).`;
+      payWaRail.href = `https://wa.me/${siteCfg.whatsapp}?text=${encodeURIComponent(payMsg)}`;
+    }
+
+    const payMailRail = document.getElementById("lb-rail-mail-pay");
+    if (payMailRail) {
+      payMailRail.href = `mailto:${siteCfg.email}?subject=${encodeURIComponent(`Payment Link Request — ${order.orderId}`)}&body=${encodeURIComponent(text)}`;
+    }
+
+    const rails = [
+      ["lb-rail-stripe", siteCfg.payments.stripeLink],
+      ["lb-rail-paypal", siteCfg.payments.paypalMe],
+      ["lb-rail-razorpay", siteCfg.payments.razorpayLink]
+    ];
+    rails.forEach(([id, url]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (url) {
+        el.href = url;
+        el.target = "_blank";
+        el.rel = "noopener noreferrer";
+        el.hidden = false;
+      } else {
+        el.hidden = true;
+      }
+    });
+  }
+
+  function updateClocks() {
+    const istEl = document.getElementById("tz-ist-time");
+    const statusEl = document.getElementById("tz-desk-status");
+    const zonesEl = document.getElementById("tz-zones");
+    if (!istEl || !zonesEl || typeof Intl === "undefined") return;
+
+    try {
+      const now = new Date();
+      const fmt = (tz) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: true }).format(now);
+      const istHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }).format(now));
+      const isLive = istHour >= 9 && istHour <= 23;
+      if (statusEl) {
+        statusEl.textContent = isLive
+          ? "Studio Desk Open · Instant Replies (<15 min)"
+          : "Async Brief Desk · Concepts Queue Open 24/7";
+      }
+      istEl.textContent = `Hisar IST: ${fmt("Asia/Kolkata")}`;
+      zonesEl.innerHTML = [
+        `<span>NYC ${fmt("America/New_York")}</span>`,
+        `<span>LDN ${fmt("Europe/London")}</span>`,
+        `<span>DXB ${fmt("Asia/Dubai")}</span>`,
+        `<span>SYD ${fmt("Australia/Sydney")}</span>`
+      ].join("");
+    } catch { /* ignore unsupported timeZone */ }
   }
 
   function init() {
@@ -102,32 +235,49 @@
       });
     });
 
-    ["lb-brand", "lb-country", "lb-industry", "lb-package", "lb-currency", "lb-timing", "lb-notes"].forEach((id) => {
+    ["lb-brand", "lb-email", "lb-country", "lb-industry", "lb-package", "lb-currency", "lb-timing", "lb-payplan", "lb-addon-stationery", "lb-addon-motion", "lb-notes"].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.addEventListener("input", () => {
+      const handler = () => {
         if (id === "lb-currency") applyCurrency(el.value);
         else updateBrief();
-      });
-      el.addEventListener("change", () => {
-        if (id === "lb-currency") applyCurrency(el.value);
-        else updateBrief();
-      });
+      };
+      el.addEventListener("input", handler);
+      el.addEventListener("change", handler);
     });
+
+    const payBtn = document.getElementById("lb-pay-btn");
+    const checkoutPanel = document.getElementById("lb-checkout-panel");
+    const checkoutClose = document.getElementById("lb-checkout-close");
+    if (payBtn && checkoutPanel) {
+      payBtn.addEventListener("click", () => {
+        updateBrief();
+        checkoutPanel.hidden = false;
+        checkoutPanel.scrollIntoView({ behavior: "nearest", block: "nearest" });
+      });
+    }
+    if (checkoutClose && checkoutPanel) {
+      checkoutClose.addEventListener("click", () => {
+        checkoutPanel.hidden = true;
+      });
+    }
 
     const copyBtn = document.getElementById("lb-copy-btn");
     if (copyBtn) {
       copyBtn.addEventListener("click", async () => {
         try {
-          await navigator.clipboard.writeText(buildBriefText());
+          await navigator.clipboard.writeText(buildBriefText(computeOrder()));
           const orig = copyBtn.textContent;
-          copyBtn.textContent = "Brief copied ✓";
+          copyBtn.textContent = "Copied ✓";
           setTimeout(() => { copyBtn.textContent = orig; }, 1800);
         } catch { /* ignore clipboard denial */ }
       });
     }
 
+    updateClocks();
+    setInterval(updateClocks, 60000);
     applyCurrency("USD");
+    setTimeout(updateBrief, 400);
   }
 
   if (document.readyState === "loading") {
