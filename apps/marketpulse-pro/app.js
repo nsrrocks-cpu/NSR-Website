@@ -1044,10 +1044,10 @@ function resample(candles, group) {
   return out;
 }
 /* ---------- data fetching ---------- */
-function fetchTimeout(url, ms) {
+function fetchTimeout(url, ms, opts) {
   var ctrl = new AbortController();
   var to = setTimeout(function () { ctrl.abort(); }, ms || 12000);
-  return fetch(url, { signal: ctrl.signal }).then(function (r) {
+  return fetch(url, Object.assign({ signal: ctrl.signal }, opts || {})).then(function (r) {
     clearTimeout(to);
     if (!r.ok) {
       return r.text().catch(function () { return ''; }).then(function (t) {
@@ -1307,22 +1307,65 @@ function parseYahoo(result) {
   }
   return candles;
 }
+/* TradingView scanner: live quotes from actual exchanges (NSE/BSE for Indian
+   stocks, NASDAQ/NYSE for US stocks). POST scan endpoint returns close/change/
+   high/low/volume — used as the live anchor price for patching Yahoo candles,
+   so stocks show real exchange prices instead of Yahoo's delayed quote. */
+function tvStockQuote(symbol) {
+  var market = 'america';
+  var prefix = 'NASDAQ:';
+  var sym = symbol;
+  if (symbol.indexOf('.NS') >= 0) { market = 'india'; prefix = 'NSE:'; sym = symbol.replace('.NS', ''); }
+  else if (symbol.indexOf('.BO') >= 0) { market = 'india'; prefix = 'BSE:'; sym = symbol.replace('.BO', ''); }
+  else if (symbol.indexOf(':') >= 0) { market = 'america'; prefix = ''; sym = symbol; } // already prefixed
+  else if (/^[A-Z]{1,5}$/.test(symbol)) { market = 'america'; prefix = 'NASDAQ:'; sym = symbol; } // plain US ticker
+  else return Promise.resolve(null); // index (^NSEI) etc — no TV scanner ticker
+  var body = JSON.stringify({
+    symbols: { tickers: [prefix + sym], query: { types: [] } },
+    columns: ['close', 'change', 'high', 'low', 'volume', 'name']
+  });
+  return fetchTimeout('https://scanner.tradingview.com/' + market + '/scan', 8000, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Origin': 'https://natwarrathore.in' },
+    body: body
+  }).then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (j && j.data && j.data.length) {
+        var d = j.data[0].d;
+        return { price: d[0], change: d[1], high: d[2], low: d[3], vol: d[4], name: d[5], exchange: market };
+      }
+      return null;
+    }).catch(function () { return null; });
+}
 function stockData(symbol, tf) {
   var p = yahooParams(tf);
-  return yahooChart(symbol, p.interval, p.range).then(function (res) {
-    var candles = parseYahoo(res);
+  return Promise.all([yahooChart(symbol, p.interval, p.range), tvStockQuote(symbol)]).then(function (r) {
+    var candles = parseYahoo(r[0]);
     if (p.resample) candles = resample(candles, p.resample);
     if (candles.length > 600) candles = candles.slice(candles.length - 600);
-    var m = res.meta || {};
+    var m = r[0].meta || {};
+    var tv = r[1];
+    // TradingView exchange price = live anchor (actual exchange data)
+    if (tv && tv.price != null && isFinite(tv.price) && tv.price > 0) {
+      m.price = tv.price;
+      m.liveTime = Date.now();
+      m.exchange = (tv.exchange ? tv.exchange + ' · ' : '') + (m.exchange || '');
+      if (tv.change != null && isFinite(tv.change)) m.prevClose = tv.price / (1 + tv.change / 100);
+      if (tv.high != null && isFinite(tv.high)) m.tvHigh = tv.high;
+      if (tv.low != null && isFinite(tv.low)) m.tvLow = tv.low;
+    } else {
+      m.price = m.regularMarketPrice;
+      m.liveTime = m.regularMarketTime;
+    }
     return {
       candles: candles,
       meta: {
-        name: m.longName || m.shortName || symbol,
+        name: tv ? (tv.name || m.longName || m.shortName || symbol) : (m.longName || m.shortName || symbol),
         currency: ({ INR: '₹', USD: '$', GBP: '£', EUR: '€', JPY: '¥', AUD: 'A$', CAD: 'C$' })[m.currency] || (m.currency ? m.currency + ' ' : ''),
-        price: m.regularMarketPrice, prevClose: m.chartPreviousClose || m.previousClose,
-        liveTime: m.regularMarketTime,
+        price: m.price, prevClose: m.prevClose,
+        liveTime: m.liveTime,
         high52: m.fiftyTwoWeekHigh, low52: m.fiftyTwoWeekLow,
-        exchange: m.fullExchangeName || m.exchangeName || ''
+        exchange: m.exchange
       }
     };
   });
@@ -3422,7 +3465,8 @@ window.MP = {
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S,
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
-  wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick
+  wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick,
+  tvStockQuote: tvStockQuote
 };
 if (typeof document !== 'undefined' && document.getElementById('chartCanvas')) init();
 })();
