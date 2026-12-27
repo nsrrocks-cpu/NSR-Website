@@ -68,7 +68,7 @@ function fmtSecDateTime(t) {
 }
 function fmtCountdown(ms) {
   if (ms == null || !isFinite(ms)) return '—';
-  if (ms <= 0) return '00:00 (closing)';
+  if (ms <= 0) return '00:00';
   var total = Math.ceil(ms / 1000);
   var h = Math.floor(total / 3600);
   var m = Math.floor((total % 3600) / 60);
@@ -2633,7 +2633,7 @@ function aiPlainReliability(ai) {
   var note;
   if (acc != null && base != null) {
     note = 'Right ' + acc + '% of the time vs ' + base + '% for simply guessing the more common direction (' + n + ' unseen past candles). ';
-    note += proven ? 'A small statistical edge — still odds, not certainty.' : 'Treat its direction call as close to a coin flip.';
+    note += proven ? (skill >= 0.03 ? 'A solid statistical edge — still odds, not certainty.' : 'A small statistical edge — still odds, not certainty.') : 'Treat its direction call as close to a coin flip.';
   } else note = 'Not enough history to test yet.';
   return { label: label, tone: proven ? 'good' : 'warn', proven: proven, acc: acc, base: base, n: n, skill: skill, auc: auc, samples: ai.samples1 || 0, note: note };
 }
@@ -2650,14 +2650,15 @@ function aiMomentumRead(fc) {
 }
 function aiAgreement(fc, ai) {
   if (!ai || !ai.current) return null;
-  var mom = fc ? (fc.dir || 'flat') : 'flat';
   var d1 = aiPlainDirection(ai.current.p1);
   var rel = aiPlainReliability(ai);
+  if (!fc) return { state: 'mixed', text: 'AI ' + d1.text + ' for the next candle; momentum data is not available yet.' };
+  var mom = fc.dir || 'flat';
   if (mom === 'flat' && d1.dir === 'flat') return { state: 'flat', text: 'Both momentum and AI are undecided right now — wait for a clearer candle.' };
   if (mom === 'flat') return { state: 'mixed', text: 'AI ' + d1.text + ' for the next candle, but momentum is balanced — no strong push either way.' };
   if (d1.dir === 'flat') return { state: 'mixed', text: 'Momentum is ' + (mom === 'bull' ? 'bullish' : 'bearish') + ', but AI sees no clear direction (basically 50/50) — momentum is the main clue.' };
   if ((mom === 'bull' && d1.dir === 'up') || (mom === 'bear' && d1.dir === 'down')) {
-    return { state: 'same', text: 'Momentum and AI agree on ' + (mom === 'bull' ? 'UP' : 'DOWN') + '. ' + (rel && rel.proven ? 'AI has a small proven edge behind it — still odds, not certainty.' : 'AI has no proven edge yet, so momentum is the stronger clue.') };
+    return { state: 'same', text: 'Momentum and AI agree on ' + (mom === 'bull' ? 'UP' : 'DOWN') + '. ' + (rel && rel.proven ? 'AI has ' + (/^[aeiou]/i.test(rel.label) ? 'an ' : 'a ') + rel.label.toLowerCase() + ' behind it — still odds, not certainty.' : 'AI has no proven edge yet, so momentum is the stronger clue.') };
   }
   return { state: 'opposite', text: 'Momentum is ' + (mom === 'bull' ? 'bullish' : 'bearish') + ' while AI ' + d1.text + ' — they disagree, so no clear setup. Wait for confirmation.' };
 }
@@ -2672,6 +2673,7 @@ function aiMomentumShort(ai, fc) {
     if (ag.state === 'same') agTxt = ' — agrees with momentum' + (rel && rel.proven ? '' : ' (but momentum is the stronger clue)');
     else if (ag.state === 'opposite') agTxt = ' — conflicts with momentum, so no clear setup';
     else if (ag.state === 'flat') agTxt = ' — both are undecided';
+    else if (!fc) agTxt = '';
     else agTxt = d1.dir === 'flat' ? ' — momentum is the main clue' : ' — momentum is balanced';
   }
   return 'AI ' + d1.short + ' (' + trust + ')' + agTxt + '.';
@@ -2852,9 +2854,12 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
       else if (isLive && ai.current) { aiP = ai.current.p1 * 100; aiModelTag = 'AI'; }
     }
     if (aiP != null && isFinite(aiP)) {
-      var aDir = aiP >= 50.1 ? 'UP' : aiP <= 49.9 ? 'DOWN' : 'FLAT';
+      // Use the same 53/47 plain-English band as the AI card so a 51% "coin flip"
+      // is never shown as a directional UP/DOWN prediction in the table.
+      var aiPlain = aiPlainDirection(aiP / 100);
+      var aDir = aiPlain.dir === 'up' ? 'UP' : aiPlain.dir === 'down' ? 'DOWN' : 'FLAT';
       var aSign = aDir === 'UP' ? 1 : aDir === 'DOWN' ? -1 : 0;
-      var aConf = aDir === 'FLAT' ? 50 : Math.round(Math.max(aiP, 100 - aiP));
+      var aConf = aDir === 'FLAT' ? 50 : aiPlain.pct;
       var aTarget = c.c;
       var swing = !isLive && ai.valSwing && ai.valSwing[i] != null ? ai.valSwing[i]
         : (isLive && ai.current && ai.current.swingAtr1 != null ? ai.current.swingAtr1 : null);
@@ -2862,7 +2867,7 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
       else if (aSign !== 0) aTarget = c.c + aSign * clamp(Math.abs(aiP - 50) / 30, 0.35, 1.2) * pred.atr;
       pred = Object.assign({}, pred, {
         predDir: aDir, confidence: aConf, targetClose: aTarget,
-        reason: aiModelTag + ': ' + Math.round(aiP) + '% chance up' + (pred.pattern ? ' · ' + pred.pattern : ''),
+        reason: aiModelTag + ': ' + aiPlain.text + (pred.pattern ? ' · ' + pred.pattern : ''),
         aiP: Math.round(aiP), model: aiModelTag
       });
     }
@@ -3066,6 +3071,8 @@ function renderLastCandles() {
   if (!box) return;
   if (!S.candles || !S.candles.length) {
     box.innerHTML = '<span class="muted small">Load a symbol to see the last candles and their predictions with exact timings.</span>';
+    var noAi = $('lcAiCard'); if (noAi) { noAi.hidden = true; noAi.innerHTML = ''; }
+    S._lastCandleData = null;
     return;
   }
   var cur = (S.meta && S.meta.currency) || '';
@@ -3094,7 +3101,7 @@ function renderLastCandles() {
   if (nxt.aiValidation && S.ai && S.ai.current) {
     var aiNextRel = aiPlainReliability(S.ai);
     var aiNextDir = aiPlainDirection(S.ai.current.p1);
-    aiNextSpan = '<span>🤖 AI: <b>' + esc(aiNextDir.text) + '</b>' + (aiNextRel ? ' · ' + esc(aiNextRel.label.toLowerCase()) + ' (right ' + aiNextRel.acc + '% vs ' + aiNextRel.base + '% baseline on ' + aiNextRel.n + ' unseen past candles)' : '') + '</span>';
+    aiNextSpan = '<span>🤖 AI: <b>' + esc(aiNextDir.text) + '</b>' + (aiNextRel ? ' · ' + esc(aiNextRel.label.toLowerCase()) + (aiNextRel.acc != null && aiNextRel.base != null ? ' (right ' + aiNextRel.acc + '% vs ' + aiNextRel.base + '% baseline on ' + aiNextRel.n + ' unseen past candles)' : '') : '') + '</span>';
   } else if (nxt.aiValidation) {
     aiNextSpan = '<span>🤖 AI: <b>' + (nxt.aiP != null ? nxt.aiP + '% up' : '—') + '</b></span>';
   }
@@ -3236,7 +3243,13 @@ function updateLiveCountdowns() {
   if (sNextRow && sNext) {
     sNextRow.hidden = false;
     var dirArrow = data.nextCandle.predDir === 'UP' ? '▲ UP' : data.nextCandle.predDir === 'DOWN' ? '▼ DOWN' : '◆ FLAT';
-    sNext.textContent = fmtHms(data.nextCandle.openTime) + ' → ' + fmtHms(data.nextCandle.closeTime) + ' · ' + dirArrow + ' (' + data.nextCandle.confidence + '%) · ' + label;
+    var nOpen = data.nextCandle.openTime, nClose = data.nextCandle.closeTime;
+    var openTxt = fmtHms(nOpen), closeTxt = fmtHms(nClose);
+    // daily/weekly candles close on a different date at the same clock time — show the date so it is not "05:30 → 05:30"
+    if (new Date(nOpen).toDateString() !== new Date(nClose).toDateString()) {
+      closeTxt = new Date(nClose).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    }
+    sNext.textContent = openTxt + ' → ' + closeTxt + ' · ' + dirArrow + ' (' + data.nextCandle.confidence + '%) · ' + (rem > 0 ? label + ' left' : 'closing now');
   }
 }
 function levelKey() { return S.mode + '|' + S.symbol + '|' + S.tf; }
@@ -3526,7 +3539,7 @@ function renderChances() {
     '<div class="hz"><small>Next 5 candles up</small><b class="' + (ch.horizons[5].p >= 50 ? 'up' : 'dn') + '">' + ch.horizons[5].p + '%</b><em class="muted">exp ' + (ch.horizons[5].exp >= 0 ? '+' : '') + ch.horizons[5].exp.toFixed(1) + '%</em></div>' +
     '<div class="hz"><small>Next 20 candles up</small><b class="' + (ch.horizons[20].p >= 50 ? 'up' : 'dn') + '">' + ch.horizons[20].p + '%</b><em class="muted">exp ' + (ch.horizons[20].exp >= 0 ? '+' : '') + ch.horizons[20].exp.toFixed(1) + '%</em></div>' +
     '<div class="hz"><small>Score-implied</small><b>' + h1.scoreP + '%</b><em class="muted">from signal score</em></div>' +
-    (ch.ai ? '<div class="hz"><small>🤖 AI model</small><b class="' + (ch.ai.p1 >= 50 ? 'up' : 'dn') + '">' + ch.ai.p1 + '% up</b><em class="muted">next 5: ' + ch.ai.p5 + '% up</em></div>' : '') +
+    (ch.ai ? '<div class="hz"><small>🤖 AI model</small><b class="' + (ch.ai.p1 >= 53 ? 'up' : ch.ai.p1 <= 47 ? 'dn' : '') + '">' + ch.ai.p1 + '% up</b><em class="muted">next 5: ' + ch.ai.p5 + '% up</em></div>' : '') +
     '</div>' + aiLine;
   $('probEvidence').innerHTML = '<h3>Evidence — how similar setups did</h3>' + ch.evidence.map(function (e) {
     if (e.h1.upPct == null) return '';
@@ -3684,6 +3697,23 @@ function resetPanels(title) {
   $('symChange').innerHTML = '';
   $('symMeta').innerHTML = '';
   $('btStats').textContent = 'Load a valid symbol first, then run the test.';
+  // Clear symbol-specific AI / last-candle / simple-view state so a not-found
+  // symbol can never show the previous symbol's numbers or AI verdict.
+  S._lastCandleData = null;
+  var lcAi = $('lcAiCard'); if (lcAi) { lcAi.hidden = true; lcAi.innerHTML = ''; }
+  var lcBox = $('lastCandlesBox'); if (lcBox) lcBox.innerHTML = '<span class="muted small">Load a symbol to see the last candles and their next-candle predictions with exact timings.</span>';
+  var sNextRow = $('simpleNextRow'); if (sNextRow) sNextRow.hidden = true;
+  var sLevels = $('simpleLevels'); if (sLevels) { sLevels.hidden = true; sLevels.innerHTML = ''; }
+  var sSym = $('simpleSym'); if (sSym) sSym.textContent = '—';
+  var sPrice = $('simplePrice'); if (sPrice) sPrice.textContent = '—';
+  var sChg = $('simpleChange'); if (sChg) sChg.innerHTML = '';
+  var sSig = $('simpleSignal'); if (sSig) sSig.className = 'simplesignal';
+  var sIcon = $('simpleSignalIcon'); if (sIcon) sIcon.textContent = '⏳';
+  var sSigTxt = $('simpleSignalText'); if (sSigTxt) sSigTxt.textContent = 'No data';
+  var sAdv = $('simpleAdviceText'); if (sAdv) sAdv.textContent = 'Load a valid symbol to see the simple read.';
+  ['simpleTarget', 'simpleStop', 'simplePred', 'simpleAiPred', 'simpleAiMove', 'simpleAiAcc', 'simpleNextTime'].forEach(function (id) { var el = $(id); if (el) el.textContent = '—'; });
+  var sAdvBox = $('simpleAdvice'); var sPat = sAdvBox && sAdvBox.querySelector ? sAdvBox.querySelector('.simplepattern') : null; if (sPat && sPat.parentNode) sPat.parentNode.removeChild(sPat);
+  var sNews = $('simpleNews'); if (sNews) sNews.innerHTML = '<span class="muted small">Load a valid symbol to see news.</span>';
 }
 
 /* ---------- symbol suggestions (for not-found errors) ---------- */
@@ -3793,7 +3823,11 @@ function pricePrediction(candles, ind, scores, chances, ai) {
       drivers: ai.current.drivers || []
     };
     var aiRelNow = aiPlainReliability(ai);
-    out.advice += ' AI says next candle ' + aiPlainDirection(ai.current.p1).text + ', typical move ±' + (out.expectedMovePct != null ? Math.abs(out.expectedMovePct).toFixed(2) + '%' : '—') + '. ' + (aiRelNow ? 'Checked on ' + aiRelNow.n + ' unseen past candles: right ' + aiRelNow.acc + '% vs ' + aiRelNow.base + '% baseline — ' + aiRelNow.label.toLowerCase() + '.' : '');
+    var aiDirNow = aiPlainDirection(ai.current.p1);
+    var aiDirSentence = aiDirNow.dir === 'flat'
+      ? 'AI sees no clear direction for the next candle (basically a coin flip)'
+      : 'AI ' + aiDirNow.text + ' for the next candle';
+    out.advice += ' ' + aiDirSentence + ', typical move ±' + (out.expectedMovePct != null ? Math.abs(out.expectedMovePct).toFixed(2) + '%' : '—') + '. ' + (aiRelNow ? 'Checked on ' + aiRelNow.n + ' unseen past candles: right ' + aiRelNow.acc + '% vs ' + aiRelNow.base + '% baseline — ' + aiRelNow.label.toLowerCase() + '.' : '');
   }
 
   var pats = scores && scores.factors ? scores.factors.filter(function (f) { return f.label.indexOf('Pattern:') === 0; }) : [];
@@ -3833,9 +3867,20 @@ function renderSimpleView() {
   $('simpleStop').textContent = pred.stop != null ? fmtPriceInr(pred.stop, cur) : '—';
   $('simplePred').textContent = pred.up != null ? '▲ ' + pred.up + '% up · ▼ ' + pred.down + '% down' : '—';
   var aiPredEl = $('simpleAiPred'), aiMoveEl = $('simpleAiMove'), aiAccEl = $('simpleAiAcc');
-  if (aiPredEl) aiPredEl.textContent = pred.ai ? (pred.ai.p1 >= 50 ? '▲ UP ' : '▼ DOWN ') + Math.max(pred.ai.p1, 100 - pred.ai.p1) + '% chance ' + (pred.ai.p1 >= 50 ? 'up' : 'down') + ' · next 5: ' + pred.ai.p5 + '% up' + (pred.ai.proven ? '' : ' · no proven edge') : '— needs 90+ candles';
+  var aiRel = pred.ai ? aiPlainReliability(S.ai) : null;
+  if (aiPredEl) {
+    if (pred.ai) {
+      var dAi = aiPlainDirection(pred.ai.p1 / 100);
+      var dAiArrow = dAi.dir === 'up' ? '▲ ' : dAi.dir === 'down' ? '▼ ' : '◆ ';
+      aiPredEl.textContent = dAiArrow + dAi.text + ' · next 5: ' + pred.ai.p5 + '% higher' + (pred.ai.proven ? '' : ' · no proven edge');
+    } else aiPredEl.textContent = '— needs 90+ candles';
+  }
   if (aiMoveEl) aiMoveEl.textContent = pred.expectedMovePct != null ? '±' + Math.abs(pred.expectedMovePct).toFixed(2) + '% next candle · ±' + (pred.expectedMove5Pct != null ? Math.abs(pred.expectedMove5Pct).toFixed(2) : '—') + '% over 5 (typical range)' : '—';
-  if (aiAccEl) aiAccEl.textContent = pred.ai ? (pred.ai.valAcc != null ? 'Right ' + pred.ai.valAcc + '% vs ' + pred.ai.baseAcc + '% baseline on ' + pred.ai.nVal + ' unseen past candles · ' + (pred.ai.proven ? 'small proven edge' : 'no proven edge (close to coin flip)') : '—') : '—';
+  if (aiAccEl) {
+    if (!pred.ai) aiAccEl.textContent = '—';
+    else if (pred.ai.valAcc != null && pred.ai.baseAcc != null) aiAccEl.textContent = 'Right ' + pred.ai.valAcc + '% vs ' + pred.ai.baseAcc + '% baseline on ' + pred.ai.nVal + ' unseen past candles · ' + (aiRel ? aiRel.label.toLowerCase() : (pred.ai.proven ? 'proven edge' : 'no proven edge')) + (aiRel && !aiRel.proven ? ' (close to coin flip)' : '');
+    else aiAccEl.textContent = 'Not enough history to test yet';
+  }
 
   var lvBox = $('simpleLevels');
   if (lvBox) {
@@ -3855,11 +3900,17 @@ function renderSimpleView() {
   if (S.newsSentiment && S.newsListHtml) { box.innerHTML = S.newsListHtml; }
   else { box.innerHTML = '<span class="muted small">Loading news…</span>'; }
 
-  if (pred.pattern) {
-    var patHtml = '<div style="margin-top:8px;padding:8px;border-radius:8px;background:color-mix(in srgb,var(--ac) 10%,transparent);border:1px solid color-mix(in srgb,var(--ac) 25%,transparent);font-size:12.5px"><span style="color:var(--ac);font-weight:800">Pattern:</span> ' + esc(pred.pattern) + '</div>';
-    var existing = $('simpleAdvice');
-    if (existing && !existing.querySelector('.simplepattern')) {
-      var wrap = document.createElement('div'); wrap.className = 'simplepattern'; wrap.innerHTML = patHtml; existing.appendChild(wrap);
+  var existing = $('simpleAdvice');
+  if (existing && existing.querySelector) {
+    var patWrap = existing.querySelector('.simplepattern');
+    if (pred.pattern) {
+      var patHtml = '<div style="margin-top:8px;padding:8px;border-radius:8px;background:color-mix(in srgb,var(--ac) 10%,transparent);border:1px solid color-mix(in srgb,var(--ac) 25%,transparent);font-size:12.5px"><span style="color:var(--ac);font-weight:800">Pattern:</span> ' + esc(pred.pattern) + '</div>';
+      if (!patWrap) {
+        patWrap = document.createElement('div'); patWrap.className = 'simplepattern'; existing.appendChild(patWrap);
+      }
+      patWrap.innerHTML = patHtml;
+    } else if (patWrap && patWrap.parentNode) {
+      patWrap.parentNode.removeChild(patWrap);
     }
   }
 }

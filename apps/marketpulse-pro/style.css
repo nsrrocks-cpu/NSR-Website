@@ -1,10 +1,12 @@
 :root{
   --bg:#070b14; --panel:#0d1424; --panel2:#111a30; --line:#1e2a45; --tx:#e8eefc; --mu:#8b98b8;
   --ac:#22d3ee; --ac2:#8b5cf6; --ok:#16c784; --bad:#f04a55; --warn:#f0b90b; /* #f04a55 = 4.8:1 on panel2 (was 4.25:1) */
+  --up:var(--ok); --dn:var(--bad); /* semantic aliases used by last-candle / forming-candle cards */
   --radius:16px; --shadow:0 10px 34px rgba(0,0,0,.38);
 }
 html[data-theme="light"]{
   --bg:#f4f6fb; --panel:#ffffff; --panel2:#eef2fa; --line:#dde4f2; --tx:#14213d; --mu:#68779c; --bad:#C81E28; /* 5.1:1 on panel2 (was 4.1:1 on white) */ --ok:#0A7C56; --warn:#866800; /* ok/warn darkened for light panel2 (were 2.0:1 / 1.6:1) */
+  --up:var(--ok); --dn:var(--bad);
   --shadow:0 8px 26px rgba(30,50,110,.10);
 }
 *{box-sizing:border-box}
