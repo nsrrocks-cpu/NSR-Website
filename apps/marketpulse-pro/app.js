@@ -2587,6 +2587,133 @@ function getAiModel(candles, ind) {
   return m;
 }
 
+
+/* ---------- plain-English AI explanations (patterns + momentum) ---------- */
+var AI_FEATURE_LABELS = {
+  ret1: 'Last candle move', ret3: '3-candle move', ret5: '5-candle move', ret10: '10-candle move', ret20: '20-candle move',
+  ret1Atr: 'Last move vs normal range', ret5Atr: '5-candle move vs normal range', ret20Atr: '20-candle move vs normal range',
+  closeVsSma20: 'Price vs SMA 20', closeVsSma50: 'Price vs SMA 50', closeVsSma200: 'Price vs SMA 200', ema9Vs20: 'Short-term EMA trend',
+  rsi: 'RSI level', rsiSlope3: 'RSI direction', rsiLow: 'Oversold RSI zone', rsiHigh: 'Overbought RSI zone',
+  macdHist: 'MACD momentum', stoch: 'Stochastic level', bbPct: 'Bollinger band position', bbExt: 'Bollinger extreme',
+  adx: 'Trend strength', atrPct: 'Volatility level', atrRegime: 'Volatility vs recent', volRatio: 'Volume vs average', obvSlope: 'Buying/selling volume flow',
+  bodySigned: 'Candle body direction', closeLocation: 'Close position in range', wickReject: 'Wick rejection', streak: 'Win/loss streak',
+  distHigh20: 'Near 20-bar high', distLow20: 'Near 20-bar low', rangePos: 'Position in 20-bar range', vwapDist: 'Price vs VWAP',
+  hourSin: 'Time of day', hourCos: 'Time of day', dowSin: 'Day of week', dowCos: 'Day of week'
+};
+function aiDriverLabel(name) { return AI_FEATURE_LABELS[name] || name; }
+function aiDriverList(drivers, max) {
+  if (!drivers || !drivers.length) return [];
+  var seen = {}, out = [];
+  drivers.forEach(function (d) {
+    var lab = aiDriverLabel(d.name);
+    if (!seen[lab]) { seen[lab] = { label: lab, contrib: 0 }; out.push(seen[lab]); }
+    seen[lab].contrib += (d.contrib || 0);
+  });
+  out.forEach(function (d) { d.contrib = Math.round(d.contrib * 100) / 100; });
+  out.sort(function (a, b) { return Math.abs(b.contrib) - Math.abs(a.contrib); });
+  return out.slice(0, max || 3);
+}
+function aiPlainDirection(p) {
+  p = clamp(p == null ? 0.5 : p, 0, 1);
+  var pc = Math.round(p * 100);
+  if (pc >= 53) return { dir: 'up', pct: pc, text: 'leans UP (' + pc + '% chance higher)', short: 'leans UP (' + pc + '% higher)' };
+  if (pc <= 47) return { dir: 'down', pct: 100 - pc, text: 'leans DOWN (' + (100 - pc) + '% chance lower)', short: 'leans DOWN (' + (100 - pc) + '% lower)' };
+  return { dir: 'flat', pct: pc, text: 'no clear direction (' + pc + '% higher — basically a coin flip)', short: 'sees no clear direction (' + pc + '% higher, basically 50/50)' };
+}
+function aiPlainReliability(ai) {
+  if (!ai || !ai.validation || !ai.validation.h1 || !ai.current) return null;
+  var v = ai.validation.h1;
+  var skill = v.brierSkill != null ? v.brierSkill : 0;
+  var auc = v.auc != null ? v.auc : 0.5;
+  var proven = !!(ai.current && ai.current.edge1);
+  var acc = v.acc != null ? Math.round(v.acc) : null;
+  var base = v.baseAcc != null ? Math.round(v.baseAcc) : null;
+  var n = v.nVal || 0;
+  var label = proven ? (skill >= 0.03 ? 'Good edge' : 'Small proven edge') : 'No proven edge';
+  var note;
+  if (acc != null && base != null) {
+    note = 'Right ' + acc + '% of the time vs ' + base + '% for simply guessing the more common direction (' + n + ' unseen past candles). ';
+    note += proven ? 'A small statistical edge — still odds, not certainty.' : 'Treat its direction call as close to a coin flip.';
+  } else note = 'Not enough history to test yet.';
+  return { label: label, tone: proven ? 'good' : 'warn', proven: proven, acc: acc, base: base, n: n, skill: skill, auc: auc, samples: ai.samples1 || 0, note: note };
+}
+function aiMomentumRead(fc) {
+  if (!fc) return null;
+  var dir = fc.dir || 'flat';
+  var label = dir === 'bull' ? 'Bullish' : dir === 'bear' ? 'Bearish' : 'Balanced';
+  var scoreTxt = (fc.momentumScore > 0 ? '+' : '') + fc.momentumScore;
+  var text;
+  if (dir === 'bull') text = 'Buyers are in control — ' + fc.buyPressure + '% buyers vs ' + fc.sellPressure + '% sellers (momentum ' + scoreTxt + '/100)';
+  else if (dir === 'bear') text = 'Sellers are in control — ' + fc.sellPressure + '% sellers vs ' + fc.buyPressure + '% buyers (momentum ' + scoreTxt + '/100)';
+  else text = 'Buyers and sellers are about even — ' + fc.buyPressure + '% vs ' + fc.sellPressure + '% (momentum ' + scoreTxt + '/100)';
+  return { dir: dir, label: label, text: text, score: fc.momentumScore };
+}
+function aiAgreement(fc, ai) {
+  if (!ai || !ai.current) return null;
+  var mom = fc ? (fc.dir || 'flat') : 'flat';
+  var d1 = aiPlainDirection(ai.current.p1);
+  var rel = aiPlainReliability(ai);
+  if (mom === 'flat' && d1.dir === 'flat') return { state: 'flat', text: 'Both momentum and AI are undecided right now — wait for a clearer candle.' };
+  if (mom === 'flat') return { state: 'mixed', text: 'AI ' + d1.text + ' for the next candle, but momentum is balanced — no strong push either way.' };
+  if (d1.dir === 'flat') return { state: 'mixed', text: 'Momentum is ' + (mom === 'bull' ? 'bullish' : 'bearish') + ', but AI sees no clear direction (basically 50/50) — momentum is the main clue.' };
+  if ((mom === 'bull' && d1.dir === 'up') || (mom === 'bear' && d1.dir === 'down')) {
+    return { state: 'same', text: 'Momentum and AI agree on ' + (mom === 'bull' ? 'UP' : 'DOWN') + '. ' + (rel && rel.proven ? 'AI has a small proven edge behind it — still odds, not certainty.' : 'AI has no proven edge yet, so momentum is the stronger clue.') };
+  }
+  return { state: 'opposite', text: 'Momentum is ' + (mom === 'bull' ? 'bullish' : 'bearish') + ' while AI ' + d1.text + ' — they disagree, so no clear setup. Wait for confirmation.' };
+}
+function aiMomentumShort(ai, fc) {
+  if (!ai || !ai.current) return '';
+  var d1 = aiPlainDirection(ai.current.p1);
+  var rel = aiPlainReliability(ai);
+  var ag = aiAgreement(fc, ai);
+  var trust = rel ? (rel.proven ? rel.label.toLowerCase() : 'no proven edge') : 'untested';
+  var agTxt = '';
+  if (ag) {
+    if (ag.state === 'same') agTxt = ' — agrees with momentum' + (rel && rel.proven ? '' : ' (but momentum is the stronger clue)');
+    else if (ag.state === 'opposite') agTxt = ' — conflicts with momentum, so no clear setup';
+    else if (ag.state === 'flat') agTxt = ' — both are undecided';
+    else agTxt = d1.dir === 'flat' ? ' — momentum is the main clue' : ' — momentum is balanced';
+  }
+  return 'AI ' + d1.short + ' (' + trust + ')' + agTxt + '.';
+}
+function renderAiPlainCard(fc, ai, nxt) {
+  var box = $('lcAiCard');
+  if (!box) return;
+  if (!ai || !ai.current) {
+    box.hidden = false;
+    box.innerHTML = '<div class="ai-plain-head"><span class="ai-plain-title">🤖 AI in simple words</span></div>' +
+      '<div class="ai-plain-empty muted">AI needs at least 90 candles on this timeframe to learn. Once enough history is loaded it will explain the pattern and momentum here in plain English.</div>';
+    return;
+  }
+  var cur = ai.current, rel = aiPlainReliability(ai), mom = aiMomentumRead(fc), ag = aiAgreement(fc, ai);
+  var d1 = aiPlainDirection(cur.p1), d5 = aiPlainDirection(cur.p5);
+  var drivers = aiDriverList(cur.drivers, 3);
+  var exp1 = cur.expPct1 != null ? '±' + Math.abs(cur.expPct1).toFixed(2) + '%' : '—';
+  var exp5 = cur.expPct5 != null ? '±' + Math.abs(cur.expPct5).toFixed(2) + '%' : '—';
+  var predTone = d1.dir === 'up' ? 'up' : d1.dir === 'down' ? 'dn' : 'flat';
+  var momTone = fc && fc.dir === 'bull' ? 'up' : fc && fc.dir === 'bear' ? 'dn' : 'flat';
+  var patternTxt = fc && fc.label ? 'Forming candle: <b>' + esc(fc.label) + '</b>. ' : '';
+  var momTxt = mom ? esc(mom.text) + '.' : 'Momentum is not available yet.';
+  var clueHtml = drivers.length
+    ? drivers.map(function (d) { return '<span class="ai-clue ' + (d.contrib > 0 ? 'up' : 'dn') + '">' + (d.contrib > 0 ? '↑ pushes up' : '↓ pushes down') + ' · ' + esc(d.label) + '</span>'; }).join('')
+    : '<span class="muted">No strong clue — signals are mixed.</span>';
+  box.hidden = false;
+  box.innerHTML =
+    '<div class="ai-plain-head">' +
+      '<span class="ai-plain-title">🤖 AI in simple words</span>' +
+      '<span class="ai-pill ' + predTone + '">AI: ' + esc(d1.text) + '</span>' +
+      (mom ? '<span class="ai-pill ' + momTone + '">Momentum: ' + esc(mom.label) + '</span>' : '') +
+      (rel ? '<span class="ai-pill ' + (rel.proven ? 'up' : 'warn') + '">' + esc(rel.label) + '</span>' : '') +
+    '</div>' +
+    '<div class="ai-plain-grid">' +
+      '<div class="ai-plain-row"><small>What AI expects</small><div>Next candle: <b>' + esc(d1.text) + '</b>. Typical move <b>' + exp1 + '</b> — over the next 5 candles: <b>' + esc(d5.text) + '</b> (typical move ' + exp5 + ').</div></div>' +
+      '<div class="ai-plain-row"><small>Pattern &amp; momentum right now</small><div>' + patternTxt + momTxt + '</div></div>' +
+      '<div class="ai-plain-row"><small>AI + momentum together</small><div>' + esc(ag ? ag.text : '—') + '</div></div>' +
+      '<div class="ai-plain-row"><small>Why AI thinks this (main clues)</small><div class="ai-clues">' + clueHtml + '</div><div class="muted small" style="margin-top:4px">↑ pushes price up · ↓ pushes price down</div></div>' +
+      '<div class="ai-plain-row"><small>How much to trust it</small><div><b>' + esc(rel ? rel.label : 'Untested') + '</b> — ' + esc(rel ? rel.note : '') + ' Trained on ' + (rel ? rel.samples : ai.samples1) + ' past candles.</div></div>' +
+    '</div>';
+}
+
 /* ---------- last candles + zero-lookahead next-candle predictions ---------- */
 function predictCandleAt(candles, ind, i, patByIdx) {
   var c = candles[i];
@@ -2735,7 +2862,7 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
       else if (aSign !== 0) aTarget = c.c + aSign * clamp(Math.abs(aiP - 50) / 30, 0.35, 1.2) * pred.atr;
       pred = Object.assign({}, pred, {
         predDir: aDir, confidence: aConf, targetClose: aTarget,
-        reason: aiModelTag + ' ' + Math.round(aiP) + '% up' + (pred.pattern ? ' · ' + pred.pattern : ''),
+        reason: aiModelTag + ': ' + Math.round(aiP) + '% chance up' + (pred.pattern ? ' · ' + pred.pattern : ''),
         aiP: Math.round(aiP), model: aiModelTag
       });
     }
@@ -2949,6 +3076,7 @@ function renderLastCandles() {
   var fc = describeFormingCandle(S.candles, S.tf, patMap, now);
   res.forming = fc;
   S._lastCandleData = res;
+  renderAiPlainCard(fc, S.ai, res.nextCandle);
   var nxt = res.nextCandle;
   var acc = res.accuracy;
 
@@ -2959,8 +3087,17 @@ function renderLastCandles() {
   var accText = acc.evaluated > 0
     ? '<b>' + acc.hits + ' / ' + acc.evaluated + ' matched (' + acc.rate + '%)</b> on closed candles'
     : 'Not enough directional bars yet';
-  if (acc.aiValidation) accText = '🤖 <b>AI walk-forward ' + acc.aiValidation.acc + '% vs ' + acc.aiValidation.baseAcc + '% baseline</b> on ' + acc.aiValidation.nVal + ' unseen candles · ' + accText;
+  if (acc.aiValidation) accText = '🤖 <b>AI check on ' + acc.aiValidation.nVal + ' unseen past candles: ' + acc.aiValidation.acc + '% right vs ' + acc.aiValidation.baseAcc + '% baseline</b> · ' + accText;
 
+  var aiMomHtml = (S.ai && S.ai.current) ? '<div class="lc-ai-mom">🤖 <b>AI momentum read:</b> ' + esc(aiMomentumShort(S.ai, fc)) + '</div>' : '';
+  var aiNextSpan = '';
+  if (nxt.aiValidation && S.ai && S.ai.current) {
+    var aiNextRel = aiPlainReliability(S.ai);
+    var aiNextDir = aiPlainDirection(S.ai.current.p1);
+    aiNextSpan = '<span>🤖 AI: <b>' + esc(aiNextDir.text) + '</b>' + (aiNextRel ? ' · ' + esc(aiNextRel.label.toLowerCase()) + ' (right ' + aiNextRel.acc + '% vs ' + aiNextRel.base + '% baseline on ' + aiNextRel.n + ' unseen past candles)' : '') + '</span>';
+  } else if (nxt.aiValidation) {
+    aiNextSpan = '<span>🤖 AI: <b>' + (nxt.aiP != null ? nxt.aiP + '% up' : '—') + '</b></span>';
+  }
   var fcHtml = '';
   if (fc) {
     var rangeBadge = fc.rangeVsAvg != null
@@ -2994,6 +3131,7 @@ function renderLastCandles() {
               '<div class="lc-mom-fill-buy" style="width:' + fc.buyPressure + '%"></div>' +
               '<div class="lc-mom-fill-sell" style="width:' + fc.sellPressure + '%"></div>' +
             '</div>' +
+            aiMomHtml +
           '</div>' +
           '<div class="lc-forming-stats">' +
             '<div>Open → Live<b>' + esc(fmtPrice(fc.o, cur)) + ' → ' + esc(fmtPrice(fc.c, cur)) + '</b></div>' +
@@ -3057,7 +3195,7 @@ function renderLastCandles() {
         '<span>Est. close: <b>' + esc(fmtPrice(nxt.targetClose, cur)) + '</b></span>' +
         '<span>Expected range: <b>' + esc(fmtPrice(nxt.rangeLo, cur)) + ' – ' + esc(fmtPrice(nxt.rangeHi, cur)) + '</b></span>' +
         '<span>Driver: <b>' + esc(nxt.reason) + '</b></span>' +
-        (nxt.aiValidation ? '<span>🤖 AI: <b>' + (nxt.aiP != null ? nxt.aiP + '% up' : '—') + '</b> · ' + nxt.aiValidation.acc + '% vs ' + nxt.aiValidation.baseAcc + '% base (n=' + nxt.aiValidation.nVal + ')' + (nxt.aiValidation.proven ? '' : ' · low edge') + '</span>' : '') +
+        aiNextSpan +
       '</div>' +
     '</div>' +
     '<div class="lc-summary">' +
@@ -3373,10 +3511,11 @@ function renderChances() {
   if (ch.ai) {
     var e1 = ch.ai.expPct1 != null ? '±' + Math.abs(ch.ai.expPct1).toFixed(2) + '%' : '—';
     var e5 = ch.ai.expPct5 != null ? '±' + Math.abs(ch.ai.expPct5).toFixed(2) + '%' : '—';
-    var drv = ch.ai.drivers && ch.ai.drivers.length ? '<br>Top drivers: ' + ch.ai.drivers.map(function (d) { return esc(d.name) + ' (' + (d.contrib > 0 ? '+' : '') + d.contrib + ')'; }).join(' · ') : '';
+    var drvList = aiDriverList(ch.ai.drivers, 4);
+    var drv = drvList.length ? '<br>Main clues: ' + drvList.map(function (d) { return esc(d.label) + ' (' + (d.contrib > 0 ? 'favours UP' : 'favours DOWN') + ')'; }).join(' · ') : '';
     var sk = ch.ai.skill != null ? ' Brier skill <b>' + (ch.ai.skill >= 0 ? '+' : '') + (ch.ai.skill * 100).toFixed(2) + '%</b>.' : '';
     var v5t = ch.ai.valAcc5 != null ? ' 5-bar: <b>' + ch.ai.valAcc5 + '%</b> vs ' + ch.ai.baseAcc5 + '% (' + ch.ai.nVal5 + ').' : '';
-    var edgeTxt = ch.ai.proven ? '' : ' <b>No proven edge</b> — probabilities shrunk toward the base rate.';
+    var edgeTxt = ch.ai.proven ? '' : ' <b>No proven edge</b> — probabilities shrunk toward the base rate (treat its direction call as close to a coin flip).';
     aiLine = '<div class="muted small" style="margin-top:8px">🤖 <b>AI model</b> (trained on ' + ch.ai.samples + ' past candles, walk-forward on ' + ch.ai.nVal + ' unseen candles in ' + ch.ai.folds + ' folds: <b>' + ch.ai.valAcc + '%</b> vs ' + ch.ai.baseAcc + '% baseline.' + sk + v5t + ')' + edgeTxt + ' Typical move <b>' + e1 + '</b> next candle, <b>' + e5 + '</b> over 5 (ATR-based range).' + drv + '</div>';
   }
   $('probMain').innerHTML =
@@ -3653,7 +3792,8 @@ function pricePrediction(candles, ind, scores, chances, ai) {
       expPct1: out.expectedMovePct, expPct5: out.expectedMove5Pct,
       drivers: ai.current.drivers || []
     };
-    out.advice += ' AI model: ' + out.ai.p1 + '% up next candle (typical move ±' + (out.expectedMovePct != null ? Math.abs(out.expectedMovePct).toFixed(2) + '%' : '—') + '), walk-forward ' + out.ai.valAcc + '% vs ' + out.ai.baseAcc + '% baseline on ' + out.ai.nVal + ' unseen candles' + (out.ai.proven ? '' : ' — no proven edge, shrunk to base rate') + '.';
+    var aiRelNow = aiPlainReliability(ai);
+    out.advice += ' AI says next candle ' + aiPlainDirection(ai.current.p1).text + ', typical move ±' + (out.expectedMovePct != null ? Math.abs(out.expectedMovePct).toFixed(2) + '%' : '—') + '. ' + (aiRelNow ? 'Checked on ' + aiRelNow.n + ' unseen past candles: right ' + aiRelNow.acc + '% vs ' + aiRelNow.base + '% baseline — ' + aiRelNow.label.toLowerCase() + '.' : '');
   }
 
   var pats = scores && scores.factors ? scores.factors.filter(function (f) { return f.label.indexOf('Pattern:') === 0; }) : [];
@@ -3693,9 +3833,9 @@ function renderSimpleView() {
   $('simpleStop').textContent = pred.stop != null ? fmtPriceInr(pred.stop, cur) : '—';
   $('simplePred').textContent = pred.up != null ? '▲ ' + pred.up + '% up · ▼ ' + pred.down + '% down' : '—';
   var aiPredEl = $('simpleAiPred'), aiMoveEl = $('simpleAiMove'), aiAccEl = $('simpleAiAcc');
-  if (aiPredEl) aiPredEl.textContent = pred.ai ? (pred.ai.p1 >= 50 ? '▲ UP ' : '▼ DOWN ') + Math.max(pred.ai.p1, 100 - pred.ai.p1) + '% · next 5: ' + pred.ai.p5 + '% up' + (pred.ai.proven ? '' : ' · low edge') : '— needs 90+ candles';
-  if (aiMoveEl) aiMoveEl.textContent = pred.expectedMovePct != null ? '±' + Math.abs(pred.expectedMovePct).toFixed(2) + '% next candle · ±' + (pred.expectedMove5Pct != null ? Math.abs(pred.expectedMove5Pct).toFixed(2) : '—') + '% over 5 (ATR range)' : '—';
-  if (aiAccEl) aiAccEl.textContent = pred.ai ? (pred.ai.valAcc != null ? 'Validated ' + pred.ai.valAcc + '% vs ' + pred.ai.baseAcc + '% base · Brier skill ' + (pred.ai.skill != null ? (pred.ai.skill >= 0 ? '+' : '') + (pred.ai.skill * 100).toFixed(2) + '%' : '—') + ' (n=' + pred.ai.nVal + ', ' + pred.ai.samples + ' candles)' : '—') : '—';
+  if (aiPredEl) aiPredEl.textContent = pred.ai ? (pred.ai.p1 >= 50 ? '▲ UP ' : '▼ DOWN ') + Math.max(pred.ai.p1, 100 - pred.ai.p1) + '% chance ' + (pred.ai.p1 >= 50 ? 'up' : 'down') + ' · next 5: ' + pred.ai.p5 + '% up' + (pred.ai.proven ? '' : ' · no proven edge') : '— needs 90+ candles';
+  if (aiMoveEl) aiMoveEl.textContent = pred.expectedMovePct != null ? '±' + Math.abs(pred.expectedMovePct).toFixed(2) + '% next candle · ±' + (pred.expectedMove5Pct != null ? Math.abs(pred.expectedMove5Pct).toFixed(2) : '—') + '% over 5 (typical range)' : '—';
+  if (aiAccEl) aiAccEl.textContent = pred.ai ? (pred.ai.valAcc != null ? 'Right ' + pred.ai.valAcc + '% vs ' + pred.ai.baseAcc + '% baseline on ' + pred.ai.nVal + ' unseen past candles · ' + (pred.ai.proven ? 'small proven edge' : 'no proven edge (close to coin flip)') : '—') : '—';
 
   var lvBox = $('simpleLevels');
   if (lvBox) {
@@ -4663,6 +4803,7 @@ window.MP = {
   isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, INDEX_ALIASES: INDEX_ALIASES,
   chances: computeChances, suggestions: makeSuggestions,
   aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
+  aiPlain: { labels: AI_FEATURE_LABELS, drivers: aiDriverList, direction: aiPlainDirection, reliability: aiPlainReliability, agreement: aiAgreement, momentumRead: aiMomentumRead, momentumShort: aiMomentumShort },
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
   cryptoSuggestions: cryptoSuggestions, stockSuggestions: stockSuggestions,
   mcomSuggestions: mcomSuggestions, mcomName: mcomName,
