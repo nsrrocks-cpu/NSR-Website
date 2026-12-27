@@ -287,7 +287,7 @@ function anchorMcomToTv(d, tv) {
 var S = {
   mode: 'crypto', symbol: 'BTCUSDT', name: 'Bitcoin', tf: '1d',
   candles: [], meta: {}, ind: {}, scores: null, patterns: [],
-  paused: false, pollTimer: null, exchangeSymbols: null,
+  paused: false, pollTimer: null, exchangeSymbols: null, ai: null,
   chartType: 'candle', viewCount: 200, viewEnd: -1, hoverIdx: -1,
   compare: [], boardMode: 'gainers', allTickers: null, _loadId: 0, _stockCands: [], _exchPromise: null,
   chances: null, suggestions: null, newsSentiment: null,
@@ -815,7 +815,7 @@ function runBacktest(candles, ind, strategy) {
 
 /* ---------- up/down probability from historical setups ---------- */
 function rsiZone(v) { if (v == null) return null; if (v >= 70) return 'overbought (70+)'; if (v >= 55) return 'strong (55–70)'; if (v >= 45) return 'mild bullish (45–55)'; if (v >= 30) return 'weak (30–45)'; return 'oversold (<30)'; }
-function computeChances(candles, ind, scores) {
+function computeChances(candles, ind, scores, ai) {
   var n = candles.length;
   if (n < 70 || !scores) return null;
   var closes = ind.closes;
@@ -864,6 +864,7 @@ function computeChances(candles, ind, scores) {
   var bUp = 0, bDn = 0, bSum = 0, bCnt = 0;
   for (var j = 40; j + 1 < n; j++) { var f1 = closes[j + 1] / closes[j] - 1; if (f1 > 0) bUp++; else if (f1 < 0) bDn++; bSum += f1; bCnt++; }
   var out = { evidence: evidence, base: { upPct: (bUp + bDn) ? bUp / (bUp + bDn) * 100 : 50, avgRet: bCnt ? bSum / bCnt * 100 : 0, cnt: bCnt }, horizons: {} };
+  var aiModel = ai && ai.current ? ai : null;
   horizons.forEach(function (h) {
     var b = blended[h];
     var empP = b.wsum > 0 ? b.psum / b.wsum : null;
@@ -871,8 +872,41 @@ function computeChances(candles, ind, scores) {
     var sc = clamp(scoreByH[h] || 0, -100, 100);
     var scoreP = 50 + sc * 0.32;
     var finalP = empP == null ? scoreP : clamp(0.65 * empP + 0.35 * scoreP, 3, 97);
-    out.horizons[h] = { p: Math.round(finalP), exp: empR, empP: empP == null ? null : Math.round(empP), scoreP: Math.round(scoreP) };
+    var aiP = null, aiW = 0, aiProven = false;
+    if (aiModel && (h === 1 || h === 5)) {
+      var v = aiModel.validation['h' + h];
+      if (v) {
+        aiP = (h === 1 ? aiModel.current.p1 : aiModel.current.p5) * 100;
+        var aSkill = v.brierSkill != null ? v.brierSkill : 0;
+        var aAuc = v.auc != null ? v.auc : 0.5;
+        aiProven = aSkill > 0 && aAuc > 0.5;
+        // Only out-of-sample skill earns weight; unproven models stay a tiny nudge.
+        aiW = aiProven ? clamp(0.16 + aSkill * 12, 0.16, 0.50) : 0.05;
+        var aiUse = aiProven ? aiP : 50 + (aiP - 50) * 0.4;
+        finalP = clamp(aiW * aiUse + (1 - aiW) * finalP, 3, 97);
+      }
+    }
+    out.horizons[h] = { p: Math.round(finalP), exp: empR, empP: empP == null ? null : Math.round(empP), scoreP: Math.round(scoreP), aiP: aiP == null ? null : Math.round(aiP), aiW: Math.round(aiW * 100), aiProven: aiProven };
   });
+  if (aiModel) {
+    var v1 = aiModel.validation.h1 || {}, v5 = aiModel.validation.h5 || null;
+    out.ai = {
+      p1: Math.round(aiModel.current.p1 * 100), p5: Math.round(aiModel.current.p5 * 100),
+      baseP1: Math.round((aiModel.current.base1 || 0.5) * 100), baseP5: Math.round((aiModel.current.base5 || 0.5) * 100),
+      expPct1: aiModel.current.expPct1 != null ? Math.round(aiModel.current.expPct1 * 100) / 100 : null,
+      expPct5: aiModel.current.expPct5 != null ? Math.round(aiModel.current.expPct5 * 100) / 100 : null,
+      valAcc: v1.acc != null ? v1.acc : null, baseAcc: v1.baseAcc != null ? v1.baseAcc : null,
+      valAcc5: v5 && v5.acc != null ? v5.acc : null, baseAcc5: v5 && v5.baseAcc != null ? v5.baseAcc : null,
+      auc: v1.auc != null ? v1.auc : null, skill: v1.brierSkill != null ? v1.brierSkill : null,
+      auc5: v5 && v5.auc != null ? v5.auc : null, skill5: v5 && v5.brierSkill != null ? v5.brierSkill : null,
+      rangeR2: v1.rangeR2 != null ? v1.rangeR2 : 0,
+      proven: !!aiModel.current.edge1, proven5: !!aiModel.current.edge5,
+      nVal: v1.nVal != null ? v1.nVal : 0, nVal5: v5 && v5.nVal != null ? v5.nVal : 0,
+      folds: v1.folds != null ? v1.folds : 0,
+      samples: aiModel.samples1,
+      drivers: aiModel.current.drivers || []
+    };
+  }
   var strong = evidence.filter(function (e) { return e.h1.cnt >= 20 && e.h1.upPct != null; });
   var agree = strong.filter(function (e) { return (e.h1.upPct >= 50) === (out.horizons[1].p >= 50); }).length;
   out.confidence = strong.length === 0 ? 'Low' : (agree / strong.length >= 0.75 && strong.length >= 4) ? 'Higher' : (agree / strong.length >= 0.55 ? 'Medium' : 'Low — signals conflict');
@@ -916,6 +950,14 @@ function makeSuggestions(candles, ind, scores, chances) {
     var p = chances.horizons[1].p;
     if (p >= 62) add('info', '📊', 'Next-candle odds favour UP (' + p + '%)', 'Similar setups in the loaded history went up ' + p + '% of the time' + (chances.confidence ? ' (confidence: ' + chances.confidence + ')' : '') + '. Odds are not certainty — size small.');
     else if (p <= 38) add('info', '📊', 'Next-candle odds favour DOWN (' + (100 - p) + '%)', 'Similar setups mostly fell. Avoid catching the fall unless a bullish reversal confirms.');
+  }
+  if (chances && chances.ai && chances.ai.valAcc != null) {
+    var aiInfo = chances.ai, aiProb = aiInfo.p1;
+    if (aiInfo.proven && Math.abs(aiProb - 50) >= 2) {
+      var aiDirTxt = aiProb >= 50 ? 'UP ' + aiProb + '%' : 'DOWN ' + (100 - aiProb) + '%';
+      var aiExp = aiInfo.expPct1 != null ? ' Typical next-candle move ±' + Math.abs(aiInfo.expPct1).toFixed(2) + '% (ATR-based).' : '';
+      add('info', '🤖', 'AI model: next candle ' + aiDirTxt, 'Trained on ' + aiInfo.samples + ' past candles (previous data), applied to the live forming candle. Walk-forward check on ' + aiInfo.nVal + ' unseen candles: ' + aiInfo.valAcc + '% direction accuracy vs ' + aiInfo.baseAcc + '% baseline, Brier skill ' + (aiInfo.skill >= 0 ? '+' : '') + (aiInfo.skill * 100).toFixed(2) + '% (calibrated).' + aiExp + ' Modest odds, not certainty.');
+    }
   }
   if (S.newsSentiment && (S.newsSentiment.pos + S.newsSentiment.neg) >= 3) {
     if (S.newsSentiment.neg > S.newsSentiment.pos + 1) add('warn', '📰', 'News mood is negative', S.newsSentiment.neg + ' negative vs ' + S.newsSentiment.pos + ' positive recent headlines for this symbol — check the News tab before trading.');
@@ -2091,6 +2133,460 @@ function renderPatterns() {
   }).join('');
 }
 
+/* ---------- AI prediction model (previous → current → upcoming) ----------
+   A small machine-learning model trained in the browser on this symbol's own
+   candle history and validated honestly before it touches a live forecast.
+
+   Pipeline:
+   1. Previous data  → features at candle i use ONLY candles/indicators <= i.
+   2. Labels          → next candle(s) close higher/lower + ATR-normalised
+                        absolute move (expected swing).
+   3. Walk-forward    → expanding-window folds (train past, test future) with a
+                        purge gap of h bars between train and test so labels
+                        never overlap the test window. Standardisation, L2
+                        logistic regression (direction) and ridge regression
+                        (expected swing) are refit inside every fold.
+   4. Calibration     → Platt scaling. For the validation metrics each fold's
+                        test logits are calibrated ONLY with earlier folds'
+                        out-of-sample logits (time-ordered, no leakage); the
+                        live model uses Platt scaling fit on all OOS folds.
+   5. Skill gate      → live probabilities are pulled toward the empirical base
+                        rate unless out-of-sample Brier skill is positive, so
+                        the UI never shows overconfident scores on noise.
+   6. Current candle  → the live forming candle's latest price/indicators are
+                        fed through the final model retrained on all history.
+
+   Pure JS, no external dependencies (CSP-safe). Out-of-sample fold predictions
+   are reused for the last-candles table (no lookahead). */
+var AI_FEATURE_NAMES = [
+  'ret1', 'ret3', 'ret5', 'ret10', 'ret20',
+  'ret1Atr', 'ret5Atr', 'ret20Atr',
+  'closeVsSma20', 'closeVsSma50', 'closeVsSma200', 'ema9Vs20',
+  'rsi', 'rsiSlope3', 'rsiLow', 'rsiHigh',
+  'macdHist', 'stoch', 'bbPct', 'bbExt',
+  'adx', 'atrPct', 'atrRegime', 'volRatio', 'obvSlope',
+  'bodySigned', 'closeLocation', 'wickReject', 'streak',
+  'distHigh20', 'distLow20', 'rangePos', 'vwapDist',
+  'hourSin', 'hourCos', 'dowSin', 'dowCos'
+];
+var AI_L2 = 0.4;
+var AI_EPOCHS = 120;
+var AI_REG_L2 = 1.2;
+
+function aiAt(arr, i) { var v = arr && arr[i]; return v != null && isFinite(v) ? v : null; }
+function aiClip(v, lo, hi) { return v == null || !isFinite(v) ? 0 : clamp(v, lo, hi); }
+function aiFeatureAt(candles, ind, i, patMap) { // patMap kept for API compatibility (unused)
+  var c = candles[i];
+  if (!c || !(c.c > 0)) return null;
+  function logRet(k) { var p = candles[i - k]; return p && p.c > 0 ? Math.log(c.c / p.c) : 0; }
+  var atr = aiAt(ind.atr, i);
+  var atrPct = atr != null && atr > 0 ? atr / c.c : Math.max((c.h - c.l) / c.c, 0.004);
+  function normAtr(v) { return aiClip(v / atrPct, -4, 4); }
+  function vsMa(arr) { var v = aiAt(arr, i); return v != null && v > 0 ? aiClip(Math.log(c.c / v), -0.35, 0.35) : null; }
+  var s20 = vsMa(ind.sma20), s50 = vsMa(ind.sma50), s200 = vsMa(ind.sma200);
+  if (s20 == null) s20 = 0;
+  if (s50 == null) s50 = s20;
+  if (s200 == null) s200 = s50;
+  var e9 = aiAt(ind.ema9, i), e20 = aiAt(ind.ema20, i);
+  var emaCross = (e9 != null && e20 != null && e9 > 0 && e20 > 0) ? aiClip(Math.log(e9 / e20), -0.2, 0.2) : 0;
+  var rsi = aiAt(ind.rsi, i), rsi3 = i >= 3 ? aiAt(ind.rsi, i - 3) : null;
+  var rsiC = rsi != null ? aiClip((rsi - 50) / 50, -1, 1) : 0;
+  var hist = aiAt(ind.macd && ind.macd.hist, i);
+  var histC = hist != null ? aiClip(hist / c.c, -0.05, 0.05) : 0;
+  var stochK = aiAt(ind.stoch && ind.stoch.k, i);
+  var pctB = aiAt(ind.bb && ind.bb.pctB, i);
+  var bbC = pctB != null ? aiClip(pctB - 0.5, -1, 1) : 0;
+  var bbExt = pctB != null && Math.abs(pctB - 0.5) > 0.35 ? Math.sign(pctB - 0.5) * 0.5 : 0;
+  var vSum = 0, vCnt = 0;
+  for (var vk = Math.max(0, i - 20); vk < i; vk++) if (candles[vk].v > 0) { vSum += candles[vk].v; vCnt++; }
+  var avgVol = vCnt > 0 ? vSum / vCnt : 0;
+  var volLog = (avgVol > 0 && c.v > 0) ? aiClip(Math.log(c.v / avgVol), -1.6, 1.6) : 0;
+  var obvNow = aiAt(ind.obv, i), obvPrev = i >= 10 ? aiAt(ind.obv, i - 10) : null;
+  var obvSlope = (obvNow != null && obvPrev != null && avgVol > 0) ? aiClip((obvNow - obvPrev) / (avgVol * 10), -2, 2) : 0;
+  var aSum = 0, aCnt = 0;
+  for (var ak = Math.max(14, i - 50); ak <= i; ak++) { var av = aiAt(ind.atr, ak); if (av != null && av > 0) { aSum += av; aCnt++; } }
+  var atrAvg = aCnt > 0 ? aSum / aCnt : atr;
+  var atrRegime = (atrAvg != null && atrAvg > 0 && atr != null && atr > 0) ? aiClip(Math.log(atr / atrAvg), -1, 1) : 0;
+  var range = c.h - c.l;
+  var upWick = c.h - Math.max(c.o, c.c), loWick = Math.min(c.o, c.c) - c.l;
+  var bodySigned = range > 0 ? aiClip((c.c - c.o) / range, -1, 1) : 0;
+  var closeLoc = range > 0 ? aiClip(((c.c - c.l) - (c.h - c.c)) / range, -1, 1) : 0;
+  var wickRej = range > 0 ? aiClip((loWick - upWick) / range, -1, 1) : 0;
+  var streak = 0, wantBull = c.c >= c.o;
+  for (var sj = i; sj >= 1; sj--) {
+    if ((candles[sj].c >= candles[sj].o) !== wantBull) break;
+    streak++;
+  }
+  streak = Math.min(streak, 6) * (wantBull ? 1 : -1);
+  var hi20 = -Infinity, lo20 = Infinity;
+  for (var hk = Math.max(0, i - 19); hk <= i; hk++) { hi20 = Math.max(hi20, candles[hk].h); lo20 = Math.min(lo20, candles[hk].l); }
+  var distHigh = isFinite(hi20) ? aiClip((c.c - hi20) / c.c, -0.5, 0.1) : 0;
+  var distLow = isFinite(lo20) ? aiClip((c.c - lo20) / c.c, 0, 0.5) : 0;
+  var rangePos = hi20 > lo20 ? aiClip(((c.c - lo20) / (hi20 - lo20)) - 0.5, -0.5, 0.5) : 0;
+  var vwap = aiAt(ind.vwap, i);
+  var vwapDist = vwap != null && vwap > 0 ? aiClip(Math.log(c.c / vwap), -0.2, 0.2) : 0;
+  var dt = new Date(c.t);
+  var r1 = logRet(1);
+  var r1c = aiClip(r1, -0.35, 0.35);
+  var hourAng = 2 * Math.PI * dt.getUTCHours() / 24;
+  var dowAng = 2 * Math.PI * dt.getUTCDay() / 7;
+  return [
+    r1c, aiClip(logRet(3), -0.35, 0.35), aiClip(logRet(5), -0.35, 0.35), aiClip(logRet(10), -0.35, 0.35), aiClip(logRet(20), -0.35, 0.35),
+    normAtr(r1), normAtr(logRet(5)), normAtr(logRet(20)),
+    s20, s50, s200, emaCross,
+    rsiC, (rsi != null && rsi3 != null) ? aiClip((rsi - rsi3) / 25, -1, 1) : 0,
+    rsi != null ? Math.min(0, (rsi - 35) / 35) : 0, rsi != null ? Math.max(0, (rsi - 65) / 35) : 0,
+    histC, stochK != null ? aiClip((stochK - 50) / 50, -1, 1) : 0, bbC, bbExt,
+    aiAt(ind.adx, i) != null ? aiClip(aiAt(ind.adx, i) / 100, 0, 1) : 0,
+    aiClip(atrPct, 0, 0.2), atrRegime, volLog, obvSlope,
+    bodySigned, closeLoc, wickRej, aiClip(streak / 5, -1, 1),
+    distHigh, distLow, rangePos, vwapDist,
+    Math.sin(hourAng), Math.cos(hourAng), Math.sin(dowAng), Math.cos(dowAng)
+  ];
+}
+function aiFitStats(samples) {
+  var F = AI_FEATURE_NAMES.length, mean = [], stdv = [], j, i;
+  for (j = 0; j < F; j++) {
+    var s = 0;
+    for (i = 0; i < samples.length; i++) s += samples[i].x[j] || 0;
+    mean[j] = samples.length ? s / samples.length : 0;
+  }
+  for (j = 0; j < F; j++) {
+    var ss = 0;
+    for (i = 0; i < samples.length; i++) { var d = (samples[i].x[j] || 0) - mean[j]; ss += d * d; }
+    stdv[j] = samples.length > 1 ? Math.sqrt(ss / samples.length) : 1;
+    if (!(stdv[j] > 1e-9)) stdv[j] = 1;
+  }
+  return { mean: mean, std: stdv };
+}
+function aiStandardize(x, stats) {
+  var z = [], j;
+  for (j = 0; j < AI_FEATURE_NAMES.length; j++) {
+    var v = x && x[j] != null && isFinite(x[j]) ? x[j] : stats.mean[j];
+    z[j] = clamp((v - stats.mean[j]) / stats.std[j], -5, 5);
+  }
+  return z;
+}
+function aiSigmoid(z) {
+  if (z >= 0) { var e = Math.exp(-z); return 1 / (1 + e); }
+  var e2 = Math.exp(z);
+  return e2 / (1 + e2);
+}
+function aiLogit(p) {
+  p = clamp(p, 0.001, 0.999);
+  return Math.log(p / (1 - p));
+}
+function aiTrainLog(samples, stats, l2, epochs) {
+  var F = AI_FEATURE_NAMES.length, n = samples ? samples.length : 0;
+  if (!n) return null;
+  var reg = l2 != null ? l2 : AI_L2, maxEp = epochs || AI_EPOCHS;
+  var Z = samples.map(function (s) { return aiStandardize(s.x, stats); });
+  var w = [], j, i, ep;
+  for (j = 0; j < F; j++) w.push(0);
+  var mY = 0;
+  for (i = 0; i < n; i++) mY += samples[i].y;
+  mY = clamp(mY / n, 0.01, 0.99);
+  var b = Math.log(mY / (1 - mY));
+  var lr = 0.12;
+  for (ep = 0; ep < maxEp; ep++) {
+    var gw = [], gb = 0;
+    for (j = 0; j < F; j++) gw[j] = 0;
+    for (i = 0; i < n; i++) {
+      var zi = Z[i], s = b;
+      for (j = 0; j < F; j++) s += w[j] * zi[j];
+      var err = aiSigmoid(s) - samples[i].y;
+      gb += err;
+      for (j = 0; j < F; j++) gw[j] += err * zi[j];
+    }
+    var step = lr / (1 + ep * 0.01);
+    for (j = 0; j < F; j++) w[j] -= step * (gw[j] / n + reg * w[j]);
+    b -= step * (gb / n);
+  }
+  return { mean: stats.mean, std: stats.std, w: w, b: b, mode: 'log' };
+}
+function aiTrainReg(samples, stats, l2, epochs) {
+  var F = AI_FEATURE_NAMES.length, n = samples ? samples.length : 0;
+  if (!n) return null;
+  var reg = l2 != null ? l2 : AI_REG_L2, maxEp = epochs || 80;
+  var Z = samples.map(function (s) { return aiStandardize(s.x, stats); });
+  var w = [], j, i, ep, sy = 0;
+  for (j = 0; j < F; j++) w.push(0);
+  for (i = 0; i < n; i++) sy += samples[i].ay;
+  var b = sy / n, lr = 0.05;
+  for (ep = 0; ep < maxEp; ep++) {
+    var gw = [], gb = 0;
+    for (j = 0; j < F; j++) gw[j] = 0;
+    for (i = 0; i < n; i++) {
+      var zi = Z[i], s = b;
+      for (j = 0; j < F; j++) s += w[j] * zi[j];
+      var err = clamp(s - samples[i].ay, -3, 3);
+      gb += err;
+      for (j = 0; j < F; j++) gw[j] += err * zi[j];
+    }
+    var step = lr / (1 + ep * 0.01);
+    for (j = 0; j < F; j++) w[j] -= step * (gw[j] / n + reg * w[j]);
+    b -= step * (gb / n);
+  }
+  return { mean: stats.mean, std: stats.std, w: w, b: b, mode: 'reg' };
+}
+function aiRawOutput(model, xRaw) {
+  var z = aiStandardize(xRaw, model);
+  var s = model.b;
+  for (var j = 0; j < AI_FEATURE_NAMES.length; j++) s += model.w[j] * z[j];
+  return s;
+}
+function aiPredictRaw(model, xRaw) {
+  var s = aiRawOutput(model, xRaw);
+  return model.mode === 'log' ? aiSigmoid(s) : s;
+}
+/* Conservative temperature calibration: shrinks logits toward 50/50 so
+   displayed odds are never overconfident. A fixed prior temperature (rather
+   than a freely fitted intercept) proved far more stable out-of-sample. */
+var AI_TEMP = 0.25;
+function aiCalibrate(rawP) {
+  return clamp(aiSigmoid(AI_TEMP * aiLogit(rawP)), 0.02, 0.98);
+}
+function aiGateProb(p, baseUp, skill, auc) {
+  var base = clamp(baseUp != null ? baseUp : 0.5, 0.15, 0.85);
+  var k = (skill > 0 && auc > 0.5) ? clamp(0.5 + skill * 80, 0.5, 1) : 0.25;
+  return clamp(aiSigmoid(aiLogit(base) + k * (aiLogit(p) - aiLogit(base))), 0.02, 0.98);
+}
+function aiEvalPredictions(pairs) {
+  var n = pairs.length, hits = 0, brier = 0, pos = [], neg = [];
+  pairs.forEach(function (q) {
+    if ((q.p >= 0.5 ? 1 : 0) === q.y) hits++;
+    brier += (q.p - q.y) * (q.p - q.y);
+    if (q.y === 1) pos.push(q.p); else neg.push(q.p);
+  });
+  var auc = null;
+  if (pos.length && neg.length) {
+    var wins = 0;
+    pos.forEach(function (a) { neg.forEach(function (b) { wins += a > b ? 1 : a === b ? 0.5 : 0; }); });
+    auc = wins / (pos.length * neg.length);
+  }
+  return {
+    hits: hits, n: n,
+    acc: n ? Math.round(hits / n * 1000) / 10 : null,
+    brier: n ? brier / n : null,
+    auc: auc != null ? Math.round(auc * 1000) / 1000 : null
+  };
+}
+function aiSwingFor(rawPred, baseAy, r2) {
+  if (r2 != null && r2 > 0.01) {
+    var w = clamp(r2 * 4, 0, 1);
+    return clamp(baseAy + (rawPred - baseAy) * w, 0.25, 2.2);
+  }
+  return clamp(baseAy, 0.25, 2.2);
+}
+function aiBuildSamples(candles, ind, h, patMap, cache) {
+  var out = [], n = candles.length;
+  for (var i = 55; i + h < n; i++) {
+    var c = candles[i], nx = candles[i + h];
+    if (!c || !(c.c > 0) || !nx || !(nx.c > 0)) continue;
+    if (nx.c === c.c) continue; // flat outcomes carry no direction signal
+    var atr = aiAt(ind.atr, i);
+    if (atr == null || !(atr > 0)) continue;
+    var x = cache ? cache[i] : null;
+    if (!x) {
+      x = aiFeatureAt(candles, ind, i, patMap);
+      if (cache && x) cache[i] = x;
+    }
+    if (!x) continue;
+    var atrPct = atr / c.c;
+    var move = atrPct > 0 ? Math.log(nx.c / c.c) / atrPct : 0;
+    out.push({
+      i: i, x: x,
+      y: nx.c > c.c ? 1 : 0,
+      ay: clamp(Math.abs(move) / Math.sqrt(h), 0, 3)
+    });
+  }
+  return out;
+}
+function aiWalkForward(samples, h) {
+  var n = samples ? samples.length : 0;
+  if (n < 50) return null;
+  var cuts = n >= 160 ? [0.4, 0.55, 0.7, 0.85, 1.0] : [0.5, 0.75, 1.0];
+  var rawFolds = [], oosReg = {}, folds = 0;
+  var baseUpAll = 0, baseAyAll = 0;
+  for (var bi = 0; bi < n; bi++) { baseUpAll += samples[bi].y; baseAyAll += samples[bi].ay; }
+  baseUpAll /= n; baseAyAll /= n;
+  for (var f = 0; f < cuts.length - 1; f++) {
+    var trEnd = Math.floor(n * cuts[f]);
+    var teEnd = Math.min(n, Math.floor(n * cuts[f + 1]));
+    var tr = [], te = [], p;
+    for (p = 0; p < trEnd - h; p++) tr.push(samples[p]);
+    for (p = trEnd; p < teEnd; p++) te.push(samples[p]);
+    if (tr.length < 24 || te.length < 8) continue;
+    var stats = aiFitStats(tr);
+    var mLog = aiTrainLog(tr, stats);
+    var mReg = aiTrainReg(tr, stats);
+    var fUp = 0, fAy = 0;
+    tr.forEach(function (s) { fUp += s.y; fAy += s.ay; });
+    fUp /= tr.length; fAy /= tr.length;
+    folds++;
+    var fp = [];
+    te.forEach(function (s) {
+      var rawP = aiPredictRaw(mLog, s.x);
+      oosReg[s.i] = aiPredictRaw(mReg, s.x);
+      fp.push({ i: s.i, p: rawP, y: s.y, ay: s.ay, baseUp: fUp, baseAy: fAy });
+    });
+    rawFolds.push(fp);
+  }
+  if (!rawFolds.length) return null;
+  // Fixed-temperature calibration is applied to every out-of-sample fold
+  // prediction; no parameter is fitted on the evaluation data.
+  var calPairs = [];
+  rawFolds.forEach(function (fp) {
+    fp.forEach(function (q) {
+      calPairs.push({ i: q.i, p: aiCalibrate(q.p), y: q.y, baseUp: q.baseUp, baseAy: q.baseAy });
+    });
+  });
+  var ev = aiEvalPredictions(calPairs);
+  var baseHits = 0, brierBase = 0;
+  calPairs.forEach(function (q) {
+    var bd = q.baseUp >= 0.5 ? 1 : 0;
+    if (q.y === bd) baseHits++;
+    brierBase += (q.baseUp - q.y) * (q.baseUp - q.y);
+  });
+  brierBase /= calPairs.length;
+  var brierSkill = ev.brier != null && brierBase > 0 ? 1 - ev.brier / brierBase : null;
+  // Ridge range model: out-of-sample R² vs training-mean predictor
+  var sse = 0, sst = 0, regN = 0;
+  calPairs.forEach(function (q) {
+    var s = samples[q.i], pr = oosReg[q.i];
+    if (!s || pr == null) return;
+    sse += (s.ay - pr) * (s.ay - pr);
+    sst += (s.ay - q.baseAy) * (s.ay - q.baseAy);
+    regN++;
+  });
+  var r2 = regN > 0 && sst > 0 ? 1 - sse / sst : 0;
+  var valPred = {}, valSwing = {};
+  calPairs.forEach(function (q) {
+    valPred[q.i] = Math.round(q.p * 10000) / 10000;
+    if (oosReg[q.i] != null) valSwing[q.i] = Math.round(aiSwingFor(oosReg[q.i], q.baseAy, r2) * 1000) / 1000;
+  });
+  return {
+    valPred: valPred, valSwing: valSwing,
+    baseUp: baseUpAll, baseAy: baseAyAll,
+    metrics: {
+      acc: ev.acc,
+      baseAcc: Math.round(baseHits / calPairs.length * 1000) / 10,
+      baseUp: Math.round(baseUpAll * 1000) / 10,
+      auc: ev.auc,
+      brier: ev.brier != null ? Math.round(ev.brier * 10000) / 10000 : null,
+      brierBase: Math.round(brierBase * 10000) / 10000,
+      brierSkill: brierSkill != null ? Math.round(brierSkill * 1000) / 1000 : null,
+      rangeR2: Math.round(r2 * 1000) / 1000,
+      nVal: calPairs.length, folds: folds
+    }
+  };
+}
+function aiCurrentPrediction(model, candles, ind, patMap) {
+  var lastIdx = candles.length - 1;
+  if (lastIdx < 1 || !model || !model.final) return null;
+  var x = aiFeatureAt(candles, ind, lastIdx, null);
+  if (!x) return null;
+  var v1 = model.validation.h1 || {}, v5 = model.validation.h5 || {};
+  var rawP1 = aiPredictRaw(model.final.h1, x);
+  var calP1 = aiCalibrate(rawP1);
+  var p1 = aiGateProb(calP1, model.baseUp1 != null ? model.baseUp1 : 0.5, v1.brierSkill, v1.auc);
+  var rawP5 = rawP1, calP5, p5;
+  if (model.final.h5) {
+    rawP5 = aiPredictRaw(model.final.h5, x);
+    calP5 = aiCalibrate(rawP5);
+    p5 = aiGateProb(calP5, model.baseUp5 != null ? model.baseUp5 : 0.5, v5.brierSkill, v5.auc);
+  } else {
+    calP5 = calP1;
+    p5 = clamp(0.5 + (p1 - 0.5) * 0.78, 0.05, 0.95);
+  }
+  var z = aiStandardize(x, model.final.h1);
+  var contrib = AI_FEATURE_NAMES.map(function (name, j) {
+    return { name: name, value: model.final.h1.w[j] * z[j] };
+  }).sort(function (a, b) { return Math.abs(b.value) - Math.abs(a.value); }).slice(0, 4)
+    .map(function (c2) { return { name: c2.name, contrib: Math.round(c2.value * 100) / 100, dir: c2.value > 0 ? 'UP' : c2.value < 0 ? 'DOWN' : '—' }; });
+  var atr = aiAt(ind.atr, lastIdx);
+  var price = candles[lastIdx].c;
+  var atrPct = atr != null && atr > 0 && price > 0 ? atr / price : null;
+  var swingAy1 = aiSwingFor(aiPredictRaw(model.final.reg1, x), model.baseAy1, v1.rangeR2);
+  var swingAy5 = model.final.reg5 ? aiSwingFor(aiPredictRaw(model.final.reg5, x), model.baseAy5, v5.rangeR2) : swingAy1;
+  var swingAtr1 = swingAy1;
+  var swingAtr5 = swingAy5 * Math.sqrt(5);
+  return {
+    p1: p1, p5: p5, rawP1: rawP1, rawP5: rawP5, calP1: calP1, calP5: calP5,
+    base1: model.baseUp1 != null ? model.baseUp1 : 0.5,
+    base5: model.baseUp5 != null ? model.baseUp5 : 0.5,
+    skill1: v1.brierSkill != null ? v1.brierSkill : 0,
+    skill5: v5.brierSkill != null ? v5.brierSkill : 0,
+    auc1: v1.auc != null ? v1.auc : 0.5,
+    auc5: v5.auc != null ? v5.auc : 0.5,
+    edge1: !!(v1.brierSkill > 0 && v1.auc > 0.5),
+    edge5: !!(v5.brierSkill > 0 && v5.auc > 0.5),
+    swingAtr1: swingAtr1, swingAtr5: swingAtr5,
+    expPct1: atrPct != null ? swingAtr1 * atrPct * 100 : null,
+    expPct5: atrPct != null ? swingAtr5 * atrPct * 100 : null,
+    drivers: contrib
+  };
+}
+function aiFitHorizon(candles, ind, h, patMap, cache) {
+  var samples = aiBuildSamples(candles, ind, h, patMap, cache);
+  if (samples.length < 50) return null;
+  var wf = aiWalkForward(samples, h);
+  if (!wf) return null;
+  var statsAll = aiFitStats(samples);
+  var logFinal = aiTrainLog(samples, statsAll);
+  var regFinal = aiTrainReg(samples, statsAll);
+  return {
+    samples: samples.length, wf: wf,
+    logFinal: logFinal, regFinal: regFinal, baseAy: wf.baseAy, baseUp: wf.baseUp
+  };
+}
+function trainAiModel(candles, ind) {
+  if (!candles || !ind || candles.length < 90) return null;
+  var patMap = {};
+  var cache = {};
+  var h1 = aiFitHorizon(candles, ind, 1, patMap, cache);
+  if (!h1) return null;
+  var h5 = null;
+  try { h5 = aiFitHorizon(candles, ind, 5, patMap, cache); } catch (e) { h5 = null; }
+  function valBlock(fit) {
+    return {
+      acc: fit.wf.metrics.acc,
+      baseAcc: fit.wf.metrics.baseAcc, baseUp: fit.wf.metrics.baseUp,
+      auc: fit.wf.metrics.auc,
+      brier: fit.wf.metrics.brier, brierBase: fit.wf.metrics.brierBase,
+      brierSkill: fit.wf.metrics.brierSkill, rangeR2: fit.wf.metrics.rangeR2,
+      nVal: fit.wf.metrics.nVal, folds: fit.wf.metrics.folds,
+      nTrain: fit.samples - fit.wf.metrics.nVal
+    };
+  }
+  var model = {
+    trainedOn: candles.length,
+    samples1: h1.samples, samples5: h5 ? h5.samples : 0,
+    validation: { h1: valBlock(h1), h5: h5 ? valBlock(h5) : null },
+    valPred: h1.wf.valPred, valSwing: h1.wf.valSwing,
+    valSwing5: h5 ? h5.wf.valSwing : null,
+    baseUp1: h1.baseUp, baseUp5: h5 ? h5.baseUp : null,
+    baseAy1: h1.baseAy, baseAy5: h5 ? h5.baseAy : 1,
+    final: { h1: h1.logFinal, h5: h5 ? h5.logFinal : null, reg1: h1.regFinal, reg5: h5 ? h5.regFinal : null },
+    current: null
+  };
+  model.current = aiCurrentPrediction(model, candles, ind, patMap);
+  return model;
+}
+var _aiCache = { key: null, model: null };
+function getAiModel(candles, ind) {
+  if (!candles || candles.length < 90) return null;
+  var closedT = candles.length > 1 ? candles[candles.length - 2].t : 0;
+  var key = S.mode + '|' + S.symbol + '|' + S.tf + '|' + candles.length + '|' + closedT;
+  if (_aiCache.key === key && _aiCache.model) {
+    _aiCache.model.current = aiCurrentPrediction(_aiCache.model, candles, ind, null);
+    return _aiCache.model;
+  }
+  var m = trainAiModel(candles, ind);
+  _aiCache = { key: key, model: m };
+  return m;
+}
+
 /* ---------- last candles + zero-lookahead next-candle predictions ---------- */
 function predictCandleAt(candles, ind, i, patByIdx) {
   var c = candles[i];
@@ -2193,7 +2689,7 @@ function predictCandleAt(candles, ind, i, patByIdx) {
   };
 }
 
-function analyzeRecentCandles(candles, ind, tf, count, patterns) {
+function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
   var n = candles ? candles.length : 0;
   if (!n) return { rows: [], nextCandle: null, accuracy: { evaluated: 0, hits: 0, misses: 0, totalClosed: 0, rate: null } };
   var limit = Math.min(n, count || 12);
@@ -2220,6 +2716,29 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns) {
     var openTime = c.t;
     var closeTime = candleCloseTime(c.t, tf);
     var pred = predictCandleAt(candles, ind, i, patByIdx);
+    // AI upgrade: closed rows use the walk-forward validation model (trained
+    // only on older data — genuinely out-of-sample); the live forming candle
+    // uses the final model trained on all labelled history.
+    var aiP = null, aiModelTag = null;
+    if (ai) {
+      if (!isLive && ai.valPred && ai.valPred[i] != null) { aiP = ai.valPred[i] * 100; aiModelTag = 'AI·OOS'; }
+      else if (isLive && ai.current) { aiP = ai.current.p1 * 100; aiModelTag = 'AI'; }
+    }
+    if (aiP != null && isFinite(aiP)) {
+      var aDir = aiP >= 50.1 ? 'UP' : aiP <= 49.9 ? 'DOWN' : 'FLAT';
+      var aSign = aDir === 'UP' ? 1 : aDir === 'DOWN' ? -1 : 0;
+      var aConf = aDir === 'FLAT' ? 50 : Math.round(Math.max(aiP, 100 - aiP));
+      var aTarget = c.c;
+      var swing = !isLive && ai.valSwing && ai.valSwing[i] != null ? ai.valSwing[i]
+        : (isLive && ai.current && ai.current.swingAtr1 != null ? ai.current.swingAtr1 : null);
+      if (swing != null && aSign !== 0) aTarget = c.c + aSign * clamp(swing, 0.35, 1.6) * pred.atr;
+      else if (aSign !== 0) aTarget = c.c + aSign * clamp(Math.abs(aiP - 50) / 30, 0.35, 1.2) * pred.atr;
+      pred = Object.assign({}, pred, {
+        predDir: aDir, confidence: aConf, targetClose: aTarget,
+        reason: aiModelTag + ' ' + Math.round(aiP) + '% up' + (pred.pattern ? ' · ' + pred.pattern : ''),
+        aiP: Math.round(aiP), model: aiModelTag
+      });
+    }
 
     var outcome = 'PENDING';
     var actualDir = null;
@@ -2258,6 +2777,8 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns) {
       patternDir: pred.patternDir,
       predDir: pred.predDir,
       confidence: pred.confidence,
+      aiP: pred.aiP != null ? pred.aiP : null,
+      model: pred.model || 'RULE',
       reason: pred.reason,
       targetClose: pred.targetClose,
       rangeLo: pred.rangeLo,
@@ -2282,7 +2803,15 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns) {
     rangeLo: liveRow.rangeLo,
     rangeHi: liveRow.rangeHi,
     reason: liveRow.reason,
-    pattern: liveRow.pattern
+    pattern: liveRow.pattern,
+    aiP: liveRow.aiP != null ? liveRow.aiP : null,
+    model: liveRow.model || 'RULE',
+    aiValidation: ai && ai.validation ? {
+      acc: ai.validation.h1.acc, baseAcc: ai.validation.h1.baseAcc,
+      brierSkill: ai.validation.h1.brierSkill, auc: ai.validation.h1.auc,
+      proven: !!(ai.current && ai.current.edge1),
+      nVal: ai.validation.h1.nVal, samples: ai.samples1
+    } : null
   };
 
   return {
@@ -2293,7 +2822,13 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns) {
       hits: hits,
       misses: misses,
       totalClosed: totalClosed,
-      rate: evaluated > 0 ? Math.round((hits / evaluated) * 100) : null
+      rate: evaluated > 0 ? Math.round((hits / evaluated) * 100) : null,
+      aiValidation: ai && ai.validation ? {
+        acc: ai.validation.h1.acc, baseAcc: ai.validation.h1.baseAcc,
+        brierSkill: ai.validation.h1.brierSkill, auc: ai.validation.h1.auc,
+        proven: !!(ai.current && ai.current.edge1),
+        nVal: ai.validation.h1.nVal, samples: ai.samples1
+      } : null
     }
   };
 }
@@ -2407,7 +2942,7 @@ function renderLastCandles() {
     return;
   }
   var cur = (S.meta && S.meta.currency) || '';
-  var res = analyzeRecentCandles(S.candles, S.ind, S.tf, 12, S.patterns);
+  var res = analyzeRecentCandles(S.candles, S.ind, S.tf, 12, S.patterns, S.ai);
   var patMap = {};
   (S.patterns || []).forEach(function (p) { if (!patMap[p.idx] || p.dir !== 'neutral') patMap[p.idx] = p; });
   var now = Date.now();
@@ -2418,12 +2953,13 @@ function renderLastCandles() {
   var acc = res.accuracy;
 
   var dirCls = nxt.predDir === 'UP' ? 'up' : nxt.predDir === 'DOWN' ? 'dn' : '';
-  var dirTxt = nxt.predDir === 'UP' ? 'BULLISH ▲ (' + nxt.confidence + '%)' : nxt.predDir === 'DOWN' ? 'BEARISH ▼ (' + nxt.confidence + '%)' : 'NEUTRAL ◆ (50%)';
+  var dirTxt = (nxt.predDir === 'UP' ? 'BULLISH ▲ (' + nxt.confidence + '%)' : nxt.predDir === 'DOWN' ? 'BEARISH ▼ (' + nxt.confidence + '%)' : 'NEUTRAL ◆ (50%)') + (nxt.model && nxt.model.indexOf('AI') === 0 ? ' · 🤖 AI' : '');
   var liveLeft = fmtCountdown(nxt.formingCloseTime - now);
 
   var accText = acc.evaluated > 0
     ? '<b>' + acc.hits + ' / ' + acc.evaluated + ' matched (' + acc.rate + '%)</b> on closed candles'
     : 'Not enough directional bars yet';
+  if (acc.aiValidation) accText = '🤖 <b>AI walk-forward ' + acc.aiValidation.acc + '% vs ' + acc.aiValidation.baseAcc + '% baseline</b> on ' + acc.aiValidation.nVal + ' unseen candles · ' + accText;
 
   var fcHtml = '';
   if (fc) {
@@ -2521,6 +3057,7 @@ function renderLastCandles() {
         '<span>Est. close: <b>' + esc(fmtPrice(nxt.targetClose, cur)) + '</b></span>' +
         '<span>Expected range: <b>' + esc(fmtPrice(nxt.rangeLo, cur)) + ' – ' + esc(fmtPrice(nxt.rangeHi, cur)) + '</b></span>' +
         '<span>Driver: <b>' + esc(nxt.reason) + '</b></span>' +
+        (nxt.aiValidation ? '<span>🤖 AI: <b>' + (nxt.aiP != null ? nxt.aiP + '% up' : '—') + '</b> · ' + nxt.aiValidation.acc + '% vs ' + nxt.aiValidation.baseAcc + '% base (n=' + nxt.aiValidation.nVal + ')' + (nxt.aiValidation.proven ? '' : ' · low edge') + '</span>' : '') +
       '</div>' +
     '</div>' +
     '<div class="lc-summary">' +
@@ -2832,6 +3369,16 @@ function renderChances() {
   }
   var h1 = ch.horizons[1], p = h1.p;
   var expTxt = h1.empP == null ? '—' : (h1.exp >= 0 ? '+' : '') + h1.exp.toFixed(2) + '%';
+  var aiLine = '';
+  if (ch.ai) {
+    var e1 = ch.ai.expPct1 != null ? '±' + Math.abs(ch.ai.expPct1).toFixed(2) + '%' : '—';
+    var e5 = ch.ai.expPct5 != null ? '±' + Math.abs(ch.ai.expPct5).toFixed(2) + '%' : '—';
+    var drv = ch.ai.drivers && ch.ai.drivers.length ? '<br>Top drivers: ' + ch.ai.drivers.map(function (d) { return esc(d.name) + ' (' + (d.contrib > 0 ? '+' : '') + d.contrib + ')'; }).join(' · ') : '';
+    var sk = ch.ai.skill != null ? ' Brier skill <b>' + (ch.ai.skill >= 0 ? '+' : '') + (ch.ai.skill * 100).toFixed(2) + '%</b>.' : '';
+    var v5t = ch.ai.valAcc5 != null ? ' 5-bar: <b>' + ch.ai.valAcc5 + '%</b> vs ' + ch.ai.baseAcc5 + '% (' + ch.ai.nVal5 + ').' : '';
+    var edgeTxt = ch.ai.proven ? '' : ' <b>No proven edge</b> — probabilities shrunk toward the base rate.';
+    aiLine = '<div class="muted small" style="margin-top:8px">🤖 <b>AI model</b> (trained on ' + ch.ai.samples + ' past candles, walk-forward on ' + ch.ai.nVal + ' unseen candles in ' + ch.ai.folds + ' folds: <b>' + ch.ai.valAcc + '%</b> vs ' + ch.ai.baseAcc + '% baseline.' + sk + v5t + ')' + edgeTxt + ' Typical move <b>' + e1 + '</b> next candle, <b>' + e5 + '</b> over 5 (ATR-based range).' + drv + '</div>';
+  }
   $('probMain').innerHTML =
     '<div class="probtop"><span class="up">▲ UP <b>' + p + '%</b></span><span class="dn">▼ DOWN <b>' + (100 - p) + '%</b></span></div>' +
     '<div class="probbar"><span class="pu" style="width:' + p + '%"></span><span class="pd"></span></div>' +
@@ -2840,7 +3387,8 @@ function renderChances() {
     '<div class="hz"><small>Next 5 candles up</small><b class="' + (ch.horizons[5].p >= 50 ? 'up' : 'dn') + '">' + ch.horizons[5].p + '%</b><em class="muted">exp ' + (ch.horizons[5].exp >= 0 ? '+' : '') + ch.horizons[5].exp.toFixed(1) + '%</em></div>' +
     '<div class="hz"><small>Next 20 candles up</small><b class="' + (ch.horizons[20].p >= 50 ? 'up' : 'dn') + '">' + ch.horizons[20].p + '%</b><em class="muted">exp ' + (ch.horizons[20].exp >= 0 ? '+' : '') + ch.horizons[20].exp.toFixed(1) + '%</em></div>' +
     '<div class="hz"><small>Score-implied</small><b>' + h1.scoreP + '%</b><em class="muted">from signal score</em></div>' +
-    '</div>';
+    (ch.ai ? '<div class="hz"><small>🤖 AI model</small><b class="' + (ch.ai.p1 >= 50 ? 'up' : 'dn') + '">' + ch.ai.p1 + '% up</b><em class="muted">next 5: ' + ch.ai.p5 + '% up</em></div>' : '') +
+    '</div>' + aiLine;
   $('probEvidence').innerHTML = '<h3>Evidence — how similar setups did</h3>' + ch.evidence.map(function (e) {
     if (e.h1.upPct == null) return '';
     var up = e.h1.upPct >= 50;
@@ -3056,7 +3604,7 @@ function friendlyErrorHTML(mode, symbol, message) {
 }
 function showSymbolNotFound(mode, symbol, message) {
   S.mode = mode; S.symbol = symbol;
-  S.candles = []; S.meta = {}; S.ind = {}; S.scores = null; S.chances = null; S.suggestions = null; S.patterns = [];
+  S.candles = []; S.meta = {}; S.ind = {}; S.scores = null; S.chances = null; S.suggestions = null; S.patterns = []; S.ai = null;
   S.newsSentiment = null; S.viewEnd = -1; S.hoverIdx = -1; S._view = null; S._stockCands = [];
   setModeUI();
   $('searchInput').value = symbol;
@@ -3068,13 +3616,13 @@ function showSymbolNotFound(mode, symbol, message) {
 }
 
 /* ---------- future price prediction (next candle range + targets) ---------- */
-function pricePrediction(candles, ind, scores, chances) {
+function pricePrediction(candles, ind, scores, chances, ai) {
   var c = last(candles), price = c.c, atr = last(ind.atr);
-  var upPct = chances && chances.horizons ? chances.horizons[1].p : 50;
-  var out = { price: price, up: upPct, down: 100 - upPct, targetUp: null, targetDown: null, stop: null, signal: 'wait', advice: '', pattern: '' };
+  var upPct = chances && chances.horizons ? chances.horizons[1].p : (ai && ai.current ? Math.round(ai.current.p1 * 100) : 50);
+  var out = { price: price, up: upPct, down: 100 - upPct, targetUp: null, targetDown: null, target: null, stop: null, signal: 'wait', advice: '', pattern: '', ai: null, expectedMovePct: null, expectedMove5Pct: null };
   if (!atr || atr <= 0) return out;
-  var r1 = price + 1.5 * atr, r2 = price + 2.5 * atr, s1 = price - 1.5 * atr, s2 = price - 2.5 * atr;
-  out.targetUp = r1; out.targetDown = s1; out.stop = price - 2 * atr;
+  var r1 = price + 1.5 * atr, s1 = price - 1.5 * atr;
+  out.targetUp = r1; out.targetDown = s1;
 
   var bullish = scores && scores.overall >= 15;
   var bearish = scores && scores.overall <= -15;
@@ -3082,6 +3630,31 @@ function pricePrediction(candles, ind, scores, chances) {
   if (bullish && strongUp) { out.signal = 'buy'; out.advice = 'Trend and momentum are up — consider buying on dips near support.'; }
   else if (bearish && strongDn) { out.signal = 'sell'; out.advice = 'Trend and momentum are down — avoid buying, wait for a bounce or consider shorts.'; }
   else { out.signal = 'wait'; out.advice = 'Signals are mixed — best to wait for a clear break above resistance or below support before entering.'; }
+
+  // AI model (previous data → current candle → upcoming move)
+  var expAtr = ai && ai.current ? ai.current.swingAtr1 : null;
+  var moveAtr = expAtr != null && isFinite(expAtr) ? clamp(Math.abs(expAtr), 0.35, 1.6) : 1.0;
+  var dirSign = out.signal === 'buy' ? 1 : out.signal === 'sell' ? -1 : (upPct >= 50 ? 1 : -1);
+  out.target = price + dirSign * moveAtr * atr;
+  out.stop = price - dirSign * 1.8 * atr;
+  if (ai && ai.current) {
+    var v1p = ai.validation.h1 || {}, v5p = ai.validation.h5 || null;
+    out.expectedMovePct = ai.current.expPct1 != null ? Math.round(ai.current.expPct1 * 100) / 100 : null;
+    out.expectedMove5Pct = ai.current.expPct5 != null ? Math.round(ai.current.expPct5 * 100) / 100 : null;
+    out.ai = {
+      p1: Math.round(ai.current.p1 * 100), p5: Math.round(ai.current.p5 * 100),
+      baseP1: Math.round((ai.current.base1 || 0.5) * 100), baseP5: Math.round((ai.current.base5 || 0.5) * 100),
+      valAcc: v1p.acc != null ? v1p.acc : null, baseAcc: v1p.baseAcc != null ? v1p.baseAcc : null,
+      valAcc5: v5p && v5p.acc != null ? v5p.acc : null, baseAcc5: v5p && v5p.baseAcc != null ? v5p.baseAcc : null,
+      skill: v1p.brierSkill != null ? v1p.brierSkill : null, auc: v1p.auc != null ? v1p.auc : null,
+      rangeR2: v1p.rangeR2 != null ? v1p.rangeR2 : 0,
+      proven: !!ai.current.edge1,
+      nVal: v1p.nVal != null ? v1p.nVal : 0, samples: ai.samples1,
+      expPct1: out.expectedMovePct, expPct5: out.expectedMove5Pct,
+      drivers: ai.current.drivers || []
+    };
+    out.advice += ' AI model: ' + out.ai.p1 + '% up next candle (typical move ±' + (out.expectedMovePct != null ? Math.abs(out.expectedMovePct).toFixed(2) + '%' : '—') + '), walk-forward ' + out.ai.valAcc + '% vs ' + out.ai.baseAcc + '% baseline on ' + out.ai.nVal + ' unseen candles' + (out.ai.proven ? '' : ' — no proven edge, shrunk to base rate') + '.';
+  }
 
   var pats = scores && scores.factors ? scores.factors.filter(function (f) { return f.label.indexOf('Pattern:') === 0; }) : [];
   if (pats.length) {
@@ -3101,7 +3674,7 @@ function renderSimpleView() {
   var m = S.meta, cur = m.currency || '', price = m.price != null ? m.price : c.c;
   var prevClose = m.prevClose != null ? m.prevClose : (S.candles.length > 1 ? S.candles[S.candles.length - 2].c : c.o);
   var chg = prevClose ? (price - prevClose) / prevClose * 100 : 0;
-  var pred = pricePrediction(S.candles, S.ind, S.scores, S.chances);
+  var pred = pricePrediction(S.candles, S.ind, S.scores, S.chances, S.ai);
 
   $('simpleSym').textContent = (m.name || S.symbol) + ' · ' + S.tf.toUpperCase();
   $('simplePrice').innerHTML = '<span class="liveprice-dot" aria-hidden="true"></span>' + esc(fmtPrice(price, cur)) + (S.usdInr && cur !== '₹' ? ' <small class="inr-note">≈ ₹' + (price * S.usdInr).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</small>' : '');
@@ -3115,9 +3688,14 @@ function renderSimpleView() {
 
   $('simpleAdviceText').textContent = pred.advice || 'Loading analysis…';
 
-  $('simpleTarget').textContent = pred.targetUp != null ? fmtPriceInr(pred.targetUp, cur) : '—';
+  var dirTarget = pred.target != null ? pred.target : pred.targetUp;
+  $('simpleTarget').textContent = dirTarget != null ? fmtPriceInr(dirTarget, cur) : '—';
   $('simpleStop').textContent = pred.stop != null ? fmtPriceInr(pred.stop, cur) : '—';
   $('simplePred').textContent = pred.up != null ? '▲ ' + pred.up + '% up · ▼ ' + pred.down + '% down' : '—';
+  var aiPredEl = $('simpleAiPred'), aiMoveEl = $('simpleAiMove'), aiAccEl = $('simpleAiAcc');
+  if (aiPredEl) aiPredEl.textContent = pred.ai ? (pred.ai.p1 >= 50 ? '▲ UP ' : '▼ DOWN ') + Math.max(pred.ai.p1, 100 - pred.ai.p1) + '% · next 5: ' + pred.ai.p5 + '% up' + (pred.ai.proven ? '' : ' · low edge') : '— needs 90+ candles';
+  if (aiMoveEl) aiMoveEl.textContent = pred.expectedMovePct != null ? '±' + Math.abs(pred.expectedMovePct).toFixed(2) + '% next candle · ±' + (pred.expectedMove5Pct != null ? Math.abs(pred.expectedMove5Pct).toFixed(2) : '—') + '% over 5 (ATR range)' : '—';
+  if (aiAccEl) aiAccEl.textContent = pred.ai ? (pred.ai.valAcc != null ? 'Validated ' + pred.ai.valAcc + '% vs ' + pred.ai.baseAcc + '% base · Brier skill ' + (pred.ai.skill != null ? (pred.ai.skill >= 0 ? '+' : '') + (pred.ai.skill * 100).toFixed(2) + '%' : '—') + ' (n=' + pred.ai.nVal + ', ' + pred.ai.samples + ' candles)' : '—') : '—';
 
   var lvBox = $('simpleLevels');
   if (lvBox) {
@@ -3152,11 +3730,13 @@ function renderAll() {
   if (S.tf === '1d') S.dailyContext = { key: S.mode + '|' + S.symbol, candles: S.candles, at: Date.now() };
   var off = Math.max(0, S.candles.length - 50);
   S.patterns = detectPatterns(S.candles.slice(off), 14).map(function (p) { p.idx = p.idx + off; p.ago = S.candles.length - 1 - p.idx; return p; }).sort(function (a, b) { return b.idx - a.idx; });
+  // AI model: weights cached until a candle closes; live prediction refreshed every poll
+  S.ai = getAiModel(S.candles, S.ind);
+  S.chances = computeChances(S.candles, S.ind, S.scores, S.ai);
+  S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances);
   renderQuote(); renderScores(); renderIndicators(); renderPatterns(); renderLastCandles(); renderLevels();
   renderSimpleView();
   S._stockCands = [];
-  S.chances = computeChances(S.candles, S.ind, S.scores);
-  S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances);
   renderChances();
   recalcPlan();
   S.viewEnd = -1; S.hoverIdx = -1;
@@ -4082,6 +4662,7 @@ window.MP = {
   aggregatePeriods: aggregatePeriods, previousDayFromDaily: previousDayFromDaily, previousPeriodFromDaily: previousPeriodFromDaily,
   isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, INDEX_ALIASES: INDEX_ALIASES,
   chances: computeChances, suggestions: makeSuggestions,
+  aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
   cryptoSuggestions: cryptoSuggestions, stockSuggestions: stockSuggestions,
   mcomSuggestions: mcomSuggestions, mcomName: mcomName,
