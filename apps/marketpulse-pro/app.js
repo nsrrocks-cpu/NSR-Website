@@ -1361,10 +1361,9 @@ function parseYahoo(result) {
   }
   return candles;
 }
-/* TradingView scanner: live quotes from actual exchanges (NSE/BSE for Indian
-   stocks, NASDAQ/NYSE for US stocks). POST scan endpoint returns close/change/
-   high/low/volume — used as the live anchor price for patching Yahoo candles,
-   so stocks show real exchange prices instead of Yahoo's delayed quote. */
+/* TradingView scanner quote fallback (NSE/BSE/NASDAQ). Anonymous scanner quotes
+   can be 15-min delayed ("delayed_streaming_900"), so stockData()/syncLiveQuote()
+   prefer Yahoo's live exchange quote and only use TV when it is not delayed. */
 var TV_INDEX_MAP = {
   '^NSEI': { market: 'india', ticker: 'NSE:NIFTY', label: 'NIFTY 50' },
   '^NIFTYBANK': { market: 'india', ticker: 'NSE:BANKNIFTY', label: 'BANK NIFTY' },
@@ -1818,10 +1817,14 @@ function applyLiveTick(price, time, extras) {
     if (extras.source) S.meta.liveSource = extras.source;
   }
   S.lastUpdate = Date.now();
-  var srcLabel = (extras && extras.source) ? 'LIVE · ' + extras.source.toUpperCase() : 'LIVE';
+  var rawSrc = extras && extras.source ? extras.source : '';
+  var srcLabel = rawSrc ? 'LIVE · ' + rawSrc.toUpperCase() : 'LIVE';
+  if (rawSrc === 'Yahoo live' && S.meta && S.meta.exchange) srcLabel = 'LIVE · ' + S.meta.exchange;
   setLiveBadge(srcLabel);
+  var liveEl = $('liveTxt');
+  if (liveEl) liveEl.title = rawSrc === 'Yahoo live' ? 'Real-time exchange quote via Yahoo Finance' : '';
   if ($('updatedAt')) {
-    $('updatedAt').textContent = 'Synced ' + fmtHms(ts) + ' · ' + (extras && extras.source ? extras.source : 'live');
+    $('updatedAt').textContent = 'Synced ' + fmtHms(ts) + ' · ' + (rawSrc || 'live');
   }
   renderQuote();
   drawChart();
@@ -4042,6 +4045,11 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     showChartMsg(null);
     ['plEntry', 'plStop', 'plTarget', 'tmEntry', 'tmStop', 'tmTarget'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     renderAll();
+    if (mode === 'stock' && S.meta.priceSource === 'Yahoo live') {
+      setLiveBadge('LIVE · ' + (S.meta.exchange || 'EXCHANGE'));
+      var liveEl0 = $('liveTxt');
+      if (liveEl0) liveEl0.title = 'Real-time exchange quote via Yahoo Finance';
+    }
     ensureDailyContext();
     S.lastUpdate = Date.now();
     $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB');
@@ -4115,23 +4123,27 @@ function syncLiveQuote() {
       }
     }).catch(function () {}).then(function () { S._quoteInFlight = false; });
   }
-  // Stocks & Indices: live exchange quote every second. Use TradingView only when
-  // it is real-time; if the scanner marks it delayed (NSE/BSE are 15-min delayed),
-  // sync from Yahoo's live quote instead so Nifty never sticks at a stale price.
+  // Stocks & Indices: sync from Yahoo's live exchange quote first (it carries the
+  // current NSE/BSE/NASDAQ tick with an exchange timestamp). Anonymous TradingView
+  // scanner quotes are often 15-min delayed (delayed_streaming_900), so only use
+  // TradingView as a fallback when Yahoo fails AND the scanner is real-time.
   S._quoteInFlight = true;
-  return tvStockQuote(sym).then(function (tv) {
-    if (S.mode !== mode || S.symbol !== sym) return;
-    if (tv && !tv.delayed && tv.price != null && isFinite(tv.price)) {
-      var prevClose = (tv.change != null && isFinite(tv.change)) ? (tv.price / (1 + tv.change / 100)) : null;
-      applyLiveTick(tv.price, Date.now(), { source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s', prevClose: prevClose, high: tv.high, low: tv.low });
-      return;
-    }
-    return yahooQuote(sym).then(function (q) {
-      if (!q || q.price == null || S.mode !== mode || S.symbol !== sym) return;
-      var ts = q.time || Date.now();
-      // Skip identical re-renders; only paint when the exchange tick moved.
-      if (S.meta && S.meta.price != null && q.price === S.meta.price && ts <= (S.meta.liveTime || 0)) return;
-      applyLiveTick(q.price, ts, { source: q.source, prevClose: q.prevClose, high: q.high, low: q.low });
+  return yahooQuote(sym).then(function (q) {
+    if (S.mode !== mode || S.symbol !== sym) return true;
+    if (!q || q.price == null || !isFinite(q.price)) return false;
+    var ts = q.time || Date.now();
+    // Skip identical re-renders; only paint when the exchange tick moved.
+    if (S.meta && S.meta.price != null && q.price === S.meta.price && ts <= (S.meta.liveTime || 0)) return true;
+    applyLiveTick(q.price, ts, { source: q.source, prevClose: q.prevClose, high: q.high, low: q.low });
+    return true;
+  }, function () { return false; }).then(function (gotLive) {
+    if (gotLive) return;
+    return tvStockQuote(sym).then(function (tv) {
+      if (S.mode !== mode || S.symbol !== sym) return;
+      if (tv && !tv.delayed && tv.price != null && isFinite(tv.price)) {
+        var prevClose = (tv.change != null && isFinite(tv.change)) ? (tv.price / (1 + tv.change / 100)) : null;
+        applyLiveTick(tv.price, Date.now(), { source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s', prevClose: prevClose, high: tv.high, low: tv.low });
+      }
     });
   }).catch(function () {}).then(function () { S._quoteInFlight = false; });
 }
