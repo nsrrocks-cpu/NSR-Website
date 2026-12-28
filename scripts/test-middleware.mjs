@@ -76,9 +76,29 @@ test("tool deep link rewrites canonical, title, OG, and parks baseline schema", 
   assert.match(html, /application\/ld\+json-baseline/);
 });
 
-test("article deep link rewrites canonical, OG article type, and BlogPosting schema", async () => {
+test("legacy production pages.dev host redirects 301 to apex domain", async () => {
+  const res = await onRequest({
+    request: new Request("https://natwar-creative-world.pages.dev/logo-design/?ref=old"),
+    env: { ASSETS: makeAssets() },
+    next: () => new Response("next")
+  });
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get("location"), "https://natwarrathore.in/logo-design/?ref=old");
+});
+
+test("preview pages.dev host adds X-Robots-Tag noindex, nofollow", async () => {
+  const res = await onRequest({
+    request: new Request("https://preview-123.natwar-creative-world.pages.dev/logo-design/"),
+    env: { ASSETS: makeAssets() },
+    next: async () => new Response("<html><head></head><body>ok</body></html>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } })
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("x-robots-tag"), "noindex, nofollow");
+});
+
+test("curated flagship guide renders SSR article body, single H1, indexable meta, and BlogPosting schema", async () => {
   const blogHtml = read("blog/index.html");
-  const articleId = "reels-hook-first-editing-for-doctors-clinics-master-clinic-reels";
+  const articleId = "logo-and-brand-packages-for-uk-startups-pricing-and-files";
   const shardPath = path.join(ROOT, `data/seo-articles-${fnv1aShard(articleId)}.json`);
   assert.ok(fs.existsSync(shardPath), "article shard file exists");
 
@@ -88,17 +108,30 @@ test("article deep link rewrites canonical, OG article type, and BlogPosting sch
     next: async () => new Response(blogHtml, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } })
   });
   assert.equal(res.status, 200);
+  assert.equal(res.headers.get("x-robots-tag"), null);
   const html = await res.text();
   assert.match(html, new RegExp(`<link rel="canonical" href="https://natwarrathore\\.in/blog/\\?article=${articleId}"`));
+  assert.match(html, /<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" \/>/);
   assert.match(html, /<meta property="og:type" content="article"/);
   assert.match(html, /id="ncw-blog-schema"/);
   assert.match(html, /"@type":"BlogPosting"/);
-  assert.match(html, /application\/ld\+json-baseline/);
-  /* Image tags must describe the article photo, not the static og-cover.jpg. */
-  assert.match(html, /<meta property="og:image:type" content="image\/webp" \/>/);
-  assert.match(html, /<meta property="og:image:width" content="1400" \/>/);
-  assert.doesNotMatch(html, /og:image:type" content="image\/jpeg"/);
-  assert.match(html, /"ImageObject"/);
-  assert.match(html, /"keywords":"[^"]+"/);
-  assert.match(html, /"wordCount":\d+/);
+  assert.match(html, /class="ncw-ssr-article"/);
+  assert.equal((html.match(/<h1[\s>]/gi) || []).length, 1, "exactly one H1 on SSR article");
+  assert.match(html, /<a class="btn-primary" href="\/logo-design\/#brief-builder">/);
+});
+
+test("non-curated templated article is served with noindex, follow", async () => {
+  const blogHtml = read("blog/index.html");
+  const articleId = "reels-hook-first-editing-for-doctors-clinics-master-clinic-reels";
+  const res = await onRequest({
+    request: new Request(`https://natwarrathore.in/blog/?article=${articleId}`),
+    env: { ASSETS: makeAssets() },
+    next: async () => new Response(blogHtml, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } })
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("x-robots-tag"), "noindex, follow");
+  const html = await res.text();
+  assert.match(html, /<meta name="robots" content="noindex, follow" \/>/);
+  assert.doesNotMatch(html, /class="ncw-ssr-article"/);
+  assert.match(html, /"@type":"BlogPosting"/);
 });

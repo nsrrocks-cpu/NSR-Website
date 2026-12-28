@@ -61,13 +61,44 @@ const PHOTO_DIMS = {
   "/media/photos/ai/ai-05.webp": [1400, 818],
   "/media/photos/ai/ai-11.webp": [1280, 720]
 };
+const FLAGSHIP_BLOG_VER = "20261228c";
+const FLAGSHIP_BLOG_PHOTOS = {
+  "dental-and-medical-clinic-logo-design-patient-trust-guide": `/media/blog/dental-clinic.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "bakery-and-coffee-shop-brand-identity-cups-windows-guide": `/media/blog/cafe-bakery.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "real-estate-and-architecture-firm-branding-hoardings-brochures": `/media/blog/real-estate.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "truck-wrap-uniform-logo-identity-plumbers-roofers-solar-contractors": `/media/blog/contractors.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "b2b-and-saas-startup-wordmarks-favicon-legibility-dark-mode": `/media/blog/saas-startup.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "branding-and-logo-packages-for-dubai-and-uae-businesses": `/media/blog/dubai-uae.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "logo-and-brand-packages-for-uk-startups-pricing-and-files": `/media/blog/uk-startups.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "logo-and-brand-design-costs-in-australia-packages-and-timelines": `/media/blog/australia-brands.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "logo-design-packages-for-uk-us-australian-uae-brands": `/media/blog/global-packages.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "website-design-pricing-for-us-and-eu-small-businesses": `/media/blog/website-pricing.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "logo-colours-that-work-for-clinics-a-palette-patients-trust": `/media/blog/clinic-colours.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "restaurant-menu-and-takeaway-packaging-design-repeat-orders": `/media/blog/restaurant-menu.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "hair-salon-and-medspa-brand-identity-monograms-foil-guide": `/media/blog/hair-salon.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "gym-and-pilates-studio-logo-systems-apparel-wall-stencils": `/media/blog/gym-pilates.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "law-firm-and-accounting-practice-logo-design-authority-type": `/media/blog/law-accounting.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "auto-detailing-and-workshop-branding-bay-signage-fleet-badges": `/media/blog/auto-workshop.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "jewellery-and-boutique-retail-identity-box-foiling-tags": `/media/blog/jewellery-boutique.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "local-coaching-and-training-academy-marketing-guides-signage": `/media/blog/coaching-academy.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "retail-and-d2c-packaging-labels-crowded-shelves-unboxing": `/media/blog/retail-packaging.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "boutique-hotel-and-venue-local-seo-photography-schema-direct-bookings": `/media/blog/boutique-hotel.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "10-things-to-know-before-buying-a-company-logo": `/media/blog/before-buying-logo.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "how-to-trademark-and-protect-your-company-logo": `/media/blog/trademark-logo.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "how-to-find-and-hire-a-logo-designer-checklist": `/media/blog/hire-logo-designer.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "corporate-logo-design-essentials-pro-vs-amateur": `/media/blog/logo-essentials.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "how-to-choose-a-business-name-before-designing-your-logo": `/media/blog/choose-business-name.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "how-to-design-a-great-startup-logo-5-rules": `/media/blog/startup-logo-rules.webp?v=${FLAGSHIP_BLOG_VER}`,
+  "inside-my-logo-design-process-brief-to-vector": `/media/blog/logo-design-process.webp?v=${FLAGSHIP_BLOG_VER}`
+};
+const FLAGSHIP_BLOG_IDS = new Set(Object.keys(FLAGSHIP_BLOG_PHOTOS));
 function imageDimsFor(url) {
   const p = String(url || "").split("?")[0];
   if (PHOTO_DIMS[p]) return PHOTO_DIMS[p];
+  if (p.startsWith("/media/blog/")) return [1400, 788];
   if (p.startsWith("/art/")) return [900, 520];
   if (p.startsWith("/media/photos/")) return [1400, 788];
   if (p.startsWith("/media/art/")) return [1280, 800];
-  if (p.startsWith("/media/blog/")) return [1280, 720];
   return [1200, 630];
 }
 function responsiveImageAttrs(url, sizes) {
@@ -177,15 +208,12 @@ function articleFallbackSrc(article, primary) {
   return stored && stored !== primary && !String(stored).startsWith("/art/") ? withArtVersion(stored) : "";
 }
 function resolvedArticleImage(article, w = 1400) {
-  /* Primary display cover: real, curated Wikimedia Commons photograph matched
-     to the article's industry/topic cluster, with responsive -480/-800 WebP variants.
-     /art/<id>-cover.svg acts as the guaranteed offline/error fallback. */
+  if (article?.id && FLAGSHIP_BLOG_PHOTOS[article.id]) return FLAGSHIP_BLOG_PHOTOS[article.id];
   const photo = articlePhoto(article, 0);
   if (photo) return photo;
   const raw = article?.images?.[0];
   if (raw && !String(raw).startsWith("/media/articles/") && !String(raw).startsWith("/art/")) return withArtVersion(raw);
-  if (article?.id) return articleArtUrl(article, "cover");
-  return raw ? withArtVersion(raw) : blogPhoto(article, w);
+  return "/media/og-cover.jpg";
 }
 function articleSocialImage(article) {
   /* Raster social/OG + schema image: a real, topically matched local photo. */
@@ -991,17 +1019,11 @@ function blogPhoto(article, w = 900, offset = 0) {
   return pool[(position + offset * 3) % pool.length];
 }
 function articleCover(article, large = false, wide = false) {
-  const cat = BLOG_CATEGORIES[article.category] || BLOG_CATEGORIES.reels;
-  const fmt = BLOG_FORMATS[article.category] || "GUIDE";
-  const playable = article.category === "reels" || article.category === "youtube" || article.category === "ai";
-  /* the feature card spans two columns, so it needs a wider source than the
-     standard card — otherwise a 900px asset is upscaled to ~1140px and softens */
+  const cat = BLOG_CATEGORIES[article.category] || BLOG_CATEGORIES.branding;
   const w = large ? 1600 : wide ? 1400 : 900;
   const eager = large || wide;
   const imgSrc = resolvedArticleImage(article, w);
-  const h = Math.round(w * (imgSrc.startsWith("/art/") ? 520 / 900 : 9 / 16));
-  const fallbackSrc = articleFallbackSrc(article, imgSrc);
-  const fallbackAttr = fallbackSrc ? ` data-blog-alt-src="${esc(fallbackSrc)}"` : "";
+  const h = Math.round(w * 9 / 16);
   const coverSizes = large
     ? "(max-width: 900px) 100vw, 928px"
     : wide
@@ -1009,19 +1031,14 @@ function articleCover(article, large = false, wide = false) {
       : "(max-width: 680px) 100vw, (max-width: 1050px) 50vw, 33vw";
   const respAttrs = responsiveImageAttrs(imgSrc, coverSizes);
   return `<div class="article-cover${large ? " article-cover--lg" : ""}${wide ? " article-cover--wide" : ""}" style="--pill:${cat.hue}">
-    <img src="${esc(imgSrc)}"${respAttrs}${fallbackAttr} alt="${esc(article.topic || article.title)} for ${esc(article.audience || article.categoryLabel)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
-    <span class="article-cover__shade"></span>
-    <span class="article-cover__grid" aria-hidden="true"></span>
-    <span class="article-cover__scan" aria-hidden="true"></span>
+    <img src="${esc(imgSrc)}"${respAttrs} alt="${esc(article.title)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="${w}" height="${h}" data-fallback-label="${esc(article.short)}" />
+    <span class="article-cover__shade" aria-hidden="true"></span>
     <span class="article-cat-pill" style="--pill:${cat.hue}">${esc(cat.short)}</span>
-    <span class="article-format-pill">${fmt}</span>
-    <span class="article-cover__angle">${esc(article.angle)}</span>
-    <span class="article-play${playable ? " article-play--on" : ""}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>
   </div>`;
 }
 
 /* ---------- Blog UI: previews, filters, pagination, reader ---------- */
-const blogState = { cat: "branding", q: "", page: 1, pageSize: 12, offset: 0, initialized: false };
+const blogState = { cat: "all", q: "", page: 1, pageSize: 20, offset: 0, initialized: false };
 const PIN_KEY = "cw-fav-articles";
 function pinnedArticles() { try { const v = JSON.parse(localStorage.getItem(PIN_KEY) || "[]"); return new Set(Array.isArray(v) ? v : []); } catch (e) { return new Set(); } }
 function togglePinArticle(id) {
@@ -1085,27 +1102,32 @@ const BLOG_LEAD_IDS = [
   "logo-colours-that-work-for-clinics-a-palette-patients-trust"
 ];
 function blogLeadRank(id) { const i = BLOG_LEAD_IDS.indexOf(id); return i === -1 ? BLOG_LEAD_IDS.length : i; }
+function browseArticles() {
+  const flagship = allArticles().filter((a) => FLAGSHIP_BLOG_IDS.has(a.id));
+  return flagship.length ? flagship : allArticles();
+}
 function filteredArticles() {
+  const pool = browseArticles();
   if (blogState.q && window.CWFuzzy) {
-    const fused = window.CWFuzzy.articles(allArticles(), blogState.q);
+    const fused = window.CWFuzzy.articles(pool, blogState.q);
     if (fused) return fused.filter((a) => blogState.cat === "all" || (blogState.cat === "pinned" ? pinnedArticles().has(a.id) : a.category === blogState.cat));
   }
-  const list = allArticles().filter((a) => {
+  const list = pool.filter((a) => {
     if (blogState.cat === "pinned" ? !pinnedArticles().has(a.id) : blogState.cat !== "all" && a.category !== blogState.cat) return false;
     if (!blogState.q) return true;
     const hay = `${a.title} ${a.excerpt} ${a.categoryLabel} ${a.tags.join(" ")} ${a.audience} ${a.topic} ${a.angle}`.toLowerCase();
     return blogState.q.split(/\s+/).every((w) => hay.includes(w));
   });
-  /* Latest first so the freshest rewritten guides lead every category and
-     old built-in rows no longer sit on page one. Search keeps Fuse relevance. */
   if (!blogState.q) list.sort((a, b) => blogLeadRank(a.id) - blogLeadRank(b.id) || String(b.date || "").localeCompare(String(a.date || "")));
   return list;
 }
 function renderBlogFilters() {
   const wrap = $("#blog-filters"); if (!wrap) return;
-  const counts = { all: allArticles().length };
-  allArticles().forEach((a) => { counts[a.category] = (counts[a.category] || 0) + 1; });
-  wrap.innerHTML = `<button type="button" class="chip ${blogState.cat === "all" ? "chip--active" : ""}" data-blog-cat="all">All <span class="ncw-count">${counts.all}</span></button>` + `<button type="button" class="chip ${blogState.cat === "pinned" ? "chip--active" : ""}" data-blog-cat="pinned">★ Pinned <span class="ncw-count">${pinnedArticles().size}</span></button>` + Object.entries(BLOG_CATEGORIES).map(([id, cat]) => `<button type="button" class="chip ${blogState.cat === id ? "chip--active" : ""}" data-blog-cat="${id}">${esc(cat.short)} <span class="ncw-count">${counts[id] || 0}</span></button>`).join("");
+  const pool = browseArticles();
+  const counts = { all: pool.length };
+  pool.forEach((a) => { counts[a.category] = (counts[a.category] || 0) + 1; });
+  const visibleCats = Object.entries(BLOG_CATEGORIES).filter(([id]) => (counts[id] || 0) > 0);
+  wrap.innerHTML = `<button type="button" class="chip ${blogState.cat === "all" ? "chip--active" : ""}" data-blog-cat="all">All <span class="ncw-count">${counts.all}</span></button>` + (pinnedArticles().size ? `<button type="button" class="chip ${blogState.cat === "pinned" ? "chip--active" : ""}" data-blog-cat="pinned">★ Pinned <span class="ncw-count">${pinnedArticles().size}</span></button>` : "") + visibleCats.map(([id, cat]) => `<button type="button" class="chip ${blogState.cat === id ? "chip--active" : ""}" data-blog-cat="${id}">${esc(cat.short)} <span class="ncw-count">${counts[id]}</span></button>`).join("");
 }
 function ensurePageSizeControl() {
   const toolbar = $(".blog-toolbar"); if (!toolbar) return;
@@ -1151,33 +1173,31 @@ function renderSectionBody(body) {
   }).join("");
 }
 function articleInlineFigure(article, i) {
+  /* Suppress random Wikimedia inline figures on curated flagship guides so
+     readers only see crisp, vetted studio photography without off-topic stock. */
+  if (article?.id && FLAGSHIP_BLOG_IDS.has(article.id)) return "";
   const sec = Array.isArray(article.sections) ? article.sections[i] : null;
   const heading = sec && sec.heading ? sec.heading : "";
-  /* Each section pulls a distinct curated photograph from the article's industry
-     cluster (offset by section index), with per-section /art/ SVG as fallback. */
   const headingSeed = heading || article.topic || article.title || "field notes";
   const photo = articlePhoto(article, i + 1);
-  const artSrc = articleInlineArtUrl(article, i, headingSeed);
-  const src = photo || artSrc;
-  const altSrc = photo ? artSrc : "";
+  if (!photo) return "";
   const alt = `${headingSeed} — editorial visual for ${article.audience || article.categoryLabel || "local business teams"}`;
   const cap = headingSeed || "Natwar Rathore Creative World";
-  const isPhoto = /^\/media\/photos\//.test(src);
-  const respAttrs = responsiveImageAttrs(src, "(max-width: 900px) 100vw, 860px");
-  const dims = isPhoto ? imageDimsFor(src) : [900, 520];
-  return `<figure class="ncw-inline-fig"><img src="${esc(src)}"${respAttrs}${altSrc ? ` data-blog-alt-src="${esc(altSrc)}"` : ""} alt="${esc(alt)}" loading="lazy" decoding="async" width="${dims[0]}" height="${dims[1]}" data-blog-fallback="1">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
+  const respAttrs = responsiveImageAttrs(photo, "(max-width: 900px) 100vw, 860px");
+  const dims = imageDimsFor(photo);
+  return `<figure class="ncw-inline-fig"><img src="${esc(photo)}"${respAttrs} alt="${esc(alt)}" loading="lazy" decoding="async" width="${dims[0]}" height="${dims[1]}">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
 }
 function renderBlogGrid() {
   const grid = $("#blog-grid"); if (!grid) return;
   const list = filteredArticles(); const pages = Math.max(1, Math.ceil(list.length / blogState.pageSize)); blogState.page = clamp(blogState.page, 1, pages);
   const start = (blogState.page - 1) * blogState.pageSize; const pageItems = list.slice(start, start + blogState.pageSize);
-  const countEl = $("[data-blog-result-count]"); if (countEl) countEl.textContent = `${list.length} articles`;
+  const countEl = $("[data-blog-result-count]"); if (countEl) countEl.textContent = `${list.length} ${list.length === 1 ? "guide" : "guides"}`;
   grid.innerHTML = pageItems.length ? pageItems.map((a, i) => `<article class="article-card${i === 0 ? " article-card--feature" : ""}" data-article-id="${esc(a.id)}">
     <a class="article-card__link" href="/blog/?article=${encodeURIComponent(a.id)}">
     ${articleCover(a, false, i === 0)}
-    <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min</span></div><h3>${esc(formatDisplayTitle(a.title))}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read article →</span></div>
+    <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min read</span></div><h3>${esc(formatDisplayTitle(a.title))}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read guide →</span></div>
     </a>
-  </article>`).join("") : `<div class="ncw-empty">No articles match that search. Try “logo”, “brand identity”, “packaging” or “pricing”.</div>`; grid.classList.add("articles-loaded");
+  </article>`).join("") : `<div class="ncw-empty">No guides match that search. Try “logo”, “clinic”, “café”, “Dubai” or “SaaS”.</div>`; grid.classList.add("articles-loaded");
   renderBlogPagination(pages);
 }
 function renderBlogPagination(pages) {

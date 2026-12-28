@@ -1,12 +1,47 @@
 /* Edge routing & SEO middleware for Cloudflare Pages:
-   1. 301s the www host to the apex canonical host, preserving path + query.
+   1. 301s the www host and legacy production *.pages.dev host to the apex
+      canonical host, preserving path + query (and marks preview hosts noindex).
    2. Rewrites "/" to "/home/index.html" and strips the /home/* noindex header.
    3. Rewrites head metadata (title, description, canonical, OG/Twitter, JSON-LD)
-      for deep-linked /tools/?tool=<id> and /blog/?article=<id> requests so
-      non-JS crawlers, social scrapers, and AI citation bots see per-URL SEO. */
+      for deep-linked /tools/?tool=<id> and /blog/?article=<id> requests.
+   4. For the 20 curated flagship guides (chunk-450.json), injects real SSR
+      article HTML (<h1>, sections, CTA) so crawlers see unique body content.
+      Non-curated combinatorial articles are marked noindex, follow so they stop
+      diluting site quality and crawl budget. */
 
 const ORIGIN = "https://natwarrathore.in";
 const DEFAULT_OG_IMAGE = `${ORIGIN}/media/og-cover.jpg`;
+const LEGACY_PROD_HOSTS = new Set(["natwar-creative-world.pages.dev"]);
+
+export const CURATED_ARTICLE_IDS = new Set([
+  "logo-colours-that-work-for-clinics-a-palette-patients-trust",
+  "logo-design-packages-for-uk-us-australian-uae-brands",
+  "branding-and-logo-packages-for-dubai-and-uae-businesses",
+  "website-design-pricing-for-us-and-eu-small-businesses",
+  "logo-and-brand-packages-for-uk-startups-pricing-and-files",
+  "logo-and-brand-design-costs-in-australia-packages-and-timelines",
+  "dental-and-medical-clinic-logo-design-patient-trust-guide",
+  "bakery-and-coffee-shop-brand-identity-cups-windows-guide",
+  "restaurant-menu-and-takeaway-packaging-design-repeat-orders",
+  "hair-salon-and-medspa-brand-identity-monograms-foil-guide",
+  "gym-and-pilates-studio-logo-systems-apparel-wall-stencils",
+  "real-estate-and-architecture-firm-branding-hoardings-brochures",
+  "law-firm-and-accounting-practice-logo-design-authority-type",
+  "truck-wrap-uniform-logo-identity-plumbers-roofers-solar-contractors",
+  "auto-detailing-and-workshop-branding-bay-signage-fleet-badges",
+  "jewellery-and-boutique-retail-identity-box-foiling-tags",
+  "local-coaching-and-training-academy-marketing-guides-signage",
+  "retail-and-d2c-packaging-labels-crowded-shelves-unboxing",
+  "b2b-and-saas-startup-wordmarks-favicon-legibility-dark-mode",
+  "boutique-hotel-and-venue-local-seo-photography-schema-direct-bookings",
+  "10-things-to-know-before-buying-a-company-logo",
+  "how-to-trademark-and-protect-your-company-logo",
+  "how-to-find-and-hire-a-logo-designer-checklist",
+  "corporate-logo-design-essentials-pro-vs-amateur",
+  "how-to-choose-a-business-name-before-designing-your-logo",
+  "how-to-design-a-great-startup-logo-5-rules",
+  "inside-my-logo-design-process-brief-to-vector"
+]);
 
 export function fnv1aShard(id) {
   let h = 2166136261;
@@ -144,6 +179,43 @@ export function buildArticleSeo(id, article) {
   };
 }
 
+function escHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function buildSsrArticleHtml(fullArticle) {
+  if (!fullArticle || !fullArticle.title) return "";
+  const sections = Array.isArray(fullArticle.sections) ? fullArticle.sections : [];
+  const secHtml = sections
+    .filter((s) => s && s.heading && s.body)
+    .map((s) => {
+      const paras = String(s.body)
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((p) => `<p>${escHtml(p)}</p>`)
+        .join("\n");
+      return `<section><h2>${escHtml(s.heading)}</h2>\n${paras}</section>`;
+    })
+    .join("\n");
+  const cat = fullArticle.categoryLabel ? `<span>${escHtml(fullArticle.categoryLabel)}</span>` : "";
+  const date = fullArticle.date ? `<span>${escHtml(fullArticle.date)}</span>` : "";
+  const mins = fullArticle.readMins ? `<span>${escHtml(fullArticle.readMins)} min read</span>` : "";
+  return [
+    `<article class="ncw-ssr-article" data-ssr-article="${escAttr(fullArticle.id)}">`,
+    `<nav aria-label="Breadcrumb" class="blog-kicker"><a href="/">Home</a> / <a href="/blog/">Journal</a> / ${escHtml(fullArticle.short || "Guide")}</nav>`,
+    `<h1>${escHtml(fullArticle.title)}</h1>`,
+    fullArticle.excerpt ? `<p class="lede">${escHtml(fullArticle.excerpt)}</p>` : "",
+    `<p class="article-meta">${[cat, date, mins].filter(Boolean).join(" · ")}</p>`,
+    secHtml,
+    `<aside class="ncw-ssr-cta"><h2>Need a custom logo &amp; brand identity package?</h2><p>Fixed packages from $99 (USD/GBP/AUD/AED/EUR), 24–48h first concepts, editable AI/SVG/EPS/PDF vector files &amp; 100% copyright transfer.</p><p><a class="btn-primary" href="/logo-design/#brief-builder">Compare Packages &amp; Order Logo →</a> <a class="btn-primary btn--ghost" href="/logo-design/">Explore Logo Design Studio</a></p></aside>`,
+    `</article>`
+  ].filter(Boolean).join("\n");
+}
+
 function imageMetaTags(seo) {
   const parts = [];
   if (seo.imageType) parts.push(`<meta property="og:image:type" content="${escAttr(seo.imageType)}" />`);
@@ -158,6 +230,13 @@ export function applySeoFallback(html, seo) {
   let out = String(html);
   out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escAttr(seo.title)}</title>`);
   out = out.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escAttr(seo.description)}" />`);
+  if (seo.robots) {
+    if (/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i.test(out)) {
+      out = out.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="${escAttr(seo.robots)}" />`);
+    } else {
+      out = out.replace(/<\/head>/i, `<meta name="robots" content="${escAttr(seo.robots)}" />\n</head>`);
+    }
+  }
   out = out.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escAttr(seo.url)}" />`);
   out = out.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escAttr(seo.url)}" />`);
   out = out.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:type" content="${escAttr(seo.ogType)}" />`);
@@ -172,12 +251,21 @@ export function applySeoFallback(html, seo) {
   out = out.replace(/<meta\s+(?:property|name)="(?:og:image:(?:type|width|height|alt)|twitter:image:alt)"[^>]*\/?>/gi, "");
   out = out.replace(/<script\s+type="application\/ld\+json"([^>]*)>/gi, '<script type="application/ld+json-baseline" data-ncw-parked="1"$1>');
   out = out.replace(/<\/head>/i, `${imageMetaTags(seo)}<script type="application/ld+json" id="${seo.schemaId}">${safeJsonLd(seo.schema)}</script>\n</head>`);
+  if (seo.ssrArticleHtml) {
+    /* Replace the hub <h1> with a paragraph so the deep-linked article has exactly one <h1>. */
+    out = out.replace(/<h1>([\s\S]*?)<\/h1>/i, `<p class="blog-hub-headline">$1</p>`);
+    out = out.replace(/(<main\b[^>]*id="blog-main"[^>]*>)/i, `$1\n${seo.ssrArticleHtml}`);
+  }
   return out;
 }
 
 function rewriteWithHtmlRewriter(response, seo) {
+  const headers = new Headers(response.headers);
+  if (seo.xRobotsTag) {
+    headers.set("x-robots-tag", seo.xRobotsTag);
+  }
   if (typeof HTMLRewriter !== "undefined") {
-    return new HTMLRewriter()
+    let rewriter = new HTMLRewriter()
       .on("title", { element(el) { el.setInnerContent(seo.title); } })
       .on('meta[name="description"]', { element(el) { el.setAttribute("content", seo.description); } })
       .on('link[rel="canonical"]', { element(el) { el.setAttribute("href", seo.url); } })
@@ -204,13 +292,26 @@ function rewriteWithHtmlRewriter(response, seo) {
         element(el) {
           el.append(`${imageMetaTags(seo)}<script type="application/ld+json" id="${seo.schemaId}">${safeJsonLd(seo.schema)}</script>`, { html: true });
         }
-      })
-      .transform(response);
+      });
+    if (seo.robots) {
+      rewriter = rewriter.on('meta[name="robots"]', { element(el) { el.setAttribute("content", seo.robots); } });
+    }
+    if (seo.ssrArticleHtml) {
+      rewriter = rewriter
+        .on("#blog-main h1", { element(el) { el.tagName = "p"; el.setAttribute("class", "blog-hub-headline"); } })
+        .on("#blog-main", { element(el) { el.prepend(seo.ssrArticleHtml, { html: true }); } });
+    }
+    const transformed = rewriter.transform(new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    }));
+    return transformed;
   }
   return response.text().then((html) => new Response(applySeoFallback(html, seo), {
     status: response.status,
     statusText: response.statusText,
-    headers: response.headers
+    headers
   }));
 }
 
@@ -227,12 +328,28 @@ async function fetchJsonAsset(context, url, assetPath) {
 
 export async function onRequest(context) {
   const url = new URL(context.request.url);
+  const host = url.hostname.toLowerCase();
 
-  if (url.hostname.startsWith("www.")) {
+  if (host.startsWith("www.")) {
     const target = new URL(url);
-    target.hostname = url.hostname.slice(4);
+    target.hostname = host.slice(4);
     return Response.redirect(target.toString(), 301);
   }
+
+  if (LEGACY_PROD_HOSTS.has(host)) {
+    const target = new URL(ORIGIN);
+    target.pathname = url.pathname;
+    target.search = url.search;
+    return Response.redirect(target.toString(), 301);
+  }
+
+  const isPreviewHost = host.endsWith(".pages.dev");
+  const finalizePreview = (res) => {
+    if (!isPreviewHost) return res;
+    const headers = new Headers(res.headers);
+    headers.set("x-robots-tag", "noindex, nofollow");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  };
 
   if (url.pathname === "/") {
     const asset = new URL("/home/index.html", url);
@@ -241,13 +358,13 @@ export async function onRequest(context) {
     if (response.headers.has("x-robots-tag")) {
       const headers = new Headers(response.headers);
       headers.delete("x-robots-tag");
-      return new Response(response.body, {
+      return finalizePreview(new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
         headers
-      });
+      }));
     }
-    return response;
+    return finalizePreview(response);
   }
 
   const toolId = (url.pathname === "/tools" || url.pathname === "/tools/" || url.pathname === "/tools/index.html")
@@ -258,9 +375,9 @@ export async function onRequest(context) {
     if (response.ok && (response.headers.get("content-type") || "").includes("text/html")) {
       const toolsMap = await fetchJsonAsset(context, url, "/data/seo-tools.json");
       const tool = toolsMap && toolsMap[toolId];
-      if (tool) return rewriteWithHtmlRewriter(response, buildToolSeo(toolId, tool));
+      if (tool) return finalizePreview(rewriteWithHtmlRewriter(response, buildToolSeo(toolId, tool)));
     }
-    return response;
+    return finalizePreview(response);
   }
 
   const articleId = (url.pathname === "/blog" || url.pathname === "/blog/" || url.pathname === "/blog/index.html")
@@ -271,10 +388,30 @@ export async function onRequest(context) {
     if (response.ok && (response.headers.get("content-type") || "").includes("text/html")) {
       const shard = await fetchJsonAsset(context, url, `/data/seo-articles-${fnv1aShard(articleId)}.json`);
       const article = shard && shard[articleId];
-      if (article) return rewriteWithHtmlRewriter(response, buildArticleSeo(articleId, article));
+      if (article) {
+        const seo = buildArticleSeo(articleId, article);
+        if (CURATED_ARTICLE_IDS.has(articleId)) {
+          seo.robots = "index, follow, max-image-preview:large, max-snippet:-1";
+          const chunk = await fetchJsonAsset(context, url, "/data/articles/bodies/chunk-450.json");
+          const full = Array.isArray(chunk)
+            ? chunk.find((item) => item && item.id === articleId)
+            : (chunk && Object.values(chunk).find((item) => item && item.id === articleId));
+          if (full) {
+            seo.ssrArticleHtml = buildSsrArticleHtml(full);
+          }
+        } else {
+          seo.robots = "noindex, follow";
+          seo.xRobotsTag = "noindex, follow";
+        }
+        return finalizePreview(rewriteWithHtmlRewriter(response, seo));
+      }
+      /* Unknown article ID: never index thin/blank hub shells on query URLs. */
+      const headers = new Headers(response.headers);
+      headers.set("x-robots-tag", "noindex, follow");
+      return finalizePreview(new Response(response.body, { status: response.status, statusText: response.statusText, headers }));
     }
-    return response;
+    return finalizePreview(response);
   }
 
-  return context.next();
+  return finalizePreview(await context.next());
 }
