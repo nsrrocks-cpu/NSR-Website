@@ -1391,12 +1391,15 @@ function tvStockQuote(symbol) {
   }
   var body = JSON.stringify({
     symbols: { tickers: [ticker], query: { types: [] } },
-    columns: ['close', 'change', 'high', 'low', 'volume', 'name']
+    columns: ['close', 'change', 'high', 'low', 'volume', 'name', 'update_mode']
   });
   var parse = function (j) {
     if (j && j.data && j.data.length && j.data[0].d && j.data[0].d[0] != null && isFinite(+j.data[0].d[0])) {
       var d = j.data[0].d;
-      return { price: +d[0], change: d[1] != null ? +d[1] : null, high: d[2] != null ? +d[2] : null, low: d[3] != null ? +d[3] : null, vol: d[4] != null ? +d[4] : null, name: d[5] || (idxInfo && idxInfo.label) || null, exchange: ticker.split(':')[0] };
+      // Anonymous scanner quotes are often 15-min delayed ("delayed_streaming_900").
+      // Never let a delayed TV quote overwrite a fresher real-time Yahoo quote.
+      var mode = d[6] != null ? String(d[6]) : '';
+      return { price: +d[0], change: d[1] != null ? +d[1] : null, high: d[2] != null ? +d[2] : null, low: d[3] != null ? +d[3] : null, vol: d[4] != null ? +d[4] : null, name: d[5] || (idxInfo && idxInfo.label) || null, exchange: ticker.split(':')[0], updateMode: mode, delayed: /^delayed/i.test(mode) };
     }
     return null;
   };
@@ -1414,6 +1417,50 @@ function tvStockQuote(symbol) {
       return fetchTimeout(direct, 2500, opts).then(function (r) { return r.json(); }).then(parse).catch(function () { return null; });
     });
 }
+/* Previous session close from a Yahoo chart meta payload. regularMarketChangePercent
+   is the live day change for every range; chartPreviousClose is only the close
+   before the requested range, so it is the last-resort fallback. */
+function yahooPrevClose(m, price) {
+  if (!m) return null;
+  if (price != null && isFinite(price) && price > 0) {
+    var pct = m.regularMarketChangePercent;
+    if (pct != null && isFinite(+pct) && +pct > -99.9) {
+      var pc = price / (1 + (+pct) / 100);
+      if (isFinite(pc) && pc > 0) return pc;
+    }
+  }
+  if (m.chartPreviousClose != null && isFinite(+m.chartPreviousClose) && +m.chartPreviousClose > 0) return +m.chartPreviousClose;
+  if (m.previousClose != null && isFinite(+m.previousClose) && +m.previousClose > 0) return +m.previousClose;
+  return null;
+}
+function yahooQuoteFromResult(result) {
+  var m = result && result.meta;
+  if (!m || m.regularMarketPrice == null || !isFinite(+m.regularMarketPrice) || +m.regularMarketPrice <= 0) return null;
+  var price = +m.regularMarketPrice;
+  return {
+    price: price,
+    time: m.regularMarketTime ? +m.regularMarketTime * 1000 : null,
+    prevClose: yahooPrevClose(m, price),
+    high: m.regularMarketDayHigh != null && isFinite(+m.regularMarketDayHigh) ? +m.regularMarketDayHigh : null,
+    low: m.regularMarketDayLow != null && isFinite(+m.regularMarketDayLow) ? +m.regularMarketDayLow : null,
+    source: 'Yahoo live'
+  };
+}
+/* Lightweight real-time Yahoo quote (1-bar chart, ~1 KB) via the same-origin
+   relay. Falls back to the existing multi-route chart fetch when the site is
+   served statically without Pages Functions. */
+function yahooQuote(symbol) {
+  var raw = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?interval=1d&range=1d';
+  var relay = '/api/market?url=' + encodeURIComponent(raw);
+  return fetchJSON(relay, 2500).then(function (j) {
+    var r = j && j.chart && j.chart.result && j.chart.result[0];
+    var q = yahooQuoteFromResult(r);
+    if (!q) throw new Error('empty quote');
+    return q;
+  }).catch(function () {
+    return yahooChart(symbol, '1d', '1d').then(yahooQuoteFromResult).catch(function () { return null; });
+  });
+}
 function stockData(symbol, tf) {
   var p = yahooParams(tf);
   return Promise.all([yahooChart(symbol, p.interval, p.range), tvStockQuote(symbol)]).then(function (r) {
@@ -1422,18 +1469,25 @@ function stockData(symbol, tf) {
     if (candles.length > 600) candles = candles.slice(candles.length - 600);
     var m = r[0].meta || {};
     var tv = r[1];
-    // TradingView exchange price = live anchor (actual exchange data)
-    if (tv && tv.price != null && isFinite(tv.price) && tv.price > 0) {
+    // Only use TradingView as the live anchor when it is real-time (not delayed).
+    // NSE/BSE scanner quotes are delayed_streaming_900, so for Nifty they freeze
+    // at the previous close while Yahoo already carries the live exchange tick.
+    var tvLive = !!(tv && !tv.delayed && tv.price != null && isFinite(tv.price) && tv.price > 0);
+    if (tvLive) {
       m.price = tv.price;
       m.liveTime = Date.now();
-      m.exchange = (tv.exchange ? tv.exchange + ' · ' : '') + (m.exchange || '');
+      m.exchange = tv.exchange || m.fullExchangeName || m.exchangeName || m.exchange || '';
       if (tv.change != null && isFinite(tv.change)) m.prevClose = tv.price / (1 + tv.change / 100);
       if (tv.high != null && isFinite(tv.high)) m.tvHigh = tv.high;
       if (tv.low != null && isFinite(tv.low)) m.tvLow = tv.low;
     } else {
-      m.price = m.regularMarketPrice;
+      m.price = m.regularMarketPrice != null && isFinite(+m.regularMarketPrice) && +m.regularMarketPrice > 0 ? +m.regularMarketPrice : null;
       // Yahoo regularMarketTime is Unix seconds — convert to milliseconds for patchLiveEdge
       m.liveTime = m.regularMarketTime ? m.regularMarketTime * 1000 : null;
+      if (m.price != null) m.prevClose = yahooPrevClose(m, m.price);
+      m.exchange = m.fullExchangeName || m.exchangeName || m.exchange || '';
+      if (m.regularMarketDayHigh != null) m.tvHigh = +m.regularMarketDayHigh;
+      if (m.regularMarketDayLow != null) m.tvLow = +m.regularMarketDayLow;
     }
     return {
       candles: candles,
@@ -1443,7 +1497,8 @@ function stockData(symbol, tf) {
         price: m.price, prevClose: m.prevClose,
         liveTime: m.liveTime,
         high52: m.fiftyTwoWeekHigh, low52: m.fiftyTwoWeekLow,
-        exchange: m.exchange
+        exchange: m.exchange,
+        priceSource: tvLive ? 'TradingView' : 'Yahoo live'
       }
     };
   });
@@ -4060,13 +4115,24 @@ function syncLiveQuote() {
       }
     }).catch(function () {}).then(function () { S._quoteInFlight = false; });
   }
-  // Stocks & Indices: real-time TradingView NSE/BSE/NASDAQ quote every second
+  // Stocks & Indices: live exchange quote every second. Use TradingView only when
+  // it is real-time; if the scanner marks it delayed (NSE/BSE are 15-min delayed),
+  // sync from Yahoo's live quote instead so Nifty never sticks at a stale price.
   S._quoteInFlight = true;
   return tvStockQuote(sym).then(function (tv) {
-    if (tv && tv.price != null && isFinite(tv.price) && S.mode === mode && S.symbol === sym) {
+    if (S.mode !== mode || S.symbol !== sym) return;
+    if (tv && !tv.delayed && tv.price != null && isFinite(tv.price)) {
       var prevClose = (tv.change != null && isFinite(tv.change)) ? (tv.price / (1 + tv.change / 100)) : null;
       applyLiveTick(tv.price, Date.now(), { source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s', prevClose: prevClose, high: tv.high, low: tv.low });
+      return;
     }
+    return yahooQuote(sym).then(function (q) {
+      if (!q || q.price == null || S.mode !== mode || S.symbol !== sym) return;
+      var ts = q.time || Date.now();
+      // Skip identical re-renders; only paint when the exchange tick moved.
+      if (S.meta && S.meta.price != null && q.price === S.meta.price && ts <= (S.meta.liveTime || 0)) return;
+      applyLiveTick(q.price, ts, { source: q.source, prevClose: q.prevClose, high: q.high, low: q.low });
+    });
   }).catch(function () {}).then(function () { S._quoteInFlight = false; });
 }
 
@@ -4338,8 +4404,10 @@ function refreshWatchPrices() {
       return;
     }
     jobs.push(stockData(w.symbol, '1d').then(function (d) {
-      var c = last(d.candles), prevC = d.candles.length > 1 ? d.candles[d.candles.length - 2].c : null;
-      watchPrices[w.symbol] = { price: d.meta.price != null ? d.meta.price : (c && c.c), chg: prevC && c ? (c.c - prevC) / prevC * 100 : null };
+      var c = last(d.candles);
+      var px = d.meta.price != null ? d.meta.price : (c && c.c);
+      var pc = d.meta.prevClose != null ? d.meta.prevClose : (d.candles.length > 1 ? d.candles[d.candles.length - 2].c : null);
+      watchPrices[w.symbol] = { price: px, chg: pc && px ? (px - pc) / pc * 100 : null };
     }).catch(function () {}));
   });
   Promise.all(jobs).then(renderWatch);
@@ -4416,8 +4484,10 @@ function renderStockBoard() {
   var jobs = BOARD_STOCKS.map(function (sym) {
     return stockData(sym, '1d').then(function (d) {
       var closes = d.candles.slice(-30).map(function (c) { return c.c; });
-      var c = last(d.candles), prevC = d.candles.length > 1 ? d.candles[d.candles.length - 2].c : null;
-      return { sym: sym, name: d.meta.name, price: d.meta.price != null ? d.meta.price : (c && c.c), cur: d.meta.currency, chg: prevC && c ? (c.c - prevC) / prevC * 100 : 0, closes: closes, vol: c && c.v };
+      var c = last(d.candles);
+      var px = d.meta.price != null ? d.meta.price : (c && c.c);
+      var pc = d.meta.prevClose != null ? d.meta.prevClose : (d.candles.length > 1 ? d.candles[d.candles.length - 2].c : null);
+      return { sym: sym, name: d.meta.name, price: px, cur: d.meta.currency, chg: pc && px ? (px - pc) / pc * 100 : 0, closes: closes, vol: c && c.v };
     }).catch(function () { return null; });
   });
   Promise.all(jobs).then(function (res) {
@@ -4456,7 +4526,7 @@ function pickOf(mode, symbol) {
       name: (d.meta && d.meta.name) || symbol,
       price: d.meta && d.meta.price != null ? d.meta.price : c.c,
       cur: (d.meta && d.meta.currency) || '',
-      chg: p && p.c ? (c.c - p.c) / p.c * 100 : null,
+      chg: d.meta && d.meta.prevClose ? (d.meta.price - d.meta.prevClose) / d.meta.prevClose * 100 : (p && p.c ? (c.c - p.c) / p.c * 100 : null),
       score: sc.overall,
       rsi: last(ind.rsi),
       trend: s200 != null ? (c.c > s200 ? 'up' : 'down') : s50 != null ? (c.c > s50 ? 'up' : 'down') : 'flat'
@@ -4866,7 +4936,7 @@ window.MP = {
   backtest: runBacktest, resample: resample, state: S,
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
   wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote,
-  tvStockQuote: tvStockQuote, TV_INDEX_MAP: TV_INDEX_MAP
+  tvStockQuote: tvStockQuote, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
 };
 if (typeof document !== 'undefined' && document.getElementById('chartCanvas')) init();
 })();
