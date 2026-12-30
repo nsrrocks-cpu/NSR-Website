@@ -879,9 +879,9 @@ function computeChances(candles, ind, scores, ai) {
         aiP = (h === 1 ? aiModel.current.p1 : aiModel.current.p5) * 100;
         var aSkill = v.brierSkill != null ? v.brierSkill : 0;
         var aAuc = v.auc != null ? v.auc : 0.5;
-        aiProven = aSkill > 0 && aAuc > 0.5;
-        // Only out-of-sample skill earns weight; unproven models stay a tiny nudge.
-        aiW = aiProven ? clamp(0.16 + aSkill * 12, 0.16, 0.50) : 0.05;
+        aiProven = aiHasEdge(aSkill, aAuc, v.acc, v.baseAcc);
+        // Only meaningful out-of-sample skill earns weight; unproven models stay a tiny nudge.
+        aiW = aiProven ? clamp(0.16 + aSkill * 8, 0.16, 0.40) : 0.05;
         var aiUse = aiProven ? aiP : 50 + (aiP - 50) * 0.4;
         finalP = clamp(aiW * aiUse + (1 - aiW) * finalP, 3, 97);
       }
@@ -2404,9 +2404,18 @@ var AI_TEMP = 0.25;
 function aiCalibrate(rawP) {
   return clamp(aiSigmoid(AI_TEMP * aiLogit(rawP)), 0.02, 0.98);
 }
-function aiGateProb(p, baseUp, skill, auc) {
+/* An edge only counts as "proven" when out-of-sample skill is meaningful,
+   not merely positive: Brier skill >= 2%, AUC >= 0.54 and accuracy at least
+   1 point above the baseline. Tiny positive noise (skill 0.001-0.01) is
+   common on noisy price series and must never be sold as a proven edge. */
+function aiHasEdge(skill, auc, acc, baseAcc) {
+  if (!(skill >= 0.02 && auc >= 0.54)) return false;
+  if (acc != null && baseAcc != null && acc < baseAcc + 1) return false;
+  return true;
+}
+function aiGateProb(p, baseUp, skill, auc, acc, baseAcc) {
   var base = clamp(baseUp != null ? baseUp : 0.5, 0.15, 0.85);
-  var k = (skill > 0 && auc > 0.5) ? clamp(0.5 + skill * 80, 0.5, 1) : 0.25;
+  var k = aiHasEdge(skill, auc, acc, baseAcc) ? clamp(0.5 + skill * 10, 0.5, 0.85) : 0.2;
   return clamp(aiSigmoid(aiLogit(base) + k * (aiLogit(p) - aiLogit(base))), 0.02, 0.98);
 }
 function aiEvalPredictions(pairs) {
@@ -2547,12 +2556,12 @@ function aiCurrentPrediction(model, candles, ind, patMap) {
   var v1 = model.validation.h1 || {}, v5 = model.validation.h5 || {};
   var rawP1 = aiPredictRaw(model.final.h1, x);
   var calP1 = aiCalibrate(rawP1);
-  var p1 = aiGateProb(calP1, model.baseUp1 != null ? model.baseUp1 : 0.5, v1.brierSkill, v1.auc);
+  var p1 = aiGateProb(calP1, model.baseUp1 != null ? model.baseUp1 : 0.5, v1.brierSkill, v1.auc, v1.acc, v1.baseAcc);
   var rawP5 = rawP1, calP5, p5;
   if (model.final.h5) {
     rawP5 = aiPredictRaw(model.final.h5, x);
     calP5 = aiCalibrate(rawP5);
-    p5 = aiGateProb(calP5, model.baseUp5 != null ? model.baseUp5 : 0.5, v5.brierSkill, v5.auc);
+    p5 = aiGateProb(calP5, model.baseUp5 != null ? model.baseUp5 : 0.5, v5.brierSkill, v5.auc, v5.acc, v5.baseAcc);
   } else {
     calP5 = calP1;
     p5 = clamp(0.5 + (p1 - 0.5) * 0.78, 0.05, 0.95);
@@ -2577,8 +2586,8 @@ function aiCurrentPrediction(model, candles, ind, patMap) {
     skill5: v5.brierSkill != null ? v5.brierSkill : 0,
     auc1: v1.auc != null ? v1.auc : 0.5,
     auc5: v5.auc != null ? v5.auc : 0.5,
-    edge1: !!(v1.brierSkill > 0 && v1.auc > 0.5),
-    edge5: !!(v5.brierSkill > 0 && v5.auc > 0.5),
+    edge1: aiHasEdge(v1.brierSkill, v1.auc, v1.acc, v1.baseAcc),
+    edge5: aiHasEdge(v5.brierSkill, v5.auc, v5.acc, v5.baseAcc),
     swingAtr1: swingAtr1, swingAtr5: swingAtr5,
     expPct1: atrPct != null ? swingAtr1 * atrPct * 100 : null,
     expPct5: atrPct != null ? swingAtr5 * atrPct * 100 : null,
@@ -2590,9 +2599,14 @@ function aiFitHorizon(candles, ind, h, patMap, cache) {
   if (samples.length < 50) return null;
   var wf = aiWalkForward(samples, h);
   if (!wf) return null;
-  var statsAll = aiFitStats(samples);
-  var logFinal = aiTrainLog(samples, statsAll);
-  var regFinal = aiTrainReg(samples, statsAll);
+  // The live final model learns only from labels that are already CLOSED candles
+  // (never the still-forming last bar at n-1). Out-of-sample folds above still
+  // score/predict it for the latest closed row, since their label is the live bar.
+  var closed = samples.filter(function (s) { return s.i + h < candles.length - 1; });
+  if (closed.length < 50) closed = samples;
+  var statsAll = aiFitStats(closed);
+  var logFinal = aiTrainLog(closed, statsAll);
+  var regFinal = aiTrainReg(closed, statsAll);
   return {
     samples: samples.length, wf: wf,
     logFinal: logFinal, regFinal: regFinal, baseAy: wf.baseAy, baseUp: wf.baseUp
@@ -2674,9 +2688,9 @@ function aiDriverList(drivers, max) {
 function aiPlainDirection(p) {
   p = clamp(p == null ? 0.5 : p, 0, 1);
   var pc = Math.round(p * 100);
-  if (pc >= 53) return { dir: 'up', pct: pc, text: 'leans UP (' + pc + '% chance higher)', short: 'leans UP (' + pc + '% higher)' };
-  if (pc <= 47) return { dir: 'down', pct: 100 - pc, text: 'leans DOWN (' + (100 - pc) + '% chance lower)', short: 'leans DOWN (' + (100 - pc) + '% lower)' };
-  return { dir: 'flat', pct: pc, text: 'no clear direction (' + pc + '% higher — basically a coin flip)', short: 'sees no clear direction (' + pc + '% higher, basically 50/50)' };
+  if (pc >= 53) return { dir: 'up', pct: pc, text: 'leans UP (' + pc + '% chance higher)', short: 'leans UP (' + pc + '% chance higher)' };
+  if (pc <= 47) return { dir: 'down', pct: 100 - pc, text: 'leans DOWN (' + (100 - pc) + '% chance lower)', short: 'leans DOWN (' + (100 - pc) + '% chance lower)' };
+  return { dir: 'flat', pct: pc, text: 'no clear direction (' + pc + '% chance higher — basically a coin flip)', short: 'sees no clear direction (' + pc + '% chance higher, basically 50/50)' };
 }
 function aiPlainReliability(ai) {
   if (!ai || !ai.validation || !ai.validation.h1 || !ai.current) return null;
@@ -2690,8 +2704,14 @@ function aiPlainReliability(ai) {
   var label = proven ? (skill >= 0.03 ? 'Good edge' : 'Small proven edge') : 'No proven edge';
   var note;
   if (acc != null && base != null) {
-    note = 'Right ' + acc + '% of the time vs ' + base + '% for simply guessing the more common direction (' + n + ' unseen past candles). ';
-    note += proven ? (skill >= 0.03 ? 'A solid statistical edge — still odds, not certainty.' : 'A small statistical edge — still odds, not certainty.') : 'Treat its direction call as close to a coin flip.';
+    note = 'Right ' + acc + '% vs ' + base + '% baseline over ' + n + ' unseen past candles. ';
+    if (proven) {
+      note += skill >= 0.03 ? 'A solid statistical edge — still odds, not certainty.' : 'A small statistical edge — still odds, not certainty.';
+    } else if (acc <= base) {
+      note += 'No better than guessing so far — treat its direction call as a coin flip.';
+    } else {
+      note += 'The edge is too small to trust yet — treat any lean as weak, not proven.';
+    }
   } else note = 'Not enough history to test yet.';
   return { label: label, tone: proven ? 'good' : 'warn', proven: proven, acc: acc, base: base, n: n, skill: skill, auc: auc, samples: ai.samples1 || 0, note: note };
 }
@@ -2896,7 +2916,7 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
   });
 
   var rows = [];
-  var hits = 0, misses = 0, evaluated = 0, totalClosed = 0;
+  var hits = 0, misses = 0, evaluated = 0, totalClosed = 0, noCalls = 0;
   for (var i = n - 1; i >= start; i--) {
     var c = candles[i];
     var isLive = (i === n - 1);
@@ -2918,11 +2938,13 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
       var aDir = aiPlain.dir === 'up' ? 'UP' : aiPlain.dir === 'down' ? 'DOWN' : 'FLAT';
       var aSign = aDir === 'UP' ? 1 : aDir === 'DOWN' ? -1 : 0;
       var aConf = aDir === 'FLAT' ? 50 : aiPlain.pct;
-      var aTarget = c.c;
+      var aTarget = null;
       var swing = !isLive && ai.valSwing && ai.valSwing[i] != null ? ai.valSwing[i]
         : (isLive && ai.current && ai.current.swingAtr1 != null ? ai.current.swingAtr1 : null);
-      if (swing != null && aSign !== 0) aTarget = c.c + aSign * clamp(swing, 0.35, 1.6) * pred.atr;
-      else if (aSign !== 0) aTarget = c.c + aSign * clamp(Math.abs(aiP - 50) / 30, 0.35, 1.2) * pred.atr;
+      if (aSign !== 0) {
+        if (swing != null) aTarget = c.c + aSign * clamp(swing, 0.35, 1.6) * pred.atr;
+        else aTarget = c.c + aSign * clamp(Math.abs(aiP - 50) / 30, 0.35, 1.2) * pred.atr;
+      }
       pred = Object.assign({}, pred, {
         predDir: aDir, confidence: aConf, targetClose: aTarget,
         reason: aiModelTag + ': ' + aiPlain.text + (pred.pattern ? ' · ' + pred.pattern : ''),
@@ -2940,8 +2962,12 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
       actualNextTime = nxt.t;
       actualPct = c.c > 0 ? ((nxt.c - c.c) / c.c) * 100 : 0;
       actualDir = Math.abs(actualPct) < 0.005 ? 'FLAT' : (nxt.c > c.c ? 'UP' : 'DOWN');
-      if (pred.predDir === 'FLAT' || actualDir === 'FLAT') {
+      if (actualDir === 'FLAT') {
         outcome = 'FLAT';
+      } else if (pred.predDir === 'FLAT') {
+        // A no-call is not a FLAT prediction and not a hit/miss — show what actually happened.
+        outcome = 'NO_CALL';
+        noCalls++;
       } else if (pred.predDir === actualDir) {
         outcome = 'HIT';
         hits++;
@@ -3011,6 +3037,7 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
       evaluated: evaluated,
       hits: hits,
       misses: misses,
+      noCalls: noCalls,
       totalClosed: totalClosed,
       rate: evaluated > 0 ? Math.round((hits / evaluated) * 100) : null,
       aiValidation: ai && ai.validation ? {
@@ -3146,12 +3173,12 @@ function renderLastCandles() {
   var acc = res.accuracy;
 
   var dirCls = nxt.predDir === 'UP' ? 'up' : nxt.predDir === 'DOWN' ? 'dn' : '';
-  var dirTxt = (nxt.predDir === 'UP' ? 'BULLISH ▲ (' + nxt.confidence + '%)' : nxt.predDir === 'DOWN' ? 'BEARISH ▼ (' + nxt.confidence + '%)' : 'NEUTRAL ◆ (50%)') + (nxt.model && nxt.model.indexOf('AI') === 0 ? ' · 🤖 AI' : '');
+  var dirTxt = (nxt.predDir === 'UP' ? 'BULLISH ▲ (' + nxt.confidence + '%)' : nxt.predDir === 'DOWN' ? 'BEARISH ▼ (' + nxt.confidence + '%)' : 'NO CALL ◆ (coin flip)') + (nxt.model && nxt.model.indexOf('AI') === 0 ? ' · 🤖 AI' : '');
   var liveLeft = fmtCountdown(nxt.formingCloseTime - now);
 
   var accText = acc.evaluated > 0
-    ? '<b>' + acc.hits + ' / ' + acc.evaluated + ' matched (' + acc.rate + '%)</b> on closed candles'
-    : 'Not enough directional bars yet';
+    ? '<b>' + acc.hits + ' / ' + acc.evaluated + ' matched (' + acc.rate + '%)</b> on directional calls' + (acc.noCalls ? ' · ' + acc.noCalls + ' coin-flip no-calls' : '')
+    : 'No directional calls yet' + (acc.noCalls ? ' (' + acc.noCalls + ' coin-flip no-calls)' : '');
   if (acc.aiValidation) accText = '🤖 <b>AI check on ' + acc.aiValidation.nVal + ' unseen past candles: ' + acc.aiValidation.acc + '% right vs ' + acc.aiValidation.baseAcc + '% baseline</b> · ' + accText;
 
   var aiMomHtml = (S.ai && S.ai.current) ? '<div class="lc-ai-mom">🤖 <b>AI momentum read:</b> ' + esc(aiMomentumShort(S.ai, fc)) + '</div>' : '';
@@ -3224,8 +3251,8 @@ function renderLastCandles() {
     var predBadge = r.predDir === 'UP'
       ? '<span class="lc-badge up">NEXT UP ▲ ' + r.confidence + '%</span>'
       : r.predDir === 'DOWN'
-        ? '<span class="lc-badge dn">NEXT DN ▼ ' + r.confidence + '%</span>'
-        : '<span class="lc-badge flat">NEXT FLAT ◆ 50%</span>';
+        ? '<span class="lc-badge dn">NEXT DOWN ▼ ' + r.confidence + '%</span>'
+        : '<span class="lc-badge flat">NO CALL ◆ 50/50</span>';
     var actualHtml;
     if (r.isLive) {
       actualHtml = '<span class="lc-badge live" id="lcLiveCountdown">⏳ ' + liveLeft + '</span><small class="lc-reason">Forms next candle</small>';
@@ -3233,17 +3260,21 @@ function renderLastCandles() {
       actualHtml = '<span class="lc-hit">✓ HIT (' + fmtPct(r.actualPct, true) + ')</span><small class="lc-reason">at ' + fmtHms(r.actualNextTime) + '</small>';
     } else if (r.outcome === 'MISS') {
       actualHtml = '<span class="lc-miss">✗ MISS (' + fmtPct(r.actualPct, true) + ')</span><small class="lc-reason">at ' + fmtHms(r.actualNextTime) + '</small>';
+    } else if (r.outcome === 'NO_CALL') {
+      var actArrow = r.actualPct > 0 ? '▲' : r.actualPct < 0 ? '▼' : '•';
+      actualHtml = '<span class="lc-flat">— No call · actual ' + actArrow + ' ' + fmtPct(r.actualPct, true) + '</span><small class="lc-reason">at ' + fmtHms(r.actualNextTime) + '</small>';
     } else {
       actualHtml = '<span class="lc-flat">• FLAT (' + fmtPct(r.actualPct, true) + ')</span><small class="lc-reason">at ' + fmtHms(r.actualNextTime) + '</small>';
     }
     var patLine = r.pattern ? '<small class="lc-reason" style="color:var(--tx);font-weight:700">' + esc(r.pattern) + '</small>' : '';
     var volLine = r.volRatio != null ? '<small class="lc-reason">Vol ' + r.volRatio.toFixed(2) + '× avg</small>' : '';
+    var estTxt = r.targetClose != null ? 'Est: ' + esc(fmtPrice(r.targetClose, cur)) + ' · ' : '';
     return '<tr class="' + (r.isLive ? 'lc-row-live' : '') + '">' +
       '<td>' + tag + '</td>' +
       '<td class="lc-time"><b>' + fmtSecDateTime(r.openTime) + '</b><small>→ ' + fmtHms(r.closeTime) + '</small></td>' +
       '<td class="lc-ohlc">' + shapeBadge + '<br>O <b>' + esc(fmtPrice(r.o, cur)) + '</b> · C <b>' + esc(fmtPrice(r.c, cur)) + '</b><br>H ' + esc(fmtPrice(r.h, cur)) + ' · L ' + esc(fmtPrice(r.l, cur)) + '</td>' +
       '<td>' + (patLine || '<span class="muted small">Price action</span>') + volLine + '</td>' +
-      '<td>' + predBadge + '<small class="lc-reason">Est: ' + esc(fmtPrice(r.targetClose, cur)) + ' · ' + esc(r.reason) + '</small></td>' +
+      '<td>' + predBadge + '<small class="lc-reason">' + estTxt + esc(r.reason) + '</small></td>' +
       '<td>' + actualHtml + '</td>' +
       '</tr>';
   }).join('');
@@ -3257,7 +3288,7 @@ function renderLastCandles() {
       '</div>' +
       '<div class="lc-nextmeta">' +
         '<span>Next candle window: <b>' + fmtSecDateTime(nxt.openTime) + ' → ' + fmtHms(nxt.closeTime) + '</b></span>' +
-        '<span>Est. close: <b>' + esc(fmtPrice(nxt.targetClose, cur)) + '</b></span>' +
+        '<span>Est. close: <b>' + (nxt.targetClose != null ? esc(fmtPrice(nxt.targetClose, cur)) : '— (coin-flip call)') + '</b></span>' +
         '<span>Expected range: <b>' + esc(fmtPrice(nxt.rangeLo, cur)) + ' – ' + esc(fmtPrice(nxt.rangeHi, cur)) + '</b></span>' +
         '<span>Driver: <b>' + esc(nxt.reason) + '</b></span>' +
         aiNextSpan +
@@ -3300,7 +3331,7 @@ function updateLiveCountdowns() {
   var sNext = $('simpleNextTime');
   if (sNextRow && sNext) {
     sNextRow.hidden = false;
-    var dirArrow = data.nextCandle.predDir === 'UP' ? '▲ UP' : data.nextCandle.predDir === 'DOWN' ? '▼ DOWN' : '◆ FLAT';
+    var dirArrow = data.nextCandle.predDir === 'UP' ? '▲ UP' : data.nextCandle.predDir === 'DOWN' ? '▼ DOWN' : '◆ NO CALL';
     var nOpen = data.nextCandle.openTime, nClose = data.nextCandle.closeTime;
     var openTxt = fmtHms(nOpen), closeTxt = fmtHms(nClose);
     // daily/weekly candles close on a different date at the same clock time — show the date so it is not "05:30 → 05:30"
@@ -3586,7 +3617,7 @@ function renderChances() {
     var drv = drvList.length ? '<br>Main clues: ' + drvList.map(function (d) { return esc(d.label) + ' (' + (d.contrib > 0 ? 'favours UP' : 'favours DOWN') + ')'; }).join(' · ') : '';
     var sk = ch.ai.skill != null ? ' Brier skill <b>' + (ch.ai.skill >= 0 ? '+' : '') + (ch.ai.skill * 100).toFixed(2) + '%</b>.' : '';
     var v5t = ch.ai.valAcc5 != null ? ' 5-bar: <b>' + ch.ai.valAcc5 + '%</b> vs ' + ch.ai.baseAcc5 + '% (' + ch.ai.nVal5 + ').' : '';
-    var edgeTxt = ch.ai.proven ? '' : ' <b>No proven edge</b> — probabilities shrunk toward the base rate (treat its direction call as close to a coin flip).';
+    var edgeTxt = ch.ai.proven ? '' : ' <b>No proven edge</b> — probabilities shrunk toward the base rate (treat any lean as weak, not proven).';
     aiLine = '<div class="muted small" style="margin-top:8px">🤖 <b>AI model</b> (trained on ' + ch.ai.samples + ' past candles, walk-forward on ' + ch.ai.nVal + ' unseen candles in ' + ch.ai.folds + ' folds: <b>' + ch.ai.valAcc + '%</b> vs ' + ch.ai.baseAcc + '% baseline.' + sk + v5t + ')' + edgeTxt + ' Typical move <b>' + e1 + '</b> next candle, <b>' + e5 + '</b> over 5 (ATR-based range).' + drv + '</div>';
   }
   $('probMain').innerHTML =
@@ -3929,8 +3960,9 @@ function renderSimpleView() {
   if (aiPredEl) {
     if (pred.ai) {
       var dAi = aiPlainDirection(pred.ai.p1 / 100);
+      var dAi5 = aiPlainDirection(pred.ai.p5 / 100);
       var dAiArrow = dAi.dir === 'up' ? '▲ ' : dAi.dir === 'down' ? '▼ ' : '◆ ';
-      aiPredEl.textContent = dAiArrow + dAi.text + ' · next 5: ' + pred.ai.p5 + '% higher' + (pred.ai.proven ? '' : ' · no proven edge');
+      aiPredEl.textContent = dAiArrow + dAi.text + ' · next 5 candles: ' + dAi5.text + (pred.ai.proven ? '' : ' · no proven edge');
     } else aiPredEl.textContent = '— needs 90+ candles';
   }
   if (aiMoveEl) aiMoveEl.textContent = pred.expectedMovePct != null ? '±' + Math.abs(pred.expectedMovePct).toFixed(2) + '% next candle · ±' + (pred.expectedMove5Pct != null ? Math.abs(pred.expectedMove5Pct).toFixed(2) : '—') + '% over 5 (typical range)' : '—';
@@ -4935,7 +4967,7 @@ window.MP = {
   aggregatePeriods: aggregatePeriods, previousDayFromDaily: previousDayFromDaily, previousPeriodFromDaily: previousPeriodFromDaily,
   isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, INDEX_ALIASES: INDEX_ALIASES,
   chances: computeChances, suggestions: makeSuggestions,
-  aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
+  aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, aiHasEdge: aiHasEdge, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
   aiPlain: { labels: AI_FEATURE_LABELS, drivers: aiDriverList, direction: aiPlainDirection, reliability: aiPlainReliability, agreement: aiAgreement, momentumRead: aiMomentumRead, momentumShort: aiMomentumShort },
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
   cryptoSuggestions: cryptoSuggestions, stockSuggestions: stockSuggestions,
