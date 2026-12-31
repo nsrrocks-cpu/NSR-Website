@@ -1680,6 +1680,15 @@ function yahooSearchSymbol(q) {
   }).catch(function () { return null; });
 }
 /* ---------- live-edge helpers: keep the chart's right edge at "now" ---------- */
+/* Normalise timeframe labels/aliases (legacy URLs used 60m/240m/D/W) so a
+   link can never silently load daily candles under a 60M label. */
+function normalizeTf(tf) {
+  if (tf == null) return null;
+  var raw = String(tf).trim();
+  if (raw === '1M') return '1M';
+  var map = { '1m': '1m', '5m': '5m', '15m': '15m', '30m': '15m', '1h': '1h', '60m': '1h', '4h': '4h', '240m': '4h', '1d': '1d', 'd': '1d', 'day': '1d', '1w': '1w', 'w': '1w', 'week': '1w', '1mo': '1M', 'month': '1M' };
+  return map[raw.toLowerCase()] || null;
+}
 function tfMsFor(tf) {
   return { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000, '1d': 86400000, '1w': 604800000, '1M': 28 * 86400000 }[tf] || null;
 }
@@ -3801,7 +3810,15 @@ function recalcPlan() {
   var entry = parseFloat($('plEntry').value), stop = parseFloat($('plStop').value), target = parseFloat($('plTarget').value);
   var dir = $('plDir').value === 'long' ? 1 : -1;
   function cell(lab, val, cls) { return '<div class="btstat"><small>' + lab + '</small><b class="' + (cls || '') + '">' + val + '</b></div>'; }
+  var plan = S.tradePlan;
+  var setupTxt = '';
+  if (plan && plan.main) {
+    if (plan.dir === 0) setupTxt = 'WAIT — conditional ' + (dir > 0 ? 'long' : 'short') + ' breakout only (no directional call)';
+    else if (plan.dir === dir) setupTxt = 'Matches analysis bias (' + (plan.dir > 0 ? 'long' : 'short') + ')';
+    else setupTxt = 'Custom — opposite to analysis bias (' + (plan.dir > 0 ? 'long' : 'short') + ')';
+  }
   var html = cell('Live price', fmtPriceInr(price, cur), '') + cell('Direction', dir > 0 ? 'LONG' : 'SHORT', dir > 0 ? 'up' : 'dn');
+  if (setupTxt) html += cell('Setup', setupTxt, plan && plan.dir !== 0 && plan.dir === dir ? 'up' : '');
   if (entry && stop && target) {
     var risk = Math.abs(entry - stop), rew = Math.abs(target - entry);
     var rr = risk > 0 ? rew / risk : 0;
@@ -3811,7 +3828,7 @@ function recalcPlan() {
       cell('Reward : Risk', '1 : ' + rr.toFixed(1), rr >= 2 ? 'up' : rr >= 1 ? '' : 'dn') +
       cell('Distance to stop', ((Math.abs(price - stop) / price) * 100).toFixed(2) + '%');
     var sim = simulateHold(S.candles, risk, rew, dir, 150);
-    if (sim && sim.winProb != null) html += cell('Est. win chance', sim.winProb.toFixed(0) + '%', sim.winProb >= 50 ? 'up' : 'dn');
+    if (sim && sim.winProb != null) html += cell('Chance target before stop', sim.winProb.toFixed(0) + '%', sim.winProb >= 50 ? 'up' : 'dn');
   }
   $('planGrid').innerHTML = html;
   renderForecast(); renderHold();
@@ -3824,7 +3841,7 @@ function autoPlan() {
   var dir = pl ? pl.dir : ((S.scores && S.scores.overall < 0) ? -1 : 1);
   var entry = pl ? pl.trigger : price;
   var stop = pl ? pl.stop : entry - dir * 2 * atr;
-  var target = pl ? pl.target2 : entry + dir * 4 * atr;
+  var target = pl ? pl.target1 : entry + dir * 4 * atr;
   $('plDir').value = dir > 0 ? 'long' : 'short';
   $('plEntry').value = +entry.toFixed(entry >= 1 ? 2 : 6);
   $('plStop').value = +stop.toFixed(stop >= 1 ? 2 : 6);
@@ -4032,7 +4049,16 @@ function pricePrediction(candles, ind, scores, chances, ai) {
     var aiDirSentence = aiDirNow.dir === 'flat'
       ? 'AI sees no clear direction for the next candle (basically a coin flip)'
       : 'AI ' + aiDirNow.text + ' for the next candle';
-    out.advice += ' ' + aiDirSentence + ', typical move ±' + (out.expectedMovePct != null ? Math.abs(out.expectedMovePct).toFixed(2) + '%' : '—') + '. ' + (aiRelNow ? 'Checked on ' + aiRelNow.n + ' unseen past candles: right ' + aiRelNow.acc + '% vs ' + aiRelNow.base + '% baseline — ' + aiRelNow.label.toLowerCase() + '.' : '');
+    var aiProvenNow = !!ai.current.edge1;
+    var aiOpposesPlan = out.dir !== 0 && ((out.dir > 0 && aiDirNow.dir === 'down') || (out.dir < 0 && aiDirNow.dir === 'up'));
+    if (!aiProvenNow && aiOpposesPlan) {
+      out.advice += ' Unproven AI model ' + aiDirNow.text + ' — no proven edge, so it does not override the plan above.';
+    } else if (!aiProvenNow && aiDirNow.dir !== 'flat') {
+      out.advice += ' Unproven AI model ' + aiDirNow.text + ' (weak, no proven edge — the plan above is driven by trend and historical odds).';
+    } else {
+      out.advice += ' ' + aiDirSentence + ', typical move ±' + (out.expectedMovePct != null ? Math.abs(out.expectedMovePct).toFixed(2) + '%' : '—') + '.';
+    }
+    out.advice += ' ' + (aiRelNow ? 'Checked on ' + aiRelNow.n + ' unseen past candles: right ' + aiRelNow.acc + '% vs ' + aiRelNow.base + '% baseline — ' + aiRelNow.label.toLowerCase() + '.' : '');
   }
 
   var pats = scores && scores.factors ? scores.factors.filter(function (f) { return f.label.indexOf('Pattern:') === 0; }) : [];
@@ -4146,6 +4172,9 @@ function renderAll() {
   S._stockCands = [];
   renderChances();
   recalcPlan();
+  // Auto-fill the Entry & Exit plan from the unified trade plan on first load
+  // (never overwrite manual edits: only when the fields are empty).
+  if (!$('plEntry').value && S.tradePlan && S.tradePlan.main) autoPlan();
   S.viewEnd = -1; S.hoverIdx = -1;
   drawChart();
 }
@@ -4189,7 +4218,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
   if (mode === 'stock') symbol = INDEX_ALIASES[String(symbol || '').trim().toUpperCase()] || symbol;
   // close crypto WS stream when switching away from crypto (no free WS for stocks/MCX)
   if (mode !== 'crypto') wsDisconnect();
-  S.mode = mode; S.symbol = symbol; if (tf) S.tf = tf;
+  S.mode = mode; S.symbol = symbol; if (tf) S.tf = normalizeTf(tf) || S.tf;
   setModeUI();
   $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
   $('searchInput').value = symbol;
@@ -4217,7 +4246,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
       $('newsList').textContent = 'Loading news…';
       loadNews(q).then(function (items) {
         renderNews(items);
-        if (S.scores && S.candles.length) { S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances); renderChances(); }
+        if (S.scores && S.candles.length) { S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan); renderChances(); }
       }).catch(function () { $('newsList').innerHTML = '<span class="muted">News feed unavailable right now (proxy busy). Try Refresh, or open the News tab again by reloading the symbol.</span>'; });
     }
     startPolling();
@@ -4875,7 +4904,7 @@ function init() {
   if (['stock', 'crypto', 'mcom'].indexOf(params.get('type')) >= 0) S.mode = params.get('type');
   if (params.get('symbol')) S.symbol = params.get('symbol');
   if (S.mode === 'mcom' && !MCX_CONVERSION[S.symbol]) S.symbol = 'GC=F'; // MCX deep links open on Gold
-  if (params.get('tf')) S.tf = params.get('tf');
+  if (params.get('tf')) S.tf = normalizeTf(params.get('tf')) || S.tf;
 
   // mode + timeframe
   $('tabStock').addEventListener('click', function () { S.mode = 'stock'; setModeUI(); $('searchInput').focus(); });
@@ -5092,7 +5121,7 @@ window.MP = {
   roundStep: roundStep, roundNumberLevels: roundNumberLevels, buildConfluence: buildConfluence,
   aggregatePeriods: aggregatePeriods, previousDayFromDaily: previousDayFromDaily, previousPeriodFromDaily: previousPeriodFromDaily,
   isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, INDEX_ALIASES: INDEX_ALIASES,
-  chances: computeChances, suggestions: makeSuggestions,
+  normalizeTf: normalizeTf, chances: computeChances, suggestions: makeSuggestions,
   aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, aiHasEdge: aiHasEdge, aiGateProb: aiGateProb, tradePlan: buildTradePlan, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
   aiPlain: { labels: AI_FEATURE_LABELS, drivers: aiDriverList, direction: aiPlainDirection, reliability: aiPlainReliability, agreement: aiAgreement, momentumRead: aiMomentumRead, momentumShort: aiMomentumShort },
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
