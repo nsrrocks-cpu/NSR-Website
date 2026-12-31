@@ -1435,8 +1435,16 @@ function parseYahoo(result) {
   var candles = [];
   for (var i = 0; i < ts.length; i++) {
     var c = q.close ? q.close[i] : null;
-    if (c == null) continue;
-    candles.push({ t: ts[i] * 1000, o: q.open[i], h: q.high[i], l: q.low[i], c: c, v: q.volume ? (q.volume[i] || 0) : 0 });
+    var o = q.open ? q.open[i] : null, h = q.high ? q.high[i] : null, l = q.low ? q.low[i] : null;
+    // Yahoo sometimes returns a placeholder/forming row with O=H=L=0 (seen on
+    // futures/MCX underlyings like GC=F/SI=F/CL=F). Keeping it would put a zero
+    // low in the chart and blow up ATR, stops and targets — drop it instead.
+    if (c == null || !isFinite(c) || c <= 0) continue;
+    if (o == null || h == null || l == null || !isFinite(o) || !isFinite(h) || !isFinite(l)) continue;
+    if (o <= 0 || h <= 0 || l <= 0) continue;
+    var hi = Math.max(h, c, o), lo = Math.min(l, c, o);
+    if (!(hi > 0) || !(lo > 0)) continue;
+    candles.push({ t: ts[i] * 1000, o: o, h: hi, l: lo, c: c, v: q.volume ? (q.volume[i] || 0) : 0 });
   }
   return candles;
 }
@@ -1707,6 +1715,13 @@ function patchLiveEdge(candles, price, refTime, tf) {
   var ms = tfMsFor(tf);
   if (ms == null) return candles;
   var last = candles[candles.length - 1];
+  // Defensive: never fold a live tick into a malformed last bar (bad O/H/L
+  // from an upstream feed would otherwise poison ATR and every stop/target).
+  if (!(last.o > 0) || !(last.h > 0) || !(last.l > 0) || last.h < last.l || last.h < last.c || last.l > last.c) {
+    last.o = last.c > 0 ? last.c : price;
+    last.h = Math.max(last.o, price);
+    last.l = Math.min(last.o, price);
+  }
   var gap = refTime - last.t;
   if (gap <= 0) {
     // last candle is current/future - just fold the live price into it
@@ -3806,7 +3821,7 @@ function renderHold() {
 function recalcPlan() {
   if (!$('planGrid') || !S.candles.length) return;
   var cur = (S.meta && S.meta.currency) || '';
-  var price = last(S.ind.closes);
+  var price = (S.meta && S.meta.price != null && isFinite(S.meta.price) && S.meta.price > 0) ? S.meta.price : last(S.ind.closes);
   var entry = parseFloat($('plEntry').value), stop = parseFloat($('plStop').value), target = parseFloat($('plTarget').value);
   var dir = $('plDir').value === 'long' ? 1 : -1;
   function cell(lab, val, cls) { return '<div class="btstat"><small>' + lab + '</small><b class="' + (cls || '') + '">' + val + '</b></div>'; }
@@ -5121,7 +5136,7 @@ window.MP = {
   roundStep: roundStep, roundNumberLevels: roundNumberLevels, buildConfluence: buildConfluence,
   aggregatePeriods: aggregatePeriods, previousDayFromDaily: previousDayFromDaily, previousPeriodFromDaily: previousPeriodFromDaily,
   isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, INDEX_ALIASES: INDEX_ALIASES,
-  normalizeTf: normalizeTf, chances: computeChances, suggestions: makeSuggestions,
+  normalizeTf: normalizeTf, parseYahoo: parseYahoo, chances: computeChances, suggestions: makeSuggestions,
   aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, aiHasEdge: aiHasEdge, aiGateProb: aiGateProb, tradePlan: buildTradePlan, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
   aiPlain: { labels: AI_FEATURE_LABELS, drivers: aiDriverList, direction: aiPlainDirection, reliability: aiPlainReliability, agreement: aiAgreement, momentumRead: aiMomentumRead, momentumShort: aiMomentumShort },
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
