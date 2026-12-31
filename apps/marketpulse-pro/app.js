@@ -1363,31 +1363,70 @@ function proxyURLs(rawUrl) {
              settled: [{ok,data|err,url,ms}] } */
 function fetchFastest(rawUrl, validate, msPer) {
   var urls = proxyURLs(rawUrl);
-  var left = urls.length;
+  var customProxy = S.settings.proxy ? S.settings.proxy.replace('{url}', encodeURIComponent(rawUrl)) : null;
+  // Stage 1: native / same-origin routes. Stage 2: public CORS proxies only
+  // when every direct route failed or returned an invalid payload — keeps
+  // dead third-party proxies out of the normal path (no console/network noise).
+  function isDirect(u) {
+    return u === rawUrl || u === customProxy ||
+      u.indexOf('/api/market?') === 0 ||
+      u.indexOf('query1.finance.yahoo.com') >= 0 ||
+      u.indexOf('query2.finance.yahoo.com') >= 0;
+  }
+  var direct = urls.filter(isDirect);
+  var fallback = urls.filter(function (u) { return !isDirect(u); });
+  if (!direct.length) { direct = fallback; fallback = []; }
   var settled = [];
   var fastest = null, second = null;
   return new Promise(function (resolve) {
-    if (!left) { resolve({ fastest: null, second: null, settled: [] }); return; }
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      resolve({ fastest: fastest, second: second, settled: settled });
+    }
     function consider(res) {
       settled.push(res);
       if (res.ok && res.data != null && (!validate || validate(res.data))) {
         if (!fastest) fastest = res;
         else if (!second) second = res;
       }
-      --left;
-      if ((fastest && second) || left === 0) resolve({ fastest: fastest, second: second, settled: settled });
     }
-    urls.forEach(function (u) {
-      var st = Date.now();
-      fetchTimeout(u, msPer || 10000).then(function (r) { return r.json(); }).then(function (j) {
-        consider({ ok: true, data: j, url: u, ms: Date.now() - st });
-      }, function (e) {
-        consider({ ok: false, err: e && e.message, url: u, ms: Date.now() - st });
-      });
+    function fire(list) {
+      return Promise.all(list.map(function (u) {
+        var st = Date.now();
+        return fetchTimeout(u, msPer || 10000).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        }).then(function (j) {
+          consider({ ok: true, data: j, url: u, ms: Date.now() - st });
+        }, function (e) {
+          consider({ ok: false, err: e && e.message, url: u, ms: Date.now() - st });
+        });
+      }));
+    }
+    if (!direct.length) { finish(); return; }
+    fire(direct).then(function () {
+      if (fastest || !fallback.length) return finish();
+      return fire(fallback).then(finish);
     });
   });
 }
 /* Backward-compatible: returns the fastest valid anchor's data. */
+function normalizeSymbol(mode, raw) {
+  var s = String(raw == null ? '' : raw).trim();
+  if (!s) return s;
+  if (mode === 'stock') {
+    var up = s.toUpperCase();
+    return resolveStockLocal(up) || INDEX_ALIASES[up] || RENAMED_TICKERS[up] || up;
+  }
+  if (mode === 'crypto') return s.toUpperCase().replace(/\s+/g, '');
+  if (mode === 'mcom') {
+    var mu = s.toUpperCase().replace(/\s+/g, ' ');
+    return MCX_ALIASES[mu] || MCX_ALIASES[mu.replace(/\s+/g, '')] || mu;
+  }
+  return s;
+}
 function fetchFirstJSON(rawUrl, validate, msPer) {
   return fetchFastest(rawUrl, validate, msPer).then(function (r) {
     if (!r.fastest) {
@@ -1787,15 +1826,19 @@ function loadCandles(mode, symbol, tf) {
   if (mode !== 'mcom') return p.then(function (d) {
     // reference time we trust as "now": exchange quote time for stocks
     // (Yahoo regularMarketTime), wall-clock for 24/7 crypto/MCX feeds
-    var refTime = mode === 'crypto' ? (WS.price != null ? WS.time : (d.meta.price != null ? Date.now() : null))
+    var wsSame = mode === 'crypto' && WS.mode === 'crypto' && WS.sym === wsSymbolFor(mode, symbol);
+    var refTime = mode === 'crypto' ? ((wsSame && WS.price != null) ? WS.time : (d.meta.price != null ? Date.now() : null))
       : d.meta.liveTime;
     patchLiveEdge(d.candles, d.meta.price, refTime, tf);
     // crypto: keep a Binance WS stream open so ticks push instantly
-    // (faster than any poll - chart updates the millisecond a tick arrives)
+    // (faster than any poll - chart updates the millisecond a tick arrives).
+    // Guard against a stale load finishing after the user switched symbols.
     if (mode === 'crypto') {
-      wsConnect('crypto', symbol, function (price, time) {
-        wsTick(price, time);
-      });
+      if (S.mode === 'crypto' && S.symbol === symbol) {
+        wsConnect('crypto', symbol, function (price, time) {
+          wsTick(price, time);
+        });
+      }
       if (WS.sym === symbol && WS.mode === 'crypto' && WS.price != null) {
         patchLiveEdge(d.candles, WS.price, WS.time, tf);
         d.meta.price = WS.price;
@@ -1946,10 +1989,28 @@ function applyLiveTick(price, time, extras) {
   }
   renderQuote();
   drawChart();
+  // Always recompute scores/chances/plan/suggestions on every live tick so the UI
+  // stays consistent between 15s full polls (even when candles don't roll).
+  // Throttled: only recompute if enough time has passed since the last recompute,
+  // to avoid duplicate work when multiple ticks arrive in quick succession.
+  var now = Date.now();
+  var recomputeScore = !S._lastScoreRecompute || now - S._lastScoreRecompute >= 600;
+  if (recomputeScore) {
+    S._lastScoreRecompute = now;
+    S.ind = computeIndicators(S.candles);
+    S.scores = scoreAll(S.candles, S.ind, S.tf);
+    S.chances = computeChances(S.candles, S.ind, S.scores, S.ai);
+    S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
+    S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
+    renderScores(); renderChances(); renderSimpleView();
+    // Keep plan panel live price/metrics in sync with ticks (doesn't overwrite manual inputs)
+    if (typeof recalcPlan === 'function') { try { recalcPlan(); } catch (e) {} }
+    // Refresh level distances from live price (lightweight; uses cached levelData when same key)
+    if (typeof renderLevels === 'function') { try { renderLevels(); } catch (e) {} }
+  }
   var candleRolled = S.candles.length !== prevLen;
   if (candleRolled) {
-    // Recompute indicators/patterns on candle roll so predictions stay fresh
-    S.ind = computeIndicators(S.candles);
+    // Recompute patterns on candle roll so patterns stay fresh
     var off = Math.max(0, S.candles.length - 50);
     S.patterns = detectPatterns(S.candles.slice(off), 14).map(function (p) { p.idx = p.idx + off; p.ago = S.candles.length - 1 - p.idx; return p; }).sort(function (a, b) { return b.idx - a.idx; });
     renderPatterns();
@@ -4245,27 +4306,40 @@ function showChartMsg(msg) {
   el.hidden = false; el.innerHTML = msg;
 }
 function loadSymbol(mode, symbol, tf, silent, retryStage) {
-  if (mode === 'stock') symbol = INDEX_ALIASES[String(symbol || '').trim().toUpperCase()] || symbol;
-  // close crypto WS stream when switching away from crypto (no free WS for stocks/MCX)
-  if (mode !== 'crypto') wsDisconnect();
+  symbol = normalizeSymbol(mode, symbol);
+  // close crypto WS stream when switching away from crypto or to another coin
+  if (mode !== 'crypto' || (WS.sym && WS.sym !== wsSymbolFor(mode, symbol))) wsDisconnect();
   S.mode = mode; S.symbol = symbol; if (tf) S.tf = normalizeTf(tf) || S.tf;
   setModeUI();
   $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
   $('searchInput').value = symbol;
   hideSuggest();
-  if (!silent) { S.newsSentiment = null; showChartMsg('⏳ Loading ' + esc(symbol) + ' (' + S.tf.toUpperCase() + ')…'); }
+  if (!silent) {
+    S.newsSentiment = null;
+    S._riskManual = false; S._rkCurManual = false;
+    S._lastLiveAnalysis = 0; S._liveAnalysisPrice = null;
+    ['plEntry', 'plStop', 'plTarget', 'tmEntry', 'tmStop', 'tmTarget'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
+    showChartMsg('⏳ Loading ' + esc(symbol) + ' (' + S.tf.toUpperCase() + ')…');
+  }
+  if (!S.paused) {
+    setLiveBadge(mode === 'mcom' ? 'LIVE · MCX' : mode === 'crypto' ? 'LIVE · CRYPTO' : 'LIVE');
+    var liveElReset = $('liveTxt'); if (liveElReset) liveElReset.title = '';
+  }
+  S._quoteId = (S._quoteId || 0) + 1; // invalidate an in-flight quote from the previous symbol
+  S._quoteInFlight = false;
   var loadId = (S._loadId = (S._loadId || 0) + 1);
   return loadCandles(mode, symbol, S.tf).then(function (data) {
     if (loadId !== S._loadId) return;
     if (!data.candles || data.candles.length < 2) throw new Error('Not enough candles returned');
     S.candles = data.candles; S.meta = data.meta;
     showChartMsg(null);
-    ['plEntry', 'plStop', 'plTarget', 'tmEntry', 'tmStop', 'tmTarget'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     renderAll();
-    if (mode === 'stock' && S.meta.priceSource === 'Yahoo live') {
-      setLiveBadge('LIVE · ' + (S.meta.exchange || 'EXCHANGE'));
-      var liveEl0 = $('liveTxt');
-      if (liveEl0) liveEl0.title = 'Real-time exchange quote via Yahoo Finance';
+    if (!S.paused) {
+      if (mode === 'stock') {
+        setLiveBadge('LIVE · ' + (S.meta.exchange || 'EXCHANGE'));
+        var liveEl0 = $('liveTxt');
+        if (liveEl0) liveEl0.title = S.meta.priceSource === 'Yahoo live' ? 'Real-time exchange quote via Yahoo Finance' : 'Live quote via ' + (S.meta.priceSource || 'market feed');
+      } else if (mode === 'mcom') setLiveBadge('LIVE · MCX');
     }
     ensureDailyContext();
     S.lastUpdate = Date.now();
@@ -4282,7 +4356,6 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     startPolling();
   }).catch(function (err) {
     if (loadId !== S._loadId) return;
-    console.error(err);
     // transient failure while refreshing the same symbol: keep the last good chart
     if (silent && S.candles.length && S.symbol === symbol && S.mode === mode) {
       toast('Refresh failed — showing last data for ' + symbol);
@@ -4304,15 +4377,18 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
       var suffix = stage === 0 ? '.NS' : stage === 1 ? '.BO' : null;
       if (suffix) { toast('Trying ' + symbol + suffix + '…'); loadSymbol('stock', symbol + suffix, tf, false, stage + 1); return; }
     }
+    console.error(err);
     showSymbolNotFound(mode, symbol, err && err.message);
   });
 }
 function syncLiveQuote() {
   if (S.paused || document.hidden || !S.candles.length || S._quoteInFlight) return Promise.resolve();
   var mode = S.mode, sym = S.symbol;
+  var qid = (S._quoteId = (S._quoteId || 0) + 1);
+  function finishQuote() { if (S._quoteId === qid) S._quoteInFlight = false; }
   // Crypto: WS pushes sub-second ticks; only hit REST fallback if WS silent >2.5s
   if (mode === 'crypto') {
-    if (WS.sym === sym && WS.sock && WS.sock.readyState === 1 && Date.now() - WS.time < 2500) {
+    if (WS.mode === 'crypto' && WS.sym === sym && WS.sock && WS.sock.readyState === 1 && Date.now() - WS.time < 2500) {
       return Promise.resolve();
     }
     S._quoteInFlight = true;
@@ -4328,7 +4404,7 @@ function syncLiveQuote() {
     return raceFirst([function () { return restBinance; }, function () { return restBybit; }])
       .then(function (q) {
         if (q && S.mode === mode && S.symbol === sym) applyLiveTick(q.price, q.time, q);
-      }).catch(function () {}).then(function () { S._quoteInFlight = false; });
+      }).catch(function () {}).then(finishQuote);
   }
   // MCX Commodities: real-time TradingView MCX quote every second
   if (mode === 'mcom') {
@@ -4338,7 +4414,7 @@ function syncLiveQuote() {
         var prevClose = (tv.change != null && isFinite(+tv.change)) ? (+tv.close / (1 + (+tv.change) / 100)) : null;
         applyLiveTick(+tv.close, Date.now(), { source: 'TV MCX 1s', prevClose: prevClose, high: tv.high, low: tv.low });
       }
-    }).catch(function () {}).then(function () { S._quoteInFlight = false; });
+    }).catch(function () {}).then(finishQuote);
   }
   // Stocks & Indices: sync from Yahoo's live exchange quote first (it carries the
   // current NSE/BSE/NASDAQ tick with an exchange timestamp). Anonymous TradingView
@@ -4362,22 +4438,23 @@ function syncLiveQuote() {
         applyLiveTick(tv.price, Date.now(), { source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s', prevClose: prevClose, high: tv.high, low: tv.low });
       }
     });
-  }).catch(function () {}).then(function () { S._quoteInFlight = false; });
+  }).catch(function () {}).then(finishQuote);
 }
 
 function startPolling() {
   if (S.pollTimer) clearInterval(S.pollTimer);
   var secs = +S.settings.refresh || 0;
   if (!secs) return;
-  S._pollTick = 0;
+  S._lastHistPoll = Date.now();
   S.pollTimer = setInterval(function () {
     if (S.paused || document.hidden) return;
-    S._pollTick++;
     // 1. Every tick (default 1s): fast non-overlapping exchange quote sync
     syncLiveQuote();
-    // 2. Every 15s (never overlapping): full candle history + indicators + watchlist refresh
-    if (S._pollTick % 15 === 0 && !S._histInFlight) {
+    // 2. Every 15s regardless of the quote interval (never overlapping):
+    //    full candle history + indicators + watchlist refresh
+    if (Date.now() - (S._lastHistPoll || 0) >= 15000 && !S._histInFlight) {
       S._histInFlight = true;
+      S._lastHistPoll = Date.now();
       var keepEnd = S.viewEnd;
       var mode = S.mode, sym = S.symbol, tf = S.tf;
       loadCandles(mode, sym, tf).then(function (data) {
