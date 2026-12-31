@@ -4049,11 +4049,11 @@ function pricePrediction(candles, ind, scores, chances, ai) {
     out.chance = main.chance;
     out.signal = plan.dir > 0 ? 'buy' : plan.dir < 0 ? 'sell' : 'wait';
     if (plan.dir > 0) {
-      out.advice = 'Lean is up — wait for the entry trigger (close above ' + fmtPriceInr(main.trigger, cur) + '), then stop-loss ' + fmtPriceInr(main.stop, cur) + ' and target ' + fmtPriceInr(main.target1, cur) + '.';
+      out.advice = 'Lean is up — wait for the entry trigger (close above ' + fmtPriceTxt(main.trigger, cur) + '), then stop-loss ' + fmtPriceTxt(main.stop, cur) + ' and target ' + fmtPriceTxt(main.target1, cur) + '.';
     } else if (plan.dir < 0) {
-      out.advice = 'Lean is down — wait for the entry trigger (close below ' + fmtPriceInr(main.trigger, cur) + '), then stop-loss ' + fmtPriceInr(main.stop, cur) + ' and target ' + fmtPriceInr(main.target1, cur) + '.';
+      out.advice = 'Lean is down — wait for the entry trigger (close below ' + fmtPriceTxt(main.trigger, cur) + '), then stop-loss ' + fmtPriceTxt(main.stop, cur) + ' and target ' + fmtPriceTxt(main.target1, cur) + '.';
     } else {
-      out.advice = 'Signals are mixed — no directional call yet. Long breakout plan: close above ' + fmtPriceInr(plan.bull.trigger, cur) + ' (stop ' + fmtPriceInr(plan.bull.stop, cur) + ', target ' + fmtPriceInr(plan.bull.target1, cur) + (plan.bull.chance != null ? ', past hit ' + plan.bull.chance + '%' : '') + '). Short breakdown plan: close below ' + fmtPriceInr(plan.bear.trigger, cur) + ' (stop ' + fmtPriceInr(plan.bear.stop, cur) + ', target ' + fmtPriceInr(plan.bear.target1, cur) + (plan.bear.chance != null ? ', past hit ' + plan.bear.chance + '%' : '') + ').';
+      out.advice = 'Signals are mixed — no directional call yet. Long breakout plan: close above ' + fmtPriceTxt(plan.bull.trigger, cur) + ' (stop ' + fmtPriceTxt(plan.bull.stop, cur) + ', target ' + fmtPriceTxt(plan.bull.target1, cur) + (plan.bull.chance != null ? ', past hit ' + plan.bull.chance + '%' : '') + '). Short breakdown plan: close below ' + fmtPriceTxt(plan.bear.trigger, cur) + ' (stop ' + fmtPriceTxt(plan.bear.stop, cur) + ', target ' + fmtPriceTxt(plan.bear.target1, cur) + (plan.bear.chance != null ? ', past hit ' + plan.bear.chance + '%' : '') + ').';
     }
   }
   // AI model (previous data → current candle → upcoming move)
@@ -4131,8 +4131,8 @@ function renderSimpleView() {
   if (sLab) sLab.textContent = isDir ? 'Stop loss (' + dirWord + ')' : (pl ? 'Stop loss (' + dirWord + ' breakout)' : 'Stop loss');
   var dirTarget = pl ? pl.target1 : (pred.target != null ? pred.target : pred.targetUp);
   var dirStop = pl ? pl.stop : pred.stop;
-  $('simpleTarget').textContent = dirTarget != null ? fmtPriceInr(dirTarget, cur) : '—';
-  $('simpleStop').textContent = dirStop != null ? fmtPriceInr(dirStop, cur) : '—';
+  $('simpleTarget').textContent = dirTarget != null ? fmtPriceTxt(dirTarget, cur) : '—';
+  $('simpleStop').textContent = dirStop != null ? fmtPriceTxt(dirStop, cur) : '—';
   var chEl = $('simpleChance');
   if (chEl) chEl.textContent = pl && pl.chance != null ? pl.chance + '% target before stop (history)' : '—';
   $('simplePred').textContent = pred.up != null ? '▲ ' + pred.up + '% up · ▼ ' + pred.down + '% down' : '—';
