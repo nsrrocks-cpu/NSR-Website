@@ -4518,15 +4518,23 @@ function startPolling() {
         drawChart();
       } catch (e) { /* keep UI responsive */ }
     }
-    // 3. Every 15s regardless of the quote interval (never overlapping):
-    //    full candle history + indicators + watchlist refresh
+    // 3. Every 15s (+ up to 5s grace for a slow fetch) regardless of the quote
+    //    interval (never overlapping): full candle history + indicators + AI model
+    //    + watchlist refresh. Precise predictions need the full reload, so a
+    //    reload is allowed up to 20s total before it is abandoned.
     if (Date.now() - (S._lastHistPoll || 0) >= 15000 && !S._histInFlight && !S._loading) {
       S._histInFlight = true;
       S._lastHistPoll = Date.now();
       var keepEnd = S.viewEnd;
       var mode = S.mode, sym = S.symbol, tf = S.tf;
-      loadCandles(mode, sym, tf).then(function (data) {
-        if (!data.candles.length || S.mode !== mode || S.symbol !== sym || S.tf !== tf) return;
+      var histId = (S._histId = (S._histId || 0) + 1);
+      var histTimer = setTimeout(function () {
+        if (S._histId === histId) S._histInFlight = false;
+      }, 20000);
+      Promise.resolve().then(function () { return loadCandles(mode, sym, tf); }).then(function (data) {
+        if (S._histId !== histId) return;
+        if (S.mode !== mode || S.symbol !== sym || S.tf !== tf) return;
+        if (!data.candles.length) return;
         S.candles = data.candles; S.meta = data.meta;
         var wasAtEnd = keepEnd === -1 || keepEnd >= S.candles.length;
         renderAll();
@@ -4534,7 +4542,10 @@ function startPolling() {
         if (!wasAtEnd) { S.viewEnd = keepEnd; drawChart(); }
         S.lastUpdate = Date.now();
         refreshWatchPrices();
-      }).catch(function () {}).then(function () { S._histInFlight = false; });
+      }).catch(function () {}).then(function () {
+        clearTimeout(histTimer);
+        if (S._histId === histId) S._histInFlight = false;
+      });
     }
   }, secs * 1000);
 }
