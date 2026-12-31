@@ -19,6 +19,8 @@ function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch 
 
 /* ---------- formatting ---------- */
 function fmtPriceInr(v, cur) { return fmtPrice(v, cur) + inrTag(v, cur); }
+/* Plain-text version (no HTML tags) for panels that escape their strings, e.g. Suggestions. */
+function fmtPriceTxt(v, cur) { return fmtPrice(v, cur) + inrText(v, cur); }
 function inrText(price, cur) {
   if (!S.usdInr || cur === '₹' || !isFinite(price)) return '';
   return ' (≈ ₹' + (price * S.usdInr).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ')';
@@ -926,30 +928,39 @@ function makeSuggestions(candles, ind, scores, chances, plan) {
   function planLevels(pl) {
     if (!pl) return null;
     var lv = {};
-    lv['Entry trigger (' + (pl.dir > 0 ? 'close above' : 'close below') + ')'] = fmtPriceInr(pl.trigger, cur);
-    lv['Stop-loss (2×ATR)'] = fmtPriceInr(pl.stop, cur);
-    lv['Target 1 (1.5R)'] = fmtPriceInr(pl.target1, cur);
-    lv['Target 2 (2R)'] = fmtPriceInr(pl.target2, cur);
+    lv['Entry trigger (' + (pl.dir > 0 ? 'close above' : 'close below') + ')'] = fmtPriceTxt(pl.trigger, cur);
+    lv['Stop-loss (2×ATR)'] = fmtPriceTxt(pl.stop, cur);
+    lv['Target 1 (1.5R)'] = fmtPriceTxt(pl.target1, cur);
+    lv['Target 2 (2R)'] = fmtPriceTxt(pl.target2, cur);
     lv['Chance target before stop (past setups)'] = pl.chance != null ? pl.chance + '%' : '—';
     return lv;
   }
   if (plan && plan.dir > 0) {
-    var upWord = scores.overall >= 25 ? 'Bias: consider LONG setups only' : 'Bias: mild LONG lean — wait for the trigger';
-    add('buy', '🟢', upWord, 'Overall score is positive' + (adx != null ? ' and ADX ' + adx.toFixed(0) + ' shows ' + (adx >= 25 ? 'a strong trend — ride it' : 'a developing trend') : '') + '. ' + (plan.basis ? 'Setup: ' + plan.basis + '. ' : '') + 'Wait for the entry trigger rather than chasing, and place the stop below it.',
+    add('buy', '🟢', 'Bias: consider LONG setups only', 'Overall score is positive' + (adx != null ? ' and ADX ' + adx.toFixed(0) + ' shows ' + (adx >= 25 ? 'a strong trend — ride it' : 'a developing trend') : '') + '. ' + (plan.basis ? 'Setup: ' + plan.basis + '. ' : '') + 'Wait for the entry trigger rather than chasing, and place the stop below it.',
       planLevels(plan.main));
   } else if (plan && plan.dir < 0) {
-    var dnWord = scores.overall <= -25 ? 'Bias: avoid buying / consider SHORT setups' : 'Bias: mild SHORT lean — wait for the trigger';
-    add('sell', '🔴', dnWord, 'Overall score is negative' + (adx != null ? ' (ADX ' + adx.toFixed(0) + ')' : '') + '. ' + (plan.basis ? 'Setup: ' + plan.basis + '. ' : '') + 'Prefer selling rallies near resistance or waiting for the entry trigger, and keep the stop above it.',
+    add('sell', '🔴', 'Bias: avoid buying / consider SHORT setups', 'Overall score is negative' + (adx != null ? ' (ADX ' + adx.toFixed(0) + ')' : '') + '. ' + (plan.basis ? 'Setup: ' + plan.basis + '. ' : '') + 'Prefer selling rallies near resistance or waiting for the entry trigger, and keep the stop above it.',
       planLevels(plan.main));
   } else {
     var triggerLv = {};
-    if (plan && plan.bull) triggerLv['Bullish trigger — close above resistance'] = fmtPriceInr(plan.bull.trigger, cur) + ' · stop ' + fmtPriceInr(plan.bull.stop, cur) + ' · target ' + fmtPriceInr(plan.bull.target1, cur) + (plan.bull.chance != null ? ' · past hit ' + plan.bull.chance + '%' : '');
-    else if (res) triggerLv['Bullish trigger — close above resistance'] = fmtPriceInr(res.price, cur);
-    if (plan && plan.bear) triggerLv['Bearish trigger — close below support'] = fmtPriceInr(plan.bear.trigger, cur) + ' · stop ' + fmtPriceInr(plan.bear.stop, cur) + ' · target ' + fmtPriceInr(plan.bear.target1, cur) + (plan.bear.chance != null ? ' · past hit ' + plan.bear.chance + '%' : '');
-    else if (sup) triggerLv['Bearish trigger — close below support'] = fmtPriceInr(sup.price, cur);
-    if (last(ind.sma20) != null && price < last(ind.sma20)) triggerLv['Trend repair — close above SMA20'] = fmtPriceInr(last(ind.sma20), cur);
-    if (last(ind.sma200) != null && price < last(ind.sma200)) triggerLv['Long-term repair — close above SMA200'] = fmtPriceInr(last(ind.sma200), cur);
-    add('info', '🟡', 'Bias: NEUTRAL — wait for a trigger', 'Score and next-candle odds do not agree yet, so there is no directional call. Two breakout plans with stop-loss and historical hit-rate:',
+    if (plan && plan.bull) triggerLv['Bullish trigger — close above resistance'] = fmtPriceTxt(plan.bull.trigger, cur) + ' · stop ' + fmtPriceTxt(plan.bull.stop, cur) + ' · target ' + fmtPriceTxt(plan.bull.target1, cur) + (plan.bull.chance != null ? ' · past hit ' + plan.bull.chance + '%' : '');
+    else if (res) triggerLv['Bullish trigger — close above resistance'] = fmtPriceTxt(res.price, cur);
+    if (plan && plan.bear) triggerLv['Bearish trigger — close below support'] = fmtPriceTxt(plan.bear.trigger, cur) + ' · stop ' + fmtPriceTxt(plan.bear.stop, cur) + ' · target ' + fmtPriceTxt(plan.bear.target1, cur) + (plan.bear.chance != null ? ' · past hit ' + plan.bear.chance + '%' : '');
+    else if (sup) triggerLv['Bearish trigger — close below support'] = fmtPriceTxt(sup.price, cur);
+    if (last(ind.sma20) != null && price < last(ind.sma20)) triggerLv['Trend repair — close above SMA20'] = fmtPriceTxt(last(ind.sma20), cur);
+    if (last(ind.sma200) != null && price < last(ind.sma200)) triggerLv['Long-term repair — close above SMA200'] = fmtPriceTxt(last(ind.sma200), cur);
+    var oddsP = chances && chances.horizons && chances.horizons[1] ? chances.horizons[1].p : null;
+    var why;
+    if (Math.abs(scores.overall) >= 25 && oddsP != null && ((scores.overall > 0 && oddsP < 45) || (scores.overall < 0 && oddsP > 55))) {
+      why = 'Trend score and next-candle odds point in opposite directions, so there is no directional call.';
+    } else if (Math.abs(scores.overall) >= 25 && oddsP != null && Math.abs(oddsP - 50) > 4) {
+      why = 'Trend score and next-candle odds do not agree yet, so there is no directional call.';
+    } else if (Math.abs(scores.overall) < 15) {
+      why = 'Score is close to zero and next-candle odds are near 50/50, so direction is unclear. The best trade right now may be no trade.';
+    } else {
+      why = 'Trend score is not strong enough to call a direction yet. Watch these conditional breakout triggers:';
+    }
+    add('info', '🟡', 'Bias: NEUTRAL — wait for a trigger', why + ' Two breakout plans with stop-loss and historical hit-rate:',
       Object.keys(triggerLv).length ? triggerLv : null);
   }
   if (plan && plan.dir !== 0) {
@@ -958,10 +969,14 @@ function makeSuggestions(candles, ind, scores, chances, plan) {
   }
   if (rsi != null && rsi >= 70) add('warn', '⚠️', 'Overbought (RSI ' + rsi.toFixed(0) + ')', 'Momentum is stretched — chasing here has poor risk:reward. Wait for a dip or a bullish consolidation.');
   if (rsi != null && rsi <= 30) add('warn', '⚠️', 'Oversold (RSI ' + rsi.toFixed(0) + ')', 'Downside momentum is stretched — a bounce is possible, but only trust it if price reclaims SMA20 or forms a bullish pattern.');
-  if (res && (res.price - price) / price * 100 < 1.5) add('warn', '🧱', 'Resistance just above at ' + fmtPriceInr(res.price, cur), 'Price is within 1.5% of a swing resistance (×' + res.touches + ' touches). Buying right here risks hitting the ceiling — wait for a breakout close above it.');
-  if (sup && (price - sup.price) / price * 100 < 1.5) add('info', '🛟', 'Support just below at ' + fmtPriceInr(sup.price, cur), 'Price is within 1.5% of a swing support (×' + sup.touches + ' touches) — a bounce zone if buyers defend it.');
+  if (res && (res.price - price) / price * 100 < 1.5) add('warn', '🧱', 'Resistance just above at ' + fmtPriceTxt(res.price, cur), 'Price is within 1.5% of a swing resistance (×' + res.touches + ' touches). Buying right here risks hitting the ceiling — wait for a breakout close above it.');
+  if (sup && (price - sup.price) / price * 100 < 1.5) add('info', '🛟', 'Support just below at ' + fmtPriceTxt(sup.price, cur), 'Price is within 1.5% of a swing support (×' + sup.touches + ' touches) — a bounce zone if buyers defend it.');
   var pats = detectPatterns(candles.slice(Math.max(0, candles.length - 6)), 3);
+  var seenPat = {};
   pats.forEach(function (p) {
+    // Only the freshest instance of each pattern belongs in Suggestions (avoid duplicates)
+    if (seenPat[p.name]) return;
+    seenPat[p.name] = true;
     if (p.dir === 'bullish') add('buy', '🕯️', 'Pattern: ' + p.name, p.desc + '.');
     else if (p.dir === 'bearish') add('sell', '🕯️', 'Pattern: ' + p.name, p.desc + '.');
   });
@@ -972,14 +987,12 @@ function makeSuggestions(candles, ind, scores, chances, plan) {
   }
   if (chances && chances.ai && chances.ai.valAcc != null) {
     var aiInfo = chances.ai, aiProb = aiInfo.p1;
-    if (Math.abs(aiProb - 50) >= 2) {
+    // Only show the AI card in Suggestions when walk-forward validation proves an edge
+    // (the AI panel still shows the unproven lean with its honesty caveat).
+    if (aiInfo.proven && Math.abs(aiProb - 50) >= 2) {
       var aiDirTxt = aiProb >= 50 ? 'UP ' + aiProb + '%' : 'DOWN ' + (100 - aiProb) + '%';
       var aiExp = aiInfo.expPct1 != null ? ' Typical next-candle move ±' + Math.abs(aiInfo.expPct1).toFixed(2) + '% (ATR-based).' : '';
-      if (aiInfo.proven) {
-        add('info', '🤖', 'AI model: next candle ' + aiDirTxt, 'Trained on ' + aiInfo.samples + ' past candles (previous data), applied to the live forming candle. Walk-forward check on ' + aiInfo.nVal + ' unseen candles: ' + aiInfo.valAcc + '% direction accuracy vs ' + aiInfo.baseAcc + '% baseline, Brier skill ' + (aiInfo.skill >= 0 ? '+' : '') + (aiInfo.skill * 100).toFixed(2) + '% (calibrated).' + aiExp + ' Modest odds, not certainty.');
-      } else {
-        add('info', '🤖', 'AI model lean (not proven): next candle ' + aiDirTxt, 'Trained on ' + aiInfo.samples + ' past candles. Walk-forward check on ' + aiInfo.nVal + ' unseen candles: ' + aiInfo.valAcc + '% vs ' + aiInfo.baseAcc + '% baseline — no proven edge, so treat this lean as weak, not a signal to size up.' + aiExp);
-      }
+      add('info', '🤖', 'AI model: next candle ' + aiDirTxt, 'Trained on ' + aiInfo.samples + ' past candles (previous data), applied to the live forming candle. Walk-forward check on ' + aiInfo.nVal + ' unseen candles: ' + aiInfo.valAcc + '% direction accuracy vs ' + aiInfo.baseAcc + '% baseline, Brier skill ' + (aiInfo.skill >= 0 ? '+' : '') + (aiInfo.skill * 100).toFixed(2) + '% (calibrated).' + aiExp + ' Modest odds, not certainty.');
     }
   }
   if (S.newsSentiment && (S.newsSentiment.pos + S.newsSentiment.neg) >= 3) {
@@ -996,10 +1009,10 @@ function makeSuggestions(candles, ind, scores, chances, plan) {
 }
 function triggersList(price, res, sup, ind) {
   var cur = (S.meta && S.meta.currency) || '', o = {};
-  if (res) o['Bullish trigger — close above resistance'] = fmtPriceInr(res.price, cur);
-  if (sup) o['Bearish trigger — close below support'] = fmtPriceInr(sup.price, cur);
-  if (last(ind.sma20) != null && price < last(ind.sma20)) o['Trend repair — close above SMA20'] = fmtPriceInr(last(ind.sma20), cur);
-  if (last(ind.sma200) != null && price < last(ind.sma200)) o['Long-term repair — close above SMA200'] = fmtPriceInr(last(ind.sma200), cur);
+  if (res) o['Bullish trigger — close above resistance'] = fmtPriceTxt(res.price, cur);
+  if (sup) o['Bearish trigger — close below support'] = fmtPriceTxt(sup.price, cur);
+  if (last(ind.sma20) != null && price < last(ind.sma20)) o['Trend repair — close above SMA20'] = fmtPriceTxt(last(ind.sma20), cur);
+  if (last(ind.sma200) != null && price < last(ind.sma200)) o['Long-term repair — close above SMA200'] = fmtPriceTxt(last(ind.sma200), cur);
   return Object.keys(o).length ? o : null;
 }
 
@@ -1064,8 +1077,10 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
   var odds = p == null ? 50 : p;
   var provenAi = !!(ai && ai.current && ai.current.edge1);
   var dir = 0, basis = '';
-  if (sc >= 15 && odds >= 50) { dir = 1; basis = sc >= 25 ? 'trend score and next-candle odds lean up' : 'mild up trend score, odds agree'; }
-  else if (sc <= -15 && odds <= 50) { dir = -1; basis = sc <= -25 ? 'trend score and next-candle odds lean down' : 'mild down trend score, odds agree'; }
+  // Decisive trend-score bias (the rule-based read that worked well): score >= +25 / <= -25
+  // calls the direction unless next-candle odds strongly contradict it (>10 points against).
+  if (sc >= 25 && odds >= 45) { dir = 1; basis = 'trend score is strongly positive and next-candle odds are not against it'; }
+  else if (sc <= -25 && odds <= 55) { dir = -1; basis = 'trend score is strongly negative and next-candle odds are not against it'; }
   else if (p != null && odds >= 62 && provenAi && aiP != null && aiP >= 53) { dir = 1; basis = 'proven AI edge and next-candle odds lean up'; }
   else if (p != null && odds <= 38 && provenAi && aiP != null && aiP <= 47) { dir = -1; basis = 'proven AI edge and next-candle odds lean down'; }
   // Neutral lean (used only for the conditional bracket shown in Simple view)
@@ -5136,7 +5151,7 @@ window.MP = {
   roundStep: roundStep, roundNumberLevels: roundNumberLevels, buildConfluence: buildConfluence,
   aggregatePeriods: aggregatePeriods, previousDayFromDaily: previousDayFromDaily, previousPeriodFromDaily: previousPeriodFromDaily,
   isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, INDEX_ALIASES: INDEX_ALIASES,
-  normalizeTf: normalizeTf, parseYahoo: parseYahoo, chances: computeChances, suggestions: makeSuggestions,
+  normalizeTf: normalizeTf, parseYahoo: parseYahoo, fmtPriceTxt: fmtPriceTxt, chances: computeChances, suggestions: makeSuggestions,
   aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, aiHasEdge: aiHasEdge, aiGateProb: aiGateProb, tradePlan: buildTradePlan, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
   aiPlain: { labels: AI_FEATURE_LABELS, drivers: aiDriverList, direction: aiPlainDirection, reliability: aiPlainReliability, agreement: aiAgreement, momentumRead: aiMomentumRead, momentumShort: aiMomentumShort },
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
