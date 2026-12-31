@@ -293,6 +293,7 @@ var S = {
   chartType: 'candle', viewCount: 200, viewEnd: -1, hoverIdx: -1,
   compare: [], boardMode: 'gainers', allTickers: null, _loadId: 0, _stockCands: [], _exchPromise: null,
   chances: null, suggestions: null, newsSentiment: null,
+  _riskManual: false, _rkCurManual: false, _planManual: false, _loading: false,
   dailyContext: null, _dailyLoading: null, levelData: null,
   pivotMethod: storage('mp_pivotMethod', 'classic'),
   watch: storage('mp_watch2', []),
@@ -1952,8 +1953,24 @@ function setLiveBadge(text) {
 }
 /* Lightweight real-time tick update: patch the live forming candle + re-render
    quote, chart & throttled candle-prediction table without full rebuild cost. */
+function runLiveRecompute() {
+  if (S._loading || !S.candles || !S.candles.length) return;
+  if (S._liveRecomputeTimer) { clearTimeout(S._liveRecomputeTimer); S._liveRecomputeTimer = null; }
+  S._lastScoreRecompute = Date.now();
+  S.ind = computeIndicators(S.candles);
+  S.ai = getAiModel(S.candles, S.ind);
+  S.scores = scoreAll(S.candles, S.ind, S.tf);
+  S.chances = computeChances(S.candles, S.ind, S.scores, S.ai);
+  S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
+  S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
+  renderScores(); renderChances(); renderSimpleView();
+  // Keep plan panel live price/metrics in sync with ticks (doesn't overwrite manual inputs)
+  if (typeof recalcPlan === 'function') { try { recalcPlan(); } catch (e) {} }
+  // Refresh level distances from live price (lightweight; uses cached levelData when same key)
+  if (typeof renderLevels === 'function') { try { renderLevels(); } catch (e) {} }
+}
 function applyLiveTick(price, time, extras) {
-  if (!S.candles || !S.candles.length) return;
+  if (S._loading || !S.candles || !S.candles.length) return;
   if (price == null || !isFinite(price) || price <= 0) return;
   var ts = (time && isFinite(time)) ? time : Date.now();
   var tf = S.tf;
@@ -1994,19 +2011,16 @@ function applyLiveTick(price, time, extras) {
   // Throttled: only recompute if enough time has passed since the last recompute,
   // to avoid duplicate work when multiple ticks arrive in quick succession.
   var now = Date.now();
-  var recomputeScore = !S._lastScoreRecompute || now - S._lastScoreRecompute >= 600;
-  if (recomputeScore) {
-    S._lastScoreRecompute = now;
-    S.ind = computeIndicators(S.candles);
-    S.scores = scoreAll(S.candles, S.ind, S.tf);
-    S.chances = computeChances(S.candles, S.ind, S.scores, S.ai);
-    S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
-    S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
-    renderScores(); renderChances(); renderSimpleView();
-    // Keep plan panel live price/metrics in sync with ticks (doesn't overwrite manual inputs)
-    if (typeof recalcPlan === 'function') { try { recalcPlan(); } catch (e) {} }
-    // Refresh level distances from live price (lightweight; uses cached levelData when same key)
-    if (typeof renderLevels === 'function') { try { renderLevels(); } catch (e) {} }
+  var sinceRecompute = now - (S._lastScoreRecompute || 0);
+  if (!S._lastScoreRecompute || sinceRecompute >= 600) {
+    runLiveRecompute();
+  } else if (!S._liveRecomputeTimer) {
+    // Trailing recompute: a burst of ticks can skip the throttle above, so make
+    // sure the final tick in the burst still refreshes suggestions/plan/levels.
+    S._liveRecomputeTimer = setTimeout(function () {
+      S._liveRecomputeTimer = null;
+      if (!S.paused && !S._loading && S.candles && S.candles.length) runLiveRecompute();
+    }, 600 - sinceRecompute);
   }
   var candleRolled = S.candles.length !== prevLen;
   if (candleRolled) {
@@ -3470,7 +3484,7 @@ function renderLastCandles() {
         '<span class="lc-countdown" id="lcNextCountdown">Closes in ' + liveLeft + '</span>' +
       '</div>' +
       '<div class="lc-nextmeta">' +
-        '<span>Next candle window: <b>' + fmtSecDateTime(nxt.openTime) + ' → ' + fmtHms(nxt.closeTime) + '</b></span>' +
+        '<span>Next candle window: <b>' + fmtSecDateTime(nxt.openTime) + ' → ' + (new Date(nxt.openTime).toDateString() !== new Date(nxt.closeTime).toDateString() ? fmtSecDateTime(nxt.closeTime) : fmtHms(nxt.closeTime)) + '</b></span>' +
         '<span>Est. close: <b>' + (nxt.targetClose != null ? esc(fmtPrice(nxt.targetClose, cur)) : '— (coin-flip call)') + '</b></span>' +
         '<span>Expected range: <b>' + esc(fmtPrice(nxt.rangeLo, cur)) + ' – ' + esc(fmtPrice(nxt.rangeHi, cur)) + '</b></span>' +
         '<span>Driver: <b>' + esc(nxt.reason) + '</b></span>' +
@@ -3695,9 +3709,19 @@ function renderLevels() {
       '<div class="kv"><span>Target 2 (2R)</span><b class="up">' + fmtPriceInr(t2, cur) + '</b></div>' +
       '<div class="kv"><span>Chance target before stop (past setups)</span><b>' + (pl && pl.chance != null ? pl.chance + '%' : '—') + '</b></div>' +
       '<p class="muted small">Aligned with Suggestions, Simple view and Entry &amp; Exit. Auto-filled into the Risk Calculator. Check nearby swing levels before placing stops exactly on round ATR distances.</p>';
-    $('rkEntry').value = trigger.toFixed(trigger >= 1 ? 2 : 6);
-    $('rkStop').value = stop.toFixed(stop >= 1 ? 2 : 6);
-    $('rkDir').value = dirn > 0 ? 'long' : 'short';
+    // Auto-fill risk inputs from the plan only while the user hasn't edited
+    // them on this symbol; manual values must survive live ticks / polls.
+    var rkCurEl = $('rkCur');
+    if (rkCurEl && !S._rkCurManual) {
+      var symCur = (S.meta && S.meta.currency) || '';
+      var optVals = Array.prototype.map.call(rkCurEl.options || [], function (o) { return o.value; });
+      if (symCur && optVals.indexOf(symCur) >= 0) rkCurEl.value = symCur;
+    }
+    if (!S._riskManual) {
+      $('rkEntry').value = trigger.toFixed(trigger >= 1 ? 2 : 6);
+      $('rkStop').value = stop.toFixed(stop >= 1 ? 2 : 6);
+      $('rkDir').value = dirn > 0 ? 'long' : 'short';
+    }
     calcRisk();
   } else { $('atrBox').innerHTML = '<span class="muted">Not enough candles for ATR plan.</span>'; }
 
@@ -3926,6 +3950,7 @@ function recalcPlan() {
 }
 function autoPlan() {
   if (!S.candles.length) { toast('Load a symbol first'); return; }
+  S._planManual = false;
   var price = last(S.ind.closes), atr = last(S.ind.atr) || price * 0.02;
   var plan = S.tradePlan || buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
   var pl = plan && plan.main ? plan.main : null;
@@ -4262,10 +4287,10 @@ function renderAll() {
   renderSimpleView();
   S._stockCands = [];
   renderChances();
-  recalcPlan();
-  // Auto-fill the Entry & Exit plan from the unified trade plan on first load
-  // (never overwrite manual edits: only when the fields are empty).
-  if (!$('plEntry').value && S.tradePlan && S.tradePlan.main) autoPlan();
+  // Auto-fill / refresh the Entry & Exit plan from the unified trade plan
+  // unless the user has manually edited the plan fields.
+  if (!S._planManual && S.tradePlan && S.tradePlan.main) autoPlan();
+  else recalcPlan();
   S.viewEnd = -1; S.hoverIdx = -1;
   drawChart();
 }
@@ -4307,16 +4332,30 @@ function showChartMsg(msg) {
 }
 function loadSymbol(mode, symbol, tf, silent, retryStage) {
   symbol = normalizeSymbol(mode, symbol);
+  var prevKey = S.mode + '|' + S.symbol + '|' + S.tf;
   // close crypto WS stream when switching away from crypto or to another coin
   if (mode !== 'crypto' || (WS.sym && WS.sym !== wsSymbolFor(mode, symbol))) wsDisconnect();
   S.mode = mode; S.symbol = symbol; if (tf) S.tf = normalizeTf(tf) || S.tf;
+  var newKey = mode + '|' + symbol + '|' + S.tf;
+  // Block live quote/tick application while a different symbol/feed is loading so
+  // the new symbol's quote can never be painted onto the old symbol's meta/currency.
+  S._loading = true;
+  if (S._liveRecomputeTimer) { clearTimeout(S._liveRecomputeTimer); S._liveRecomputeTimer = null; }
   setModeUI();
   $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
   $('searchInput').value = symbol;
   hideSuggest();
   if (!silent) {
+    // Switching symbol / market / timeframe: clear old-symbol panels right away
+    // so stale prices, currency symbols and AI cards never linger during load.
+    if (prevKey !== newKey) {
+      resetPanels('loading…');
+      $('symTitle').textContent = mode === 'crypto' ? symbol.replace(/USDT$/, '') + ' / USDT' : mode === 'mcom' ? mcomName(symbol) : symbol;
+      $('symName').textContent = 'Loading…';
+    }
     S.newsSentiment = null;
-    S._riskManual = false; S._rkCurManual = false;
+    S._riskManual = false; S._rkCurManual = false; S._planManual = false;
+    S._lastEval = Date.now();
     S._lastLiveAnalysis = 0; S._liveAnalysisPrice = null;
     ['plEntry', 'plStop', 'plTarget', 'tmEntry', 'tmStop', 'tmTarget'].forEach(function (id) { var el = $(id); if (el) el.value = ''; });
     showChartMsg('⏳ Loading ' + esc(symbol) + ' (' + S.tf.toUpperCase() + ')…');
@@ -4330,6 +4369,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
   var loadId = (S._loadId = (S._loadId || 0) + 1);
   return loadCandles(mode, symbol, S.tf).then(function (data) {
     if (loadId !== S._loadId) return;
+    S._loading = false;
     if (!data.candles || data.candles.length < 2) throw new Error('Not enough candles returned');
     S.candles = data.candles; S.meta = data.meta;
     showChartMsg(null);
@@ -4358,6 +4398,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     if (loadId !== S._loadId) return;
     // transient failure while refreshing the same symbol: keep the last good chart
     if (silent && S.candles.length && S.symbol === symbol && S.mode === mode) {
+      S._loading = false;
       toast('Refresh failed — showing last data for ' + symbol);
       return;
     }
@@ -4377,12 +4418,13 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
       var suffix = stage === 0 ? '.NS' : stage === 1 ? '.BO' : null;
       if (suffix) { toast('Trying ' + symbol + suffix + '…'); loadSymbol('stock', symbol + suffix, tf, false, stage + 1); return; }
     }
+    S._loading = false;
     console.error(err);
     showSymbolNotFound(mode, symbol, err && err.message);
   });
 }
 function syncLiveQuote() {
-  if (S.paused || document.hidden || !S.candles.length || S._quoteInFlight) return Promise.resolve();
+  if (S.paused || document.hidden || S._loading || !S.candles.length || S._quoteInFlight) return Promise.resolve();
   var mode = S.mode, sym = S.symbol;
   var qid = (S._quoteId = (S._quoteId || 0) + 1);
   function finishQuote() { if (S._quoteId === qid) S._quoteInFlight = false; }
@@ -4453,7 +4495,7 @@ function startPolling() {
     syncLiveQuote();
     // 2. Every 10s: forced re-evaluation based on latest live price/data so
     //    suggestions/plan stay fresh even when ticks are sparse (10-15s cadence).
-    if (Date.now() - (S._lastEval || 0) >= 10000 && S.candles.length && !S._histInFlight) {
+    if (Date.now() - (S._lastEval || 0) >= 10000 && S.candles.length && !S._histInFlight && !S._loading) {
       S._lastEval = Date.now();
       // Nudge a live quote sync (non-overlapping) so evaluation uses fresh price.
       syncLiveQuote();
@@ -4463,12 +4505,14 @@ function startPolling() {
           patchLiveEdge(S.candles, S.meta.price, S.meta.liveTime || Date.now(), S.tf);
         }
         S.ind = computeIndicators(S.candles);
+        S.ai = getAiModel(S.candles, S.ind);
         S.scores = scoreAll(S.candles, S.ind, S.tf);
         S.chances = computeChances(S.candles, S.ind, S.scores, S.ai);
         S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
         S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
-        renderScores(); renderChances(); renderSimpleView();
-        if (typeof recalcPlan === 'function') recalcPlan();
+        renderScores(); renderChances(); renderSimpleView(); renderIndicators();
+        if (!S._planManual && typeof autoPlan === 'function') autoPlan();
+        else if (typeof recalcPlan === 'function') recalcPlan();
         if (typeof renderLevels === 'function') renderLevels();
         renderQuote();
         drawChart();
@@ -4476,7 +4520,7 @@ function startPolling() {
     }
     // 3. Every 15s regardless of the quote interval (never overlapping):
     //    full candle history + indicators + watchlist refresh
-    if (Date.now() - (S._lastHistPoll || 0) >= 15000 && !S._histInFlight) {
+    if (Date.now() - (S._lastHistPoll || 0) >= 15000 && !S._histInFlight && !S._loading) {
       S._histInFlight = true;
       S._lastHistPoll = Date.now();
       var keepEnd = S.viewEnd;
@@ -5038,13 +5082,20 @@ function init() {
   if (params.get('tf')) S.tf = normalizeTf(params.get('tf')) || S.tf;
 
   // mode + timeframe
-  $('tabStock').addEventListener('click', function () { S.mode = 'stock'; setModeUI(); $('searchInput').focus(); });
-  $('tabCrypto').addEventListener('click', function () { S.mode = 'crypto'; setModeUI(); $('searchInput').focus(); });
-  $('tabMcom').addEventListener('click', function () {
-    S.mode = 'mcom';
-    if (!MCX_CONVERSION[S.symbol]) { S.symbol = 'GC=F'; S.name = 'Gold'; } // open on a real MCX contract
-    setModeUI(); loadSymbol('mcom', S.symbol); $('searchInput').focus();
-  });
+  function switchMode(mode) {
+    if (mode === S.mode) { $('searchInput').focus(); return; }
+    // Switching asset class must load a valid default for that class so live
+    // polling never keeps a symbol from the previous market type.
+    var sym = mode === 'stock' ? '^NSEI' : mode === 'crypto' ? 'BTCUSDT' : 'GC=F';
+    S.mode = mode;
+    if (mode === 'mcom' && MCX_CONVERSION[S.symbol]) sym = S.symbol; // keep a valid MCX contract if one is loaded
+    setModeUI();
+    loadSymbol(mode, sym);
+    $('searchInput').focus();
+  }
+  $('tabStock').addEventListener('click', function () { switchMode('stock'); });
+  $('tabCrypto').addEventListener('click', function () { switchMode('crypto'); });
+  $('tabMcom').addEventListener('click', function () { switchMode('mcom'); });
   $$('#tfBar button').forEach(function (b) {
     b.addEventListener('click', function () { loadSymbol(S.mode, S.symbol, b.getAttribute('data-tf')); });
   });
@@ -5130,13 +5181,20 @@ function init() {
     });
   });
 
-  // risk calculator
+  // risk calculator (manual entry/stop/direction/currency must not be overwritten by live ticks)
   ['rkAcc', 'rkRisk', 'rkEntry', 'rkStop', 'rkCur', 'rkDir'].forEach(function (id) { $(id).addEventListener('input', calcRisk); $(id).addEventListener('change', calcRisk); });
-  $('rkCur').addEventListener('change', calcRisk);
+  ['rkEntry', 'rkStop', 'rkDir'].forEach(function (id) {
+    $(id).addEventListener('input', function () { S._riskManual = true; });
+    $(id).addEventListener('change', function () { S._riskManual = true; });
+  });
+  $('rkCur').addEventListener('change', function () { S._rkCurManual = true; });
 
-  // entry & exit plan
+  // entry & exit plan (manual edits must not be overwritten by 10s/15s re-evaluation)
   $('plAuto').addEventListener('click', autoPlan);
-  ['plDir', 'plEntry', 'plStop', 'plTarget'].forEach(function (id) { $(id).addEventListener('input', recalcPlan); $(id).addEventListener('change', recalcPlan); });
+  ['plDir', 'plEntry', 'plStop', 'plTarget'].forEach(function (id) {
+    $(id).addEventListener('input', function () { S._planManual = true; recalcPlan(); });
+    $(id).addEventListener('change', function () { S._planManual = true; recalcPlan(); });
+  });
 
   // time machine
   $('tmFromPlan').addEventListener('click', tmUsePlan);
