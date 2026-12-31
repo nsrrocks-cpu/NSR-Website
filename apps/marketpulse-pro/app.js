@@ -914,26 +914,45 @@ function computeChances(candles, ind, scores, ai) {
 }
 
 /* ---------- rule-based suggestions ---------- */
-function makeSuggestions(candles, ind, scores, chances) {
+function makeSuggestions(candles, ind, scores, chances, plan) {
   var items = [];
   if (!candles.length || !scores) return items;
   var price = last(ind.closes), atr = last(ind.atr), cur = (S.meta && S.meta.currency) || '';
   var sw = swingLevels(candles, price);
   var res = sw.above.length ? sw.above[0] : null, sup = sw.below.length ? sw.below[0] : null;
   var rsi = last(ind.rsi), adx = last(ind.adx);
+  if (!plan) plan = buildTradePlan(candles, ind, scores, chances, (typeof S !== 'undefined' && S.ai) || null);
   function add(type, icon, title, detail, levels) { items.push({ type: type, icon: icon, title: title, detail: detail, levels: levels || null }); }
-  var stopDist = atr ? 2 * atr : price * 0.03;
-  if (scores.overall >= 25) {
-    add('buy', '🟢', 'Bias: consider LONG setups only', 'Overall score is positive' + (adx != null ? ' and ADX ' + adx.toFixed(0) + ' shows ' + (adx >= 25 ? 'a strong trend — ride it' : 'a developing trend') : '') + '. Prefer buying dips near support rather than chasing highs.',
-      { 'Entry idea': fmtPriceInr(price, cur), 'Stop (2×ATR)': fmtPriceInr(price - stopDist, cur), 'Target 1 (1.5R)': fmtPriceInr(price + 1.5 * stopDist, cur), 'Target 2 (2R)': fmtPriceInr(price + 2 * stopDist, cur) });
-  } else if (scores.overall <= -25) {
-    add('sell', '🔴', 'Bias: avoid buying / consider SHORT setups', 'Overall score is negative' + (adx != null ? ' (ADX ' + adx.toFixed(0) + ')' : '') + '. Prefer selling rallies near resistance, or stay out until the trend flips.',
-      { 'Entry idea': fmtPriceInr(price, cur), 'Stop (2×ATR)': fmtPriceInr(price + stopDist, cur), 'Target 1 (1.5R)': fmtPriceInr(price - 1.5 * stopDist, cur), 'Target 2 (2R)': fmtPriceInr(price - 2 * stopDist, cur) });
-  } else {
-    add('info', '🟡', 'Bias: NEUTRAL — wait for a trigger', 'Score is close to zero, so direction is unclear. The best trade right now may be no trade. Watch these triggers:',
-      triggersList(price, res, sup, ind));
+  function planLevels(pl) {
+    if (!pl) return null;
+    var lv = {};
+    lv['Entry trigger (' + (pl.dir > 0 ? 'close above' : 'close below') + ')'] = fmtPriceInr(pl.trigger, cur);
+    lv['Stop-loss (2×ATR)'] = fmtPriceInr(pl.stop, cur);
+    lv['Target 1 (1.5R)'] = fmtPriceInr(pl.target1, cur);
+    lv['Target 2 (2R)'] = fmtPriceInr(pl.target2, cur);
+    lv['Chance target before stop (past setups)'] = pl.chance != null ? pl.chance + '%' : '—';
+    return lv;
   }
-  if (scores.overall >= 25 || scores.overall <= -25) {
+  if (plan && plan.dir > 0) {
+    var upWord = scores.overall >= 25 ? 'Bias: consider LONG setups only' : 'Bias: mild LONG lean — wait for the trigger';
+    add('buy', '🟢', upWord, 'Overall score is positive' + (adx != null ? ' and ADX ' + adx.toFixed(0) + ' shows ' + (adx >= 25 ? 'a strong trend — ride it' : 'a developing trend') : '') + '. ' + (plan.basis ? 'Setup: ' + plan.basis + '. ' : '') + 'Wait for the entry trigger rather than chasing, and place the stop below it.',
+      planLevels(plan.main));
+  } else if (plan && plan.dir < 0) {
+    var dnWord = scores.overall <= -25 ? 'Bias: avoid buying / consider SHORT setups' : 'Bias: mild SHORT lean — wait for the trigger';
+    add('sell', '🔴', dnWord, 'Overall score is negative' + (adx != null ? ' (ADX ' + adx.toFixed(0) + ')' : '') + '. ' + (plan.basis ? 'Setup: ' + plan.basis + '. ' : '') + 'Prefer selling rallies near resistance or waiting for the entry trigger, and keep the stop above it.',
+      planLevels(plan.main));
+  } else {
+    var triggerLv = {};
+    if (plan && plan.bull) triggerLv['Bullish trigger — close above resistance'] = fmtPriceInr(plan.bull.trigger, cur) + ' · stop ' + fmtPriceInr(plan.bull.stop, cur) + ' · target ' + fmtPriceInr(plan.bull.target1, cur) + (plan.bull.chance != null ? ' · past hit ' + plan.bull.chance + '%' : '');
+    else if (res) triggerLv['Bullish trigger — close above resistance'] = fmtPriceInr(res.price, cur);
+    if (plan && plan.bear) triggerLv['Bearish trigger — close below support'] = fmtPriceInr(plan.bear.trigger, cur) + ' · stop ' + fmtPriceInr(plan.bear.stop, cur) + ' · target ' + fmtPriceInr(plan.bear.target1, cur) + (plan.bear.chance != null ? ' · past hit ' + plan.bear.chance + '%' : '');
+    else if (sup) triggerLv['Bearish trigger — close below support'] = fmtPriceInr(sup.price, cur);
+    if (last(ind.sma20) != null && price < last(ind.sma20)) triggerLv['Trend repair — close above SMA20'] = fmtPriceInr(last(ind.sma20), cur);
+    if (last(ind.sma200) != null && price < last(ind.sma200)) triggerLv['Long-term repair — close above SMA200'] = fmtPriceInr(last(ind.sma200), cur);
+    add('info', '🟡', 'Bias: NEUTRAL — wait for a trigger', 'Score and next-candle odds do not agree yet, so there is no directional call. Two breakout plans with stop-loss and historical hit-rate:',
+      Object.keys(triggerLv).length ? triggerLv : null);
+  }
+  if (plan && plan.dir !== 0) {
     var trig = triggersList(price, res, sup, ind);
     if (trig) add('info', '🎯', 'Invalidation triggers', 'If price closes beyond these levels, the current bias is likely wrong:', trig);
   }
@@ -953,10 +972,14 @@ function makeSuggestions(candles, ind, scores, chances) {
   }
   if (chances && chances.ai && chances.ai.valAcc != null) {
     var aiInfo = chances.ai, aiProb = aiInfo.p1;
-    if (aiInfo.proven && Math.abs(aiProb - 50) >= 2) {
+    if (Math.abs(aiProb - 50) >= 2) {
       var aiDirTxt = aiProb >= 50 ? 'UP ' + aiProb + '%' : 'DOWN ' + (100 - aiProb) + '%';
       var aiExp = aiInfo.expPct1 != null ? ' Typical next-candle move ±' + Math.abs(aiInfo.expPct1).toFixed(2) + '% (ATR-based).' : '';
-      add('info', '🤖', 'AI model: next candle ' + aiDirTxt, 'Trained on ' + aiInfo.samples + ' past candles (previous data), applied to the live forming candle. Walk-forward check on ' + aiInfo.nVal + ' unseen candles: ' + aiInfo.valAcc + '% direction accuracy vs ' + aiInfo.baseAcc + '% baseline, Brier skill ' + (aiInfo.skill >= 0 ? '+' : '') + (aiInfo.skill * 100).toFixed(2) + '% (calibrated).' + aiExp + ' Modest odds, not certainty.');
+      if (aiInfo.proven) {
+        add('info', '🤖', 'AI model: next candle ' + aiDirTxt, 'Trained on ' + aiInfo.samples + ' past candles (previous data), applied to the live forming candle. Walk-forward check on ' + aiInfo.nVal + ' unseen candles: ' + aiInfo.valAcc + '% direction accuracy vs ' + aiInfo.baseAcc + '% baseline, Brier skill ' + (aiInfo.skill >= 0 ? '+' : '') + (aiInfo.skill * 100).toFixed(2) + '% (calibrated).' + aiExp + ' Modest odds, not certainty.');
+      } else {
+        add('info', '🤖', 'AI model lean (not proven): next candle ' + aiDirTxt, 'Trained on ' + aiInfo.samples + ' past candles. Walk-forward check on ' + aiInfo.nVal + ' unseen candles: ' + aiInfo.valAcc + '% vs ' + aiInfo.baseAcc + '% baseline — no proven edge, so treat this lean as weak, not a signal to size up.' + aiExp);
+      }
     }
   }
   if (S.newsSentiment && (S.newsSentiment.pos + S.newsSentiment.neg) >= 3) {
@@ -969,7 +992,7 @@ function makeSuggestions(candles, ind, scores, chances) {
     var vol30 = std(rets.slice(-30)) * Math.sqrt(30) * 100;
     if (vol30 >= 18) add('warn', '🌪️', 'High volatility (~' + vol30.toFixed(0) + '%/mo)', 'This instrument moves a lot. Use the Risk Calculator, keep risk ≤1% per trade, and widen stops using ATR instead of guessing.');
   }
-  return items.slice(0, 8);
+  return items.slice(0, 9);
 }
 function triggersList(price, res, sup, ind) {
   var cur = (S.meta && S.meta.currency) || '', o = {};
@@ -1021,6 +1044,62 @@ function simulateHold(candles, risk, reward, dir, maxHold) {
     winProb: done ? wins / done * 100 : null, wins: wins, losses: losses, open: open,
     medWinHold: med(winHold), medLossHold: med(lossHold),
     within: within, expR: done ? (wins * reward - losses * risk) / done / risk : null
+  };
+}
+
+/* ---------- unified trade plan: one direction, trigger, stop, targets and chance ----------
+   Every panel (Suggestions, Simple view, Levels ATR plan, Entry & Exit, Chances) reads
+   from this single plan so triggers, stop-loss, targets and historical hit-rate can
+   never disagree with each other. Direction needs the trend score and next-candle odds
+   to agree; a genuinely mixed read stays neutral and shows two-sided breakout plans. */
+function buildTradePlan(candles, ind, scores, chances, ai) {
+  if (!candles || !candles.length || !ind || !ind.atr) return null;
+  var price = last(candles).c, atr = last(ind.atr);
+  if (!(price > 0) || !(atr > 0)) return null;
+  var p = chances && chances.horizons && chances.horizons[1] ? chances.horizons[1].p : null;
+  var sc = scores && isFinite(scores.overall) ? scores.overall : 0;
+  var aiP = ai && ai.current && ai.current.p1 != null ? Math.round(ai.current.p1 * 100) : null;
+  var sw = swingLevels(candles, price);
+  var res = sw.above.length ? sw.above[0] : null, sup = sw.below.length ? sw.below[0] : null;
+  var odds = p == null ? 50 : p;
+  var provenAi = !!(ai && ai.current && ai.current.edge1);
+  var dir = 0, basis = '';
+  if (sc >= 15 && odds >= 50) { dir = 1; basis = sc >= 25 ? 'trend score and next-candle odds lean up' : 'mild up trend score, odds agree'; }
+  else if (sc <= -15 && odds <= 50) { dir = -1; basis = sc <= -25 ? 'trend score and next-candle odds lean down' : 'mild down trend score, odds agree'; }
+  else if (p != null && odds >= 62 && provenAi && aiP != null && aiP >= 53) { dir = 1; basis = 'proven AI edge and next-candle odds lean up'; }
+  else if (p != null && odds <= 38 && provenAi && aiP != null && aiP <= 47) { dir = -1; basis = 'proven AI edge and next-candle odds lean down'; }
+  // Neutral lean (used only for the conditional bracket shown in Simple view)
+  var comp = (odds - 50) * 0.5 + sc * 0.25 + (aiP != null ? (aiP - 50) * 0.15 : 0);
+  var leanDir = comp >= 1 ? 1 : comp <= -1 ? -1 : (sc < 0 || (sc === 0 && aiP != null && aiP < 50) ? -1 : 1);
+  var stopDist = 2 * atr, tgtDist = 3 * atr; // stop 2×ATR, target 1.5R
+  function bracket(d, trigger) {
+    var stop = trigger - d * stopDist;
+    var target1 = trigger + d * tgtDist;
+    var target2 = trigger + d * 2 * stopDist;
+    var sim = simulateHold(candles, stopDist, tgtDist, d, 120);
+    var chance = sim && sim.winProb != null ? Math.round(sim.winProb) : null;
+    return { dir: d, trigger: trigger, stop: stop, target1: target1, target2: target2, stopDist: stopDist, tgtDist: tgtDist, chance: chance, rr: 1.5 };
+  }
+  // Only use a swing level as a trigger when it is close enough to be actionable;
+  // otherwise use a 0.25–0.75 ATR breakout trigger near price.
+  var maxTrigDist = Math.max(1.5 * atr, price * 0.015);
+  function nearRes(l) { return l && l.price > price && l.price - price <= maxTrigDist; }
+  function nearSup(l) { return l && l.price < price && price - l.price <= maxTrigDist; }
+  var longTrigger = nearRes(res) ? res.price : price + 0.75 * atr;
+  var shortTrigger = nearSup(sup) ? sup.price : price - 0.75 * atr;
+  var bull = bracket(1, longTrigger);
+  var bear = bracket(-1, shortTrigger);
+  var main = null;
+  if (dir > 0) main = bracket(1, nearRes(res) ? res.price : price + 0.25 * atr);
+  else if (dir < 0) main = bracket(-1, nearSup(sup) ? sup.price : price - 0.25 * atr);
+  else main = leanDir > 0 ? bull : bear;
+  main.dir = dir !== 0 ? dir : leanDir;
+  main.conditional = dir === 0;
+  main.basis = basis;
+  return {
+    price: price, atr: atr, dir: dir, leanDir: leanDir, basis: basis,
+    main: main, bull: bull, bear: bear, res: res, sup: sup,
+    oddsUp: p, score: sc, aiP: aiP, biased: dir !== 0
   };
 }
 
@@ -3500,15 +3579,23 @@ function renderLevels() {
 
   if (d.atr) {
     var atr = d.atr;
-    var dirn = S.scores && S.scores.overall >= 0 ? 1 : -1;
-    var stop = price - dirn * 2 * atr;
+    var plan = S.tradePlan || buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
+    var pl = plan && plan.main ? plan.main : null;
+    var dirn = pl ? pl.dir : (S.scores && S.scores.overall >= 0 ? 1 : -1);
+    var trigger = pl ? pl.trigger : price;
+    var stop = pl ? pl.stop : price - dirn * 2 * atr;
+    var t1 = pl ? pl.target1 : price + dirn * 3 * atr;
+    var t2 = pl ? pl.target2 : price + dirn * 4.5 * atr;
+    var cond = plan && plan.dir === 0 ? ' breakout, waiting for direction' : '';
     $('atrBox').innerHTML =
       '<div class="kv"><span>ATR</span><b>' + fmtPriceInr(atr, cur) + '</b></div>' +
-      '<div class="kv"><span>Suggested stop (2×ATR, ' + (dirn > 0 ? 'long' : 'short') + ')</span><b class="dn">' + fmtPriceInr(stop, cur) + '</b></div>' +
-      '<div class="kv"><span>Target 1 (1.5R)</span><b class="up">' + fmtPriceInr(price + dirn * 3 * atr, cur) + '</b></div>' +
-      '<div class="kv"><span>Target 2 (2.25R)</span><b class="up">' + fmtPriceInr(price + dirn * 4.5 * atr, cur) + '</b></div>' +
-      '<p class="muted small">Auto-filled into the Risk Calculator. Check nearby swing levels before placing stops exactly on round ATR distances.</p>';
-    $('rkEntry').value = price.toFixed(price >= 1 ? 2 : 6);
+      '<div class="kv"><span>Entry trigger — close ' + (dirn > 0 ? 'above' : 'below') + ' (' + (dirn > 0 ? 'long' : 'short') + cond + ')</span><b>' + fmtPriceInr(trigger, cur) + '</b></div>' +
+      '<div class="kv"><span>Suggested stop (2×ATR)</span><b class="dn">' + fmtPriceInr(stop, cur) + '</b></div>' +
+      '<div class="kv"><span>Target 1 (1.5R)</span><b class="up">' + fmtPriceInr(t1, cur) + '</b></div>' +
+      '<div class="kv"><span>Target 2 (2R)</span><b class="up">' + fmtPriceInr(t2, cur) + '</b></div>' +
+      '<div class="kv"><span>Chance target before stop (past setups)</span><b>' + (pl && pl.chance != null ? pl.chance + '%' : '—') + '</b></div>' +
+      '<p class="muted small">Aligned with Suggestions, Simple view and Entry &amp; Exit. Auto-filled into the Risk Calculator. Check nearby swing levels before placing stops exactly on round ATR distances.</p>';
+    $('rkEntry').value = trigger.toFixed(trigger >= 1 ? 2 : 6);
     $('rkStop').value = stop.toFixed(stop >= 1 ? 2 : 6);
     $('rkDir').value = dirn > 0 ? 'long' : 'short';
     calcRisk();
@@ -3624,6 +3711,16 @@ function renderChances() {
     var edgeTxt = ch.ai.proven ? '' : ' <b>No proven edge</b> — probabilities shrunk toward the historical base rate (treat any lean as weak, not proven).';
     aiLine = '<div class="muted small" style="margin-top:8px">🤖 <b>AI model</b> (trained on ' + ch.ai.samples + ' past candles, walk-forward on ' + ch.ai.nVal + ' unseen candles in ' + ch.ai.folds + ' folds: <b>' + ch.ai.valAcc + '%</b> vs ' + ch.ai.baseAcc + '% baseline.' + sk + v5t + ')' + edgeTxt + ' Typical move <b>' + e1 + '</b> next candle, <b>' + e5 + '</b> over 5 (ATR-based range).' + drv + '</div>';
   }
+  var plan = S.tradePlan || buildTradePlan(S.candles, S.ind, S.scores, ch, S.ai);
+  var planHtml = '';
+  if (plan && plan.main) {
+    var curP = (S.meta && S.meta.currency) || '', pm = plan.main;
+    if (plan.dir !== 0) {
+      planHtml = '<div class="muted small" style="margin-top:8px">🎯 <b>Trade plan (' + (plan.dir > 0 ? 'LONG' : 'SHORT') + '):</b> entry trigger <b>close ' + (pm.dir > 0 ? 'above' : 'below') + ' ' + fmtPriceInr(pm.trigger, curP) + '</b> · stop-loss <b>' + fmtPriceInr(pm.stop, curP) + '</b> · target <b>' + fmtPriceInr(pm.target1, curP) + '</b>' + (pm.chance != null ? ' · target hit before stop in <b>' + pm.chance + '%</b> of similar past setups' : '') + '</div>';
+    } else {
+      planHtml = '<div class="muted small" style="margin-top:8px">🎯 <b>Trade plans (waiting for direction):</b> Long: close above <b>' + fmtPriceInr(plan.bull.trigger, curP) + '</b> · stop <b>' + fmtPriceInr(plan.bull.stop, curP) + '</b> · target <b>' + fmtPriceInr(plan.bull.target1, curP) + '</b>' + (plan.bull.chance != null ? ' (' + plan.bull.chance + '% hit rate)' : '') + ' — Short: close below <b>' + fmtPriceInr(plan.bear.trigger, curP) + '</b> · stop <b>' + fmtPriceInr(plan.bear.stop, curP) + '</b> · target <b>' + fmtPriceInr(plan.bear.target1, curP) + '</b>' + (plan.bear.chance != null ? ' (' + plan.bear.chance + '% hit rate)' : '') + '</div>';
+    }
+  }
   $('probMain').innerHTML =
     '<div class="probtop"><span class="up">▲ UP <b>' + p + '%</b></span><span class="dn">▼ DOWN <b>' + (100 - p) + '%</b></span></div>' +
     '<div class="probbar"><span class="pu" style="width:' + p + '%"></span><span class="pd"></span></div>' +
@@ -3633,7 +3730,7 @@ function renderChances() {
     '<div class="hz"><small>Next 20 candles up</small><b class="' + (ch.horizons[20].p >= 50 ? 'up' : 'dn') + '">' + ch.horizons[20].p + '%</b><em class="muted">exp ' + (ch.horizons[20].exp >= 0 ? '+' : '') + ch.horizons[20].exp.toFixed(1) + '%</em></div>' +
     '<div class="hz"><small>Score-implied</small><b>' + h1.scoreP + '%</b><em class="muted">from signal score</em></div>' +
     (ch.ai ? '<div class="hz"><small>🤖 AI model</small><b class="' + (ch.ai.p1 >= 53 ? 'up' : ch.ai.p1 <= 47 ? 'dn' : '') + '">' + ch.ai.p1 + '% up</b><em class="muted">next 5: ' + ch.ai.p5 + '% up</em></div>' : '') +
-    '</div>' + aiLine;
+    '</div>' + aiLine + planHtml;
   $('probEvidence').innerHTML = '<h3>Evidence — how similar setups did</h3>' + ch.evidence.map(function (e) {
     if (e.h1.upPct == null) return '';
     var up = e.h1.upPct >= 50;
@@ -3722,11 +3819,16 @@ function recalcPlan() {
 function autoPlan() {
   if (!S.candles.length) { toast('Load a symbol first'); return; }
   var price = last(S.ind.closes), atr = last(S.ind.atr) || price * 0.02;
-  var dir = (S.scores && S.scores.overall < 0) ? -1 : 1;
+  var plan = S.tradePlan || buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
+  var pl = plan && plan.main ? plan.main : null;
+  var dir = pl ? pl.dir : ((S.scores && S.scores.overall < 0) ? -1 : 1);
+  var entry = pl ? pl.trigger : price;
+  var stop = pl ? pl.stop : entry - dir * 2 * atr;
+  var target = pl ? pl.target2 : entry + dir * 4 * atr;
   $('plDir').value = dir > 0 ? 'long' : 'short';
-  $('plEntry').value = +price.toFixed(price >= 1 ? 2 : 6);
-  $('plStop').value = +(price - dir * 2 * atr).toFixed(price >= 1 ? 2 : 6);
-  $('plTarget').value = +(price + dir * 4 * atr).toFixed(price >= 1 ? 2 : 6);
+  $('plEntry').value = +entry.toFixed(entry >= 1 ? 2 : 6);
+  $('plStop').value = +stop.toFixed(stop >= 1 ? 2 : 6);
+  $('plTarget').value = +target.toFixed(target >= 1 ? 2 : 6);
   recalcPlan();
 }
 /* ---------- time machine UI ---------- */
@@ -3780,6 +3882,7 @@ function resetPanels(title) {
   $('patternList').innerHTML = '<span class="muted">—</span>';
   ['pivotBox', 'cprBox', 'swingBox', 'periodBox', 'roundBox', 'atrBox', 'confluenceBox', 'lvSummary'].forEach(function (id) { var el = $(id); if (el) el.innerHTML = id === 'pivotBox' || id === 'swingBox' || id === 'atrBox' ? '<span class="muted">—</span>' : ''; });
   S.levelData = null;
+  S.tradePlan = null;
   $('probMain').innerHTML = '<span class="muted">Load a valid symbol to estimate up/down chances.</span>';
   $('probEvidence').innerHTML = '';
   $('adviceBox').innerHTML = '<span class="muted">—</span>';
@@ -3804,7 +3907,7 @@ function resetPanels(title) {
   var sIcon = $('simpleSignalIcon'); if (sIcon) sIcon.textContent = '⏳';
   var sSigTxt = $('simpleSignalText'); if (sSigTxt) sSigTxt.textContent = 'No data';
   var sAdv = $('simpleAdviceText'); if (sAdv) sAdv.textContent = 'Load a valid symbol to see the simple read.';
-  ['simpleTarget', 'simpleStop', 'simplePred', 'simpleAiPred', 'simpleAiMove', 'simpleAiAcc', 'simpleNextTime'].forEach(function (id) { var el = $(id); if (el) el.textContent = '—'; });
+  ['simpleTarget', 'simpleStop', 'simplePred', 'simpleChance', 'simpleAiPred', 'simpleAiMove', 'simpleAiAcc', 'simpleNextTime'].forEach(function (id) { var el = $(id); if (el) el.textContent = '—'; });
   var sAdvBox = $('simpleAdvice'); var sPat = sAdvBox && sAdvBox.querySelector ? sAdvBox.querySelector('.simplepattern') : null; if (sPat && sPat.parentNode) sPat.parentNode.removeChild(sPat);
   var sNews = $('simpleNews'); if (sNews) sNews.innerHTML = '<span class="muted small">Load a valid symbol to see news.</span>';
 }
@@ -3866,7 +3969,7 @@ function friendlyErrorHTML(mode, symbol, message) {
 }
 function showSymbolNotFound(mode, symbol, message) {
   S.mode = mode; S.symbol = symbol;
-  S.candles = []; S.meta = {}; S.ind = {}; S.scores = null; S.chances = null; S.suggestions = null; S.patterns = []; S.ai = null;
+  S.candles = []; S.meta = {}; S.ind = {}; S.scores = null; S.chances = null; S.suggestions = null; S.patterns = []; S.ai = null; S.tradePlan = null;
   S.newsSentiment = null; S.viewEnd = -1; S.hoverIdx = -1; S._view = null; S._stockCands = [];
   setModeUI();
   $('searchInput').value = symbol;
@@ -3880,25 +3983,34 @@ function showSymbolNotFound(mode, symbol, message) {
 /* ---------- future price prediction (next candle range + targets) ---------- */
 function pricePrediction(candles, ind, scores, chances, ai) {
   var c = last(candles), price = c.c, atr = last(ind.atr);
+  var cur = (typeof S !== 'undefined' && S.meta && S.meta.currency) || '';
   var upPct = chances && chances.horizons ? chances.horizons[1].p : (ai && ai.current ? Math.round(ai.current.p1 * 100) : 50);
-  var out = { price: price, up: upPct, down: 100 - upPct, targetUp: null, targetDown: null, target: null, stop: null, signal: 'wait', advice: '', pattern: '', ai: null, expectedMovePct: null, expectedMove5Pct: null };
+  var out = { price: price, up: upPct, down: 100 - upPct, targetUp: null, targetDown: null, target: null, stop: null, signal: 'wait', advice: '', pattern: '', ai: null, expectedMovePct: null, expectedMove5Pct: null, dir: 0, plan: null, trigger: null, chance: null };
   if (!atr || atr <= 0) return out;
   var r1 = price + 1.5 * atr, s1 = price - 1.5 * atr;
   out.targetUp = r1; out.targetDown = s1;
 
-  var bullish = scores && scores.overall >= 15;
-  var bearish = scores && scores.overall <= -15;
-  var strongUp = upPct >= 60; var strongDn = upPct <= 40;
-  if (bullish && strongUp) { out.signal = 'buy'; out.advice = 'Trend and momentum are up — consider buying on dips near support.'; }
-  else if (bearish && strongDn) { out.signal = 'sell'; out.advice = 'Trend and momentum are down — avoid buying, wait for a bounce or consider shorts.'; }
-  else { out.signal = 'wait'; out.advice = 'Signals are mixed — best to wait for a clear break above resistance or below support before entering.'; }
-
+  // One unified trade plan drives signal, trigger, stop-loss, targets and historical chance.
+  var plan = buildTradePlan(candles, ind, scores, chances, ai);
+  out.plan = plan;
+  if (plan && plan.main) {
+    var main = plan.main;
+    out.dir = plan.dir;
+    out.target = main.target1;
+    out.stop = main.stop;
+    out.trigger = main.trigger;
+    out.chance = main.chance;
+    out.signal = plan.dir > 0 ? 'buy' : plan.dir < 0 ? 'sell' : 'wait';
+    if (plan.dir > 0) {
+      out.advice = 'Lean is up — wait for the entry trigger (close above ' + fmtPriceInr(main.trigger, cur) + '), then stop-loss ' + fmtPriceInr(main.stop, cur) + ' and target ' + fmtPriceInr(main.target1, cur) + '.';
+    } else if (plan.dir < 0) {
+      out.advice = 'Lean is down — wait for the entry trigger (close below ' + fmtPriceInr(main.trigger, cur) + '), then stop-loss ' + fmtPriceInr(main.stop, cur) + ' and target ' + fmtPriceInr(main.target1, cur) + '.';
+    } else {
+      out.advice = 'Signals are mixed — no directional call yet. Long breakout plan: close above ' + fmtPriceInr(plan.bull.trigger, cur) + ' (stop ' + fmtPriceInr(plan.bull.stop, cur) + ', target ' + fmtPriceInr(plan.bull.target1, cur) + (plan.bull.chance != null ? ', past hit ' + plan.bull.chance + '%' : '') + '). Short breakdown plan: close below ' + fmtPriceInr(plan.bear.trigger, cur) + ' (stop ' + fmtPriceInr(plan.bear.stop, cur) + ', target ' + fmtPriceInr(plan.bear.target1, cur) + (plan.bear.chance != null ? ', past hit ' + plan.bear.chance + '%' : '') + ').';
+    }
+  }
   // AI model (previous data → current candle → upcoming move)
   var expAtr = ai && ai.current ? ai.current.swingAtr1 : null;
-  var moveAtr = expAtr != null && isFinite(expAtr) ? clamp(Math.abs(expAtr), 0.35, 1.6) : 1.0;
-  var dirSign = out.signal === 'buy' ? 1 : out.signal === 'sell' ? -1 : (upPct >= 50 ? 1 : -1);
-  out.target = price + dirSign * moveAtr * atr;
-  out.stop = price - dirSign * 1.8 * atr;
   if (ai && ai.current) {
     var v1p = ai.validation.h1 || {}, v5p = ai.validation.h5 || null;
     out.expectedMovePct = ai.current.expPct1 != null ? Math.round(ai.current.expPct1 * 100) / 100 : null;
@@ -3955,9 +4067,18 @@ function renderSimpleView() {
 
   $('simpleAdviceText').textContent = pred.advice || 'Loading analysis…';
 
-  var dirTarget = pred.target != null ? pred.target : pred.targetUp;
+  var pl = pred.plan && pred.plan.main ? pred.plan.main : null;
+  var isDir = !!(pred.plan && pred.plan.dir !== 0);
+  var dirWord = pl ? (pl.dir > 0 ? 'long' : 'short') : '';
+  var tLab = $('simpleTargetLab'), sLab = $('simpleStopLab');
+  if (tLab) tLab.textContent = isDir ? 'Next target (' + dirWord + ')' : (pl ? 'Next target (' + dirWord + ' breakout)' : 'Next target');
+  if (sLab) sLab.textContent = isDir ? 'Stop loss (' + dirWord + ')' : (pl ? 'Stop loss (' + dirWord + ' breakout)' : 'Stop loss');
+  var dirTarget = pl ? pl.target1 : (pred.target != null ? pred.target : pred.targetUp);
+  var dirStop = pl ? pl.stop : pred.stop;
   $('simpleTarget').textContent = dirTarget != null ? fmtPriceInr(dirTarget, cur) : '—';
-  $('simpleStop').textContent = pred.stop != null ? fmtPriceInr(pred.stop, cur) : '—';
+  $('simpleStop').textContent = dirStop != null ? fmtPriceInr(dirStop, cur) : '—';
+  var chEl = $('simpleChance');
+  if (chEl) chEl.textContent = pl && pl.chance != null ? pl.chance + '% target before stop (history)' : '—';
   $('simplePred').textContent = pred.up != null ? '▲ ' + pred.up + '% up · ▼ ' + pred.down + '% down' : '—';
   var aiPredEl = $('simpleAiPred'), aiMoveEl = $('simpleAiMove'), aiAccEl = $('simpleAiAcc');
   var aiRel = pred.ai ? aiPlainReliability(S.ai) : null;
@@ -4018,7 +4139,8 @@ function renderAll() {
   // AI model: weights cached until a candle closes; live prediction refreshed every poll
   S.ai = getAiModel(S.candles, S.ind);
   S.chances = computeChances(S.candles, S.ind, S.scores, S.ai);
-  S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances);
+  S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
+  S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
   renderQuote(); renderScores(); renderIndicators(); renderPatterns(); renderLastCandles(); renderLevels();
   renderSimpleView();
   S._stockCands = [];
@@ -4971,7 +5093,7 @@ window.MP = {
   aggregatePeriods: aggregatePeriods, previousDayFromDaily: previousDayFromDaily, previousPeriodFromDaily: previousPeriodFromDaily,
   isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, INDEX_ALIASES: INDEX_ALIASES,
   chances: computeChances, suggestions: makeSuggestions,
-  aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, aiHasEdge: aiHasEdge, aiGateProb: aiGateProb, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
+  aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, aiHasEdge: aiHasEdge, aiGateProb: aiGateProb, tradePlan: buildTradePlan, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
   aiPlain: { labels: AI_FEATURE_LABELS, drivers: aiDriverList, direction: aiPlainDirection, reliability: aiPlainReliability, agreement: aiAgreement, momentumRead: aiMomentumRead, momentumShort: aiMomentumShort },
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
   cryptoSuggestions: cryptoSuggestions, stockSuggestions: stockSuggestions,
