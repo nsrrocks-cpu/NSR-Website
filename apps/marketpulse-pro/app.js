@@ -737,11 +737,17 @@ function scoreAll(candles, ind, tf) {
       }
     }
   }
-  // --- recent patterns (last 30 candles) ---
-  var pats = detectPatterns(candles.slice(Math.max(0, n - 30)), 10);
+  // --- recent patterns (last 30 candles, freshest bars weighted most) ---
+  var offPat = Math.max(0, n - 30);
+  var pats = detectPatterns(candles.slice(offPat), 10);
   pats.forEach(function (p) {
-    if (p.dir === 'bullish') { F('intra', 'Pattern: ' + p.name, 2, p.desc); F('swing', 'Pattern: ' + p.name, 1, p.desc); }
-    else if (p.dir === 'bearish') { F('intra', 'Pattern: ' + p.name, -2, p.desc); F('swing', 'Pattern: ' + p.name, -1, p.desc); }
+    var age = n - 1 - (p.idx + offPat);
+    if (age > 2) return; // stale patterns must not keep driving the current score
+    var w = age === 0 ? 1 : age === 1 ? 0.5 : 0.25;
+    var ageLab = age ? ' (' + age + ' bar' + (age > 1 ? 's' : '') + ' ago)' : '';
+    var ip = +(2 * w).toFixed(2), sp = +(1 * w).toFixed(2);
+    if (p.dir === 'bullish') { F('intra', 'Pattern: ' + p.name + ageLab, ip, p.desc); F('swing', 'Pattern: ' + p.name + ageLab, sp, p.desc); }
+    else if (p.dir === 'bearish') { F('intra', 'Pattern: ' + p.name + ageLab, -ip, p.desc); F('swing', 'Pattern: ' + p.name + ageLab, -sp, p.desc); }
   });
   // --- distance from recent high (chase risk / drawdown) ---
   if (n > 30) {
@@ -841,7 +847,22 @@ function computeChances(candles, ind, scores, ai) {
   var horizons = [1, 5, 20];
   var lastIdx = n - 1;
   var evidence = [];
-  var blended = {}, scoreByH = { 1: scores.overall, 5: scores.intra.score, 20: scores.swing.score };
+  var scoreByH = { 1: scores.overall, 5: scores.intra.score, 20: scores.swing.score };
+  // Horizon-specific base up-rate: small conditional samples are shrunk
+  // toward this prior so 7/8 lucky matches cannot masquerade as 88% odds.
+  var baseByH = {};
+  horizons.forEach(function (h) {
+    var up = 0, dn = 0, sum = 0, cnt = 0;
+    for (var j = 40; j + h < n; j++) {
+      var r = closes[j + h] / closes[j] - 1;
+      if (r > 0) up++; else if (r < 0) dn++;
+      sum += r; cnt++;
+    }
+    var resolved = up + dn;
+    baseByH[h] = { upPct: resolved ? up / resolved * 100 : 50, avgRet: cnt ? sum / cnt * 100 : 0, cnt: cnt, resolved: resolved };
+  });
+  var EVIDENCE_PRIOR = 12; // pseudo-observations pulling tiny samples toward the base rate
+  var blended = {};
   horizons.forEach(function (h) { blended[h] = { wsum: 0, psum: 0, rsum: 0 }; });
   defs.forEach(function (def) {
     var cur = def.state(lastIdx);
@@ -855,18 +876,18 @@ function computeChances(candles, ind, scores, ai) {
         if (fwd > 0) up++; else if (fwd < 0) dn++;
         sum += fwd; cnt++;
       }
-      perH[h] = { upPct: (up + dn) > 0 ? up / (up + dn) * 100 : null, avgRet: cnt ? sum / cnt * 100 : null, cnt: cnt };
-      if (cnt >= 8 && perH[h].upPct != null) {
-        var w = Math.min(3, Math.sqrt(cnt) / 4);
-        blended[h].wsum += w; blended[h].psum += w * perH[h].upPct; blended[h].rsum += w * perH[h].avgRet;
+      var resolved = up + dn;
+      var base = baseByH[h].upPct / 100;
+      var shrunkPct = resolved > 0 ? ((up + EVIDENCE_PRIOR * base) / (resolved + EVIDENCE_PRIOR)) * 100 : null;
+      perH[h] = { upPct: resolved > 0 ? up / resolved * 100 : null, shrunkPct: shrunkPct, avgRet: cnt ? sum / cnt * 100 : null, cnt: cnt, resolved: resolved };
+      if (resolved >= 8 && shrunkPct != null) {
+        var w = Math.min(3, Math.sqrt(resolved) / 4);
+        blended[h].wsum += w; blended[h].psum += w * shrunkPct; blended[h].rsum += w * perH[h].avgRet;
       }
     });
     evidence.push({ label: def.label, detail: def.detail(cur), cur: cur, h1: perH[1], h5: perH[5], h20: perH[20] });
   });
-  // overall base rate (next candle)
-  var bUp = 0, bDn = 0, bSum = 0, bCnt = 0;
-  for (var j = 40; j + 1 < n; j++) { var f1 = closes[j + 1] / closes[j] - 1; if (f1 > 0) bUp++; else if (f1 < 0) bDn++; bSum += f1; bCnt++; }
-  var out = { evidence: evidence, base: { upPct: (bUp + bDn) ? bUp / (bUp + bDn) * 100 : 50, avgRet: bCnt ? bSum / bCnt * 100 : 0, cnt: bCnt }, horizons: {} };
+  var out = { evidence: evidence, base: baseByH[1], horizons: {} };
   var aiModel = ai && ai.current ? ai : null;
   horizons.forEach(function (h) {
     var b = blended[h];
@@ -889,7 +910,7 @@ function computeChances(candles, ind, scores, ai) {
         finalP = clamp(aiW * aiUse + (1 - aiW) * finalP, 3, 97);
       }
     }
-    out.horizons[h] = { p: Math.round(finalP), exp: empR, empP: empP == null ? null : Math.round(empP), scoreP: Math.round(scoreP), aiP: aiP == null ? null : Math.round(aiP), aiW: Math.round(aiW * 100), aiProven: aiProven };
+    out.horizons[h] = { p: Math.round(finalP), exp: empR, empP: empP == null ? null : Math.round(empP), scoreP: Math.round(scoreP), baseP: Math.round(baseByH[h].upPct), baseN: baseByH[h].resolved, aiP: aiP == null ? null : Math.round(aiP), aiW: Math.round(aiW * 100), aiProven: aiProven };
   });
   if (aiModel) {
     var v1 = aiModel.validation.h1 || {}, v5 = aiModel.validation.h5 || null;
@@ -972,19 +993,29 @@ function makeSuggestions(candles, ind, scores, chances, plan) {
   if (rsi != null && rsi <= 30) add('warn', '⚠️', 'Oversold (RSI ' + rsi.toFixed(0) + ')', 'Downside momentum is stretched — a bounce is possible, but only trust it if price reclaims SMA20 or forms a bullish pattern.');
   if (res && (res.price - price) / price * 100 < 1.5) add('warn', '🧱', 'Resistance just above at ' + fmtPriceTxt(res.price, cur), 'Price is within 1.5% of a swing resistance (×' + res.touches + ' touches). Buying right here risks hitting the ceiling — wait for a breakout close above it.');
   if (sup && (price - sup.price) / price * 100 < 1.5) add('info', '🛟', 'Support just below at ' + fmtPriceTxt(sup.price, cur), 'Price is within 1.5% of a swing support (×' + sup.touches + ' touches) — a bounce zone if buyers defend it.');
-  var pats = detectPatterns(candles.slice(Math.max(0, candles.length - 6)), 3);
+  var patSlice = candles.slice(Math.max(0, candles.length - 6));
+  var pats = detectPatterns(patSlice, 3);
   var seenPat = {};
   pats.forEach(function (p) {
     // Only the freshest instance of each pattern belongs in Suggestions (avoid duplicates)
     if (seenPat[p.name]) return;
     seenPat[p.name] = true;
-    if (p.dir === 'bullish') add('buy', '🕯️', 'Pattern: ' + p.name, p.desc + '.');
-    else if (p.dir === 'bearish') add('sell', '🕯️', 'Pattern: ' + p.name, p.desc + '.');
+    var age = patSlice.length - 1 - p.idx;
+    var ageLab = age > 0 ? ' (' + age + ' candle' + (age > 1 ? 's' : '') + ' ago)' : '';
+    var ageNote = age > 0 ? ' Formed ' + age + ' candle' + (age > 1 ? 's' : '') + ' ago — wait for confirmation.' : '.';
+    if (p.dir === 'bullish') add('buy', '🕯️', 'Pattern: ' + p.name + ageLab, p.desc + ageNote);
+    else if (p.dir === 'bearish') add('sell', '🕯️', 'Pattern: ' + p.name + ageLab, p.desc + ageNote);
   });
   if (chances && chances.horizons[1]) {
-    var p = chances.horizons[1].p;
-    if (p >= 62) add('info', '📊', 'Next-candle odds favour UP (' + p + '%)', 'Similar setups in the loaded history went up ' + p + '% of the time' + (chances.confidence ? ' (confidence: ' + chances.confidence + ')' : '') + '. Odds are not certainty — size small.');
-    else if (p <= 38) add('info', '📊', 'Next-candle odds favour DOWN (' + (100 - p) + '%)', 'Similar setups mostly fell. Avoid catching the fall unless a bullish reversal confirms.');
+    var h1c = chances.horizons[1], p = h1c.p, empP = h1c.empP;
+    var confTxt = chances.confidence ? ' Confidence: ' + chances.confidence + '.' : '';
+    var aiTxt = chances.ai && chances.ai.proven ? ' + proven AI' : '';
+    var lowTxt = /low/i.test(String(chances.confidence || '')) ? ' Signal agreement is low — treat as weak.' : '';
+    if (p >= 62) {
+      add('info', '📊', 'Next-candle odds lean UP (' + p + '% blended)', 'Trend score' + aiTxt + ' and similar past setups blend to roughly ' + p + '% up' + (empP != null ? ' (similar past setups closed higher about ' + empP + '% of the time, sample-shrunk)' : '') + '.' + confTxt + lowTxt + ' Odds are not certainty — size small.');
+    } else if (p <= 38) {
+      add('info', '📊', 'Next-candle odds lean DOWN (' + (100 - p) + '% blended)', 'Trend score' + aiTxt + ' and similar past setups blend to roughly ' + (100 - p) + '% down' + (empP != null ? ' (similar past setups closed lower about ' + (100 - empP) + '% of the time, sample-shrunk)' : '') + '.' + confTxt + lowTxt + ' Avoid catching the fall unless a bullish reversal confirms.');
+    }
   }
   if (chances && chances.ai && chances.ai.valAcc != null) {
     var aiInfo = chances.ai, aiProb = aiInfo.p1;
@@ -1004,7 +1035,7 @@ function makeSuggestions(candles, ind, scores, chances, plan) {
   for (var i = 1; i < closes.length; i++) if (closes[i - 1] > 0) rets.push(Math.log(closes[i] / closes[i - 1]));
   if (rets.length > 30) {
     var vol30 = std(rets.slice(-30)) * Math.sqrt(30) * 100;
-    if (vol30 >= 18) add('warn', '🌪️', 'High volatility (~' + vol30.toFixed(0) + '%/mo)', 'This instrument moves a lot. Use the Risk Calculator, keep risk ≤1% per trade, and widen stops using ATR instead of guessing.');
+    if (vol30 >= 18) add('warn', '🌪️', 'High volatility (~' + vol30.toFixed(0) + '% over 30 candles)', 'This instrument moves a lot on this timeframe. Use the Risk Calculator, keep risk ≤1% per trade, and widen stops using ATR instead of guessing.');
   }
   return items.slice(0, 9);
 }
@@ -2427,7 +2458,19 @@ var AI_REG_L2 = 1.2;
 
 function aiAt(arr, i) { var v = arr && arr[i]; return v != null && isFinite(v) ? v : null; }
 function aiClip(v, lo, hi) { return v == null || !isFinite(v) ? 0 : clamp(v, lo, hi); }
-function aiFeatureAt(candles, ind, i, patMap) { // patMap kept for API compatibility (unused)
+function aiLiveVolumeMultiplier(candles, tf) {
+  if (!candles || !candles.length || !tf) return 1;
+  var c = candles[candles.length - 1];
+  if (!c || !(c.t > 0)) return 1;
+  var dur = Math.max(1000, candleCloseTime(c.t, tf) - c.t);
+  var elapsed = Date.now() - c.t;
+  if (!(elapsed > 0) || elapsed >= dur) return 1;
+  var frac = elapsed / dur;
+  if (frac < 0.05) frac = 0.05;
+  if (frac > 0.95) return 1;
+  return Math.min(10, 1 / frac); // project partial volume to full-candle pace
+}
+function aiFeatureAt(candles, ind, i, patMap, volMult) { // patMap kept for API compatibility (unused)
   var c = candles[i];
   if (!c || !(c.c > 0)) return null;
   function logRet(k) { var p = candles[i - k]; return p && p.c > 0 ? Math.log(c.c / p.c) : 0; }
@@ -2452,8 +2495,16 @@ function aiFeatureAt(candles, ind, i, patMap) { // patMap kept for API compatibi
   var vSum = 0, vCnt = 0;
   for (var vk = Math.max(0, i - 20); vk < i; vk++) if (candles[vk].v > 0) { vSum += candles[vk].v; vCnt++; }
   var avgVol = vCnt > 0 ? vSum / vCnt : 0;
-  var volLog = (avgVol > 0 && c.v > 0) ? aiClip(Math.log(c.v / avgVol), -1.6, 1.6) : 0;
+  // For the live forming candle, raw cumulative volume is partial. Project it
+  // to full-candle pace so volume features match the training distribution.
+  var liveMult = (i === candles.length - 1 && volMult > 1) ? volMult : 1;
+  var effVol = (c.v > 0 ? c.v : 0) * liveMult;
+  var volLog = (avgVol > 0 && effVol > 0) ? aiClip(Math.log(effVol / avgVol), -1.6, 1.6) : 0;
   var obvNow = aiAt(ind.obv, i), obvPrev = i >= 10 ? aiAt(ind.obv, i - 10) : null;
+  if (liveMult > 1 && obvNow != null && c.v > 0 && i > 0) {
+    var obvDir = c.c > candles[i - 1].c ? 1 : c.c < candles[i - 1].c ? -1 : 0;
+    obvNow += obvDir * (effVol - c.v);
+  }
   var obvSlope = (obvNow != null && obvPrev != null && avgVol > 0) ? aiClip((obvNow - obvPrev) / (avgVol * 10), -2, 2) : 0;
   var aSum = 0, aCnt = 0;
   for (var ak = Math.max(14, i - 50); ak <= i; ak++) { var av = aiAt(ind.atr, ak); if (av != null && av > 0) { aSum += av; aCnt++; } }
@@ -2748,7 +2799,8 @@ function aiWalkForward(samples, h) {
 function aiCurrentPrediction(model, candles, ind, patMap) {
   var lastIdx = candles.length - 1;
   if (lastIdx < 1 || !model || !model.final) return null;
-  var x = aiFeatureAt(candles, ind, lastIdx, null);
+  var volMult = (typeof S !== 'undefined' && S.tf) ? aiLiveVolumeMultiplier(candles, S.tf) : 1;
+  var x = aiFeatureAt(candles, ind, lastIdx, null, volMult);
   if (!x) return null;
   var v1 = model.validation.h1 || {}, v5 = model.validation.h5 || {};
   var rawP1 = aiPredictRaw(model.final.h1, x);
@@ -4177,10 +4229,12 @@ function pricePrediction(candles, ind, scores, chances, ai) {
     out.advice += ' ' + (aiRelNow ? 'Checked on ' + aiRelNow.n + ' unseen past candles: right ' + aiRelNow.acc + '% vs ' + aiRelNow.base + '% baseline — ' + aiRelNow.label.toLowerCase() + '.' : '');
   }
 
-  var pats = scores && scores.factors ? scores.factors.filter(function (f) { return f.label.indexOf('Pattern:') === 0; }) : [];
+  var patSlice = candles.slice(Math.max(0, candles.length - 6));
+  var pats = detectPatterns(patSlice, 4);
   if (pats.length) {
     var best = pats[0];
-    out.pattern = best.detail.replace(/ — .*$/, '');
+    var age = patSlice.length - 1 - best.idx;
+    out.pattern = best.name + (age > 0 ? ' (' + age + ' bar' + (age > 1 ? 's' : '') + ' ago)' : '');
     if (out.pattern.length > 60) out.pattern = out.pattern.slice(0, 57) + '…';
   }
   return out;
@@ -4203,7 +4257,7 @@ function renderSimpleView() {
 
   var sigEl = $('simpleSignal'); sigEl.className = 'simplesignal ' + pred.signal;
   var icon = pred.signal === 'buy' ? '🟢' : pred.signal === 'sell' ? '🔴' : '🟡';
-  var txt = pred.signal === 'buy' ? 'BUY — trend is up' : pred.signal === 'sell' ? 'SELL / WAIT — trend is down' : 'WAIT — mixed signals';
+  var txt = pred.signal === 'buy' ? 'BUY — bullish setup' : pred.signal === 'sell' ? 'SELL / WAIT — bearish setup' : 'WAIT — mixed signals';
   $('simpleSignalIcon').textContent = icon;
   $('simpleSignalText').textContent = txt;
 
