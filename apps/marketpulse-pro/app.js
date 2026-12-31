@@ -4446,11 +4446,28 @@ function startPolling() {
   var secs = +S.settings.refresh || 0;
   if (!secs) return;
   S._lastHistPoll = Date.now();
+  S._lastEval = Date.now();
   S.pollTimer = setInterval(function () {
     if (S.paused || document.hidden) return;
     // 1. Every tick (default 1s): fast non-overlapping exchange quote sync
     syncLiveQuote();
-    // 2. Every 15s regardless of the quote interval (never overlapping):
+    // 2. Every 10s: forced re-evaluation so suggestions/plan stay fresh even if
+    //    price ticks are sparse or unchanged (user-requested 10-15s cadence).
+    if (Date.now() - (S._lastEval || 0) >= 10000 && S.candles.length && !S._histInFlight) {
+      S._lastEval = Date.now();
+      try {
+        S.ind = computeIndicators(S.candles);
+        S.scores = scoreAll(S.candles, S.ind, S.tf);
+        S.chances = computeChances(S.candles, S.ind, S.scores, S.ai);
+        S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
+        S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
+        renderScores(); renderChances(); renderSimpleView();
+        if (typeof recalcPlan === 'function') recalcPlan();
+        if (typeof renderLevels === 'function') renderLevels();
+        drawChart();
+      } catch (e) { /* keep UI responsive */ }
+    }
+    // 3. Every 15s regardless of the quote interval (never overlapping):
     //    full candle history + indicators + watchlist refresh
     if (Date.now() - (S._lastHistPoll || 0) >= 15000 && !S._histInFlight) {
       S._histInFlight = true;
