@@ -1,17 +1,28 @@
-/* International Logo Design currency switcher, live timezone overlap, 30s order builder & checkout flow. */
+/* International Logo Design currency switcher, live timezone overlap, interactive
+   stress-test lab, case-study prefill, 30s order builder & checkout flow. */
 (() => {
   const CURRENCIES = {
-    USD: { code: "USD", symbol: "$", rate: 1, starter: 99, system: 249, pro: 499, rush: 49, stationery: 49, motion: 79 },
-    GBP: { code: "GBP", symbol: "£", rate: 0.79, starter: 79, system: 199, pro: 395, rush: 39, stationery: 39, motion: 62 },
-    AUD: { code: "AUD", symbol: "A$", rate: 1.5, starter: 149, system: 375, pro: 749, rush: 75, stationery: 75, motion: 119 },
-    AED: { code: "AED", symbol: "AED ", rate: 3.67, starter: 365, system: 915, pro: 1835, rush: 180, stationery: 180, motion: 290 },
-    EUR: { code: "EUR", symbol: "€", rate: 0.92, starter: 89, system: 229, pro: 459, rush: 45, stationery: 45, motion: 72 }
+    USD: { code: "USD", symbol: "$", rate: 1, starter: 99, system: 249, pro: 499, sprint: 999, rush: 49, stationery: 49, motion: 79 },
+    GBP: { code: "GBP", symbol: "£", rate: 0.79, starter: 79, system: 199, pro: 399, sprint: 789, rush: 39, stationery: 39, motion: 62 },
+    AUD: { code: "AUD", symbol: "A$", rate: 1.5, starter: 149, system: 375, pro: 749, sprint: 1499, rush: 75, stationery: 75, motion: 119 },
+    AED: { code: "AED", symbol: "AED ", rate: 3.67, starter: 365, system: 915, pro: 1830, sprint: 3669, rush: 180, stationery: 180, motion: 290 },
+    EUR: { code: "EUR", symbol: "€", rate: 0.92, starter: 89, system: 229, pro: 459, sprint: 919, rush: 45, stationery: 45, motion: 72 }
   };
 
   const PKG_LABELS = {
     starter: "Starter Logo Pack",
     system: "Brand Identity System",
-    pro: "Complete Brand + Bilingual"
+    pro: "Complete Brand + Bilingual",
+    sprint: "Agency / Full Rebrand Sprint"
+  };
+
+  const LAB_MARKS = {
+    viceroy: { name: "Viceroy", src: "/media/logos/viceroy.webp?v=20261214b", alt: "Viceroy winged emblem and wordmark", defaultBg: "dark", industry: "Luxury Advisory / Dubai" },
+    "delaware-blu": { name: "Delaware Blu", src: "/media/logos/delaware-blu.webp?v=20261214b", alt: "Delaware Blu Salon + Spa logo", defaultBg: "light", industry: "Salon & Medspa / USA" },
+    "brisbane-ot": { name: "Brisbane OT", src: "/media/logos/brisbane-ot.webp?v=20261214b", alt: "Brisbane Occupational Therapy logo", defaultBg: "light", industry: "Healthcare Clinic / Australia" },
+    cenetric: { name: "Cenetric", src: "/media/logos/cenetric.webp?v=20261214b", alt: "Cenetric geometric tech wordmark", defaultBg: "dark", industry: "SaaS & Tech / Global" },
+    blossom: { name: "Blossom", src: "/media/logos/blossom.webp?v=20261214b", alt: "Blossom roasted bean coffee mark", defaultBg: "light", industry: "Specialty Café & Roastery" },
+    "global-alternative-funds": { name: "Global Alternative Funds", src: "/media/logos/global-alternative-funds.webp?v=20261214b", alt: "Global Alternative Funds geometric emblem", defaultBg: "dark", industry: "Finance & Funds / UK & US" }
   };
 
   const ORDER_ID = "NR-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
@@ -89,9 +100,66 @@
       el.textContent = fmtMoney(cfg, val);
     });
 
+    const stickyPrice = document.getElementById("lb-sticky-price");
+    if (stickyPrice) stickyPrice.textContent = `${fmtMoney(cfg, cfg.starter)}+ Fixed`;
+
     const briefCurr = document.getElementById("lb-currency");
     if (briefCurr && briefCurr.value !== activeCurr) briefCurr.value = activeCurr;
     updateBrief();
+  }
+
+  function initStressLab() {
+    const stage = document.getElementById("logo-lab-stage");
+    const img = document.getElementById("logo-lab-img");
+    const favImg = document.getElementById("logo-lab-fav-img");
+    const favTitle = document.getElementById("logo-lab-fav-title");
+    const caption = document.getElementById("logo-lab-caption");
+    if (!stage || !img) return;
+
+    let currentMark = "cenetric";
+    let currentMode = "dark";
+
+    const render = () => {
+      const m = LAB_MARKS[currentMark] || LAB_MARKS.cenetric;
+      stage.dataset.mode = currentMode;
+      stage.dataset.native = m.defaultBg;
+      img.src = m.src;
+      img.alt = m.alt;
+      if (favImg) { favImg.src = m.src; favImg.alt = m.name + " favicon preview"; }
+      document.querySelectorAll(".logo-lab__icon-frame img").forEach((ic) => { ic.src = m.src; });
+      if (favTitle) favTitle.textContent = `${m.name} — Home`;
+      if (caption) {
+        const modeNotes = {
+          dark: "Modern dark-mode UI navbar & app header legibility.",
+          light: "Clean white stationery, invoice & print-sheet readability.",
+          mono: "Single-colour print / cup stamp / embroidery durability simulation.",
+          favicon: "Scaled down to browser-tab & mobile app icon sizes (16px / 32px)."
+        };
+        caption.textContent = `${m.name} (${m.industry}) — ${modeNotes[currentMode] || ""}`;
+      }
+      document.querySelectorAll("[data-lab-mark]").forEach((b) => {
+        b.setAttribute("aria-pressed", b.dataset.labMark === currentMark ? "true" : "false");
+      });
+      document.querySelectorAll("[data-lab-mode]").forEach((b) => {
+        b.setAttribute("aria-pressed", b.dataset.labMode === currentMode ? "true" : "false");
+      });
+    };
+
+    document.querySelectorAll("[data-lab-mark]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentMark = btn.dataset.labMark || "cenetric";
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-lab-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentMode = btn.dataset.labMode || "dark";
+        render();
+      });
+    });
+
+    render();
   }
 
   function buildBriefText(order) {
@@ -274,8 +342,24 @@
       });
     }
 
+    document.querySelectorAll("[data-case-prefill]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        const indEl = document.getElementById("lb-industry");
+        const notesEl = document.getElementById("lb-notes");
+        const pkgEl = document.getElementById("lb-package");
+        if (indEl && btn.dataset.caseIndustry) indEl.value = btn.dataset.caseIndustry;
+        if (notesEl && btn.dataset.casePrefill) notesEl.value = `Inspired by the ${btn.dataset.casePrefill} direction.`;
+        if (pkgEl && btn.dataset.casePkg) pkgEl.value = btn.dataset.casePkg;
+        updateBrief();
+        document.getElementById("brief-builder")?.scrollIntoView({ behavior: "smooth" });
+        document.getElementById("lb-brand")?.focus({ preventScroll: true });
+      });
+    });
+
     updateClocks();
     setInterval(updateClocks, 60000);
+    initStressLab();
     applyCurrency("USD");
     setTimeout(updateBrief, 400);
   }

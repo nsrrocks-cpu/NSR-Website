@@ -196,3 +196,89 @@ html[data-theme="light"] .logo-hero__meta li::before{background:var(--violet)}
 @media(max-width:560px){
   .logo-hub-grid{grid-template-columns:1fr}
 }
+
+/* Interactive Case Studies */
+.logo-case-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.logo-case-card{display:flex;flex-direction:column;border-radius:20px;border:1px solid var(--line);background:var(--surface);overflow:hidden;min-width:0;transition:border-color .18s,transform .18s}
+.logo-case-card:hover{border-color:rgba(158,91,255,.55);transform:translateY(-2px)}
+.logo-case-stage{display:grid;place-items:center;aspect-ratio:16/9;padding:24px;background:#0D0F16;border-bottom:1px solid var(--line)}
+.logo-case-stage--light{background:#F8F8FA}
+.logo-case-stage img{max-width:78%;max-height:74%;width:auto;height:auto;object-fit:contain;display:block}
+.logo-case-body{display:flex;flex-direction:column;gap:10px;padding:20px;flex:1}
+.logo-case-meta{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--violet);margin:0}
+.logo-case-body h3{font-family:var(--font-display);font-size:1.22rem;line-height:1.2;margin:0}
+.logo-case-body p{margin:0;color:var(--muted);font-size:.89rem;line-height:1.58}
+.logo-case-body p strong{color:var(--text);font-weight:600}
+.logo-swatches{display:flex;align-items:center;gap:6px;margin:2px 0 4px}
+.logo-swatch{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,.22);box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.logo-swatch-label{font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-left:4px}
+.logo-case-action{margin-top:auto;padding-top:6px;font-size:.86rem;font-weight:700;color:var(--violet);text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.logo-case-action:hover{text-decoration:underline}
+
+/* Interactive Logo Stress-Test Lab */
+.logo-lab{border-radius:22px;border:1px solid var(--line);background:var(--surface);padding:clamp(18px,3vw,28px);display:flex;flex-direction:column;gap:18px}
+.logo-lab__bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.logo-lab__pills{display:flex;flex-wrap:wrap;gap:8px}
+.logo-lab__stage{position:relative;min-height:240px;border-radius:16px;border:1px solid var(--line);display:grid;place-items:center;padding:34px;transition:background .22s ease,color .22s ease;overflow:hidden;background:#0C0E14}
+.logo-lab__stage[data-mode="light"]{background:#FFFFFF}
+.logo-lab__stage[data-mode="mono"]{background:#F4F2ED}
+.logo-lab__stage[data-mode="favicon"]{background:linear-gradient(180deg,#161923,#0D0F16)}
+.logo-lab__main-img{max-width:300px;max-height:130px;width:auto;height:auto;object-fit:contain;transition:filter .2s ease,opacity .2s ease,transform .2s ease}
+.logo-lab__stage[data-mode="light"][data-native="dark"] .logo-lab__main-img{filter:invert(1) contrast(1.15)}
+.logo-lab__stage[data-mode="dark"][data-native="light"] .logo-lab__main-img{filter:invert(1) hue-rotate(180deg) brightness(1.08)}
+.logo-lab__stage[data-mode="mono"][data-native="dark"] .logo-lab__main-img{filter:invert(1) grayscale(1) contrast(2.8)}
+.logo-lab__stage[data-mode="mono"][data-native="light"] .logo-lab__main-img{filter:grayscale(1) contrast(2.8)}
+.logo-lab__stage[data-mode="favicon"] .logo-lab__main-img{display:none}
+.logo-lab__browser{display:none;flex-direction:column;align-items:center;gap:18px;width:100%;max-width:460px}
+.logo-lab__stage[data-mode="favicon"] .logo-lab__browser{display:flex}
+.logo-lab__tab{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border-radius:12px 12px 0 0;background:#1E2230;border:1px solid rgba(255,255,255,.12);color:#F4F4F5;font-size:.86rem;font-family:var(--font-body)}
+.logo-lab__tab img{width:18px;height:18px;object-fit:contain;border-radius:4px;background:#fff;padding:1px;flex:0 0 auto}
+.logo-lab__icons{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}
+.logo-lab__icon-box{display:flex;flex-direction:column;align-items:center;gap:8px;color:#C9CED8;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em}
+.logo-lab__icon-frame{display:grid;place-items:center;background:#fff;border:1px solid rgba(255,255,255,.18);overflow:hidden}
+.logo-lab__icon-frame--64{width:64px;height:64px;border-radius:16px}
+.logo-lab__icon-frame--32{width:32px;height:32px;border-radius:8px}
+.logo-lab__icon-frame--16{width:16px;height:16px;border-radius:4px}
+.logo-lab__icon-frame img{width:82%;height:82%;object-fit:contain}
+.logo-lab__caption{margin:0;color:var(--muted);font-family:var(--font-mono);font-size:11px;letter-spacing:.04em}
+
+/* Agency / Full Rebrand Sprint wide tier card */
+.logo-sprint-card{margin-top:18px;padding:clamp(22px,3vw,30px);border-radius:20px;border:1px solid rgba(179,255,106,.35);background:linear-gradient(135deg,rgba(158,91,255,.12),rgba(179,255,106,.06));display:grid;grid-template-columns:minmax(0,1.25fr) auto;gap:20px;align-items:center}
+.logo-sprint-card h3{font-family:var(--font-display);font-size:1.5rem;margin:6px 0 8px}
+.logo-sprint-card p{margin:0;color:var(--muted);font-size:.94rem;line-height:1.6;max-width:66ch}
+.logo-sprint-card__cta{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.logo-sprint-card__price{font-family:var(--font-display);font-size:2rem;line-height:1;margin:0}
+
+/* Sample Delivery ZIP Explorer & Risk-Reversal Guarantee */
+.logo-zip-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.logo-zip-folder{padding:18px;border-radius:16px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:8px;min-width:0}
+.logo-zip-folder strong{font-family:var(--font-mono);font-size:12px;color:var(--violet);letter-spacing:.02em}
+.logo-zip-folder ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.logo-guarantee-bar{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.logo-guarantee-item{padding:16px 18px;border-radius:14px;border:1px solid rgba(179,255,106,.28);background:var(--surface2)}
+.logo-guarantee-item strong{display:block;font-family:var(--font-display);font-size:.98rem;margin-bottom:4px}
+.logo-guarantee-item span{display:block;font-size:.85rem;color:var(--muted);line-height:1.5}
+
+/* Sticky Mobile Conversion Bar */
+.logo-sticky-bar{display:none}
+@media(max-width:980px){
+  .logo-case-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .logo-zip-grid,.logo-guarantee-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .logo-sprint-card{grid-template-columns:1fr}
+  .logo-sprint-card__cta{align-items:flex-start}
+}
+@media(max-width:768px){
+  .logo-design-page{padding-bottom:78px}
+  .logo-sticky-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(11,13,18,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.12)}
+  html[data-theme="light"] .logo-sticky-bar{background:rgba(255,255,255,.94);border-top-color:rgba(0,0,0,.1)}
+  .logo-sticky-bar__meta{display:flex;flex-direction:column;min-width:0}
+  .logo-sticky-bar__meta strong{font-family:var(--font-display);font-size:.95rem;line-height:1.15;color:var(--text)}
+  .logo-sticky-bar__meta span{font-family:var(--font-mono);font-size:10px;color:var(--muted);white-space:nowrap}
+  .logo-sticky-bar__actions{display:flex;gap:8px;flex:0 0 auto}
+  .logo-sticky-bar__actions a{min-height:42px;padding:0 14px;border-radius:10px;font-size:.82rem;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+  .logo-sticky-wa{background:#16a34a;color:#fff}
+  .logo-sticky-order{background:var(--violet);color:#fff}
+}
+@media(max-width:640px){
+  .logo-case-grid,.logo-zip-grid,.logo-guarantee-bar{grid-template-columns:1fr}
+}

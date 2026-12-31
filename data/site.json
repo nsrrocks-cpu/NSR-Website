@@ -23,7 +23,8 @@
   "packages": {
     "starter": { "name": "Starter Logo Pack", "usd": 99, "delivery": "24–48h" },
     "system": { "name": "Brand Identity System", "usd": 249, "delivery": "48–72h" },
-    "pro": { "name": "Complete Brand + Bilingual", "usd": 499, "delivery": "72h" }
+    "pro": { "name": "Complete Brand + Bilingual", "usd": 499, "delivery": "72h" },
+    "sprint": { "name": "Agency / Full Rebrand Sprint", "usd": 999, "delivery": "5–7 days" }
   },
   "payments": {
     "paypalMe": "",

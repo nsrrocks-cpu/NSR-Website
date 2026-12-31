@@ -12,8 +12,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGIN = "https://natwarrathore.in";
-const CSS_VER_BLOG = "20261228a";
-const CSS_VER_LOGO = "20261228a";
+const CSS_VER_BLOG = "20261228b";
+const CSS_VER_LOGO = "20261228d";
 
 const MARKET_HREFLANGS = [
   { lang: "en", href: `${ORIGIN}/logo-design/` },
@@ -954,6 +954,17 @@ ${crossLinks}
     <div><a href="/">Home</a><a href="/logo-design/">Logo Design</a><a href="/blog/">Journal</a><a href="/tools/">Creator Lab</a><a href="/privacy/">Privacy</a><a href="mailto:nsrrocks@gmail.com" data-site-email>nsrrocks@gmail.com</a></div>
   </div>
 </footer>
+
+<div class="logo-sticky-bar" aria-label="Quick order actions">
+  <div class="logo-sticky-bar__meta">
+    <strong>${escHtml(p.starterPrice)}+ Fixed</strong>
+    <span>24–72h · 100% IP</span>
+  </div>
+  <div class="logo-sticky-bar__actions">
+    <a class="logo-sticky-wa" href="${waHref}" target="_blank" rel="noopener noreferrer" data-wa data-wa-text="${escHtml(p.waText)}">WhatsApp</a>
+    <a class="logo-sticky-order" href="/logo-design/#brief-builder">Order →</a>
+  </div>
+</div>
 
 <script src="/js/site-data.js?v=20261220a" defer></script>
 <script src="/js/blog-page.js?v=20261220h" defer></script>
