@@ -4451,11 +4451,17 @@ function startPolling() {
     if (S.paused || document.hidden) return;
     // 1. Every tick (default 1s): fast non-overlapping exchange quote sync
     syncLiveQuote();
-    // 2. Every 10s: forced re-evaluation so suggestions/plan stay fresh even if
-    //    price ticks are sparse or unchanged (user-requested 10-15s cadence).
+    // 2. Every 10s: forced re-evaluation based on latest live price/data so
+    //    suggestions/plan stay fresh even when ticks are sparse (10-15s cadence).
     if (Date.now() - (S._lastEval || 0) >= 10000 && S.candles.length && !S._histInFlight) {
       S._lastEval = Date.now();
+      // Nudge a live quote sync (non-overlapping) so evaluation uses fresh price.
+      syncLiveQuote();
       try {
+        // Anchor forming candle to latest known live price before recomputing.
+        if (S.meta && S.meta.price != null) {
+          patchLiveEdge(S.candles, S.meta.price, S.meta.liveTime || Date.now(), S.tf);
+        }
         S.ind = computeIndicators(S.candles);
         S.scores = scoreAll(S.candles, S.ind, S.tf);
         S.chances = computeChances(S.candles, S.ind, S.scores, S.ai);
@@ -4464,6 +4470,7 @@ function startPolling() {
         renderScores(); renderChances(); renderSimpleView();
         if (typeof recalcPlan === 'function') recalcPlan();
         if (typeof renderLevels === 'function') renderLevels();
+        renderQuote();
         drawChart();
       } catch (e) { /* keep UI responsive */ }
     }
