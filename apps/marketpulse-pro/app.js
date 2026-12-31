@@ -3166,6 +3166,10 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
 
   var rows = [];
   var hits = 0, misses = 0, evaluated = 0, totalClosed = 0, noCalls = 0;
+  // If the newest candle is still forming, the previous row's prediction is
+  // only provisional (it is marking a live, unclosed candle) and must stay
+  // out of the closed hit/miss record until the candle actually closes.
+  var lastBarForming = n > 0 && candleCloseTime(candles[n - 1].t, tf) > Date.now();
   for (var i = n - 1; i >= start; i--) {
     var c = candles[i];
     var isLive = (i === n - 1);
@@ -3206,25 +3210,31 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
     var actualPct = null;
     var actualNextTime = null;
     if (!isLive && i + 1 < n) {
-      totalClosed++;
       var nxt = candles[i + 1];
       actualNextTime = nxt.t;
       actualPct = c.c > 0 ? ((nxt.c - c.c) / c.c) * 100 : 0;
       actualDir = Math.abs(actualPct) < 0.005 ? 'FLAT' : (nxt.c > c.c ? 'UP' : 'DOWN');
-      if (actualDir === 'FLAT') {
-        outcome = 'FLAT';
-      } else if (pred.predDir === 'FLAT') {
-        // A no-call is not a FLAT prediction and not a hit/miss — show what actually happened.
-        outcome = 'NO_CALL';
-        noCalls++;
-      } else if (pred.predDir === actualDir) {
-        outcome = 'HIT';
-        hits++;
-        evaluated++;
+      if (i === n - 2 && lastBarForming) {
+        // Outcome candle is still open: report the move so far, but do not
+        // score it as HIT/MISS yet.
+        outcome = 'FORMING';
       } else {
-        outcome = 'MISS';
-        misses++;
-        evaluated++;
+        totalClosed++;
+        if (actualDir === 'FLAT') {
+          outcome = 'FLAT';
+        } else if (pred.predDir === 'FLAT') {
+          // A no-call is not a FLAT prediction and not a hit/miss — show what actually happened.
+          outcome = 'NO_CALL';
+          noCalls++;
+        } else if (pred.predDir === actualDir) {
+          outcome = 'HIT';
+          hits++;
+          evaluated++;
+        } else {
+          outcome = 'MISS';
+          misses++;
+          evaluated++;
+        }
       }
     }
 
@@ -3512,6 +3522,9 @@ function renderLastCandles() {
     } else if (r.outcome === 'NO_CALL') {
       var actArrow = r.actualPct > 0 ? '▲' : r.actualPct < 0 ? '▼' : '•';
       actualHtml = '<span class="lc-flat">— No call · actual ' + actArrow + ' ' + fmtPct(r.actualPct, true) + '</span><small class="lc-reason">at ' + fmtHms(r.actualNextTime) + '</small>';
+    } else if (r.outcome === 'FORMING') {
+      var formArrow = r.actualPct > 0 ? '▲' : r.actualPct < 0 ? '▼' : '•';
+      actualHtml = '<span class="lc-badge live">FORMING</span><small class="lc-reason">So far ' + formArrow + ' ' + fmtPct(r.actualPct, true) + ' · not counted until close</small>';
     } else {
       actualHtml = '<span class="lc-flat">• FLAT (' + fmtPct(r.actualPct, true) + ')</span><small class="lc-reason">at ' + fmtHms(r.actualNextTime) + '</small>';
     }
