@@ -2209,9 +2209,9 @@ function renderPatterns() {
                         evaluation fold, so displayed odds stay modest.
    5. Skill gate      → an edge only counts as proven with meaningful Brier
                         skill, AUC and accuracy above baseline. Unproven models
-                        keep the conservative calibrated odds (never flipped or
-                        pulled onto an empirical base rate), so the UI shows
-                        weak leans honestly without faking confidence.
+                        are shrunk toward the empirical up-rate so noisy signals
+                        follow the longer-run drift; proven edges keep more of
+                        their own signal, with modest confidence.
    6. Current candle  → the live forming candle's latest price/indicators are
                         fed through the final model retrained on all history.
 
@@ -2414,13 +2414,13 @@ function aiHasEdge(skill, auc, acc, baseAcc) {
   if (acc != null && baseAcc != null && acc < baseAcc + 1) return false;
   return true;
 }
-function aiGateProb(p, skill, auc, acc, baseAcc) {
-  // Never pull toward an empirical base rate: when the base rate is far from
-  // 50% (e.g. 54% up in a rally) that can flip the model's direction sign.
-  // Unproven models keep the conservative temperature-calibrated odds as-is;
-  // only a proven edge is allowed to use a little more of the signal.
-  var k = aiHasEdge(skill, auc, acc, baseAcc) ? clamp(1 + skill * 8, 1, 1.4) : 1;
-  return clamp(aiSigmoid(k * aiLogit(p)), 0.02, 0.98);
+function aiGateProb(p, baseUp, skill, auc, acc, baseAcc) {
+  // Empirical base-rate prior: unproven models are heavily shrunk toward the
+  // historical up-rate so weak/noisy signals do not dominate the call. A
+  // proven edge keeps most of its own probability with a modest boost.
+  var base = clamp(baseUp != null ? baseUp : 0.5, 0.15, 0.85);
+  var k = aiHasEdge(skill, auc, acc, baseAcc) ? clamp(0.5 + skill * 10, 0.5, 0.85) : 0.2;
+  return clamp(aiSigmoid(aiLogit(base) + k * (aiLogit(p) - aiLogit(base))), 0.02, 0.98);
 }
 function aiEvalPredictions(pairs) {
   var n = pairs.length, hits = 0, brier = 0, pos = [], neg = [];
@@ -2560,12 +2560,12 @@ function aiCurrentPrediction(model, candles, ind, patMap) {
   var v1 = model.validation.h1 || {}, v5 = model.validation.h5 || {};
   var rawP1 = aiPredictRaw(model.final.h1, x);
   var calP1 = aiCalibrate(rawP1);
-  var p1 = aiGateProb(calP1, v1.brierSkill, v1.auc, v1.acc, v1.baseAcc);
+  var p1 = aiGateProb(calP1, model.baseUp1 != null ? model.baseUp1 : 0.5, v1.brierSkill, v1.auc, v1.acc, v1.baseAcc);
   var rawP5 = rawP1, calP5, p5;
   if (model.final.h5) {
     rawP5 = aiPredictRaw(model.final.h5, x);
     calP5 = aiCalibrate(rawP5);
-    p5 = aiGateProb(calP5, v5.brierSkill, v5.auc, v5.acc, v5.baseAcc);
+    p5 = aiGateProb(calP5, model.baseUp5 != null ? model.baseUp5 : 0.5, v5.brierSkill, v5.auc, v5.acc, v5.baseAcc);
   } else {
     calP5 = calP1;
     p5 = clamp(0.5 + (p1 - 0.5) * 0.78, 0.05, 0.95);
@@ -3621,7 +3621,7 @@ function renderChances() {
     var drv = drvList.length ? '<br>Main clues: ' + drvList.map(function (d) { return esc(d.label) + ' (' + (d.contrib > 0 ? 'favours UP' : 'favours DOWN') + ')'; }).join(' · ') : '';
     var sk = ch.ai.skill != null ? ' Brier skill <b>' + (ch.ai.skill >= 0 ? '+' : '') + (ch.ai.skill * 100).toFixed(2) + '%</b>.' : '';
     var v5t = ch.ai.valAcc5 != null ? ' 5-bar: <b>' + ch.ai.valAcc5 + '%</b> vs ' + ch.ai.baseAcc5 + '% (' + ch.ai.nVal5 + ').' : '';
-    var edgeTxt = ch.ai.proven ? '' : ' <b>No proven edge</b> — keep expectations modest (treat any lean as weak, not proven).';
+    var edgeTxt = ch.ai.proven ? '' : ' <b>No proven edge</b> — probabilities shrunk toward the historical base rate (treat any lean as weak, not proven).';
     aiLine = '<div class="muted small" style="margin-top:8px">🤖 <b>AI model</b> (trained on ' + ch.ai.samples + ' past candles, walk-forward on ' + ch.ai.nVal + ' unseen candles in ' + ch.ai.folds + ' folds: <b>' + ch.ai.valAcc + '%</b> vs ' + ch.ai.baseAcc + '% baseline.' + sk + v5t + ')' + edgeTxt + ' Typical move <b>' + e1 + '</b> next candle, <b>' + e5 + '</b> over 5 (ATR-based range).' + drv + '</div>';
   }
   $('probMain').innerHTML =
@@ -3972,7 +3972,7 @@ function renderSimpleView() {
   if (aiMoveEl) aiMoveEl.textContent = pred.expectedMovePct != null ? '±' + Math.abs(pred.expectedMovePct).toFixed(2) + '% next candle · ±' + (pred.expectedMove5Pct != null ? Math.abs(pred.expectedMove5Pct).toFixed(2) : '—') + '% over 5 (typical range)' : '—';
   if (aiAccEl) {
     if (!pred.ai) aiAccEl.textContent = '—';
-    else if (pred.ai.valAcc != null && pred.ai.baseAcc != null) aiAccEl.textContent = 'Right ' + pred.ai.valAcc + '% vs ' + pred.ai.baseAcc + '% baseline on ' + pred.ai.nVal + ' unseen past candles · ' + (aiRel ? aiRel.label.toLowerCase() : (pred.ai.proven ? 'proven edge' : 'no proven edge')) + (aiRel && !aiRel.proven ? ' (weak lean at best)' : '');
+    else if (pred.ai.valAcc != null && pred.ai.baseAcc != null) aiAccEl.textContent = 'Right ' + pred.ai.valAcc + '% vs ' + pred.ai.baseAcc + '% baseline on ' + pred.ai.nVal + ' unseen past candles · ' + (aiRel ? aiRel.label.toLowerCase() : (pred.ai.proven ? 'proven edge' : 'no proven edge')) + (aiRel && !aiRel.proven ? ' (close to coin flip)' : '');
     else aiAccEl.textContent = 'Not enough history to test yet';
   }
 
