@@ -251,7 +251,8 @@ a{color:#c4b5fd}
 .mem-proof{position:relative;z-index:1}
 @media(max-width:820px){.mem-marquee{margin:18px 0 8px!important}.hero__stats{padding-bottom:20px!important}}
 /* fixed whole-page particle canvas: never blocks clicks/scroll */
-.mem-canvas--fixed{position:fixed!important;inset:0;z-index:3;pointer-events:none!important;opacity:.85}
+.mem-canvas--fixed{position:fixed!important;inset:0;z-index:40;pointer-events:none!important;opacity:.9;touch-action:none}
+@media(max-width:820px){.mem-canvas--fixed{opacity:1}}
 .site-header{z-index:60!important}.home-mobile-bar{z-index:70!important}.mem-sticky-cta{z-index:65}
 /* sticky desktop CTA */
 .mem-sticky-cta{position:fixed;right:22px;bottom:22px;display:flex;gap:8px;align-items:center;background:linear-gradient(92deg,#1d80c3,#6a18f6 52%,#a3199a);color:#fff!important;font-weight:800;padding:14px 22px;border-radius:999px;text-decoration:none;box-shadow:0 18px 42px rgba(106,24,246,.5);opacity:0;transform:translateY(16px);pointer-events:none;transition:.35s}
