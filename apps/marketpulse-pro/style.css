@@ -437,3 +437,10 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
 .ckmanual.done{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 6%,var(--panel2))}
 .ck-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 10px}
 @media(max-width:640px){.ckitem{padding:9px 10px;gap:8px}}
+
+/* intraday entry/exit card */
+#intradayPanel{margin:10px 0}
+.ic-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.ic-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid rgba(127,127,127,.18);font-size:14px}
+.ic-row span{opacity:.75}
+@media(max-width:640px){.ic-row{font-size:13px}}

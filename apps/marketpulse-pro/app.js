@@ -50,18 +50,25 @@ function fmtNum(v) {
   return String(Math.round(v * 100) / 100);
 }
 function fmtPct(v, signed) { if (v == null || isNaN(v)) return '—'; return (signed && v > 0 ? '+' : '') + v.toFixed(2) + '%'; }
+function exchangeTz() {
+  // Indian instruments must always read in IST, whatever the viewer's timezone,
+  // otherwise candle labels look offset by hours on foreign devices.
+  try {
+    if (typeof S !== 'undefined' && S && (S.mode === 'mcom' || /^\^NSEI$|^\^BSESN$|\.(NS|BO)$/.test(S.symbol || ''))) return 'Asia/Kolkata';
+  } catch (e) {}
+  return undefined;
+}
 function fmtTime(t, tf) {
   var d = new Date(t);
   if (!isFinite(d.getTime())) return '—';
-  if (tf === '1M' || tf === '1w') return d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
-  // toLocaleString (not toLocaleDateString) is required for hour/minute/second options
-  if (tf === '1d') return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  var tz = exchangeTz();
+  if (tf === '1M' || tf === '1w') return d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: tz });
+  return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: tz });
 }
 function fmtHms(t) {
   var d = new Date(t);
   if (!isFinite(d.getTime())) return '—';
-  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: exchangeTz() });
 }
 function fmtSecDateTime(t) {
   var d = new Date(t);
@@ -2118,7 +2125,7 @@ function applyLiveTick(price, time, extras) {
     if (extras.low != null && isFinite(extras.low)) S.meta.tvLow = extras.low;
     if (extras.source) S.meta.liveSource = extras.source;
   }
-  S.lastUpdate = Date.now();
+  S.lastUpdate = Date.now(); S.lastTickAt = ts;
   var rawSrc = extras && extras.source ? extras.source : '';
   var srcLabel = rawSrc ? 'LIVE · ' + rawSrc.toUpperCase() : 'LIVE';
   if (rawSrc === 'Yahoo live' && S.meta && S.meta.exchange) srcLabel = 'LIVE · ' + S.meta.exchange;
@@ -3349,8 +3356,8 @@ function aiMomentumRead(fc) {
   var label = dir === 'bull' ? 'Bullish' : dir === 'bear' ? 'Bearish' : 'Balanced';
   var scoreTxt = (fc.momentumScore > 0 ? '+' : '') + fc.momentumScore;
   var text;
-  if (dir === 'bull') text = 'Buyers are in control — ' + fc.buyPressure + '% buyers vs ' + fc.sellPressure + '% sellers (momentum ' + scoreTxt + '/100)';
-  else if (dir === 'bear') text = 'Sellers are in control — ' + fc.sellPressure + '% sellers vs ' + fc.buyPressure + '% buyers (momentum ' + scoreTxt + '/100)';
+  if (dir === 'bull') text = 'Buyers are in control — ' + fc.buyPressure + '% candle pressure vs ' + fc.sellPressure + '% (estimate, not order flow) (momentum ' + scoreTxt + '/100)';
+  else if (dir === 'bear') text = 'Sellers are in control — ' + fc.sellPressure + '% candle pressure vs ' + fc.buyPressure + '% (estimate, not order flow) (momentum ' + scoreTxt + '/100)';
   else text = 'Buyers and sellers are about even — ' + fc.buyPressure + '% vs ' + fc.sellPressure + '% (momentum ' + scoreTxt + '/100)';
   return { dir: dir, label: label, text: text, score: fc.momentumScore };
 }
@@ -3727,7 +3734,10 @@ function describeFormingCandle(candles, tf, patByIdx, nowMs) {
   var raw = dirSign * (bodyPct * 0.55) + (loWickPct - upWickPct) * 0.45 + (clvPct - 50) * 0.65;
   if (rangeVsAvg != null && rangeVsAvg >= 1.25) raw *= Math.min(1.35, 0.9 + rangeVsAvg * 0.2);
   var momentumScore = Math.max(-100, Math.min(100, Math.round(raw)));
-  var buyPressure = Math.max(5, Math.min(95, Math.round(50 + momentumScore / 2)));
+  // Honest pressure estimate: a tiny candle (range far below average) must stay
+  // near 50/50 instead of showing 90%+ buyers on a 1-2 point move.
+  var sizeFactor = rangeVsAvg == null ? 0.5 : Math.max(0.08, Math.min(1, rangeVsAvg));
+  var buyPressure = Math.max(15, Math.min(85, Math.round(50 + (momentumScore / 2) * 0.7 * sizeFactor)));
   var sellPressure = 100 - buyPressure;
   var dir = momentumScore >= 12 ? 'bull' : momentumScore <= -12 ? 'bear' : 'flat';
 
@@ -3855,9 +3865,9 @@ function renderLastCandles() {
           '</div>' +
           '<div class="lc-mom-barwrap">' +
             '<div class="lc-mom-labels">' +
-              '<span class="up"><b>' + fc.buyPressure + '%</b> Buyers</span>' +
+              '<span class="up"><b>' + fc.buyPressure + '%</b> Buy pressure*</span>' +
               '<span>Momentum: <b class="' + scoreCls + '">' + scoreTxt + '</b> / 100 · Move <b>' + fmtPct(fc.pctMove, true) + '</b></span>' +
-              '<span class="dn"><b>' + fc.sellPressure + '%</b> Sellers</span>' +
+              '<span class="dn"><b>' + fc.sellPressure + '%</b> Sell pressure*</span>' +
             '</div>' +
             '<div class="lc-mom-track">' +
               '<div class="lc-mom-fill-buy" style="width:' + fc.buyPressure + '%"></div>' +
@@ -5677,6 +5687,45 @@ function buildTape() {
   $('tapeTrack').innerHTML = html + '<span style="margin:0 10px;opacity:.4">◆</span>' + html;
 }
 /* ---------- clocks, fear & greed, settings ---------- */
+
+/* ---------- intraday entry/exit decision card ----------
+   One human-readable state: NO-TRADE / WAIT / GET READY / TRIGGERED / EXIT,
+   built from the unified trade plan + VWAP + CPR + candle confirmation +
+   data freshness. Educational only; never a guaranteed call. */
+function renderIntradayCard() {
+  var box = $('intradayCard'); if (!box) return;
+  if (!S.candles || S.candles.length < 5 || !S.tradePlan) { box.innerHTML = '<b>Intraday Entry / Exit</b><div class="muted small">Load a symbol…</div>'; return; }
+  var plan = S.tradePlan, main = plan.main, price = (S.meta && S.meta.price) || last(S.candles).c;
+  var cur = (S.meta && S.meta.currency) || '';
+  var tickAt = S.lastTickAt || (S.meta && S.meta.liveTime) || 0;
+  var age = tickAt ? Math.floor((Date.now() - tickAt) / 1000) : 9999;
+  var vwap = S.ind ? last(S.ind.vwap) : null;
+  var daily = (typeof getDailyContext === 'function') ? getDailyContext() : null;
+  var prevDay = daily ? previousDayFromDaily(daily, S.mode, S.symbol, S.tf) : null;
+  var cpr = prevDay ? cprPivots(prevDay) : null;
+  var closed = S.candles.length > 1 ? S.candles[S.candles.length - 2] : null;
+  var dir = main.dir;
+  var confirmed = closed ? (dir > 0 ? closed.c > main.trigger : closed.c < main.trigger) : false;
+  var crossed = dir > 0 ? price >= main.trigger : price <= main.trigger;
+  var state, cls, why;
+  if (age > 20 && age <= 300) { state = '⛔ NO-TRADE — data stale'; cls = 'dn'; why = 'Last tick is ' + age + 's old. Do not enter on a frozen feed; wait for fresh ticks.'; }
+  else if (plan.conditional) { state = '🟡 NO-TRADE ZONE — wait'; cls = ''; why = 'Trend and odds disagree. Wait for a candle CLOSE beyond a trigger, not a wick.'; }
+  else if (confirmed) { state = dir > 0 ? '🟢 TRIGGERED — long plan active' : '🔴 TRIGGERED — short plan active'; cls = dir > 0 ? 'up' : 'dn'; why = 'Last closed candle confirmed beyond the trigger. Manage with the stop below; exit if price closes back through it.'; }
+  else if (crossed) { state = '🟠 GET READY — unconfirmed'; cls = ''; why = 'Price crossed the trigger intra-candle. Wait for this candle to CLOSE beyond it before entering.'; }
+  else { state = dir > 0 ? '👀 WAIT — long trigger above' : '👀 WAIT — short trigger below'; cls = ''; why = 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.'; }
+  function row(k, v) { return '<div class="ic-row"><span>' + k + '</span><b>' + v + '</b></div>'; }
+  var dist = Math.abs(main.trigger - price);
+  box.innerHTML = '<div class="ic-head"><b>Intraday Entry / Exit</b><span class="' + cls + '"><b>' + state + '</b></span></div>' +
+    '<div class="muted small">' + why + '</div>' +
+    row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away') +
+    row('Stop-loss (exit if hit)', fmtPriceTxt(main.stop, cur)) +
+    row('Target 1 / Target 2', fmtPriceTxt(main.target1, cur) + ' / ' + fmtPriceTxt(main.target2, cur)) +
+    row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · past similar setups hit target ' + main.chance + '%' : '')) +
+    (vwap ? row('VWAP', fmtPriceTxt(vwap, cur) + (price >= vwap ? ' · price above (buyers intraday)' : ' · price below (sellers intraday)')) : '') +
+    (cpr ? row('CPR (TC / Pivot / BC)', fmtPriceTxt(cpr.TC, cur) + ' / ' + fmtPriceTxt(cpr.P, cur) + ' / ' + fmtPriceTxt(cpr.BC, cur) + (price > cpr.TC ? ' · above CPR' : price < cpr.BC ? ' · below CPR' : ' · inside CPR = range, avoid breakout entries')) : '') +
+    '<div class="muted small">PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.</div>';
+}
+
 function tickClocks() {
   function f(tz) { try { return new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour12: false }); } catch (e) { return ''; } }
   if ($('clockIn')) $('clockIn').textContent = f('Asia/Kolkata');
@@ -5684,9 +5733,16 @@ function tickClocks() {
   if ($('clockNy')) $('clockNy').textContent = f('America/New_York');
   // live seconds-since-update counter next to the timestamp
   if ($('updatedAt') && S.lastUpdate) {
-    var secs = Math.floor((Date.now() - S.lastUpdate) / 1000);
-    var label = secs < 60 ? secs + 's ago' : (Math.floor(secs / 60) + 'm ' + (secs % 60) + 's ago');
-    $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB') + ' · ' + label + (S.paused ? '  (paused)' : '');
+    // Freshness is judged by the EXCHANGE tick time, not when we last fetched:
+    // a frozen feed keeps returning the same old tick and must look stale.
+    var tickAt = S.lastTickAt || (S.meta && S.meta.liveTime) || S.lastUpdate;
+    var age = Math.max(0, Math.floor((Date.now() - tickAt) / 1000));
+    var ageTxt = age < 60 ? age + 's old' : (Math.floor(age / 60) + 'm ' + (age % 60) + 's old');
+    var stale = !S.paused && age > 20;
+    $('updatedAt').textContent = (stale ? '⚠ STALE DATA · ' : '') + 'Last tick ' + fmtHms(tickAt) + (exchangeTz() ? ' IST' : '') + ' · ' + ageTxt + (age > 300 ? ' (market may be closed)' : '') + (S.paused ? '  (paused)' : '');
+    $('updatedAt').style.color = stale ? '#f59e0b' : '';
+    if (stale && $('liveTxt')) $('liveTxt').textContent = '⚠ STALE ' + age + 's';
+    if (typeof renderIntradayCard === 'function') renderIntradayCard();
   }
   updateLiveCountdowns();
 }
