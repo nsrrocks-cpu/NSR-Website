@@ -383,6 +383,6 @@ html[data-theme="light"] .ld-statement{background:#f6f7fc!important;color:#141c3
 html[data-theme="light"] .ld-statement__line,html[data-theme="light"] .ld-statement__tag,html[data-theme="light"] .ld-statement__sub{color:#141c36!important}
 html[data-theme="dark"] .ld-statement{color:#fff!important}
 html[data-theme="dark"] .ld-statement__line,html[data-theme="dark"] .ld-statement__tag,html[data-theme="dark"] .ld-statement__sub{color:#fff!important}
-.journal__grid{display:grid!important;grid-auto-flow:column!important;grid-auto-columns:minmax(260px,1fr)!important;overflow-x:auto!important;scroll-snap-type:x mandatory;padding-bottom:12px}
+.journal__grid{display:grid!important;grid-template-rows:repeat(2,auto)!important;grid-auto-flow:column!important;grid-auto-columns:minmax(270px,320px)!important;overflow-x:auto!important;scroll-snap-type:x mandatory;padding-bottom:14px;gap:18px!important;scrollbar-width:thin}
 .journal__card{scroll-snap-align:start}
-@media(min-width:1100px){.journal__grid{grid-auto-columns:1fr!important;overflow-x:visible!important}}
+@media(min-width:1100px){.journal__grid{grid-auto-columns:minmax(300px,1fr)!important}} .journal__card img{aspect-ratio:8/5;object-fit:cover;width:100%}

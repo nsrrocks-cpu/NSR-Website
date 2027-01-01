@@ -63,35 +63,66 @@ const PHOTO_DIMS = {
 };
 const FLAGSHIP_BLOG_VER = "20261228c";
 const FLAGSHIP_BLOG_PHOTOS = {
-  "dental-and-medical-clinic-logo-design-patient-trust-guide": `/media/blog/dental-clinic.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "bakery-and-coffee-shop-brand-identity-cups-windows-guide": `/media/blog/cafe-bakery.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "real-estate-and-architecture-firm-branding-hoardings-brochures": `/media/blog/real-estate.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "truck-wrap-uniform-logo-identity-plumbers-roofers-solar-contractors": `/media/blog/contractors.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "b2b-and-saas-startup-wordmarks-favicon-legibility-dark-mode": `/media/blog/saas-startup.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "branding-and-logo-packages-for-dubai-and-uae-businesses": `/media/blog/dubai-uae.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "logo-and-brand-packages-for-uk-startups-pricing-and-files": `/media/blog/uk-startups.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "logo-and-brand-design-costs-in-australia-packages-and-timelines": `/media/blog/australia-brands.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "logo-design-packages-for-uk-us-australian-uae-brands": `/media/blog/global-packages.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "website-design-pricing-for-us-and-eu-small-businesses": `/media/blog/website-pricing.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "logo-colours-that-work-for-clinics-a-palette-patients-trust": `/media/blog/clinic-colours.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "restaurant-menu-and-takeaway-packaging-design-repeat-orders": `/media/blog/restaurant-menu.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "hair-salon-and-medspa-brand-identity-monograms-foil-guide": `/media/blog/hair-salon.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "gym-and-pilates-studio-logo-systems-apparel-wall-stencils": `/media/blog/gym-pilates.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "law-firm-and-accounting-practice-logo-design-authority-type": `/media/blog/law-accounting.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "auto-detailing-and-workshop-branding-bay-signage-fleet-badges": `/media/blog/auto-workshop.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "jewellery-and-boutique-retail-identity-box-foiling-tags": `/media/blog/jewellery-boutique.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "local-coaching-and-training-academy-marketing-guides-signage": `/media/blog/coaching-academy.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "retail-and-d2c-packaging-labels-crowded-shelves-unboxing": `/media/blog/retail-packaging.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "boutique-hotel-and-venue-local-seo-photography-schema-direct-bookings": `/media/blog/boutique-hotel.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "10-things-to-know-before-buying-a-company-logo": `/media/blog/before-buying-logo.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "how-to-trademark-and-protect-your-company-logo": `/media/blog/trademark-logo.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "how-to-find-and-hire-a-logo-designer-checklist": `/media/blog/hire-logo-designer.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "corporate-logo-design-essentials-pro-vs-amateur": `/media/blog/logo-essentials.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "how-to-choose-a-business-name-before-designing-your-logo": `/media/blog/choose-business-name.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "how-to-design-a-great-startup-logo-5-rules": `/media/blog/startup-logo-rules.webp?v=${FLAGSHIP_BLOG_VER}`,
-  "inside-my-logo-design-process-brief-to-vector": `/media/blog/logo-design-process.webp?v=${FLAGSHIP_BLOG_VER}`
+  "dental-and-medical-clinic-logo-design-patient-trust-guide": `/media/pixabay/clinic-1.svg?v=20270101px1`,
+  "bakery-and-coffee-shop-brand-identity-cups-windows-guide": `/media/pixabay/cafe-1.svg?v=20270101px1`,
+  "real-estate-and-architecture-firm-branding-hoardings-brochures": `/media/pixabay/realestate-1.svg?v=20270101px1`,
+  "truck-wrap-uniform-logo-identity-plumbers-roofers-solar-contractors": `/media/pixabay/auto-2.svg?v=20270101px1`,
+  "b2b-and-saas-startup-wordmarks-favicon-legibility-dark-mode": `/media/pixabay/office-2.svg?v=20270101px1`,
+  "branding-and-logo-packages-for-dubai-and-uae-businesses": `/media/pixabay/realestate-1.svg?v=20270101px1`,
+  "logo-and-brand-packages-for-uk-startups-pricing-and-files": `/media/pixabay/office-1.svg?v=20270101px1`,
+  "logo-and-brand-design-costs-in-australia-packages-and-timelines": `/media/pixabay/realestate-2.svg?v=20270101px1`,
+  "logo-design-packages-for-uk-us-australian-uae-brands": `/media/pixabay/office-1.svg?v=20270101px1`,
+  "website-design-pricing-for-us-and-eu-small-businesses": `/media/pixabay/office-1.svg?v=20270101px1`,
+  "logo-colours-that-work-for-clinics-a-palette-patients-trust": `/media/pixabay/clinic-2.svg?v=20270101px1`,
+  "restaurant-menu-and-takeaway-packaging-design-repeat-orders": `/media/pixabay/restaurant-1.svg?v=20270101px1`,
+  "hair-salon-and-medspa-brand-identity-monograms-foil-guide": `/media/pixabay/salon-1.svg?v=20270101px1`,
+  "gym-and-pilates-studio-logo-systems-apparel-wall-stencils": `/media/pixabay/gym-2.svg?v=20270101px1`,
+  "law-firm-and-accounting-practice-logo-design-authority-type": `/media/pixabay/law-2.svg?v=20270101px1`,
+  "auto-detailing-and-workshop-branding-bay-signage-fleet-badges": `/media/pixabay/auto-2.svg?v=20270101px1`,
+  "jewellery-and-boutique-retail-identity-box-foiling-tags": `/media/pixabay/salon-1.svg?v=20270101px1`,
+  "local-coaching-and-training-academy-marketing-guides-signage": `/media/pixabay/education-1.svg?v=20270101px1`,
+  "retail-and-d2c-packaging-labels-crowded-shelves-unboxing": `/media/pixabay/packaging-1.svg?v=20270101px1`,
+  "boutique-hotel-and-venue-local-seo-photography-schema-direct-bookings": `/media/pixabay/hotel-1.svg?v=20270101px1`,
+  "10-things-to-know-before-buying-a-company-logo": `/media/pixabay/office-1.svg?v=20270101px1`,
+  "how-to-trademark-and-protect-your-company-logo": `/media/pixabay/law-1.svg?v=20270101px1`,
+  "how-to-find-and-hire-a-logo-designer-checklist": `/media/pixabay/office-1.svg?v=20270101px1`,
+  "corporate-logo-design-essentials-pro-vs-amateur": `/media/pixabay/office-1.svg?v=20270101px1`,
+  "how-to-choose-a-business-name-before-designing-your-logo": `/media/pixabay/office-1.svg?v=20270101px1`,
+  "how-to-design-a-great-startup-logo-5-rules": `/media/pixabay/office-2.svg?v=20270101px1`,
+  "inside-my-logo-design-process-brief-to-vector": `/media/pixabay/office-2.svg?v=20270101px1`
 };
 const FLAGSHIP_BLOG_IDS = new Set(Object.keys(FLAGSHIP_BLOG_PHOTOS));
+const SEO_TITLES={
+  "10-things-to-know-before-buying-a-company-logo": "Logo Design Cost Guide: 10 Things to Check Before Buying a Logo (2027)",
+  "how-to-trademark-and-protect-your-company-logo": "How to Trademark a Logo: Protect Your Brand in US, UK, AU & UAE",
+  "how-to-find-and-hire-a-logo-designer-checklist": "How to Hire a Logo Designer: Checklist, Prices & Red Flags",
+  "corporate-logo-design-essentials-pro-vs-amateur": "Corporate Logo Design: 9 Essentials That Make a Brand Look Pro",
+  "how-to-choose-a-business-name-before-designing-your-logo": "How to Choose a Business Name Before Logo Design (Step-by-Step)",
+  "how-to-design-a-great-startup-logo-5-rules": "Startup Logo Design: 5 Rules for a Logo That Scales",
+  "inside-my-logo-design-process-brief-to-vector": "Logo Design Process: From Brief to Vector Files in 48 Hours",
+  "dental-and-medical-clinic-logo-design-patient-trust-guide": "Dental Clinic Logo Design: Build Patient Trust & More Bookings",
+  "bakery-and-coffee-shop-brand-identity-cups-windows-guide": "Coffee Shop Logo & Bakery Branding: Cups, Packaging & Signage",
+  "real-estate-and-architecture-firm-branding-hoardings-brochures": "Real Estate Logo Design & Branding for Builders and Brokers",
+  "truck-wrap-uniform-logo-identity-plumbers-roofers-solar-contractors": "Contractor Logo Design: Truck Wraps, Uniforms & Signage",
+  "b2b-and-saas-startup-wordmarks-favicon-legibility-dark-mode": "SaaS Logo Design: Wordmarks, Favicons & Dark-Mode Branding",
+  "branding-and-logo-packages-for-dubai-and-uae-businesses": "Logo Design in Dubai & UAE: Packages, Prices & Arabic Lockups",
+  "logo-and-brand-packages-for-uk-startups-pricing-and-files": "Logo Design for UK Startups: Packages, Prices & Files",
+  "logo-and-brand-design-costs-in-australia-packages-and-timelines": "Logo Design Cost in Australia: Packages & Timelines (2027)",
+  "logo-design-packages-for-uk-us-australian-uae-brands": "Logo Design Packages Worldwide: US, UK, AU & UAE Prices",
+  "website-design-pricing-for-us-and-eu-small-businesses": "Website Design Pricing for Small Businesses: US & EU Guide",
+  "logo-colours-that-work-for-clinics-a-palette-patients-trust": "Clinic Logo Colours: Palettes Patients Trust",
+  "restaurant-menu-and-takeaway-packaging-design-repeat-orders": "Restaurant Menu & Packaging Design That Gets Repeat Orders",
+  "hair-salon-and-medspa-brand-identity-monograms-foil-guide": "Hair Salon Logo Design & Medspa Branding Guide",
+  "gym-and-pilates-studio-logo-systems-apparel-wall-stencils": "Gym Logo Design: Fitness Branding, Apparel & Wall Graphics",
+  "law-firm-and-accounting-practice-logo-design-authority-type": "Law Firm Logo Design: Authority Branding for Lawyers & CPAs",
+  "auto-detailing-and-workshop-branding-bay-signage-fleet-badges": "Auto Detailing Logo & Workshop Branding Guide",
+  "jewellery-and-boutique-retail-identity-box-foiling-tags": "Jewellery Logo Design & Boutique Packaging Identity",
+  "local-coaching-and-training-academy-marketing-guides-signage": "Coaching Institute Logo, Brochure & Signage Design",
+  "retail-and-d2c-packaging-labels-crowded-shelves-unboxing": "Packaging Label Design for Retail & D2C Brands",
+  "boutique-hotel-and-venue-local-seo-photography-schema-direct-bookings": "Boutique Hotel Branding & Local SEO for Direct Bookings",
+};
+function seoTitle(article){return (article&&SEO_TITLES[article.id])||article?.title||"";}
+
 function imageDimsFor(url) {
   const p = String(url || "").split("?")[0];
   if (PHOTO_DIMS[p]) return PHOTO_DIMS[p];
@@ -229,11 +260,11 @@ function setArticleSeo(article) {
   const imageType = isSvg ? BLOG_SEO.ogImageType
     : /\.webp(?:\?|$)/i.test(coverImg) ? "image/webp"
     : /\.png(?:\?|$)/i.test(coverImg) ? "image/png" : "image/jpeg";
-  document.title = `${article.title} | Natwar Rathore Creative World`;
-  setHead('meta[name="description"]', "content", article.excerpt);
+  document.title = `${seoTitle(article)} | Natwar Rathore`;
+  setHead('meta[name="description"]', "content", (article.excerpt + " Custom logo design from $99, concepts in 24-48 hours.").slice(0,158));
   setHead('meta[name="robots"]', "content", BLOG_SEO.robots);
   setHead('link[rel="canonical"]', "href", url);
-  setHead('meta[property="og:title"]', "content", article.title);
+  setHead('meta[property="og:title"]', "content", seoTitle(article));
   setHead('meta[property="og:description"]', "content", article.excerpt);
   setHead('meta[property="og:url"]', "content", url);
   setHead('meta[property="og:type"]', "content", "article");
@@ -242,7 +273,7 @@ function setArticleSeo(article) {
   upsertMeta("property", "og:image:width", String(dims[0]));
   upsertMeta("property", "og:image:height", String(dims[1]));
   upsertMeta("property", "og:image:alt", article.title);
-  setHead('meta[name="twitter:title"]', "content", article.title);
+  setHead('meta[name="twitter:title"]', "content", seoTitle(article));
   setHead('meta[name="twitter:description"]', "content", article.excerpt);
   setHead('meta[name="twitter:image"]', "content", absImg);
   upsertMeta("name", "twitter:image:alt", article.title);
@@ -1172,20 +1203,40 @@ function renderSectionBody(body) {
     return `<p>${esc(block).replace(/\n/g, "<br>")}</p>`;
   }).join("");
 }
+
+const PIXABAY_TOPICS=["clinic","cafe","salon","realestate","office","restaurant","gym","law","packaging","hotel","education","auto"];
+function pixabayTopic(article){
+  const t=String((article?.id||"")+" "+(article?.title||"")+" "+(article?.topic||"")).toLowerCase();
+  if(/dental|clinic|medical|health/.test(t))return"clinic";
+  if(/cafe|coffee|bakery/.test(t))return"cafe";
+  if(/salon|medspa|jewellery|boutique|beauty|hair/.test(t))return"salon";
+  if(/real-estate|property|architecture|dubai|australia/.test(t))return"realestate";
+  if(/restaurant|menu|food/.test(t))return"restaurant";
+  if(/gym|pilates|fitness/.test(t))return"gym";
+  if(/law|accounting|trademark|legal/.test(t))return"law";
+  if(/packaging|retail|d2c|label/.test(t))return"packaging";
+  if(/hotel|venue/.test(t))return"hotel";
+  if(/coaching|academy|education|school/.test(t))return"education";
+  if(/auto|truck|contractor|workshop|plumber|roofer/.test(t))return"auto";
+  return"office";
+}
+function pixabayImages(article){
+  const topic=pixabayTopic(article);const ti=PIXABAY_TOPICS.indexOf(topic);
+  const next=PIXABAY_TOPICS[(ti+5)%PIXABAY_TOPICS.length];
+  const cover=FLAGSHIP_BLOG_PHOTOS[article?.id]||`/media/pixabay/${topic}-1.svg?v=${"20270101px1"}`;
+  const all=[cover,`/media/pixabay/${topic}-1.svg?v=20270101px1`,`/media/pixabay/${topic}-2.svg?v=20270101px1`,`/media/pixabay/${next}-1.svg?v=20270101px1`,`/media/pixabay/${next}-2.svg?v=20270101px1`];
+  return [...new Set(all)].slice(0,4);
+}
 function articleInlineFigure(article, i) {
-  /* Suppress random Wikimedia inline figures on curated flagship guides so
-     readers only see crisp, vetted studio photography without off-topic stock. */
-  if (article?.id && FLAGSHIP_BLOG_IDS.has(article.id)) return "";
-  const sec = Array.isArray(article.sections) ? article.sections[i] : null;
-  const heading = sec && sec.heading ? sec.heading : "";
-  const headingSeed = heading || article.topic || article.title || "field notes";
-  const photo = articlePhoto(article, i + 1);
+  /* Every blog shows 4 different Pixabay free images: cover + 3 inline. */
+  if (i > 2) return "";
+  const imgs = pixabayImages(article);
+  const photo = imgs[i + 1] || imgs[0];
   if (!photo) return "";
-  const alt = `${headingSeed} — editorial visual for ${article.audience || article.categoryLabel || "local business teams"}`;
-  const cap = headingSeed || "Natwar Rathore Creative World";
-  const respAttrs = responsiveImageAttrs(photo, "(max-width: 900px) 100vw, 860px");
-  const dims = imageDimsFor(photo);
-  return `<figure class="ncw-inline-fig"><img src="${esc(photo)}"${respAttrs} alt="${esc(alt)}" loading="lazy" decoding="async" width="${dims[0]}" height="${dims[1]}">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ""}</figure>`;
+  const sec = Array.isArray(article.sections) ? article.sections[i] : null;
+  const heading = sec && sec.heading ? sec.heading : seoTitle(article);
+  const alt = `${heading} — ${seoTitle(article)}`;
+  return `<figure class="ncw-inline-fig"><img src="${esc(photo)}" alt="${esc(alt)}" loading="lazy" decoding="async" width="800" height="500"><figcaption>${esc(heading)} · Photo: Pixabay (free license)</figcaption></figure>`;
 }
 function renderBlogGrid() {
   const grid = $("#blog-grid"); if (!grid) return;
@@ -1195,7 +1246,7 @@ function renderBlogGrid() {
   grid.innerHTML = pageItems.length ? pageItems.map((a, i) => `<article class="article-card${i === 0 ? " article-card--feature" : ""}" data-article-id="${esc(a.id)}">
     <a class="article-card__link" href="/blog/?article=${encodeURIComponent(a.id)}">
     ${articleCover(a, false, i === 0)}
-    <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min read</span></div><h3>${esc(formatDisplayTitle(a.title))}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read guide →</span></div>
+    <div class="article-body"><div class="article-meta"><span>${esc(a.short)}</span><span>${esc(a.date)}</span><span>${a.readMins} min read</span></div><h3>${esc(seoTitle(a))}</h3><p>${esc(a.excerpt)}</p><span class="ncw-read-link">Read guide →</span></div>
     </a>
   </article>`).join("") : `<div class="ncw-empty">No guides match that search. Try “logo”, “clinic”, “café”, “Dubai” or “SaaS”.</div>`; grid.classList.add("articles-loaded");
   renderBlogPagination(pages);
@@ -1276,13 +1327,13 @@ async function openArticle(articleOrId) {
   const nextArticle = peerIdx >= 0 && peerIdx < peers.length - 1 ? peers[peerIdx + 1] : null;
   const articleNav = (prevArticle || nextArticle) ? `<nav class="ncw-article-nav" aria-label="Article pagination">${prevArticle ? `<a class="ncw-article-nav__card" href="/blog/?article=${encodeURIComponent(prevArticle.id)}" data-open-article="${esc(prevArticle.id)}" aria-label="Previous article: ${esc(prevArticle.title)}"><span>← Previous article</span><strong>${esc(formatDisplayTitle(prevArticle.title))}</strong></a>` : `<span aria-hidden="true"></span>`}${nextArticle ? `<a class="ncw-article-nav__card ncw-article-nav__card--next" href="/blog/?article=${encodeURIComponent(nextArticle.id)}" data-open-article="${esc(nextArticle.id)}" aria-label="Next article: ${esc(nextArticle.title)}"><span>Next article →</span><strong>${esc(formatDisplayTitle(nextArticle.title))}</strong></a>` : `<span aria-hidden="true"></span>`}</nav>` : "";
   const articleUrl = articleCanonical(article);
-  const displayTitle = formatDisplayTitle(article.title);
+  const displayTitle = seoTitle(article);
   body.innerHTML = `
     <div class="reader-progress" aria-hidden="true"><i></i></div>
     <div class="ncw-article-preview">${articleCover(article, true)}</div>
     <div class="article-meta"><span>${esc(article.categoryLabel)}</span><span>${esc(article.date)}</span><span>${article.readMins} min read</span><button type="button" class="chip chip--copy" data-copy="${esc(articleUrl)}" data-copy-msg="Article link copied">Copy link</button><button type="button" class="chip chip--copy" data-pin-article="${esc(article.id)}">${pinnedArticles().has(article.id) ? "★ Pinned" : "☆ Pin"}</button></div>
     <h2>${esc(displayTitle)}</h2>
-    <p class="ncw-article-excerpt">${esc(article.excerpt)}</p>
+    <p class="ncw-article-excerpt">${esc(article.excerpt)}</p><nav class="ncw-toc" aria-label="In this guide"><strong>In this guide:</strong> ${article.sections.map((s)=>esc(s.heading)).join(" · ")}</nav>
     <div class="blog-takeaways"><h3>Key takeaways</h3><ul>${article.takeaways.map((x) => `<li>${esc(cleanBulletText(x, article.topic))}</li>`).join("")}</ul></div>
     ${article.sections.map((s, i) => `<h3>${esc(s.heading)}</h3>${renderSectionBody(s.body)}${articleInlineFigure(article, i)}`).join("")}
     <h3>Action checklist</h3><ul>${article.checklist.map((x) => `<li>${esc(cleanBulletText(x, article.topic))}</li>`).join("")}</ul>
@@ -1308,7 +1359,7 @@ async function openArticle(articleOrId) {
       {
         "@type": "BlogPosting",
         "@id": `${articleUrl}#article`,
-        headline: article.title,
+        headline: seoTitle(article),
         description: article.excerpt,
         image: schemaImages,
         author: { "@type": "Person", "@id": `${SEO_ORIGIN}/#person`, name: "Natwar Singh Rathore", url: SEO_ORIGIN + "/", jobTitle: "Logo & brand identity designer; video editor & producer" },
