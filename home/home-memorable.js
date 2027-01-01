@@ -121,6 +121,9 @@
         var p = pts[i];
         if (!reduced) {
           p.x += p.vx; p.y += p.vy; p.tw += .02;
+          p.vx *= .985; p.vy *= .985;
+          if (Math.abs(p.vx) < .06) p.vx += (Math.random() - .5) * .04;
+          if (Math.abs(p.vy) < .06) p.vy += (Math.random() - .5) * .04;
           var dx = p.x - pointer.x, dy = p.y - pointer.y, d2 = dx * dx + dy * dy;
           if (pointer.active && d2 < 25600 && d2 > 1) {
             var d = Math.sqrt(d2), f = (160 - d) / 160 * 1.6;
@@ -139,15 +142,39 @@
     function loop(t) { if (!running) return; draw(t); raf = requestAnimationFrame(loop); }
     function start() { if (!running && !reduced && visible && !document.hidden) { running = true; raf = requestAnimationFrame(loop); } }
     function stop() { running = false; cancelAnimationFrame(raf); }
+    var linger = 0;
     function setPointer(e) {
-      var src = e.touches && e.touches[0] ? e.touches[0] : e;
+      var src = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+      if (typeof src.clientX !== 'number') return;
       pointer.x = src.clientX; pointer.y = src.clientY; pointer.active = true;
-      if (reduced) draw(0);
+      clearTimeout(linger);
+      if (reduced) draw(0); else start();
+    }
+    function burst(e) {
+      setPointer(e);
+      /* phone tap: scatter nearby particles so the touch is clearly visible */
+      for (var i = 0; i < pts.length; i++) {
+        var p = pts[i], dx = p.x - pointer.x, dy = p.y - pointer.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (d < 220) { p.vx += dx / d * 1.8; p.vy += dy / d * 1.8; }
+      }
+    }
+    function release() {
+      /* keep the glow alive briefly after finger lifts, else touch effect is invisible */
+      clearTimeout(linger);
+      linger = setTimeout(function () { pointer.active = false; pointer.x = pointer.y = -9999; }, 1100);
     }
     window.addEventListener('pointermove', setPointer, { passive: true });
+    window.addEventListener('pointerdown', burst, { passive: true });
+    window.addEventListener('pointerup', release, { passive: true });
+    window.addEventListener('pointercancel', release, { passive: true });
+    window.addEventListener('touchstart', burst, { passive: true });
     window.addEventListener('touchmove', setPointer, { passive: true });
-    document.addEventListener('pointerleave', function () { pointer.active = false; pointer.x = pointer.y = -9999; });
-    window.addEventListener('touchend', function () { pointer.active = false; }, { passive: true });
+    window.addEventListener('touchend', function (e) { setPointer(e); release(); }, { passive: true });
+    window.addEventListener('touchcancel', release, { passive: true });
+    document.addEventListener('pointerleave', function (e) {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      pointer.active = false; pointer.x = pointer.y = -9999;
+    });
 visible = true;
     document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start(); });
     var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(resize, 180); }, { passive: true });
