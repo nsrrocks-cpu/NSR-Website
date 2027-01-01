@@ -1202,7 +1202,7 @@ function makeSuggestions(candles, ind, scores, chances, plan) {
     if (aiInfo.proven && Math.abs(aiProb - 50) >= 2) {
       var aiDirTxt = aiProb >= 50 ? 'UP ' + aiProb + '%' : 'DOWN ' + (100 - aiProb) + '%';
       var aiExp = aiInfo.expPct1 != null ? ' Typical next-candle move ±' + Math.abs(aiInfo.expPct1).toFixed(2) + '% (ATR-based).' : '';
-      add('info', '🤖', 'AI model: next candle ' + aiDirTxt, 'Trained on ' + aiInfo.samples + ' past candles (previous data), applied to the live forming candle. Walk-forward check on ' + aiInfo.nVal + ' unseen candles: ' + aiInfo.valAcc + '% direction accuracy vs ' + aiInfo.baseAcc + '% baseline, Brier skill ' + (aiInfo.skill >= 0 ? '+' : '') + (aiInfo.skill * 100).toFixed(2) + '% (calibrated).' + aiExp + ' Modest odds, not certainty.');
+      add('info', '🤖', 'AI model: next candle ' + aiDirTxt, 'Trained on ' + aiInfo.samples + ' past candles (previous data), applied to the last closed candle. Walk-forward check on ' + aiInfo.nVal + ' unseen candles: ' + aiInfo.valAcc + '% direction accuracy vs ' + aiInfo.baseAcc + '% baseline, Brier skill ' + (aiInfo.skill >= 0 ? '+' : '') + (aiInfo.skill * 100).toFixed(2) + '% (calibrated).' + aiExp + ' Modest odds, not certainty.');
     }
   }
   if (S.newsSentiment && (S.newsSentiment.pos + S.newsSentiment.neg) >= 3) {
@@ -5097,7 +5097,7 @@ function setModeUI() {
   $('tabMcom').setAttribute('aria-pressed', String(S.mode === 'mcom'));
   var inp = $('searchInput');
   inp.placeholder = S.mode === 'crypto' ? 'Search crypto… e.g. BTC, ETH, SOLANA'
-    : S.mode === 'mcom' ? 'Search MCX: Gold, Silver, Crude Oil, Natural Gas, Copper, Zinc, Aluminium'
+    : S.mode === 'mcom' ? 'Search MCX: Gold Mini, Crude Oil Mini, Silver, Natural Gas, Copper'
     : 'Search stocks & indices… e.g. NIFTY 50, RELIANCE, AAPL';
   var ckTab = $('subTabChecklist');
   if (ckTab) {
@@ -6106,7 +6106,7 @@ function renderVerdict(state, dir, why) {
     : '⏳ WAIT' + (dir ? ' · ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch' : '');
   el.textContent = '🤖 ' + short + (conf != null ? ' ' + conf + '%' : '');
   var det = $('aiVerdictDetail');
-  if (det) det.innerHTML = '<b>' + esc(verdict) + '</b> — ' + esc(why) + (conf != null ? ' Confidence ' + conf + '% (calibrated, capped).' : '') + esc(hitTxt) + '. Educational only, not financial advice.';
+  if (det) det.innerHTML = '<b>' + esc(verdict) + '</b> — ' + esc(why) + (conf != null ? ' Confidence ' + conf + '% means roughly ' + conf + ' of 100 similar past setups moved this way — it is not a guarantee, and ' + (100-conf) + ' of 100 went the other way. Decide your stop-loss before entry.' : '') + esc(hitTxt) + '. Educational only, not financial advice.';
   if (!el.dataset.bound) {
     el.dataset.bound = '1';
     el.addEventListener('click', function () {
@@ -6182,17 +6182,27 @@ function renderIntradayCard() {
       var atr = S.ind ? last(S.ind.atr) : null;
       var risk = hasPos ? Math.abs(posNow.entry - posNow.stop) : Math.abs(main.trigger - main.stop);
       var zone = atr ? fmtPriceTxt(main.trigger - dir * 0.1 * atr, cur) + ' – ' + fmtPriceTxt(main.trigger + dir * 0.1 * atr, cur) : fmtPriceTxt(main.trigger, cur);
-      var qty = risk > 0 ? Math.max(1, Math.floor(1000 / risk)) : null; // 1% risk on ₹1,00,000 example
+      var riskBudget = cur === '$' ? 100 : 1000; // 1% of $10,000 / ₹1,00,000 example
+      var qty = risk > 0 ? Math.max(1, Math.floor(riskBudget / risk)) : null;
       var strength = main.chance != null ? (main.chance >= 60 ? '🟢 Strong' : main.chance >= 50 ? '🟡 Moderate' : '🔴 Weak') + ' · ' + main.chance + '% past hit-rate' : '⚪ Building (not enough history)';
       var mtfTxt = S.chances && S.chances.mtf ? ' · ' + S.chances.mtf.tf.toUpperCase() + ' trend ' + (S.chances.mtf.dir > 0 ? 'up' : 'down') + (S.chances.mtf.agree ? ' (agrees)' : ' (disagrees)') : '';
       var laTxt = S.chances && S.chances.localAcc ? ' · local accuracy ' + S.chances.localAcc.acc + '% (' + S.chances.localAcc.n + ' resolved)' : '';
       return row('Entry zone (after candle close)', zone) +
         row('Signal strength', strength + mtfTxt + laTxt) +
-        (qty ? row('Position size hint', 'Risk 1% of ₹1,00,000 (₹1,000) ≈ ' + qty + ' qty · risk/qty ' + fmtPriceTxt(risk, cur)) : '') +
+        (qty ? row('Position size hint', 'Risk 1% of ' + (cur === '$' ? '$10,000 ($100)' : '₹1,00,000 (₹1,000)') + ' ≈ ' + qty + ' qty · risk/qty ' + fmtPriceTxt(risk, cur)) : '') +
         row('Exit plan', 'At Target 1, book half profit and move stop to entry (breakeven), then ' + (atr ? fmtPriceTxt(atr, cur) + ' (1 ATR) trailing stop' : 'trailing stop') + '; stop hit = exit, no averaging') +
         '<div class="ic-row"><span>Exit / entry alerts</span><span><button class="ghost" data-mp-alert="' + main.trigger + '" data-mp-side="' + (dir > 0 ? 'above' : 'below') + '">🔔 Trigger alert</button> <button class="ghost" data-mp-alert="' + dispStop + '" data-mp-side="' + ((hasPos ? posNow.dir : dir) > 0 ? 'below' : 'above') + '">🔔 Stop alert</button> <button class="ghost" data-mp-test="1">🔔 Test alert</button></span></div>';
     })() +
-    '<div class="muted small">PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.</div>';
+    (function () {
+      var notes = [];
+      var ist = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+      var mins = ist.getHours() * 60 + ist.getMinutes(), dow = ist.getDay();
+      if (S.mode === 'stock' && (dow === 0 || dow === 6 || mins < 555 || mins > 930)) notes.push('Indian stock market is closed now (9:15 AM–3:30 PM IST, Mon–Fri, holidays excepted) — this plan is for the next session, prices will gap.');
+      if (S.mode === 'mcom' && (dow === 0 || dow === 6 || mins < 540 || mins > 1410)) notes.push('MCX is closed now (9:00 AM–11:30 PM IST, Mon–Fri, holidays excepted) — this plan is for the next session.');
+      if (/NSEI|NIFTY|NSEBANK|BANKNIFTY|SENSEX/i.test(S.symbol || '')) notes.push('Options traders: check expiry day, premium decay (theta) and lot size on your broker first — spot direction alone does not make an option profitable, especially on expiry day.');
+      notes.push('PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.');
+      return '<div class="muted small">' + notes.join(' ') + '</div>';
+    })();
 }
 
 function tickClocks() {
@@ -6211,7 +6221,11 @@ function tickClocks() {
     $('updatedAt').textContent = (stale ? '⚠ STALE DATA · ' : '') + 'Last tick ' + fmtHms(tickAt) + (exchangeTz() ? ' IST' : '') + ' · ' + ageTxt + (age > 300 ? ' (market may be closed)' : '') + (S.paused ? '  (paused)' : '');
     $('updatedAt').style.color = stale ? '#f59e0b' : '';
     if (stale && !S.paused && $('liveTxt')) $('liveTxt').textContent = '⚠ STALE ' + age + 's';
-    if (typeof renderIntradayCard === 'function') renderIntradayCard();
+    // Rebuild the entry/exit card only when freshness state changes, not every
+    // second — full DOM rebuild each tick caused mobile jank and recreated
+    // buttons under the user's finger.
+    var bucket = S.paused ? 'p' : age > 300 ? 'closed' : age > 25 ? 'stale' : 'live';
+    if (S._icBucket !== bucket) { S._icBucket = bucket; if (typeof renderIntradayCard === 'function') renderIntradayCard(); }
   }
   updateLiveCountdowns();
 }
