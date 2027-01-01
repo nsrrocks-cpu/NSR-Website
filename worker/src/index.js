@@ -90,11 +90,17 @@ function isMarketWindow(mode, now = new Date()) {
 
 async function fetchCandles(yahooSymbol, tf) {
   const range = TF_RANGE[tf] || "5d";
+  // Yahoo returns an empty result for some futures (e.g. SI=F) at short
+  // ranges such as 15m/5d, while a wider range returns candles. Fall back
+  // to wider ranges before giving up, so MCX/commodity learning does not
+  // silently stall (observed live: SI=F "Yahoo empty result" every run).
+  const ranges = [range, "1mo", "3mo"].filter((r, i, a) => a.indexOf(r) === i);
   let lastErr = null;
-  for (const host of ["query1", "query2"]) {
+  for (const tryRange of ranges) {
+   for (const host of ["query1", "query2"]) {
     try {
       const url = "https://" + host + ".finance.yahoo.com/v8/finance/chart/" +
-        encodeURIComponent(yahooSymbol) + "?interval=" + tf + "&range=" + range + "&includePrePost=false";
+        encodeURIComponent(yahooSymbol) + "?interval=" + tf + "&range=" + tryRange + "&includePrePost=false";
       const res = await fetch(url, {
         headers: { "User-Agent": "Mozilla/5.0 (compatible; MarketPulseWorker/1.0)", "Accept": "application/json" },
         cf: { cacheTtl: 0, cacheEverything: false }
@@ -123,6 +129,7 @@ async function fetchCandles(yahooSymbol, tf) {
     } catch (e) {
       lastErr = e;
     }
+   }
   }
   throw lastErr || new Error("Yahoo fetch failed");
 }
@@ -174,8 +181,13 @@ function predictUp(candles, i) {
   if (s20) score += Math.max(-1, Math.min(1, (c / s20 - 1) * 40)) * 0.35;
   if (s20 && s50) score += (s20 > s50 ? 1 : -1) * 0.25;      // trend alignment
   if (rsi != null) score += Math.max(-1, Math.min(1, (rsi - 50) / 25)) * 0.20;
-  const p = 1 / (1 + Math.exp(-score));
-  return Math.round(Math.max(0.05, Math.min(0.95, p)) * 10000) / 10000;
+  const raw = 1 / (1 + Math.exp(-score));
+  // Calibrate like the page's next-candle odds: shrink hard toward 50%
+  // (factor 0.45, from the 2027-01-01 walk-forward backtest) and cap at
+  // 35-65%. The old 5-95% spread stored overconfident records, which
+  // poisoned Brier skill and the memory calibration trim on the page.
+  const p = 0.5 + (raw - 0.5) * 0.45;
+  return Math.round(Math.max(0.35, Math.min(0.65, p)) * 10000) / 10000;
 }
 
 function baseRateUp(candles, i, lookback = 60) {
@@ -198,6 +210,10 @@ function resolvedRecords(candles, tf, nowMs) {
   for (let i = 50; i + 1 < candles.length; i++) {
     const cur = candles[i], nx = candles[i + 1];
     if (nx.t + tfMs > nowMs) continue; // outcome candle still forming
+    // Session gap (overnight/weekend/holiday): the next candle is not the
+    // next intraday step, and its close is dominated by the gap jump, not
+    // by the setup this forecast scored. Skip it so labels stay clean.
+    if (nx.t - cur.t > tfMs * 1.5) continue;
     if (nx.c === cur.c) continue;
     out.push({
       t: cur.t,
