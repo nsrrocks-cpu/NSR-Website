@@ -3075,7 +3075,11 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
 function aiMemoryPlainText(mem) {
   if (!mem) {
     var st = (typeof S !== 'undefined') ? S._aiMemoryState : null;
-    if (st && st.configured === false) return 'Not configured on this deployment (no KV binding) — learning stays local to this browser.';
+    if (st && st.configured === false) {
+      var warn = String(st.warning || '').trim();
+      if (warn && !/^No KV binding/i.test(warn)) return 'Server memory unavailable (' + warn + ') — learning stays local to this browser.';
+      return 'Not configured on this deployment (no KV binding) — learning stays local to this browser.';
+    }
     return 'Not loaded yet — resolved forecasts sync automatically as candles close.';
   }
   if (!(mem.n > 0)) return 'Connected — no resolved forecasts stored for this symbol yet. It learns as candles close.';

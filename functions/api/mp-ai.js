@@ -1,10 +1,12 @@
 /* Server-side learning memory for MarketPulse Pro AI.
    Stores resolved out-of-sample forecast outcomes, model/context snapshots and
-   derives honest calibration / pattern context in Cloudflare KV. The client
-   still trains its own walk-forward model on candle history; this endpoint is
-   the persistent memory that survives reloads and learns as candles close.
+   derives honest calibration / pattern context. Uses Cloudflare KV when bound
+   (MP_AI_KV or SITE_KV), otherwise a self-provisioned Telegraph-hosted JSON
+   document store is used as a fallback so server memory works without any
+   account setup. The client still trains its own walk-forward model on candle
+   history; this endpoint is the persistent memory that survives reloads and
+   learns as candles close.
 
-   KV binding: MP_AI_KV if present, otherwise the existing SITE_KV.
    Predictions are frozen when first stored for a candle timestamp — a later
    reload can never rewrite a past forecast after seeing its outcome. */
 
@@ -16,6 +18,16 @@ const MAX_BODY = 48000;
 const MAX_SYMBOLS = 160;
 const MODES = new Set(["stock", "crypto", "mcom"]);
 const TFS = new Set(["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]);
+
+/* Fallback storage (Telegraph API): a dedicated author account owns one
+   registry page plus one page per symbol/timeframe. Pages are addressed by
+   path and edited through the account token; content is a compact base64url
+   JSON document inside a <pre> node. KV is always preferred when bound. */
+const TG_API = "https://api.telegra.ph/";
+const TG_TOKEN = "4a0bf46a3be9f6a55072a1999aba2d465250dee6e56df1137f8b6538b6cc";
+const TG_REGISTRY = "MarketPulse-AI-server-memory-01-01";
+const TG_TITLE = "MarketPulse AI server memory";
+const TG_MAX_B64 = 59000;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -229,15 +241,72 @@ function calcStats(records, symbol, mode, tf) {
   };
 }
 
+function sanitizeState(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.records)) return null;
+  const byT = new Map();
+  raw.records.forEach((r) => {
+    const c = cleanRecord(r);
+    if (c && !byT.has(c.t)) byT.set(c.t, c);
+  });
+  const updatedAt = Number(raw.updatedAt);
+  const createdAt = Number(raw.createdAt);
+  return {
+    records: Array.from(byT.values()).sort((a, b) => a.t - b.t).slice(-MAX_RECORDS),
+    model: cleanModel(raw.model),
+    context: cleanContext(raw.context),
+    updatedAt: isFinite(updatedAt) && updatedAt > 0 ? updatedAt : 0,
+    createdAt: isFinite(createdAt) && createdAt > 0 ? createdAt : 0
+  };
+}
+
 function readState(raw) {
   if (!raw) return null;
   try {
-    const s = JSON.parse(raw);
-    if (!s || !Array.isArray(s.records)) return null;
-    return s;
+    return sanitizeState(JSON.parse(raw));
   } catch {
     return null;
   }
+}
+
+function mergeIncoming(state, incoming, model, context) {
+  const byT = new Map();
+  state.records.forEach((r) => { if (!byT.has(r.t)) byT.set(r.t, r); });
+  let added = 0;
+  for (let i = 0; i < incoming.length; i++) {
+    const r = incoming[i];
+    if (!byT.has(r.t)) {
+      byT.set(r.t, r);
+      added += 1;
+    }
+  }
+  const modelChanged = !!model && JSON.stringify(model) !== JSON.stringify(state.model);
+  const contextChanged = !!context && JSON.stringify(context) !== JSON.stringify(state.context);
+  if (added) state.records = Array.from(byT.values()).sort((a, b) => a.t - b.t).slice(-MAX_RECORDS);
+  if (modelChanged) state.model = model;
+  if (contextChanged) state.context = context;
+  if (added || modelChanged || contextChanged) {
+    state.updatedAt = Date.now();
+    if (!state.createdAt) state.createdAt = state.updatedAt;
+  }
+  return { added, modelChanged, contextChanged, changed: !!(added || modelChanged || contextChanged) };
+}
+
+function applyGlobalUpdate(global, key, stats) {
+  const g = global && typeof global === "object" ? global : { symbols: {}, updatedAt: 0 };
+  if (!g.symbols || typeof g.symbols !== "object") g.symbols = {};
+  g.symbols[key] = {
+    n: stats.n,
+    acc: stats.acc,
+    baseAcc: stats.baseAcc,
+    brierSkill: stats.brierSkill,
+    proven: !!stats.proven,
+    lastT: stats.lastT,
+    updatedAt: Date.now()
+  };
+  const entries = Object.entries(g.symbols).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+  if (entries.length > MAX_SYMBOLS) g.symbols = Object.fromEntries(entries.slice(0, MAX_SYMBOLS));
+  g.updatedAt = Date.now();
+  return g;
 }
 
 function summarizeGlobal(global) {
@@ -267,18 +336,195 @@ function memoryPayload(state, stats, globalSummary, configured) {
   });
 }
 
+/* ---------------- Telegraph fallback helpers ---------------- */
+
+function utf8ToB64Url(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function b64UrlToUtf8(s) {
+  const clean = String(s || "").replace(/-/g, "+").replace(/_/g, "/");
+  const pad = (4 - (clean.length % 4)) % 4;
+  const bin = atob(clean + "=".repeat(pad));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+async function tgRequest(method, params) {
+  const res = await fetch(TG_API + method, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(params).toString()
+  });
+  if (!res.ok) throw new Error("Telegraph HTTP " + res.status);
+  const j = await res.json();
+  if (!j || !j.ok) throw new Error("Telegraph " + ((j && j.error) || "error"));
+  return j.result;
+}
+
+async function tgGetDoc(path) {
+  const res = await fetch(TG_API + "getPage?path=" + encodeURIComponent(path) + "&return_content=true");
+  if (!res.ok) throw new Error("Telegraph HTTP " + res.status);
+  const j = await res.json();
+  if (!j || !j.ok || !j.result) throw new Error("Telegraph " + ((j && j.error) || "error"));
+  const content = Array.isArray(j.result.content) ? j.result.content : [];
+  let txt = "";
+  function walk(nodes) {
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (typeof n === "string") txt += n;
+      else if (n && Array.isArray(n.children)) walk(n.children);
+    }
+  }
+  walk(content);
+  return JSON.parse(b64UrlToUtf8(txt.trim()));
+}
+
+async function tgEditDoc(path, doc) {
+  const enc = utf8ToB64Url(JSON.stringify(doc));
+  if (enc.length > TG_MAX_B64) throw new Error("Telegraph content too large");
+  const content = JSON.stringify([{ tag: "pre", children: [enc] }]);
+  await tgRequest("editPage", { access_token: TG_TOKEN, path, title: TG_TITLE, content });
+}
+
+async function tgCreateDoc(doc) {
+  const enc = utf8ToB64Url(JSON.stringify(doc));
+  if (enc.length > TG_MAX_B64) throw new Error("Telegraph content too large");
+  const content = JSON.stringify([{ tag: "pre", children: [enc] }]);
+  const res = await tgRequest("createPage", { access_token: TG_TOKEN, title: TG_TITLE, author_name: "MarketPulse AI", content });
+  if (!res || !/^[A-Za-z0-9_-]{1,80}$/.test(String(res.path || ""))) throw new Error("Telegraph bad page path");
+  return res.path;
+}
+
+function emptyRegistry() {
+  return { v: 2, pages: {}, global: { symbols: {}, updatedAt: 0 } };
+}
+
+function cleanRegistry(raw) {
+  const reg = raw && typeof raw === "object" ? raw : emptyRegistry();
+  const pages = {};
+  if (reg.pages && typeof reg.pages === "object") {
+    Object.keys(reg.pages).forEach((k) => {
+      const p = String(reg.pages[k] || "");
+      if (k.length <= 80 && /^[A-Za-z0-9_-]{1,80}$/.test(p)) pages[k] = p;
+    });
+  }
+  let global = reg.global && typeof reg.global === "object" ? reg.global : { symbols: {}, updatedAt: 0 };
+  if (!global.symbols || typeof global.symbols !== "object") global = { symbols: {}, updatedAt: 0 };
+  return { v: 2, pages, global };
+}
+
+function fitRegistry(reg) {
+  const out = { v: 2, pages: Object.assign({}, reg.pages), global: { symbols: Object.assign({}, reg.global.symbols), updatedAt: reg.global.updatedAt || 0 } };
+  let guard = 0;
+  while (utf8ToB64Url(JSON.stringify(out)).length > TG_MAX_B64 && guard < MAX_SYMBOLS + 5) {
+    const keys = Object.keys(out.global.symbols);
+    if (!keys.length) break;
+    keys.sort((a, b) => ((out.global.symbols[a] && out.global.symbols[a].updatedAt) || 0) - ((out.global.symbols[b] && out.global.symbols[b].updatedAt) || 0));
+    delete out.global.symbols[keys[0]];
+    guard += 1;
+  }
+  if (utf8ToB64Url(JSON.stringify(out)).length > TG_MAX_B64) throw new Error("Registry too large");
+  return out;
+}
+
+async function telegraphGet(mode, symbol, tf) {
+  const key = PREFIX + mode + ":" + symbol + ":" + tf;
+  let reg, state = null;
+  try {
+    reg = cleanRegistry(await tgGetDoc(TG_REGISTRY));
+    const path = reg.pages[key];
+    if (path) {
+      try { state = sanitizeState(await tgGetDoc(path)); } catch { state = null; }
+    }
+  } catch (e) {
+    return json({ ok: true, configured: false, persisted: false, storage: "telegraph", memory: null, warning: "Server fallback storage read failed" });
+  }
+  const records = state && state.records ? state.records : [];
+  const stats = calcStats(records, symbol, mode, tf);
+  return json({
+    ok: true, configured: true, persisted: !!state, storage: "telegraph",
+    memory: memoryPayload(state, stats, summarizeGlobal(reg.global), true)
+  });
+}
+
+async function telegraphPost(mode, symbol, tf, incoming, model, context) {
+  const key = PREFIX + mode + ":" + symbol + ":" + tf;
+  let reg, state = null, oldPath = null;
+  try {
+    reg = cleanRegistry(await tgGetDoc(TG_REGISTRY));
+    oldPath = reg.pages[key] || null;
+    if (oldPath) {
+      try { state = sanitizeState(await tgGetDoc(oldPath)); } catch { state = null; }
+    }
+  } catch (e) {
+    return json({ ok: true, configured: false, persisted: false, storage: "telegraph", added: 0, memory: null, warning: "Server fallback storage read failed" });
+  }
+  state = state || { records: [], model: null, context: null, updatedAt: 0, createdAt: Date.now() };
+  const merge = mergeIncoming(state, incoming, model, context);
+  let stats = calcStats(state.records, symbol, mode, tf);
+  let globalSummary = summarizeGlobal(reg.global);
+  if (!merge.changed && state.records.length) {
+    return json({ ok: true, configured: true, persisted: true, storage: "telegraph", added: 0, memory: memoryPayload(state, stats, globalSummary, true) });
+  }
+
+  let stored = state;
+  let path = oldPath;
+  try {
+    let enc = utf8ToB64Url(JSON.stringify(stored));
+    while (enc.length > TG_MAX_B64 && stored.records.length) {
+      stored = Object.assign({}, stored, { records: stored.records.slice(1) });
+      enc = utf8ToB64Url(JSON.stringify(stored));
+    }
+    if (enc.length > TG_MAX_B64) throw new Error("State too large");
+    if (!path) {
+      if (Object.keys(reg.pages).length >= MAX_SYMBOLS * 2) throw new Error("Registry full");
+      path = await tgCreateDoc(stored);
+      reg.pages[key] = path;
+    } else {
+      await tgEditDoc(path, stored);
+    }
+  } catch (e) {
+    return json({ ok: true, configured: false, persisted: false, storage: "telegraph", added: 0, memory: null, warning: "Server fallback storage write failed" });
+  }
+  if (stored !== state) stats = calcStats(stored.records, symbol, mode, tf);
+
+  let registrySaved = true;
+  try {
+    reg.global = applyGlobalUpdate(reg.global, key, stats);
+    const fitted = fitRegistry(reg);
+    await tgEditDoc(TG_REGISTRY, fitted);
+    globalSummary = summarizeGlobal(fitted.global);
+  } catch (e) {
+    registrySaved = false;
+  }
+  if (!oldPath && !registrySaved) {
+    return json({ ok: true, configured: false, persisted: false, storage: "telegraph", added: 0, memory: null, warning: "Server fallback registry write failed" });
+  }
+  return json({
+    ok: true, configured: true, persisted: true, storage: "telegraph", added: merge.added,
+    memory: memoryPayload(stored, stats, globalSummary, true)
+  });
+}
+
+/* ---------------- request handlers ---------------- */
+
 export async function onRequestGet({ request, env }) {
   const sp = new URL(request.url).searchParams;
   const mode = normMode(sp.get("mode"));
   const symbol = normSymbol(sp.get("symbol"));
   const tf = normTf(sp.get("tf"));
-  const kv = getKV(env);
   if (!mode || !symbol || !tf) {
     return json({ ok: false, error: "Invalid mode, symbol or timeframe" }, 400);
   }
-  if (!kv) {
-    return json({ ok: true, configured: false, persisted: false, memory: null, warning: "No KV binding (MP_AI_KV or SITE_KV) configured" });
-  }
+  const kv = getKV(env);
+  if (!kv) return telegraphGet(mode, symbol, tf);
   const key = PREFIX + mode + ":" + symbol + ":" + tf;
   let state = null, global = null;
   try {
@@ -286,7 +532,7 @@ export async function onRequestGet({ request, env }) {
     state = readState(rawState);
     if (rawGlobal) { try { global = JSON.parse(rawGlobal); } catch { global = null; } }
   } catch {
-    return json({ ok: true, configured: true, persisted: false, memory: null, warning: "KV read failed" });
+    return json({ ok: true, configured: true, persisted: false, storage: "kv", memory: null, warning: "KV read failed" });
   }
   const records = state && state.records ? state.records : [];
   const stats = calcStats(records, symbol, mode, tf);
@@ -294,6 +540,7 @@ export async function onRequestGet({ request, env }) {
     ok: true,
     configured: true,
     persisted: !!state,
+    storage: "kv",
     memory: memoryPayload(state, stats, summarizeGlobal(global), true)
   });
 }
@@ -321,14 +568,7 @@ export async function onRequestPost({ request, env }) {
   const context = cleanContext(body.context);
   if (!incoming.length && !model && !context) return json({ ok: false, error: "No valid learning data" }, 400);
 
-  if (!kv) {
-    // Do not break the app when KV is not configured; report honestly that
-    // nothing was persisted and return no server memory.
-    return json({
-      ok: true, configured: false, persisted: false, added: 0, memory: null,
-      warning: "No KV binding (MP_AI_KV or SITE_KV) configured"
-    });
-  }
+  if (!kv) return telegraphPost(mode, symbol, tf, incoming, model, context);
 
   const key = PREFIX + mode + ":" + symbol + ":" + tf;
   let state = null, global = null;
@@ -337,67 +577,27 @@ export async function onRequestPost({ request, env }) {
     state = readState(rawState) || { records: [], model: null, context: null, updatedAt: 0, createdAt: Date.now() };
     if (rawGlobal) { try { global = JSON.parse(rawGlobal); } catch { global = null; } }
   } catch {
-    return json({ ok: true, configured: true, persisted: false, added: 0, memory: null, warning: "KV read failed" });
+    return json({ ok: true, configured: true, persisted: false, storage: "kv", added: 0, memory: null, warning: "KV read failed" });
   }
 
-  // Preserve the FIRST stored prediction for each candle timestamp: learned
-  // history must stay out-of-sample rather than rewritten with hindsight.
-  const byT = new Map();
-  state.records.forEach((r) => {
-    const c = cleanRecord(r);
-    if (c) byT.set(c.t, c);
-  });
-  let added = 0, changed = false;
-  for (let i = 0; i < incoming.length; i++) {
-    const r = incoming[i];
-    if (!byT.has(r.t)) {
-      byT.set(r.t, r);
-      added += 1;
-      changed = true;
-    }
-  }
-  const modelChanged = model && JSON.stringify(model) !== JSON.stringify(state.model);
-  const contextChanged = context && JSON.stringify(context) !== JSON.stringify(state.context);
-  if (added) {
-    const merged = Array.from(byT.values()).sort((a, b) => a.t - b.t).slice(-MAX_RECORDS);
-    state.records = merged;
-  }
-  if (modelChanged) state.model = model;
-  if (contextChanged) state.context = context;
-  if (added || modelChanged || contextChanged) {
-    state.updatedAt = Date.now();
-    if (!state.createdAt) state.createdAt = state.updatedAt;
-  }
-
+  const merge = mergeIncoming(state, incoming, model, context);
+  const added = merge.added;
   const stats = calcStats(state.records, symbol, mode, tf);
   let globalSummary = summarizeGlobal(global);
 
-  if (!added && !modelChanged && !contextChanged && state.records.length) {
-    return json({ ok: true, configured: true, persisted: true, added: 0, memory: memoryPayload(state, stats, globalSummary, true) });
+  if (!merge.changed && state.records.length) {
+    return json({ ok: true, configured: true, persisted: true, storage: "kv", added: 0, memory: memoryPayload(state, stats, globalSummary, true) });
   }
 
   // Persist symbol state first, then roll up a compact global memory summary.
   try {
     await kv.put(key, JSON.stringify(state));
   } catch {
-    return json({ ok: true, configured: true, persisted: false, added: 0, memory: null, warning: "KV write failed" });
+    return json({ ok: true, configured: true, persisted: false, storage: "kv", added: 0, memory: null, warning: "KV write failed" });
   }
 
   try {
-    if (!global || typeof global !== "object") global = { symbols: {}, updatedAt: 0 };
-    if (!global.symbols || typeof global.symbols !== "object") global.symbols = {};
-    global.symbols[mode + ":" + symbol + ":" + tf] = {
-      n: stats.n,
-      acc: stats.acc,
-      baseAcc: stats.baseAcc,
-      brierSkill: stats.brierSkill,
-      proven: !!stats.proven,
-      lastT: stats.lastT,
-      updatedAt: Date.now()
-    };
-    const entries = Object.entries(global.symbols).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
-    if (entries.length > MAX_SYMBOLS) global.symbols = Object.fromEntries(entries.slice(0, MAX_SYMBOLS));
-    global.updatedAt = Date.now();
+    global = applyGlobalUpdate(global, key, stats);
     globalSummary = summarizeGlobal(global);
     await kv.put(GLOBAL_KEY, JSON.stringify(global));
   } catch {
@@ -405,7 +605,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   return json({
-    ok: true, configured: true, persisted: true, added,
+    ok: true, configured: true, persisted: true, storage: "kv", added,
     memory: memoryPayload(state, stats, globalSummary, true)
   });
 }
