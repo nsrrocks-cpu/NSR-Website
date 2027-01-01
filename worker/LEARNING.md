@@ -10,9 +10,32 @@ Main market websites and the legal way each is used are listed in the
 `SOURCES` registry in `worker/src/index.js` and shown on the page under
 "Data sources & cross-check":
 
-- **Live scan:** Yahoo Finance (NSE/BSE/MCX/global candles), Binance public
-  API (crypto candles from the exchange itself), Bybit (crypto ticks),
-  Alternative.me (Fear & Greed), FRED (US 10Y yield, VIX, dollar index).
+- **Live scan (19 feeds):** Yahoo Finance candles; Binance/Bybit candles,
+  funding and open interest; BTC price cross-checked across Kraken,
+  Coinbase, OKX, KuCoin, Gate.io, Bitstamp and Deribit (spread = stress);
+  CoinGecko dominance; Alternative.me Fear & Greed; mempool.space fees;
+  FRED yields/VIX/dollar; Frankfurter/ECB USD-INR; Open-Meteo weather;
+  US Treasury FiscalData; GDELT news-website discovery; Federal Reserve RSS.
+- **Main exchanges (18):** NSE/BSE/MCX/NCDEX official EOD files are scanned;
+  NYSE, Nasdaq, CME, LSE, Euronext, Deutsche Boerse, HKEX, SGX, JPX, KRX,
+  ASX, TSX, Saudi Exchange and DFM/ADX live data is licensed, so they are
+  link cross-checks only. Google Finance has no public data API — the page
+  links out to its quote/search, never scrapes it.
+- **Auto-discovery:** every hour the Worker probes a rotating subset of
+  documented public APIs/RSS feeds (`DISCOVERY_CANDIDATES`: HTX, MEXC,
+  Bitfinex, Gemini, Crypto.com, ECB, World Bank, BLS, SEC EDGAR, RBI/SEBI/
+  PIB/ECB/CoinDesk feeds, Stooq, Wikipedia pageviews) and records health.
+  GDELT shows which news websites are reporting on the market (domains and
+  headline counts only). It never crawls arbitrary sites, bypasses logins
+  or paywalls, or scrapes sites whose terms forbid reuse. A healthy feed is
+  promoted into the scan by a reviewed code change.
+- **Context learning:** hourly snapshots (funding, Fear & Greed, VIX, BTC
+  dominance, cross-exchange spread) are stored with timestamps. A forecast
+  record only uses a snapshot known at its candle close, bucketed as
+  crowded-long/short, extreme-fear/greed, high-VIX or neutral. Once a
+  bucket has 20+ resolved samples, odds get a small learned nudge
+  (max ±3 points) from how often price actually rose in that bucket.
+  Hit rate is tracked per context bucket as well as per pattern/regime.
 - **Official EOD scan:** NSE bhavcopy (official close + delivery %) —
   cross-checks the live feed; BSE/MCX EOD files are the same idea.
 - **Link / widget only:** Moneycontrol and TradingView data may not be
