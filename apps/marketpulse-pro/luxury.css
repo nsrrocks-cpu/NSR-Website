@@ -1,0 +1,82 @@
+/* MarketPulse Private Desk — luxury UI layer (richest-level visible redesign)
+   Loaded AFTER style.css. Gold-on-black private-bank theme, glass panels,
+   serif display type. Light theme becomes ivory + gold. */
+:root{
+  --bg:#050505; --panel:#0c0c0e; --panel2:#141416; --line:#2a2417;
+  --tx:#f5efe2; --mu:#a89c83; --ac:#d4af37; --ac2:#f0d98c;
+  --ok:#2ee6a8; --bad:#ff5c6c; --warn:#f0b90b; --up:var(--ok); --dn:var(--bad);
+  --radius:20px; --shadow:0 24px 60px rgba(0,0,0,.65),0 0 0 1px rgba(212,175,55,.08);
+  --gold-grad:linear-gradient(115deg,#8a6d1f,#d4af37 35%,#f7e7a8 50%,#d4af37 65%,#8a6d1f);
+}
+html[data-theme="light"]{
+  --bg:#f7f3ea; --panel:#fffdf7; --panel2:#f3ecd9; --line:#e2d5b3;
+  --tx:#1c1710; --mu:#7a6c4d; --ac:#9a7b1c; --ac2:#c9a227;
+  --shadow:0 18px 44px rgba(120,90,20,.16);
+}
+body{
+  font-family:"Avenir Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background-image:
+    radial-gradient(1100px 520px at 85% -8%,rgba(212,175,55,.16),transparent 60%),
+    radial-gradient(900px 520px at -12% 12%,rgba(212,175,55,.08),transparent 60%),
+    linear-gradient(180deg,rgba(212,175,55,.04),transparent 320px);
+}
+html[data-theme="light"] body{background-image:radial-gradient(1000px 480px at 85% -8%,rgba(201,162,39,.18),transparent 60%)}
+#fx-prog{background:var(--gold-grad);height:3px}
+header.top{background:color-mix(in srgb,var(--bg) 86%,transparent);border-bottom:1px solid rgba(212,175,55,.35)}
+.brand{font-family:Georgia,"Times New Roman",serif;font-size:26px;letter-spacing:.06em;text-transform:uppercase;
+  background:var(--gold-grad);-webkit-background-clip:text;background-clip:text}
+.brand .logo{color:var(--ac);-webkit-text-fill-color:var(--ac)}
+.brand em{background:var(--gold-grad);color:#141005;letter-spacing:.18em;padding:3px 9px}
+.clocks{letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.tape{border-top:1px solid rgba(212,175,55,.25);letter-spacing:.04em}
+.wrap{max-width:1320px;padding:20px 16px 40px}
+.panel{background:linear-gradient(165deg,color-mix(in srgb,var(--panel) 92%,#d4af37 4%),var(--panel));
+  border:1px solid rgba(212,175,55,.28);border-radius:var(--radius);box-shadow:var(--shadow)}
+h2{font-family:Georgia,"Times New Roman",serif;font-size:21px;letter-spacing:.03em}
+h3{color:var(--ac);letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+.primary{background:var(--gold-grad);color:#171204;font-weight:900;letter-spacing:.04em;
+  box-shadow:0 10px 26px rgba(212,175,55,.35)}
+.modebar button.on{background:var(--gold-grad);color:#171204;border-color:transparent}
+.modebar button{letter-spacing:.03em}
+.tfbar button.on{background:var(--gold-grad);color:#171204}
+#searchInput{border:1px solid rgba(212,175,55,.45);background:color-mix(in srgb,var(--panel2) 88%,transparent);
+  padding:15px 20px;font-size:17px;letter-spacing:.06em}
+#searchInput:focus{border-color:var(--ac);box-shadow:0 0 0 3px rgba(212,175,55,.22)}
+.iconbtn,.fgchip,.ghost,.chips button{border-color:rgba(212,175,55,.35)}
+.iconbtn:hover,.ghost:hover,.chips button:hover{border-color:var(--ac);color:var(--ac2)}
+.aipill{border:1px solid rgba(212,175,55,.55)!important;font-weight:900;letter-spacing:.03em;
+  box-shadow:0 8px 22px rgba(0,0,0,.35)}
+input,select{border-color:rgba(212,175,55,.3)}
+input:focus,select:focus{border-color:var(--ac);box-shadow:0 0 0 3px rgba(212,175,55,.18)}
+
+/* ---- Private Desk command strip (injected by luxury.js) ---- */
+.luxdesk{position:relative;overflow:hidden;border-radius:24px;margin-bottom:16px;
+  border:1px solid rgba(212,175,55,.5);padding:22px 22px 18px;
+  background:
+    radial-gradient(700px 300px at 90% -30%,rgba(212,175,55,.28),transparent 60%),
+    linear-gradient(140deg,#17130a,#0a0a0c 55%,#14100a);
+  box-shadow:0 30px 70px rgba(0,0,0,.6)}
+html[data-theme="light"] .luxdesk{background:radial-gradient(700px 300px at 90% -30%,rgba(201,162,39,.3),transparent 60%),linear-gradient(140deg,#fff8e6,#f7efda)}
+.luxdesk::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(247,231,168,.09) 48%,transparent 62%);
+  animation:luxshine 7s ease-in-out infinite}
+@keyframes luxshine{0%,100%{transform:translateX(-60%)}50%{transform:translateX(60%)}}
+@media (prefers-reduced-motion:reduce){.luxdesk::after{animation:none}}
+.lux-eyebrow{font-size:11px;font-weight:900;letter-spacing:.34em;text-transform:uppercase;color:var(--ac)}
+.lux-title{font-family:Georgia,"Times New Roman",serif;font-size:clamp(28px,4.6vw,46px);line-height:1.05;
+  margin:6px 0 4px;background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lux-sub{color:var(--mu);font-size:13.5px;max-width:640px}
+.lux-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px;position:relative;z-index:1}
+@media(max-width:900px){.lux-grid{grid-template-columns:repeat(2,1fr)}}
+.lux-tile{background:rgba(255,255,255,.04);border:1px solid rgba(212,175,55,.3);border-radius:16px;padding:13px 14px;min-width:0}
+html[data-theme="light"] .lux-tile{background:rgba(255,255,255,.55)}
+.lux-tile small{display:block;font-size:10.5px;font-weight:900;letter-spacing:.22em;text-transform:uppercase;color:var(--mu)}
+.lux-tile b{display:block;font-size:clamp(17px,2.4vw,24px);margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lux-tile span{font-size:12px;color:var(--mu)}
+.lux-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px;position:relative;z-index:1}
+.lux-actions button{background:transparent;color:var(--tx);border:1px solid rgba(212,175,55,.55);
+  border-radius:999px;padding:9px 16px;font-weight:800;font-size:13px;letter-spacing:.03em}
+.lux-actions button:hover{background:var(--gold-grad);color:#171204}
+.lux-badge{position:absolute;top:18px;right:20px;font-size:10px;font-weight:900;letter-spacing:.26em;
+  color:#171204;background:var(--gold-grad);border-radius:99px;padding:5px 11px;text-transform:uppercase}
+@media(max-width:560px){.lux-badge{display:none}.luxdesk{padding:18px 15px 15px}}
