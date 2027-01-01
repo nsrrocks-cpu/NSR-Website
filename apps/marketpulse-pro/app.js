@@ -1007,6 +1007,22 @@ function computeChances(candles, ind, scores, ai) {
         };
       }
     }
+    if (h === 1) {
+      // MTF confluence nudge (max 3pp) + local-accuracy shrink toward 50.
+      try {
+        if (typeof S !== 'undefined' && S.mtf && S.mtf.key === S.mode + '|' + S.symbol && S.mtf.dir !== 0) {
+          var agree = (finalP >= 50) === (S.mtf.dir > 0);
+          finalP = clamp(finalP + (agree ? 3 : -3) * (S.mtf.dir > 0 ? 1 : -1) * (agree ? 1 : 1), 3, 97);
+          out.mtf = { tf: S.mtf.tf, dir: S.mtf.dir, agree: agree };
+        }
+        var la = (typeof localAcc === 'function') ? localAcc() : null;
+        if (la && la.n >= 20) {
+          var acc = la.hits / la.n;
+          if (acc < 0.5) finalP = 50 + (finalP - 50) * clamp(acc / 0.5, 0.4, 1);
+          out.localAcc = { n: la.n, acc: Math.round(acc * 100) };
+        }
+      } catch (e) {}
+    }
     out.horizons[h] = { p: Math.round(finalP), exp: empR, empP: empP == null ? null : Math.round(empP), scoreP: Math.round(scoreP), baseP: Math.round(baseByH[h].upPct), baseN: baseByH[h].resolved, aiP: aiP == null ? null : Math.round(aiP), aiW: Math.round(aiW * 100), aiProven: aiProven, serverAdjPp: serverAdj && serverAdj.applied ? serverAdj.adjPp : null };
   });
   if (aiModel) {
@@ -1736,14 +1752,20 @@ function yahooQuoteFromResult(result) {
    relay. Falls back to the existing multi-route chart fetch when the site is
    served statically without Pages Functions. */
 function yahooQuote(symbol) {
-  var raw = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?interval=1d&range=1d';
-  var relay = '/api/market?url=' + encodeURIComponent(raw);
-  return fetchJSON(relay, 2500).then(function (j) {
-    var r = j && j.chart && j.chart.result && j.chart.result[0];
-    var q = yahooQuoteFromResult(r);
-    if (!q) throw new Error('empty quote');
-    return q;
-  }).catch(function () {
+  // Race query1 + query2 relays: whichever answers first fills this second,
+  // so one slow host never leaves a gap in the 1s live sync.
+  var hosts = ['query1', 'query2'];
+  var attempts = hosts.map(function (h) {
+    return function () {
+      var raw = 'https://' + h + '.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?interval=1d&range=1d';
+      return fetchJSON('/api/market?url=' + encodeURIComponent(raw), 2500).then(function (j) {
+        var q = yahooQuoteFromResult(j && j.chart && j.chart.result && j.chart.result[0]);
+        if (!q) throw new Error('empty quote');
+        return q;
+      });
+    };
+  });
+  return raceFirst(attempts).catch(function () {
     return yahooChart(symbol, '1d', '1d').then(yahooQuoteFromResult).catch(function () { return null; });
   });
 }
@@ -2124,6 +2146,7 @@ function runLiveRecompute() {
   S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
   S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
   renderScores(); renderChances(); renderSimpleView();
+  try { recordLocalPred(); refreshMtf(); } catch (e) {}
   // Keep plan panel live price/metrics in sync with ticks (doesn't overwrite manual inputs)
   if (typeof recalcPlan === 'function') { try { recalcPlan(); } catch (e) {} }
   // Refresh level distances from live price (lightweight; uses cached levelData when same key)
@@ -5163,23 +5186,28 @@ function syncLiveQuote() {
   // scanner quotes are often 15-min delayed (delayed_streaming_900), so only use
   // TradingView as a fallback when Yahoo fails AND the scanner is real-time.
   S._quoteInFlight = true;
-  return yahooQuote(sym).then(function (q) {
-    if (S.mode !== mode || S.symbol !== sym) return true;
-    if (!q || q.price == null || !isFinite(q.price)) return false;
-    var ts = q.time || Date.now();
-    // Skip identical re-renders; only paint when the exchange tick moved.
-    if (S.meta && S.meta.price != null && q.price === S.meta.price && ts <= (S.meta.liveTime || 0)) return true;
-    applyLiveTick(q.price, ts, { source: q.source, prevClose: q.prevClose, high: q.high, low: q.low });
-    return true;
-  }, function () { return false; }).then(function (gotLive) {
-    if (gotLive) return;
-    return tvStockQuote(sym).then(function (tv) {
-      if (S.mode !== mode || S.symbol !== sym) return;
-      if (tv && !tv.delayed && tv.price != null && isFinite(tv.price)) {
-        var prevClose = (tv.change != null && isFinite(tv.change)) ? (tv.price / (1 + tv.change / 100)) : null;
-        applyLiveTick(tv.price, Date.now(), { source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s', prevClose: prevClose, high: tv.high, low: tv.low });
-      }
+  // Multi-source race: Yahoo (exchange timestamp) and TradingView scanner
+  // fire together; first VALID fresh quote wins this second. Delayed TV
+  // quotes (delayed_streaming_900, common for NSE) are rejected outright so
+  // they can never overwrite a fresher tick. NSE's own site API needs
+  // cookies and blocks datacenter relays, so it is not a usable free feed.
+  var yahooAttempt = function () {
+    return yahooQuote(sym).then(function (q) {
+      if (!q || q.price == null || !isFinite(q.price)) throw new Error('empty');
+      return { price: q.price, time: q.time || Date.now(), prevClose: q.prevClose, high: q.high, low: q.low, source: q.source };
     });
+  };
+  var tvAttempt = function () {
+    return tvStockQuote(sym).then(function (tv) {
+      if (!tv || tv.delayed || tv.price == null || !isFinite(tv.price)) throw new Error('delayed/empty');
+      var prevClose = (tv.change != null && isFinite(tv.change)) ? (tv.price / (1 + tv.change / 100)) : null;
+      return { price: tv.price, time: Date.now(), prevClose: prevClose, high: tv.high, low: tv.low, source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s' };
+    });
+  };
+  return raceFirst([yahooAttempt, tvAttempt]).then(function (q) {
+    if (S.mode !== mode || S.symbol !== sym || !q) return;
+    if (S.meta && S.meta.price != null && q.price === S.meta.price && q.time <= (S.meta.liveTime || 0)) return;
+    applyLiveTick(q.price, q.time, q);
   }).catch(function () {}).then(finishQuote);
 }
 
@@ -5752,6 +5780,47 @@ function buildTape() {
    One human-readable state: NO-TRADE / WAIT / GET READY / TRIGGERED / EXIT,
    built from the unified trade plan + VWAP + CPR + candle confirmation +
    data freshness. Educational only; never a guaranteed call. */
+/* Multi-timeframe confluence: higher-TF trend (cached 60s) nudges odds by
+   at most 3pp — agreement strengthens, disagreement weakens. Honest cap. */
+function higherTf(tf) { return { '1m': '15m', '5m': '15m', '15m': '1h', '1h': '1d', '4h': '1d', '1d': '1w' }[tf] || null; }
+function refreshMtf() {
+  var htf = higherTf(S.tf);
+  if (!htf || S._loading || !S.symbol) return;
+  var key = S.mode + '|' + S.symbol + '|' + htf;
+  if (S._mtfKey === key && Date.now() - (S._mtfAt || 0) < 60000) return;
+  S._mtfKey = key; S._mtfAt = Date.now();
+  loadCandles(S.mode, S.symbol, htf).then(function (d) {
+    if (!d || !d.candles || d.candles.length < 55 || S._mtfKey !== key) return;
+    var closes = d.candles.map(function (c) { return c.c; });
+    var sma = function (n) { var a = closes.slice(-n); return a.reduce(function (x, y) { return x + y; }, 0) / a.length; };
+    var px = closes[closes.length - 1], s20 = sma(20), s50 = sma(50);
+    S.mtf = { tf: htf, dir: px > s20 && s20 > s50 ? 1 : px < s20 && s20 < s50 ? -1 : 0, key: S.mode + '|' + S.symbol };
+  }).catch(function () {});
+}
+/* Local self-learning: every resolved next-candle prediction is scored in
+   this browser; if recent accuracy is below coin-flip, odds shrink to 50. */
+function localAcc() {
+  var all = storage('mp_local_acc', {});
+  return all[S.mode + '|' + S.symbol + '|' + S.tf] || { n: 0, hits: 0 };
+}
+function recordLocalPred() {
+  if (!S.chances || !S.chances.ai || !S.candles.length) return;
+  var cur = S.candles[S.candles.length - 1];
+  var pend = S._pendPred;
+  if (pend && pend.key === S.mode + '|' + S.symbol + '|' + S.tf && cur.t > pend.t) {
+    var closed = S.candles[S.candles.length - 2];
+    if (closed && closed.t === pend.t) {
+      var up = closed.c > pend.price, hit = (pend.p >= 50) === up;
+      var all = storage('mp_local_acc', {}), k = pend.key;
+      var rec = all[k] || { n: 0, hits: 0 };
+      rec.n++; if (hit) rec.hits++;
+      if (rec.n > 300) { rec.n = 300; rec.hits = Math.round(rec.hits * 300 / (rec.n)); }
+      all[k] = rec; save('mp_local_acc', all);
+    }
+    S._pendPred = null;
+  }
+  if (!S._pendPred) S._pendPred = { key: S.mode + '|' + S.symbol + '|' + S.tf, t: cur.t, p: S.chances.ai.p1, price: cur.c };
+}
 function renderIntradayCard() {
   var box = $('intradayCard'); if (!box) return;
   if (!S.candles || S.candles.length < 5 || !S.tradePlan) { box.innerHTML = '<b>Intraday Entry / Exit</b><div class="muted small">Load a symbol…</div>'; return; }
@@ -5783,6 +5852,20 @@ function renderIntradayCard() {
     row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · past similar setups hit target ' + main.chance + '%' : '')) +
     (vwap ? row('VWAP', fmtPriceTxt(vwap, cur) + (price >= vwap ? ' · price above (buyers intraday)' : ' · price below (sellers intraday)')) : '') +
     (cpr ? row('CPR (TC / Pivot / BC)', fmtPriceTxt(cpr.TC, cur) + ' / ' + fmtPriceTxt(cpr.P, cur) + ' / ' + fmtPriceTxt(cpr.BC, cur) + (price > cpr.TC ? ' · above CPR' : price < cpr.BC ? ' · below CPR' : ' · inside CPR = range, avoid breakout entries')) : '') +
+    (function () {
+      var atr = S.ind ? last(S.ind.atr) : null;
+      var risk = Math.abs(main.trigger - main.stop);
+      var zone = atr ? fmtPriceTxt(main.trigger - dir * 0.1 * atr, cur) + ' – ' + fmtPriceTxt(main.trigger + dir * 0.1 * atr, cur) : fmtPriceTxt(main.trigger, cur);
+      var qty = risk > 0 ? Math.max(1, Math.floor(1000 / risk)) : null; // 1% risk on ₹1,00,000 example
+      var strength = main.chance != null ? main.chance + '% past hit-rate' : 'hit-rate building';
+      var mtfTxt = S.chances && S.chances.mtf ? ' · ' + S.chances.mtf.tf.toUpperCase() + ' trend ' + (S.chances.mtf.dir > 0 ? 'up' : 'down') + (S.chances.mtf.agree ? ' (agrees)' : ' (disagrees)') : '';
+      var laTxt = S.chances && S.chances.localAcc ? ' · local accuracy ' + S.chances.localAcc.acc + '% (' + S.chances.localAcc.n + ' resolved)' : '';
+      return row('Entry zone (after candle close)', zone) +
+        row('Signal strength', strength + mtfTxt + laTxt) +
+        (qty ? row('Position size hint', 'Risk 1% of ₹1,00,000 (₹1,000) ≈ ' + qty + ' qty · risk/qty ' + fmtPriceTxt(risk, cur)) : '') +
+        row('Exit plan', 'Target 1 par stop entry par le aao (breakeven), phir ' + (atr ? fmtPriceTxt(atr, cur) + ' (1 ATR) trailing stop' : 'trailing stop') + '; stop hit = exit, no averaging') +
+        '<div class="ic-row"><span>Exit / entry alerts</span><span><button class="ghost" data-mp-alert="' + main.trigger + '" data-mp-side="' + (dir > 0 ? 'above' : 'below') + '">🔔 Trigger alert</button> <button class="ghost" data-mp-alert="' + main.stop + '" data-mp-side="' + (dir > 0 ? 'below' : 'above') + '">🔔 Stop alert</button></span></div>';
+    })() +
     '<div class="muted small">PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.</div>';
 }
 
@@ -5958,6 +6041,16 @@ function init() {
 
   // refresh / pause
   $('refreshBtn').addEventListener('click', function () { loadSymbol(S.mode, S.symbol, S.tf, true); refreshWatchPrices(); toast('Refreshing ' + S.symbol + '…'); });
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-mp-alert]') : null;
+    if (!b) return;
+    var level = parseFloat(b.getAttribute('data-mp-alert')), side = b.getAttribute('data-mp-side') || 'above';
+    if (!isFinite(level) || level <= 0) return;
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
+    S.alerts.push({ mode: S.mode, symbol: S.symbol, side: side, price: level });
+    saveAlerts(); renderAlerts();
+    toast('🔔 Alert set: ' + S.symbol + ' ' + side + ' ' + fmtPrice(level, S.meta.currency || ''));
+  });
   $('pauseBtn').addEventListener('click', function () {
     S.paused = !S.paused;
     $('pauseBtn').textContent = S.paused ? '▶ Resume' : '⏸ Pause';
