@@ -3154,7 +3154,7 @@ function refreshAiMemory() {
     .then(function (j) {
       if (aiMemoryKeyFor(S.mode, S.symbol, S.tf) !== key) return null;
       if (!j || !j.ok) { S._aiMemoryState = { configured: false, persisted: false, warning: (j && j.error) || 'Memory endpoint unavailable' }; return null; }
-      S._aiMemoryState = { configured: !!j.configured, persisted: !!j.persisted, warning: j.warning || '' };
+      S._aiMemoryState = { configured: !!j.configured, persisted: !!j.persisted, warning: j.warning || '', noKv: !j.configured };
       if (j.configured) { S.aiMemory = j.memory || null; S._aiMemoryKey = key; return S.aiMemory; }
       S.aiMemory = null;
       return null;
@@ -3182,6 +3182,8 @@ function applyAiMemoryToState() {
 }
 function syncAiMemory() {
   if (typeof fetch !== 'function' || S._loading || S.paused || !S.candles || S.candles.length < 90 || !S.ai || !S.ai.current) return Promise.resolve(null);
+  // Server explicitly reported no KV binding: don't spam writes that can't persist.
+  if (S._aiMemoryState && S._aiMemoryState.noKv) return Promise.resolve(null);
   if (S._aiMemPromise) return S._aiMemPromise.then(function () { return syncAiMemory(); });
   var mode = S.mode, symbol = S.symbol, tf = S.tf, key = aiMemoryKeyFor(mode, symbol, tf);
   var records = collectResolvedAiRecords(S.ai, 60);
@@ -3201,7 +3203,7 @@ function syncAiMemory() {
     .then(function (j) {
       if (!j || !j.ok) { S._aiSyncNextAt = Date.now() + 45000; return null; }
       if (aiMemoryKeyFor(S.mode, S.symbol, S.tf) !== key) return null;
-      S._aiMemoryState = { configured: !!j.configured, persisted: !!j.persisted, warning: j.warning || '' };
+      S._aiMemoryState = { configured: !!j.configured, persisted: !!j.persisted, warning: j.warning || '', noKv: !j.configured };
       if (j.configured && j.memory) { S.aiMemory = j.memory; S._aiMemoryKey = key; return j.memory; }
       return null;
     })
