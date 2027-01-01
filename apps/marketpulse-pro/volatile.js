@@ -1,0 +1,156 @@
+/* MarketPulse — volatile crypto suggestions + live prices in search suggestions.
+   Live data: Binance public ticker/24hr. Verdict is a simple momentum read,
+   capped honestly (50-65%). Not financial advice, no guarantee. */
+(function () {
+'use strict';
+var STABLE = { USDC:1, FDUSD:1, TUSD:1, DAI:1, USDP:1, BUSD:1, EUR:1, GBP:1, AEUR:1, XUSD:1 };
+var tickers = {}, lastFetch = 0, fetching = null;
+
+function fmtPrice(v) {
+  v = +v; if (!isFinite(v)) return '—';
+  if (v >= 1000) return '$' + v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  if (v >= 1) return '$' + v.toFixed(2);
+  if (v >= 0.01) return '$' + v.toFixed(4);
+  return '$' + Number(v.toPrecision(4)).toString();
+}
+function fmtPct(v) { v = +v; return (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
+
+function fetchTickers(force) {
+  if (!force && Date.now() - lastFetch < 20000 && Object.keys(tickers).length) return Promise.resolve(tickers);
+  if (fetching) return fetching;
+  fetching = fetch('https://api.binance.com/api/v3/ticker/24hr')
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (arr) { if (!Array.isArray(arr)) throw new Error('binance restricted'); return arr; })
+    .catch(function () { /* Binance blocked in some regions — Bybit fallback, same shape */
+      return fetch('https://api.bybit.com/v5/market/tickers?category=spot')
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (j) {
+          return ((j.result && j.result.list) || []).map(function (t) {
+            return { symbol: t.symbol, lastPrice: t.lastPrice, highPrice: t.highPrice24h,
+              lowPrice: t.lowPrice24h, priceChangePercent: (+t.price24hPcnt * 100),
+              quoteVolume: t.turnover24h };
+          });
+        });
+    })
+    .then(function (arr) {
+      tickers = {}; arr.forEach(function (t) { tickers[t.symbol] = t; });
+      lastFetch = Date.now(); fetching = null; return tickers;
+    })
+    .catch(function (e) { fetching = null; throw e; });
+  return fetching;
+}
+
+/* Momentum verdict: 24h change + where price sits in the 24h range.
+   Chance is capped at 65% — volatile coins reverse fast. */
+function verdict(t) {
+  var chg = +t.priceChangePercent, hi = +t.highPrice, lo = +t.lowPrice, last = +t.lastPrice;
+  var pos = hi > lo ? (last - lo) / (hi - lo) : 0.5; // 0 = at low, 1 = at high
+  var score = chg * 1.6 + (pos - 0.5) * 22;
+  if (score >= 7) return { label: 'BUY watch', cls: 'buy', chance: Math.min(65, Math.round(52 + score * 0.55)) };
+  if (score <= -7) return { label: 'SELL watch', cls: 'sell', chance: Math.min(65, Math.round(52 - score * 0.55)) };
+  return { label: 'WAIT', cls: 'wait', chance: Math.max(50, Math.round(58 - Math.abs(score))) };
+}
+
+function loadCoin(sym) {
+  var tab = document.getElementById('tabCrypto');
+  if (tab && !tab.classList.contains('on')) tab.click();
+  var inp = document.getElementById('searchInput');
+  var btn = document.getElementById('searchBtn');
+  if (inp) inp.value = sym;
+  if (btn) btn.click();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderVolatile() {
+  var box = document.getElementById('volatileList');
+  if (!box) return;
+  var rows = Object.keys(tickers).map(function (s) { return tickers[s]; })
+    .filter(function (t) {
+      if (!/USDT$/.test(t.symbol)) return false;
+      var base = t.symbol.replace(/USDT$/, '');
+      if (STABLE[base] || /UP$|DOWN$|BULL$|BEAR$/.test(base)) return false;
+      return +t.quoteVolume > 10000000 && +t.lowPrice > 0;
+    })
+    .map(function (t) {
+      var range = (+t.highPrice - +t.lowPrice) / +t.lowPrice * 100;
+      return { t: t, range: range, score: range * Math.log10(+t.quoteVolume) };
+    })
+    .sort(function (a, b) { return b.score - a.score; })
+    .slice(0, 6);
+  if (!rows.length) { box.innerHTML = '<span class="muted small">Live volatile list unavailable right now.</span>'; return; }
+  box.innerHTML = rows.map(function (r) {
+    var t = r.t, v = verdict(t), chg = +t.priceChangePercent;
+    return '<button type="button" class="volcard" data-sym="' + esc(t.symbol) + '" title="Tap to load ' + esc(t.symbol) + '">' +
+      '<span class="volsym">' + esc(t.symbol.replace(/USDT$/, '')) + '<small>/USDT</small></span>' +
+      '<span class="volprice">' + fmtPrice(t.lastPrice) + ' <b class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg) + '</b></span>' +
+      '<span class="volmeta">24h range ' + r.range.toFixed(1) + '% · Vol $' + Math.round(+t.quoteVolume / 1e6) + 'M</span>' +
+      '<span class="volpill ' + v.cls + '">' + v.label + ' · ' + v.chance + '% chance</span></button>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('.volcard'), function (b) {
+    b.addEventListener('click', function () { loadCoin(b.getAttribute('data-sym')); });
+  });
+  var upd = document.getElementById('volatileUpdated');
+  if (upd) upd.textContent = 'Updated ' + new Date(lastFetch).toLocaleTimeString('en-IN', { hour12: false }) + ' IST · refreshes every 30s';
+}
+
+function injectSection() {
+  var search = document.querySelector('.searchpanel');
+  if (!search || document.getElementById('volatilePanel')) return;
+  var sec = document.createElement('section');
+  sec.className = 'panel volatilepanel'; sec.id = 'volatilePanel';
+  sec.innerHTML = '<div class="volhead"><h2>🔥 Volatile crypto — live suggestions</h2>' +
+    '<span id="volatileUpdated" class="muted small">Loading live Binance data…</span></div>' +
+    '<div id="volatileList" class="vollist"><span class="muted small">Loading…</span></div>' +
+    '<p class="muted small volwarn">⚠️ High volatility = high risk. Big moves can reverse in minutes. Verdict is a momentum read only — not financial advice, no guarantee. Tap a coin to load it, check the AI verdict and exit plan before any position.</p>';
+  search.parentNode.insertBefore(sec, search.nextSibling);
+}
+
+/* ---- Live price + % change inside search suggestions ---- */
+function decorateSuggest() {
+  var box = document.getElementById('suggestBox');
+  if (!box || box.hidden) return;
+  var btns = box.querySelectorAll('button');
+  var need = false;
+  Array.prototype.forEach.call(btns, function (b) {
+    if (b.querySelector('.sugprice')) return;
+    var right = b.querySelector('small:last-child');
+    var sym = right ? right.textContent.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9]+USDT$/.test(sym)) {
+      var label = b.querySelector('b');
+      var base = label ? label.textContent.replace(/[^A-Za-z0-9]/g, '').toUpperCase() : '';
+      if (base && tickers[base + 'USDT']) sym = base + 'USDT'; else return;
+    }
+    var t = tickers[sym];
+    if (!t) { need = true; return; }
+    var chg = +t.priceChangePercent;
+    var span = document.createElement('span');
+    span.className = 'sugprice';
+    span.innerHTML = fmtPrice(t.lastPrice) + ' <b class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg) + '</b>';
+    if (right) right.parentNode.insertBefore(span, right);
+    else b.appendChild(span);
+  });
+  if (need) fetchTickers(false).then(decorateSuggest).catch(function () {});
+}
+
+function init() {
+  injectSection();
+  fetchTickers(true).then(function () { renderVolatile(); decorateSuggest(); })
+    .catch(function () {
+      var box = document.getElementById('volatileList');
+      if (box) box.innerHTML = '<span class="muted small">Live volatile list unavailable right now — check connection and refresh.</span>';
+    });
+  setInterval(function () {
+    if (document.hidden) return;
+    fetchTickers(true).then(function () { renderVolatile(); decorateSuggest(); }).catch(function () {});
+  }, 30000);
+  var box = document.getElementById('suggestBox');
+  if (box && window.MutationObserver) {
+    new MutationObserver(function () { decorateSuggest(); }).observe(box, { childList: true });
+  }
+  var inp = document.getElementById('searchInput');
+  if (inp) inp.addEventListener('input', function () { fetchTickers(false).then(decorateSuggest).catch(function () {}); });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+})();
