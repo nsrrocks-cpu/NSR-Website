@@ -526,3 +526,16 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
 
 /* Persona pass: busy/mobile tap targets */
 @media(max-width:640px){.tfbar button,.seg button,.subtabs button{min-height:44px;padding:10px 12px}.aipill{min-height:44px}.ic-row button{min-height:44px}}
+
+/* normal-human persona pass: first-visit help, glossary, bigger text, focus */
+.firsthelp{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.45}
+.firsthelp button{min-height:40px}
+.helpbox{max-width:560px;max-height:85vh;overflow:auto}
+.glossary{display:grid;gap:8px;margin:10px 0}
+.glossary dt{font-weight:800}
+.glossary dd{margin:0 0 4px;color:var(--mu);line-height:1.45}
+body.bigtext{font-size:18px}
+body.bigtext .small,body.bigtext .muted.small{font-size:15px}
+body.bigtext button,body.bigtext input,body.bigtext select{min-height:44px;font-size:16px}
+body.bigtext .clocks,body.bigtext .chartlegend,body.bigtext .ohlc{font-size:14.5px}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}

@@ -33,7 +33,7 @@
 <link rel="icon" href="/favicon.ico?v=20261217b" sizes="16x16 32x32 48x48" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217b" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest?v=20261217b" />
-<link rel="stylesheet" href="style.css?v=20270101q">
+<link rel="stylesheet" href="style.css?v=20270101u">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebApplication","@id":"https://natwarrathore.in/apps/marketpulse-pro/#app","name":"MarketPulse Pro","url":"https://natwarrathore.in/apps/marketpulse-pro/","applicationCategory":"FinanceApplication","operatingSystem":"Any modern browser","browserRequirements":"Requires JavaScript","description":"Free stock and cryptocurrency analysis with Nifty 50 key levels — CPR, Camarilla and Fibonacci pivots, previous day/week/month levels, live charts, RSI, MACD, patterns, backtesting and risk tools.","inLanguage":"en-IN","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@id":"https://natwarrathore.in/#business"}},
@@ -57,9 +57,11 @@
     <div class="topbtns">
       <button id="fgChip" class="fgchip" title="Crypto Fear & Greed Index">Fear &amp; Greed: …</button>
       <button id="simpleBtn" class="iconbtn simplebtn" title="Simple view for beginners / busy use" aria-pressed="false">📊 Simple view</button>
-      <button id="themeBtn" class="iconbtn" title="Light / dark">☀️</button>
-      <button id="soundBtn" class="iconbtn" title="Alert sound on/off" aria-pressed="true">🔊</button>
-      <button id="settingsBtn" class="iconbtn" title="Settings">⚙️</button>
+      <button id="helpBtn" class="iconbtn" title="Help — words explained in simple English" aria-label="Help, words explained in simple English">❓ Help</button>
+      <button id="bigTextBtn" class="iconbtn" title="Bigger text on/off" aria-label="Bigger text on or off" aria-pressed="false">A+</button>
+      <button id="themeBtn" class="iconbtn" title="Light / dark" aria-label="Light or dark mode">☀️</button>
+      <button id="soundBtn" class="iconbtn" title="Alert sound on/off" aria-label="Alert sound on or off" aria-pressed="true">🔊</button>
+      <button id="settingsBtn" class="iconbtn" title="Settings" aria-label="Settings">⚙️</button>
     </div>
   </div>
   <div class="tape" aria-hidden="true"><div class="tape-track" id="tapeTrack">Loading live prices…</div></div>
@@ -85,13 +87,21 @@
       <button id="aiVerdict" class="aipill wait" type="button" aria-expanded="false" title="AI verdict — tap for detail">🤖 …</button>
     </div>
     <div id="aiVerdictDetail" class="aipill-detail" hidden></div>
+    <div id="firstHelp" class="firsthelp" hidden>
+      <b>👋 New here? Start simple:</b>
+      <span>1) Type a name above — like <b>Gold</b>, <b>Nifty</b> or <b>Bitcoin</b>.</span>
+      <span>2) Tap <b>📊 Simple view</b> (top) for plain words.</span>
+      <span>3) <b>WAIT</b> means do nothing. <b>BUY watch</b> = price may go up. <b>SELL watch</b> = price may go down. Nothing here is a guarantee.</span>
+      <span>⚠️ Only use money you can afford to lose. Never borrow money to trade.</span>
+      <button id="firstHelpClose" class="ghost" aria-label="Close this help">Got it ✕</button>
+    </div>
     <div id="popChips" class="chips"></div>
     <div class="tfrow">
-      <span class="tblabel">Timeframe</span>
+      <span class="tblabel" title="How much time each candle (bar) covers. 1D = one day per candle.">Chart time</span>
       <div class="tfbar" id="tfBar">
-        <button data-tf="1m">1m</button><button data-tf="5m">5m</button><button data-tf="15m">15m</button>
-        <button data-tf="1h">1H</button><button data-tf="4h">4H</button>
-        <button data-tf="1d" class="on">1D</button><button data-tf="1w">1W</button><button data-tf="1M">1M</button>
+        <button data-tf="1m" title="1 minute per candle" aria-label="1 minute chart">1 min</button><button data-tf="5m" title="5 minutes per candle" aria-label="5 minute chart">5 min</button><button data-tf="15m" title="15 minutes per candle" aria-label="15 minute chart">15 min</button>
+        <button data-tf="1h" title="1 hour per candle" aria-label="1 hour chart">1 hr</button><button data-tf="4h" title="4 hours per candle" aria-label="4 hour chart">4 hr</button>
+        <button data-tf="1d" class="on" title="1 day per candle" aria-label="1 day chart">1 day</button><button data-tf="1w" title="1 week per candle" aria-label="1 week chart">1 wk</button><button data-tf="1M" title="1 month per candle" aria-label="1 month chart">1 mo</button>
       </div>
       <span class="spacer"></span>
       <span id="updatedAt" class="muted small"></span>
@@ -166,7 +176,7 @@
         </div>
       </div>
 
-      <div id="ohlcReadout" class="ohlc">Hover / drag the chart for OHLC · Scroll to zoom · Drag to pan</div>
+      <div id="ohlcReadout" class="ohlc">Touch or hover the chart to see open / high / low / close prices · Pinch or scroll to zoom · Drag to move</div>
       <div class="chartwrap" id="chartWrap">
         <canvas id="chartCanvas"></canvas>
         <div id="chartMsg" class="chartmsg" hidden></div>
@@ -419,6 +429,29 @@
   <span class="muted">Made to embed: add <code>?embed=1</code> to the URL inside an iframe.</span>
 </footer>
 
+<!-- Help / glossary -->
+<div id="helpModal" class="modal" hidden>
+  <div class="modalbox helpbox">
+    <h3>❓ Words explained — simple English <button id="closeHelp" class="iconbtn" style="float:right" aria-label="Close help">✕</button></h3>
+    <dl class="glossary">
+      <dt>WAIT</dt><dd>Do nothing now. The market is not clear.</dd>
+      <dt>BUY watch / SELL watch</dt><dd>Price may go up / may go down. “Watch” means not sure yet — wait for the trigger price.</dd>
+      <dt>TAKE POSITION</dt><dd>The setup looks strong enough to consider entering. Still not a guarantee.</dd>
+      <dt>Chance % (like 54%)</dt><dd>Out of 100 similar past setups, about 54 went that way. 46 did not. Never 100%.</dd>
+      <dt>Entry trigger</dt><dd>The price level to wait for before entering. Do not enter early.</dd>
+      <dt>Stop-loss</dt><dd>The price where you exit to limit your loss. Decide it before entering.</dd>
+      <dt>Target</dt><dd>The price where you may book profit.</dd>
+      <dt>Candle</dt><dd>One bar on the chart. It shows open, high, low and close price for that time.</dd>
+      <dt>Chart time (1 min, 1 day…)</dt><dd>How much time each candle covers. Bigger time = slower, calmer view.</dd>
+      <dt>Volatile / Fast movers</dt><dd>Price moves up and down a lot, quickly. Profit can be fast — loss can also be fast.</dd>
+      <dt>Fear &amp; Greed</dt><dd>A mood meter for crypto. Fear = people are scared. Greed = people are over-excited.</dd>
+      <dt>SHORT</dt><dd>Betting the price will fall. Risky for beginners.</dd>
+      <dt>MCX</dt><dd>Indian commodity market — gold, silver, crude oil and similar.</dd>
+    </dl>
+    <p class="muted small">⚠️ This is an educational tool, not financial advice. Only use money you can afford to lose. Never borrow money to trade, and never use money kept for home, fees or medicine.</p>
+  </div>
+</div>
+
 <!-- Settings -->
 <div id="settingsModal" class="modal" hidden>
   <div class="modalbox">
@@ -435,7 +468,7 @@
 </div>
 
 <div id="toastBox"></div>
-<script src="app.js?v=20270101t"></script>
+<script src="app.js?v=20270101u"></script>
 <script src="volatile.js?v=20270101r"></script>
 </body>
 </html>
