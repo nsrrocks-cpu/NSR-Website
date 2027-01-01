@@ -28,7 +28,7 @@ const MAX_SYMBOLS = 160;
 
 const DEFAULT_WATCHLIST = [
   { mode: "stock", symbol: "^NSEI", yahoo: "^NSEI", tf: "5m" },
-  { mode: "stock", symbol: "^NIFTYBANK", yahoo: "^NIFTYBANK", tf: "5m" },
+  { mode: "stock", symbol: "^NIFTYBANK", yahoo: "^NSEBANK", tf: "5m" },
   { mode: "stock", symbol: "RELIANCE.NS", yahoo: "RELIANCE.NS", tf: "15m" },
   { mode: "stock", symbol: "TCS.NS", yahoo: "TCS.NS", tf: "15m" },
   { mode: "stock", symbol: "HDFCBANK.NS", yahoo: "HDFCBANK.NS", tf: "15m" },
