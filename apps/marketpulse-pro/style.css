@@ -523,3 +523,6 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
 .volwarn{margin:10px 0 0}
 .sugprice{margin-left:auto;font-size:13px;white-space:nowrap}
 @media(max-width:640px){.vollist .volcard{flex-basis:138px}}
+
+/* Persona pass: busy/mobile tap targets */
+@media(max-width:640px){.tfbar button,.seg button,.subtabs button{min-height:44px;padding:10px 12px}.aipill{min-height:44px}.ic-row button{min-height:44px}}
