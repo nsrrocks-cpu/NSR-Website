@@ -371,3 +371,18 @@ html[data-theme="light"] .mem-canvas--fixed{opacity:.55}
 @media(max-width:640px){.mem-grid{grid-template-columns:1fr}.mem-card__art{aspect-ratio:4/3}}
 @media(min-width:641px) and (max-width:1024px){.mem-grid{grid-template-columns:repeat(2,1fr)}}
 .mem-ai-card .plate__media img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* attractive hero title + video bg */
+.hero__title{font-family:'Sofia Sans Extra Condensed',sans-serif!important;font-weight:200!important;letter-spacing:.01em!important;line-height:.92!important;text-transform:uppercase}
+.hero__title em{font-family:'Instrument Serif',serif!important;font-style:italic!important;text-transform:none!important;background:linear-gradient(92deg,#1D80C3,#6A18F6 55%,#A3199A);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+.hero__bg video.mem-hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45;filter:saturate(1.15) contrast(1.05)}
+html[data-theme="light"] .hero__bg video.mem-hero-video{opacity:.30}
+
+/* statement theme contrast + journal one line */
+html[data-theme="light"] .ld-statement{background:#f6f7fc!important;color:#141c36!important}
+html[data-theme="light"] .ld-statement__line,html[data-theme="light"] .ld-statement__tag,html[data-theme="light"] .ld-statement__sub{color:#141c36!important}
+html[data-theme="dark"] .ld-statement{color:#fff!important}
+html[data-theme="dark"] .ld-statement__line,html[data-theme="dark"] .ld-statement__tag,html[data-theme="dark"] .ld-statement__sub{color:#fff!important}
+.journal__grid{display:grid!important;grid-auto-flow:column!important;grid-auto-columns:minmax(260px,1fr)!important;overflow-x:auto!important;scroll-snap-type:x mandatory;padding-bottom:12px}
+.journal__card{scroll-snap-align:start}
+@media(min-width:1100px){.journal__grid{grid-auto-columns:1fr!important;overflow-x:visible!important}}
