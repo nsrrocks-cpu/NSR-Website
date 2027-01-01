@@ -116,7 +116,8 @@
       "<li>When the candle closes, scores itself — hit rate overall, per pattern and per regime.</li>" +
       "<li>Weak patterns lose weight; odds shrink toward 50% when accuracy drops. Learning runs every 5 minutes on the server, even with this page closed.</li>" +
       "<li>Every hour it auto-discovers sources: probes documented public APIs/RSS feeds for health and uses GDELT to see which news websites are reporting on the market. Only legal feeds are read — sites that forbid reuse are linked, never scraped.</li>" +
-      "<li>Context (funding rate, Fear &amp; Greed, VIX, BTC dominance, cross-exchange spread) is bucketed and learned too: if crowded-long or extreme-fear setups historically rose less, odds get a small learned nudge (max 3 points, needs 20+ samples).</li></ol>";
+      " <li>Context (funding rate, Fear &amp; Greed, VIX, BTC dominance, cross-exchange spread) is bucketed and learned too: if crowded-long or extreme-fear setups historically rose less, odds get a small learned nudge (max 3 points, needs 12+ samples).</li>" +
+      "<li><b>Fast learner:</b> model weights adapt online after every resolved candle (predict first, then learn from the outcome — no lookahead), pattern/regime biases are learned the same way, memory holds up to 1,200 resolved candles per symbol, each visit backfills up to 600, key symbols also learn the 1h timeframe from the same data, and context is rescanned every 25 minutes.</li></ol>";
     html += '<p style="font-size:13px;opacity:.85;margin:10px 0 2px">Only free, legal routes are used. ' +
       "A site with no free data API is linked, not scraped, and no number is ever invented. " +
       "Broker-API data needs your own broker account and daily token, so it cannot be built into this public page.</p>";

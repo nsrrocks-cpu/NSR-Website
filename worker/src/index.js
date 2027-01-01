@@ -22,8 +22,8 @@
 const PREFIX = "mp-ai:v2:";
 const GLOBAL_KEY = PREFIX + "global";
 const LAST_RUN_KEY = "mp-worker:v1:last-run";
-const MAX_RECORDS = 240;
-const MAX_BATCH = 80;
+const MAX_RECORDS = 1200; // fast learner: 5x deeper memory per symbol
+const MAX_BATCH = 600; // records learned per symbol per visit (was 80)
 const MAX_SYMBOLS = 160;
 
 const DEFAULT_WATCHLIST = [
@@ -34,7 +34,7 @@ const DEFAULT_WATCHLIST = [
   { mode: "stock", symbol: "HDFCBANK.NS", yahoo: "HDFCBANK.NS", tf: "15m" },
   { mode: "stock", symbol: "INFY.NS", yahoo: "INFY.NS", tf: "15m" },
   { mode: "stock", symbol: "SBIN.NS", yahoo: "SBIN.NS", tf: "15m" },
-  { mode: "stock", symbol: "TATAMOTORS.NS", yahoo: "TATAMOTORS.NS", tf: "15m" },
+  { mode: "stock", symbol: "TMPV.NS", yahoo: "TMPV.NS", tf: "15m" },
   { mode: "mcom", symbol: "GC=F", yahoo: "GC=F", tf: "15m" },
   { mode: "mcom", symbol: "SI=F", yahoo: "SI=F", tf: "15m" },
   { mode: "mcom", symbol: "CL=F", yahoo: "CL=F", tf: "15m" },
@@ -156,7 +156,7 @@ const CONTEXT_KEY = "mp-context:v1:latest";
 const CONTEXT_HISTORY_KEY = "mp-context:v1:history";
 
 const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
-const TF_RANGE = { "1m": "1d", "5m": "5d", "15m": "5d", "1h": "1mo", "4h": "3mo", "1d": "6mo" };
+const TF_RANGE = { "1m": "5d", "5m": "1mo", "15m": "1mo", "1h": "3mo", "4h": "3mo", "1d": "1y" }; // deeper history = more lessons per fetch
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -175,12 +175,17 @@ function parseWatchlist(env) {
       const clean = raw
         .filter((w) => w && w.mode && w.symbol && TF_MS[w.tf])
         .slice(0, 24)
-        .map((w) => ({
-          mode: String(w.mode),
-          symbol: String(w.symbol).toUpperCase(),
-          yahoo: String(w.yahoo || w.symbol),
-          tf: String(w.tf)
-        }));
+        .map((w) => {
+          // TATAMOTORS was renamed TMPV on NSE (Oct 2025 demerger); remap
+          // legacy watchlist config so that lane stops 404-ing.
+          const fix = (v) => String(v).toUpperCase() === "TATAMOTORS.NS" ? "TMPV.NS" : String(v);
+          return {
+            mode: String(w.mode),
+            symbol: fix(w.symbol).toUpperCase(),
+            yahoo: fix(w.yahoo || w.symbol),
+            tf: String(w.tf)
+          };
+        });
       if (clean.length) return clean;
     }
   } catch { /* fall through to default */ }
@@ -255,7 +260,7 @@ async function fetchBinanceCandles(symbol, tf) {
   for (const host of ["api.binance.com", "data-api.binance.vision"]) {
     try {
       const url = "https://" + host + "/api/v3/klines?symbol=" + encodeURIComponent(symbol) +
-        "&interval=" + interval + "&limit=500";
+        "&interval=" + interval + "&limit=1000";
       const res = await fetch(url, { headers: { "Accept": "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
       if (!res.ok) throw new Error("Binance HTTP " + res.status);
       const rows = await res.json();
@@ -342,27 +347,70 @@ const PATTERN_BIAS = {
   "strong-bull": 0.15, "strong-bear": -0.15, "doji": 0, "inside-bar": 0, "none": 0
 };
 
-function predictUp(candles, i) {
+/* Fast learner: online adaptive logistic model.
+ * Features are scaled to roughly [-1, 1]. The model starts from the fixed
+ * prior weights below (the old hand-tuned model) and then LEARNS: in
+ * resolvedRecords() every closed candle is first predicted with the
+ * current weights (honest out-of-sample), and only after its outcome is
+ * known are the weights nudged by gradient descent on log-loss. Replay
+ * is deterministic from the prior over the fetched history, so a record
+ * can never see its own future (no lookahead) and re-runs reproduce the
+ * same frozen probabilities. Learning rate decays with sample count and
+ * weights are pulled gently back toward the prior (L2), so a short noisy
+ * streak cannot hijack the model. Odds stay honest: shrink 0.45 toward
+ * 50% and cap 35-65%, exactly as the page. */
+const PRIOR_WEIGHTS = [0.35, 0.30, 0.20, 0.35, 0.25, 0.20, 1.0];
+function featuresAt(candles, i) {
   const c = candles[i].c;
   const ret = (n) => (i - n >= 0 && candles[i - n].c > 0 ? c / candles[i - n].c - 1 : 0);
   const s20 = sma(candles, i, 20);
   const s50 = sma(candles, i, 50);
   const rsi = rsi14(candles, i);
-  let score = 0;
-  score += Math.max(-1, Math.min(1, ret(1) * 120)) * 0.35;   // last-candle momentum
-  score += Math.max(-1, Math.min(1, ret(3) * 60)) * 0.30;    // 3-candle momentum
-  score += Math.max(-1, Math.min(1, ret(10) * 25)) * 0.20;   // 10-candle drift
-  if (s20) score += Math.max(-1, Math.min(1, (c / s20 - 1) * 40)) * 0.35;
-  if (s20 && s50) score += (s20 > s50 ? 1 : -1) * 0.25;      // trend alignment
-  if (rsi != null) score += Math.max(-1, Math.min(1, (rsi - 50) / 25)) * 0.20;
-  score += PATTERN_BIAS[patternAt(candles, i)] || 0; // candlestick pattern, small weight
+  const clamp = (v) => Math.max(-1, Math.min(1, v));
+  return [
+    clamp(ret(1) * 120),                       // last-candle momentum
+    clamp(ret(3) * 60),                        // 3-candle momentum
+    clamp(ret(10) * 25),                       // 10-candle drift
+    s20 ? clamp((c / s20 - 1) * 40) : 0,       // distance from SMA20
+    s20 && s50 ? (s20 > s50 ? 1 : -1) : 0,     // trend alignment
+    rsi != null ? clamp((rsi - 50) / 25) : 0,  // RSI tilt
+    PATTERN_BIAS[patternAt(candles, i)] || 0   // candlestick pattern
+  ];
+}
+function oddsFromScore(score) {
   const raw = 1 / (1 + Math.exp(-score));
-  // Calibrate like the page's next-candle odds: shrink hard toward 50%
-  // (factor 0.45, from the 2027-01-01 walk-forward backtest) and cap at
-  // 35-65%. The old 5-95% spread stored overconfident records, which
-  // poisoned Brier skill and the memory calibration trim on the page.
   const p = 0.5 + (raw - 0.5) * 0.45;
   return Math.round(Math.max(0.35, Math.min(0.65, p)) * 10000) / 10000;
+}
+function predictUp(candles, i, weights) {
+  const w = weights || PRIOR_WEIGHTS;
+  const f = featuresAt(candles, i);
+  let score = 0;
+  for (let k = 0; k < w.length; k++) score += w[k] * f[k];
+  return oddsFromScore(score);
+}
+/* One online learning step AFTER the outcome y is known. */
+function learnStep(weights, features, y, nSeen) {
+  let score = 0;
+  for (let k = 0; k < weights.length; k++) score += weights[k] * features[k];
+  const raw = 1 / (1 + Math.exp(-score));
+  const lr = 0.08 / (1 + nSeen / 250); // fast early, calmer later
+  const err = y - raw;
+  for (let k = 0; k < weights.length; k++) {
+    weights[k] += lr * err * features[k] - lr * 0.02 * (weights[k] - PRIOR_WEIGHTS[k]);
+    weights[k] = Math.max(-1.5, Math.min(1.5, weights[k]));
+  }
+  return weights;
+}
+/* Learned group bias (pattern / regime / context): how often price
+ * actually rose after this group before, shrunk by sample size and
+ * capped small. Needs only 12 samples now (was 20) because the shrink
+ * factor n/(n+30) keeps small samples weak — faster adaptation, still
+ * honest. */
+function groupBias(stat, cap) {
+  if (!stat || stat.n < 12) return 0;
+  const shrink = stat.n / (stat.n + 30);
+  return Math.max(-cap, Math.min(cap, (stat.up / stat.n - 0.5) * 0.2 * shrink));
 }
 
 function baseRateUp(candles, i, lookback = 60) {
@@ -411,16 +459,19 @@ function snapshotFeatures(ctx) {
 function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
   const tfMs = TF_MS[tf] || 300000;
   const out = [];
+  // Online replay state: adaptive weights + running group statistics,
+  // built ONLY from candles earlier than the one being predicted.
+  const weights = PRIOR_WEIGHTS.slice();
+  const patStats = {}, regStats = {};
+  let nSeen = 0;
   for (let i = 50; i + 1 < candles.length; i++) {
     const cur = candles[i], nx = candles[i + 1];
     if (nx.t + tfMs > nowMs) continue; // outcome candle still forming
-    // Session gap (overnight/weekend/holiday): the next candle is not the
-    // next intraday step, and its close is dominated by the gap jump, not
-    // by the setup this forecast scored. Skip it so labels stay clean.
-    if (nx.t - cur.t > tfMs * 1.5) continue;
+    if (nx.t - cur.t > tfMs * 1.5) continue; // session gap: label is the gap, skip
     if (nx.c === cur.c) continue;
-    // Context known at forecast time only: snapshot fetched by the close
-    // of the forecast candle and no older than 3 hours.
+    const pat = patternAt(candles, i);
+    const reg = regimeAt(candles, i);
+    const feats = featuresAt(candles, i);
     let bucket = null;
     if (Array.isArray(ctxHistory)) {
       let best = null;
@@ -431,32 +482,54 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
       }
       bucket = contextBucket(best);
     }
-    let p = predictUp(candles, i);
+    // Predict FIRST with everything learned so far (out-of-sample).
+    let p = predictUp(candles, i, weights);
+    p += groupBias(patStats[pat], 0.025);
+    p += groupBias(regStats[reg], 0.02);
     if (bucket && Array.isArray(priorRecords)) {
-      // Learned bias: how often the next candle actually rose in this
-      // context bucket before this candle. Small, capped, needs n>=20.
       let n = 0, up = 0;
       for (const r of priorRecords) {
         if (r.ctx === bucket && r.t < cur.t) { n += 1; up += r.y; }
       }
-      if (n >= 20) {
-        const bias = Math.max(-0.03, Math.min(0.03, (up / n - 0.5) * 0.15));
-        p = Math.round(Math.max(0.35, Math.min(0.65, p + bias)) * 10000) / 10000;
-      }
+      p += groupBias({ n, up }, 0.03);
     }
-    const rec = {
-      t: cur.t,
-      p,
-      y: nx.c > cur.c ? 1 : 0,
-      b: baseRateUp(candles, i),
-      pat: patternAt(candles, i),
-      reg: regimeAt(candles, i)
-    };
+    p = Math.round(Math.max(0.35, Math.min(0.65, p)) * 10000) / 10000;
+    const y = nx.c > cur.c ? 1 : 0;
+    const rec = { t: cur.t, p, y, b: baseRateUp(candles, i), pat, reg };
     if (bucket) rec.ctx = bucket;
     out.push(rec);
+    // THEN learn from the outcome: weights + group stats update for the
+    // next candle. This is the fast-learner loop — every resolved candle
+    // immediately improves (or corrects) the next prediction.
+    learnStep(weights, feats, y, nSeen);
+    nSeen += 1;
+    const ps = patStats[pat] || (patStats[pat] = { n: 0, up: 0 });
+    ps.n += 1; ps.up += y;
+    const rs = regStats[reg] || (regStats[reg] = { n: 0, up: 0 });
+    rs.n += 1; rs.up += y;
   }
-  return out.slice(-MAX_BATCH);
+  const records = out.slice(-MAX_BATCH);
+  records.learnedWeights = weights.map((w) => Math.round(w * 10000) / 10000);
+  records.learnedSamples = nSeen;
+  return records;
 }
+
+/* Multi-timeframe fast learning: aggregate already-fetched candles into
+ * 1h candles and learn that timeframe in the same run — extra lessons
+ * from the same legal fetch, no extra source calls. Buckets align to
+ * the Indian session open (09:15 IST = 03:45 UTC) for stock/MCX and to
+ * UTC hours for crypto, matching how the page's 1h candles line up. */
+function aggregateCandles(candles, bucketMs, offsetMs) {
+  const buckets = new Map();
+  for (const c of candles) {
+    const start = Math.floor((c.t - offsetMs) / bucketMs) * bucketMs + offsetMs;
+    const b = buckets.get(start);
+    if (!b) buckets.set(start, { t: start, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v || 0 });
+    else { b.h = Math.max(b.h, c.h); b.l = Math.min(b.l, c.l); b.c = c.c; b.v += c.v || 0; }
+  }
+  return Array.from(buckets.values()).sort((a, b) => a.t - b.t);
+}
+const MTF_SYMBOLS = new Set(["^NSEI", "^NIFTYBANK", "GC=F", "CL=F", "BTCUSDT", "ETHUSDT"]);
 
 /* ---- KV memory merge (same shape/semantics as functions/api/mp-ai.js) ---- */
 
@@ -533,10 +606,9 @@ function statsFor(records) {
   };
 }
 
-async function learnOne(env, item, nowMs, ctxHistory) {
+async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
   const kv = env.MP_AI_KV || env.SITE_KV;
   const key = PREFIX + item.mode + ":" + item.symbol + ":" + item.tf;
-  const candles = await fetchItemCandles(item);
   let state = sanitizeState(null);
   try {
     const raw = await kv.get(key);
@@ -544,8 +616,45 @@ async function learnOne(env, item, nowMs, ctxHistory) {
   } catch { /* start fresh only if unreadable; merge stays frozen per t */ }
   const incoming = resolvedRecords(candles, item.tf, nowMs, ctxHistory, state.records);
   const added = mergeRecords(state, incoming);
-  if (added > 0) await kv.put(key, JSON.stringify(state)); // write only on change (KV quota)
-  return { key, symbol: item.symbol, tf: item.tf, added, total: state.records.length, stats: statsFor(state.records) };
+  // Persist the adaptive weights the replay ended with, so the page and
+  // health endpoint can show what the model has learned (same KV write).
+  let modelChanged = false;
+  if (incoming.learnedWeights) {
+    const model = {
+      weights: incoming.learnedWeights,
+      samples: incoming.learnedSamples || 0,
+      fastLearner: true,
+      updatedAt: Date.now()
+    };
+    if (JSON.stringify(model.weights) !== JSON.stringify(state.model && state.model.weights)) {
+      state.model = model;
+      modelChanged = true;
+    }
+  }
+  if (added > 0 || modelChanged) await kv.put(key, JSON.stringify(state)); // write only on change (KV quota)
+  return { key, symbol: item.symbol, tf: item.tf, added, total: state.records.length, stats: statsFor(state.records), learnedSamples: incoming.learnedSamples || 0 };
+}
+
+async function learnOne(env, item, nowMs, ctxHistory) {
+  const candles = await fetchItemCandles(item);
+  const main = await learnFromCandles(env, item, candles, nowMs, ctxHistory);
+  // Key symbols also learn the 1h timeframe from the same fetched
+  // candles (aggregated), so pattern/regime memory grows on two
+  // timeframes per visit instead of one.
+  if (MTF_SYMBOLS.has(item.symbol) && item.tf !== "1h") {
+    try {
+      const offset = item.mode === "crypto" ? 0 : (3 * 60 + 45) * 60000; // 09:15 IST
+      const hourly = aggregateCandles(candles, TF_MS["1h"], offset);
+      if (hourly.length >= 60) {
+        const mtf = await learnFromCandles(env, { mode: item.mode, symbol: item.symbol, tf: "1h" }, hourly, nowMs, ctxHistory);
+        main.mtf = { tf: "1h", added: mtf.added, total: mtf.total };
+        main.added += mtf.added;
+      }
+    } catch (e) {
+      main.mtf = { tf: "1h", error: String((e && e.message) || e) };
+    }
+  }
+  return main;
 }
 
 /* Hourly context scan of free legal sources. Snapshots are stored with
@@ -560,7 +669,7 @@ async function scanContext(env, now) {
     const raw = await kv.get(CONTEXT_KEY);
     if (raw) {
       const prev = JSON.parse(raw);
-      if (prev && now.getTime() - (prev.fetchedAt || 0) < 55 * 60000) return prev;
+      if (prev && now.getTime() - (prev.fetchedAt || 0) < 25 * 60000) return prev;
     }
   } catch { /* rescan */ }
   const ctx = { fetchedAt: now.getTime(), at: now.toISOString(), sources: {} };
@@ -591,7 +700,7 @@ async function scanContext(env, now) {
   await grab("nseEod", async () => {
     // Official NSE full bhavcopy (free EOD file). Try today (IST) backwards
     // until a trading day file exists.
-    const want = { RELIANCE: 1, TCS: 1, HDFCBANK: 1, INFY: 1, SBIN: 1, TATAMOTORS: 1 };
+    const want = { RELIANCE: 1, TCS: 1, HDFCBANK: 1, INFY: 1, SBIN: 1, TMPV: 1 };
     for (let back = 0; back < 7; back++) {
       const d = new Date(now.getTime() + 5.5 * 3600000 - back * 86400000);
       const dd = String(d.getUTCDate()).padStart(2, "0");
@@ -763,7 +872,7 @@ async function scanContext(env, now) {
     if (rawHist) { try { hist = JSON.parse(rawHist); } catch { hist = []; } }
     if (!Array.isArray(hist)) hist = [];
     hist.push(snapshotFeatures(ctx));
-    await kv.put(CONTEXT_HISTORY_KEY, JSON.stringify(hist.slice(-336)));
+    await kv.put(CONTEXT_HISTORY_KEY, JSON.stringify(hist.slice(-1008)));
   } catch { /* best-effort */ }
   return ctx;
 }
@@ -774,25 +883,37 @@ async function runLearning(env, now = new Date()) {
     return { ok: false, configured: false, warning: "MP_AI_KV is not bound to this Worker — background learning is prepared but not active. See worker/README.md." };
   }
   const all = parseWatchlist(env);
-  // Rotate 6 symbols per 5-min run (KV free-tier writes) — full list cycles
-  // in ~15 min. Market closed is NOT skipped: historical candles backfill
-  // learning from old records, frozen per timestamp so nothing double-counts.
+  // Fast learner rotation: 9 symbols per 5-min run — full list cycles in
+  // ~10 min (was ~15). Fetches run 6-at-a-time in parallel so a run
+  // finishes quickly and never queues behind one slow source. KV writes
+  // still happen only when new records resolve. Market closed is NOT
+  // skipped: historical candles backfill learning from old records,
+  // frozen per timestamp so nothing double-counts.
   const slot = Math.floor(now.getTime() / 300000);
-  const watchlist = all.filter((_, i) => i % Math.ceil(all.length / 6) === slot % Math.ceil(all.length / 6));
+  const groups = Math.max(1, Math.ceil(all.length / 9));
+  const watchlist = all.filter((_, i) => i % groups === slot % groups);
   let ctxHistory = [];
   try {
     const rawHist = await kv.get(CONTEXT_HISTORY_KEY);
     if (rawHist) ctxHistory = JSON.parse(rawHist);
     if (!Array.isArray(ctxHistory)) ctxHistory = [];
   } catch { ctxHistory = []; }
-  const results = [];
-  for (const item of watchlist) {
-    try {
-      const r = await learnOne(env, item, now.getTime(), ctxHistory); if (!isMarketWindow(item.mode, now)) r.backfill = true; results.push(r);
-    } catch (e) {
-      results.push({ symbol: item.symbol, tf: item.tf, error: String((e && e.message) || e), added: 0 });
+  const results = new Array(watchlist.length);
+  let cursor = 0;
+  const workerLane = async () => {
+    while (cursor < watchlist.length) {
+      const idx = cursor++;
+      const item = watchlist[idx];
+      try {
+        const r = await learnOne(env, item, now.getTime(), ctxHistory);
+        if (!isMarketWindow(item.mode, now)) r.backfill = true;
+        results[idx] = r;
+      } catch (e) {
+        results[idx] = { symbol: item.symbol, tf: item.tf, error: String((e && e.message) || e), added: 0 };
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, watchlist.length) }, workerLane));
   // Roll up the global summary once per run, only if something changed.
   const changed = results.filter((r) => r.added > 0);
   if (changed.length) {
@@ -831,7 +952,8 @@ async function runLearning(env, now = new Date()) {
       skipped: r.skipped || null, error: r.error || null,
       hitRate: r.stats ? r.stats.acc : null,
       byPattern: r.stats ? r.stats.byPattern : null,
-      byContext: r.stats ? r.stats.byContext : null
+      byContext: r.stats ? r.stats.byContext : null,
+      learnedSamples: r.learnedSamples || null, mtf: r.mtf || null
     }))
   };
   try { await kv.put(LAST_RUN_KEY, JSON.stringify(summary)); } catch { /* best-effort */ }
@@ -863,6 +985,7 @@ export default {
         sources: SOURCES,
         sourcesCount: SOURCES.length,
         discoveryCandidates: DISCOVERY_CANDIDATES.map((c) => c.name),
+        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 9, parallelLanes: 6, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 25 },
         lastRun
       });
     }
@@ -879,4 +1002,4 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, SOURCES, DISCOVERY_CANDIDATES };
+export const _test = { parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };

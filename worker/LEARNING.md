@@ -87,3 +87,26 @@ Main market websites and the legal way each is used are listed in the
 - Beat the base rate, not 100%. A proven edge needs ≥30 resolved
   forecasts, Brier skill ≥0.02 and accuracy ≥ baseline + 1 point.
 - Past hit rate is shown with its sample size and is never a guarantee.
+
+## Fast learner (2027-01-01)
+
+- **Online adaptive weights:** the Worker model starts from the old fixed
+  prior weights, then learns after every resolved candle — predict first
+  (out-of-sample), then gradient-descent on log-loss with a decaying
+  learning rate and L2 pull back to the prior. Replay over fetched
+  history is deterministic, so no record can see its own future.
+- **Learned pattern/regime/context bias:** running group statistics from
+  earlier candles only; small capped nudges (pattern ±2.5, regime ±2,
+  context ±3 points), active from 12 samples with n/(n+30) shrinkage.
+- **Deeper memory:** up to 1,200 resolved records per symbol (was 240),
+  up to 600 learned per visit (was 80), deeper legal history fetches
+  (Binance 1,000 candles; Yahoo 1mo for 5m/15m).
+- **Faster cycle:** 9 symbols per 5-minute run (full list ~10 min, was
+  ~15), fetched 6-at-a-time in parallel. KV writes still only on change.
+- **Multi-timeframe:** Nifty, BankNifty, Gold, Crude, BTC and ETH also
+  learn the 1h timeframe aggregated from the same fetched candles.
+- **Fresher context:** context scan every 25 minutes (was ~55), history
+  kept for 1,008 snapshots.
+- Honest limits unchanged: odds capped 35-65%, no accuracy guarantee;
+  faster learning means the hit rate is measured and adapted to sooner,
+  not that the market becomes predictable.

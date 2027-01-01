@@ -17,7 +17,7 @@
 
 const PREFIX = "mp-ai:v2:";
 const GLOBAL_KEY = PREFIX + "global";
-const MAX_RECORDS = 240;
+const MAX_RECORDS = 1200; // fast learner: match Worker memory depth
 const MAX_POST_RECORDS = 80;
 const MAX_BODY = 48000;
 const MAX_SYMBOLS = 160;
@@ -97,7 +97,7 @@ function cleanRecord(raw) {
   if (!isFinite(p) || p < 0 || p > 1) return null;
   if (y !== 0 && y !== 1) return null;
   const b = raw.b != null && isFinite(Number(raw.b)) ? Math.max(0, Math.min(1, Number(raw.b))) : null;
-  return {
+  const out = {
     t: Math.round(t),
     p: Math.round(p * 10000) / 10000,
     y,
@@ -105,6 +105,9 @@ function cleanRecord(raw) {
     pat: cleanPattern(raw.pat),
     reg: cleanRegime(raw.reg)
   };
+  const ctx = String(raw.ctx || "").toLowerCase().replace(/[^a-z-]/g, "").slice(0, 24);
+  if (ctx) out.ctx = ctx; // preserve context bucket (fast-learner memory)
+  return out;
 }
 
 function cleanModel(raw) {
@@ -117,7 +120,11 @@ function cleanModel(raw) {
     nVal: Math.max(0, Math.min(100000, Math.round(Number(raw.nVal) || 0))),
     samples: Math.max(0, Math.min(1000000, Math.round(Number(raw.samples) || 0))),
     edge1: !!raw.edge1,
-    edge5: !!raw.edge5
+    edge5: !!raw.edge5,
+    weights: Array.isArray(raw.weights)
+      ? raw.weights.slice(0, 16).map((w) => num(w, -1.5, 1.5)).filter((w) => w != null)
+      : null,
+    fastLearner: !!raw.fastLearner
   };
 }
 
