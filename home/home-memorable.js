@@ -3,7 +3,7 @@
    Same proven pattern as home-premium.js / home-logos.js. */
 (function () {
   var TITLE = 'Seen once.<br/>Never <em>forgotten.</em> <span class="mem-star" aria-hidden="true">✳</span>';
-  var LEDE = 'Launching or rebranding? Get a custom <strong>logo &amp; brand identity from $99</strong> — for clinics, cafés, retailers &amp; startups in the US, UK, UAE, Australia &amp; Canada. 2–3 original concepts in <strong>24–48 hours</strong>, editable vector files you own 100%. Fixed price in writing: 50% deposit, balance only on approval. Business cards &amp; brochures too.';
+  var LEDE = 'Custom <strong>logo design from $99</strong> — 2–3 original concepts in <strong>24–48 hours</strong>, editable vector files you own 100%.';
   var STRIP =
     '<div class="mem-proof"><div class="mem-proof__in">' +
     '<span><b>Fixed price</b> in writing</span><span><b>50% deposit</b>, balance on approval</span>' +
@@ -162,22 +162,21 @@ visible = true;
     '<p class="mem-foot__blurb">Logo &amp; brand identity first — custom logos, business cards and brochures for clinics, caf\u00e9s, retailers and startups worldwide. Concepts in 24\u201348 hours, files you own 100%.</p>' +
     '<span class="mem-foot__badge">Logo design from $99 \u00b7 24\u201348h concepts</span></div>' +
     '<div><h4>Services</h4><div class="mem-foot__links">' +
-    '<a href="/logo-design/">Logo design</a><a href="#portfolio">Business card design</a><a href="#portfolio">Brochure &amp; pamphlet design</a><a href="/video-editing/">Video editing</a></div></div>' +
+    '<a href="/logo-design/">Logo design</a><a href="/business-card/">Business card design</a><a href="/brochure/">Brochure &amp; pamphlet design</a><a href="/video-editing/">Video editing</a></div></div>' +
     '<div><h4>Packages</h4><div class="mem-foot__links">' +
-    '<a href="#premium-offer">Starter Logo \u00b7 $99</a><a href="#premium-offer">Brand Identity \u00b7 $249</a><a href="#premium-offer">Complete + Bilingual \u00b7 $499</a><a href="#work">Selected work</a><a href="#faq">FAQ</a></div></div>' +
+    '<a href="/logo-design/#brief-builder">Starter Logo \u00b7 $99</a><a href="/logo-design/#brief-builder">Brand Identity \u00b7 $249</a><a href="/logo-design/#brief-builder">Complete + Bilingual \u00b7 $499</a><a href="#work">Selected work</a><a href="#faq">FAQ</a></div></div>' +
     '<div><h4>Start your logo</h4>' +
-    '<a class="mem-foot__wa" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20need%20a%20logo.%20My%20business%20name%2C%20country%20and%20industry%20are%3A%20" target="_blank" rel="noopener noreferrer">WhatsApp par baat karein</a>' +
-    '<div class="mem-foot__links"><a href="tel:+919241111191">Call the studio</a><a href="mailto:nsrrocks@gmail.com">nsrrocks@gmail.com</a><span>Hisar, India \u2192 worldwide, remote-first</span></div></div>' +
+    '<div class="mem-foot__links"><a href="tel:+919241111191">Call the studio</a><a href="mailto:nsrrocks@gmail.com">nsrrocks@gmail.com</a></div></div>' +
     '</div><div class="mem-foot__bottom"><span>\u00a9 2027 Natwar Rathore Creative World. All rights reserved.</span>' +
     '<span>Seen once. Never forgotten.</span><span><a href="/privacy/">Privacy</a> \u00b7 <a href="/sitemap.xml">Sitemap</a></span></div></div>';
 
   var WORK_FIX = {
-    'Fast Feed': {title:'Social reels viewers finish \u2014 and share', meta:'Reels \u00b7 9:16 \u00b7 Hook-led editing for retention', cat:'reels', action:'Get reels like this'},
-    'Zuflo|02': {title:'Zuflo launch film \u2014 logo reveal &amp; motion', meta:'Video \u00b7 Launch film \u00b7 Logo reveal, titles &amp; motion', cat:'reels', action:'Get a launch film like this'},
-    'Fabricare': {cat:'ai3d', action:'Get product films like this'},
-    'Healthcare Engine': {cat:'reels', action:'Get explainers like this'},
+    'Fast Feed': {img:'/media/pf-social-media.webp', title:'Social reels viewers finish \u2014 and share', meta:'Reels \u00b7 9:16 \u00b7 Hook-led editing for retention', cat:'reels', action:'Get reels like this'},
+    'Zuflo|02': {img:'/media/portfolio-brand-identity.svg', title:'Zuflo launch film \u2014 logo reveal &amp; motion', meta:'Video \u00b7 Launch film \u00b7 Logo reveal, titles &amp; motion', cat:'reels', action:'Get a launch film like this'},
+    'Fabricare': {img:'/media/portfolio-ai-3d.svg', cat:'ai3d', action:'Get product films like this'},
+    'Healthcare Engine': {img:'/media/portfolio-clinic-logo.svg', cat:'reels', action:'Get explainers like this'},
     'SVHSPL': {cat:'reels', title:'Social reels series for a seed brand', meta:'Reels \u00b7 9:16 \u00b7 Campaign reels for brand visibility', img:'/media/social-reels.webp', action:'Get reels like this'},
-    'Distil': {cat:'brand', action:'Get a social kit like this'}
+    'Distil': {img:'/media/portfolio-business-cards.svg', cat:'brand', action:'Get a social kit like this'}
   };
   function aiCard(no, label, h, p, img) {
     return '<article class="plate plate--half mem-ai-card" data-cat="ai3d" data-reveal="true">' +
@@ -242,6 +241,13 @@ visible = true;
           if (show) { c.style.opacity = '1'; c.style.transform = 'none'; }
         });
       }, true);
+    });
+  }
+  function fixJournal() {
+    var imgs = ['/media/portfolio-clinic-logo.svg','/media/landor-cafe-bloom.svg','/media/portfolio-salon-logo.svg','/media/landor-realestate-haven.svg','/media/portfolio-business-cards.svg','/media/portfolio-brand-identity.svg'];
+    document.querySelectorAll('.journal__card img').forEach(function (im, i) {
+      if (im.dataset.mem) return; im.dataset.mem = '1';
+      im.src = imgs[i % imgs.length]; im.removeAttribute('srcset');
     });
   }
   function fixFooter() {
@@ -315,7 +321,28 @@ visible = true;
       var bn = document.createElement('span'); bn.className = 'mem-brandname';
       bn.innerHTML = 'Natwar Rathore<small>Creative World</small>'; brand.appendChild(bn);
     }
-    fixWork(); fixFooter();
+    var bg = hero.querySelector('.hero__bg');
+    if (bg && !bg.querySelector('video') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData)) {
+      var v = document.createElement('video');
+      v.className = 'mem-hero-video'; v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true;
+      v.setAttribute('playsinline',''); v.setAttribute('aria-hidden','true');
+      v.poster = '/media/landor-hero-identity.svg?v=20270101ld1';
+      v.src = '/media/hero-ai-designer.mp4';
+      bg.insertBefore(v, bg.firstChild);
+      var im = bg.querySelector('img'); if (im) im.style.display = 'none';
+      v.play().catch(function(){});
+    }
+    var tick = document.querySelector('.ticker--clients .ticker__track');
+    if (tick && !tick.dataset.mem) {
+      tick.dataset.mem = '1';
+      var brands = ['Fast Feed','Zuflo','Fabricare','Healthcare Engine','SVHSPL','Distil','Aura Labs','Away Studio','Blossom','Body Fit','Brisbane OT','Carbon','Cenetric','Delaware Blu','Dolphin Boats','Eclatant','Frontline','Graces','Holochain','Lakeshore','Limitless Volume','Looom','Osom','Phoenixx','Saiko','Scandibuild','Silva Hunt','Trace','Valosa','Viceroy','Zlide On'];
+      var star = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0l1.4 3.6L10 5 6.4 6.4 5 10 3.6 6.4 0 5l3.6-1.4z" fill="currentColor"></path></svg>';
+      var grp = brands.map(function(b){ return '<span class="ticker__item">' + b + star + '</span>'; }).join('');
+      tick.innerHTML = '<div class="ticker__group">' + grp + '</div><div class="ticker__group" aria-hidden="true">' + grp + '</div>';
+    }
+    var clients = hero.querySelector('.hero__clients');
+    if (clients && !clients.dataset.mem) { clients.dataset.mem='1'; clients.textContent = 'Trusted by 140+ projects · Fast Feed · Zuflo · Fabricare · Healthcare Engine · SVHSPL · Distil + more'; }
+    fixWork(); fixJournal(); fixFooter();
     return true;
   }
   function boot() {
