@@ -449,3 +449,9 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
 #exitBanner.good{background:#14532d}
 #exitBanner button{margin-left:12px}
 .ic-head{font-size:17px}
+
+/* entry/exit card readability (mobile first) */
+.ic-why{font-size:15px;line-height:1.45;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.12);margin:6px 0}
+.ic-row b{text-align:right;overflow-wrap:anywhere}
+.ic-row button{min-height:40px;padding:8px 12px;font-size:14px}
+@media(max-width:640px){.ic-row{flex-wrap:wrap;gap:6px}.ic-row b{text-align:left}.ic-head{font-size:16px}.ic-why{font-size:14px}#exitBanner{font-size:16px}}

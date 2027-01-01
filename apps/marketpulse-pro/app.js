@@ -5843,7 +5843,7 @@ function exitAlert(msg, good) {
   var b = $('exitBanner');
   if (b) {
     b.hidden = false; b.className = good ? 'good' : '';
-    b.innerHTML = esc(msg) + '<button class="ghost" id="exitBannerClose">Samajh gaya ✕</button>';
+    b.innerHTML = esc(msg) + '<button class="ghost" id="exitBannerClose">Got it ✕</button>';
     var cb = $('exitBannerClose');
     if (cb) cb.addEventListener('click', function () { b.hidden = true; });
   }
@@ -5867,17 +5867,17 @@ function checkPosition(price) {
   }
   var cur = (S.meta && S.meta.currency) || '';
   if ((dir > 0 && price <= pos.stop) || (dir < 0 && price >= pos.stop))
-    fire('stop', '🛑 EXIT KARO — Stop-loss hit ho gaya (' + fmtPriceTxt(pos.stop, cur) + '). Aur wait mat karo, loss badhega.', false);
+    fire('stop', '🛑 EXIT NOW — Stop-loss hit (' + fmtPriceTxt(pos.stop, cur) + '). Do not wait, the loss will grow.', false);
   else if ((dir > 0 && price >= pos.target1) || (dir < 0 && price <= pos.target1))
-    fire('t1', '🎯 Target 1 aa gaya! Aadha profit book kar lo, baaki ka stop entry par (breakeven) le aao — ab loss nahi hoga.', true);
+    fire('t1', '🎯 Target 1 reached! Book half profit, move stop to entry (breakeven) for the rest.', true);
   if (profit >= 0.5 * risk)
-    fire('be', '✅ Profit chal raha hai — stop-loss ko entry price par le aao (breakeven). Ab ye trade loss me nahi jayega.', true);
+    fire('be', '✅ In profit — move stop to entry price (breakeven) so this trade cannot turn into a loss.', true);
   if (pos.peak > 0.5 * risk && profit < pos.peak * 0.6 && profit > 0)
-    fire('giveback', '⚠️ Profit wapas ja raha hai! Peak profit ka 40% se zyada gaya — abhi profit book karo, wait-wait me profit loss ban jata hai.', false);
+    fire('giveback', '⚠️ Profit giving back — over 40% of peak profit gone. Consider exit / book profit now.', false);
   if (S.tradePlan && S.tradePlan.main && !S.tradePlan.conditional && S.tradePlan.main.dir !== dir)
-    fire('flip', '🔄 Signal ulta ho gaya hai — exit ka time hai. Position band karke fresh plan banao.', false);
+    fire('flip', '🔄 Signal flipped — exit now. Close the position and make a fresh plan.', false);
   if (Date.now() - pos.at > 2 * 3600 * 1000 && ['1m', '5m', '15m'].indexOf(S.tf) >= 0)
-    fire('time', '⏰ 2 ghante ho gaye is intraday trade ko — time exit socho, khaaskar profit me ho to book karo.', false);
+    fire('time', '⏰ 2 hours in this intraday trade — consider a time exit, especially if in profit.', false);
 }
 function renderIntradayCard() {
   var box = $('intradayCard'); if (!box) return;
@@ -5906,17 +5906,17 @@ function renderIntradayCard() {
   var posHtml = '';
   if (posNow && posNow.mode === S.mode && posNow.symbol === S.symbol) {
     var pl = (price - posNow.entry) * posNow.dir;
-    posHtml = row('Meri position', (posNow.dir > 0 ? 'BUY' : 'SHORT') + ' @ ' + fmtPriceTxt(posNow.entry, cur) + ' · abhi ' + (pl >= 0 ? '🟢 profit ' : '🔴 loss ') + fmtPriceTxt(Math.abs(pl), cur) + '/qty') +
-      '<div class="ic-row"><span>Position band ki?</span><button class="ghost" data-mp-pos="clear">✔ Exit le liya, tracking band karo</button></div>';
+    posHtml = row('My position', (posNow.dir > 0 ? 'BUY' : 'SHORT') + ' @ ' + fmtPriceTxt(posNow.entry, cur) + ' · now ' + (pl >= 0 ? '🟢 profit ' : '🔴 loss ') + fmtPriceTxt(Math.abs(pl), cur) + '/qty') +
+      '<div class="ic-row"><span>Closed the position?</span><button class="ghost" data-mp-pos="clear">✔ I exited, stop tracking</button></div>';
   } else {
-    posHtml = '<div class="ic-row"><span>Entry li hai to yahan mark karo — exit alert milega</span><span>' +
-      '<button class="ghost" data-mp-pos="buy">✅ Maine BUY entry li</button> ' +
-      '<button class="ghost" data-mp-pos="short">✅ Maine SHORT entry li</button></span></div>';
+    posHtml = '<div class="ic-row"><span>Took an entry? Mark it here to get exit alerts</span><span>' +
+      '<button class="ghost" data-mp-pos="buy">✅ I took BUY entry</button> ' +
+      '<button class="ghost" data-mp-pos="short">✅ I took SHORT entry</button></span></div>';
   }
   var atrNow = S.ind ? last(S.ind.atr) : null;
-  var volWarn = (atrNow && price && atrNow / price > 0.02) ? '<div class="muted small">⚠️ Volatility bahut zyada hai (ATR ' + (atrNow / price * 100).toFixed(1) + '%) — chhoti qty rakho ya NO-TRADE, bade jhatke aayenge.</div>' : '';
-  box.innerHTML = '<div class="ic-head"><b>🎯 Abhi kya karna hai? (Entry / Exit)</b><span class="' + cls + '"><b>' + state + '</b></span></div>' + volWarn + posHtml +
-    '<div class="muted small">' + why + '</div>' +
+  var volWarn = (atrNow && price && atrNow / price > 0.02) ? '<div class="muted small">⚠️ Very high volatility (ATR ' + (atrNow / price * 100).toFixed(1) + '%) — use small quantity or NO-TRADE; big swings likely.</div>' : '';
+  box.innerHTML = '<div class="ic-head"><b>🎯 What to do now? (Entry / Exit)</b><span class="' + cls + '"><b>' + state + '</b></span></div>' + volWarn + posHtml +
+    '<div class="ic-why"><b>Reason:</b> ' + why + '</div>' +
     row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away') +
     row('Stop-loss (exit if hit)', fmtPriceTxt(main.stop, cur)) +
     row('Target 1 / Target 2', fmtPriceTxt(main.target1, cur) + ' / ' + fmtPriceTxt(main.target2, cur)) +
@@ -5928,14 +5928,14 @@ function renderIntradayCard() {
       var risk = Math.abs(main.trigger - main.stop);
       var zone = atr ? fmtPriceTxt(main.trigger - dir * 0.1 * atr, cur) + ' – ' + fmtPriceTxt(main.trigger + dir * 0.1 * atr, cur) : fmtPriceTxt(main.trigger, cur);
       var qty = risk > 0 ? Math.max(1, Math.floor(1000 / risk)) : null; // 1% risk on ₹1,00,000 example
-      var strength = main.chance != null ? main.chance + '% past hit-rate' : 'hit-rate building';
+      var strength = main.chance != null ? (main.chance >= 60 ? '🟢 Strong' : main.chance >= 50 ? '🟡 Moderate' : '🔴 Weak') + ' · ' + main.chance + '% past hit-rate' : '⚪ Building (not enough history)';
       var mtfTxt = S.chances && S.chances.mtf ? ' · ' + S.chances.mtf.tf.toUpperCase() + ' trend ' + (S.chances.mtf.dir > 0 ? 'up' : 'down') + (S.chances.mtf.agree ? ' (agrees)' : ' (disagrees)') : '';
       var laTxt = S.chances && S.chances.localAcc ? ' · local accuracy ' + S.chances.localAcc.acc + '% (' + S.chances.localAcc.n + ' resolved)' : '';
       return row('Entry zone (after candle close)', zone) +
         row('Signal strength', strength + mtfTxt + laTxt) +
         (qty ? row('Position size hint', 'Risk 1% of ₹1,00,000 (₹1,000) ≈ ' + qty + ' qty · risk/qty ' + fmtPriceTxt(risk, cur)) : '') +
-        row('Exit plan', 'Target 1 par stop entry par le aao (breakeven), phir ' + (atr ? fmtPriceTxt(atr, cur) + ' (1 ATR) trailing stop' : 'trailing stop') + '; stop hit = exit, no averaging') +
-        '<div class="ic-row"><span>Exit / entry alerts</span><span><button class="ghost" data-mp-alert="' + main.trigger + '" data-mp-side="' + (dir > 0 ? 'above' : 'below') + '">🔔 Trigger alert</button> <button class="ghost" data-mp-alert="' + main.stop + '" data-mp-side="' + (dir > 0 ? 'below' : 'above') + '">🔔 Stop alert</button></span></div>';
+        row('Exit plan', 'At Target 1, book half profit and move stop to entry (breakeven), then ' + (atr ? fmtPriceTxt(atr, cur) + ' (1 ATR) trailing stop' : 'trailing stop') + '; stop hit = exit, no averaging') +
+        '<div class="ic-row"><span>Exit / entry alerts</span><span><button class="ghost" data-mp-alert="' + main.trigger + '" data-mp-side="' + (dir > 0 ? 'above' : 'below') + '">🔔 Trigger alert</button> <button class="ghost" data-mp-alert="' + main.stop + '" data-mp-side="' + (dir > 0 ? 'below' : 'above') + '">🔔 Stop alert</button> <button class="ghost" data-mp-test="1">🔔 Test alert</button></span></div>';
     })() +
     '<div class="muted small">PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.</div>';
 }
@@ -6116,7 +6116,7 @@ function init() {
     var pb = ev.target.closest ? ev.target.closest('[data-mp-pos]') : null;
     if (pb) {
       var act = pb.getAttribute('data-mp-pos');
-      if (act === 'clear') { setPosition(null); toast('Position tracking band.'); renderIntradayCard(); return; }
+      if (act === 'clear') { setPosition(null); toast('Position tracking stopped.'); renderIntradayCard(); return; }
       var plan = S.tradePlan && S.tradePlan.main, px = S.meta && S.meta.price;
       if (!plan || !px) return;
       var d = act === 'buy' ? 1 : -1;
@@ -6124,9 +6124,11 @@ function init() {
       setPosition({ mode: S.mode, symbol: S.symbol, dir: d, entry: px, stop: px - d * riskD,
         target1: px + d * riskD * 1.5, target2: px + d * riskD * 2, at: Date.now(), peak: 0, fired: {} });
       if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
-      beep(); toast('✅ Entry mark ho gayi — Target/Stop/Signal-flip par bada alert aayega.');
+      beep(); toast('✅ Entry marked — you will get a big alert at target, stop, or signal flip.');
       renderIntradayCard(); return;
     }
+    var tb = ev.target.closest ? ev.target.closest('[data-mp-test]') : null;
+    if (tb) { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {}); exitAlert('🔔 Test alert — exit alerts will look like this on screen.', true); return; }
     var b = ev.target.closest ? ev.target.closest('[data-mp-alert]') : null;
     if (!b) return;
     var level = parseFloat(b.getAttribute('data-mp-alert')), side = b.getAttribute('data-mp-side') || 'above';
