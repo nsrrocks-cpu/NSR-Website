@@ -3,7 +3,13 @@
    Same proven pattern as home-premium.js / home-logos.js. */
 (function () {
   var TITLE = 'Seen once.<br/>Never <em>forgotten.</em> <span class="mem-star" aria-hidden="true">✳</span>';
-  var LEDE = 'Custom <strong>logo design &amp; brand identity from $99</strong> for businesses in the US, UK, UAE, Australia &amp; Canada — first concepts in 24–48 hours, editable vector files, 100% copyright transfer. Business cards &amp; brochures too. 50% deposit to start.';
+  var LEDE = 'Launching or rebranding? Get a custom <strong>logo &amp; brand identity from $99</strong> — for clinics, cafés, retailers &amp; startups in the US, UK, UAE, Australia &amp; Canada. 2–3 original concepts in <strong>24–48 hours</strong>, editable vector files you own 100%. Fixed price in writing: 50% deposit, balance only on approval. Business cards &amp; brochures too.';
+  var STRIP =
+    '<div class="mem-proof"><div class="mem-proof__in">' +
+    '<span><b>10+ years</b> of craft</span><span><b>140+ projects</b> delivered</span>' +
+    '<span><b>20+ industries</b> served</span><span>No templates — drawn from scratch</span>' +
+    '<a class="mem-proof__cta" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20need%20a%20logo.%20My%20business%20name%2C%20country%20and%20industry%20are%3A%20" target="_blank" rel="noopener noreferrer">Get my fixed quote on WhatsApp →</a>' +
+    '</div></div>';
   var BADGE =
     '<div class="mem-badge" aria-hidden="true">' +
     '<svg viewBox="0 0 160 160"><defs><path id="mem-circle" d="M80,80 m-62,0 a62,62 0 1,1 124,0 a62,62 0 1,1 -124,0"/></defs>' +
@@ -37,6 +43,14 @@
       var t2 = document.createElement('template');
       t2.innerHTML = MARQUEE.trim();
       hero.parentNode.insertBefore(t2.content.firstChild, hero.nextSibling);
+    }
+    if (!document.querySelector('.mem-proof')) {
+      var mq = document.querySelector('.mem-marquee');
+      if (mq) {
+        var t3 = document.createElement('template');
+        t3.innerHTML = STRIP.trim();
+        mq.parentNode.insertBefore(t3.content.firstChild, mq.nextSibling);
+      }
     }
     return true;
   }
