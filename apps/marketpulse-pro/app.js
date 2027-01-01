@@ -945,7 +945,7 @@ function computeChances(candles, ind, scores, ai) {
   var blended = {};
   horizons.forEach(function (h) { blended[h] = { wsum: 0, psum: 0, rsum: 0 }; });
   defs.forEach(function (def) {
-    var cur = def.state(lastIdx);
+    var cur = def.state(Math.max(0, lastIdx - 1)); // last CLOSED candle: forming-candle state flips tick to tick
     if (cur == null) return;
     var perH = {};
     horizons.forEach(function (h) {
@@ -1023,6 +1023,25 @@ function computeChances(candles, ind, scores, ai) {
         }
       } catch (e) {}
     }
+    // Calibration: next-candle direction is close to a coin flip, so shrink
+    // hard toward 50 and cap the displayed odds — never show 80-97% odds.
+    var shrink = h === 1 ? 0.55 : h === 5 ? 0.7 : 0.8;
+    finalP = 50 + (finalP - 50) * shrink;
+    // Self-learning calibration: if past predictions in this odds bucket
+    // actually hit less often than predicted, pull further toward 50.
+    if (h === 1) {
+      try {
+        var calib = storage('mp_calib', {});
+        var bucket = Math.floor(finalP / 10) * 10;
+        var rec = calib[bucket];
+        if (rec && rec.n >= 20) {
+          var actual = rec.hits / rec.n * 100;
+          finalP = clamp(0.5 * finalP + 0.5 * actual, 35, 65);
+          out.calib = { bucket: bucket, n: rec.n, actual: Math.round(actual) };
+        }
+      } catch (e) {}
+    }
+    finalP = clamp(finalP, h === 1 ? 35 : 30, h === 1 ? 65 : 70);
     out.horizons[h] = { p: Math.round(finalP), exp: empR, empP: empP == null ? null : Math.round(empP), scoreP: Math.round(scoreP), baseP: Math.round(baseByH[h].upPct), baseN: baseByH[h].resolved, aiP: aiP == null ? null : Math.round(aiP), aiW: Math.round(aiW * 100), aiProven: aiProven, serverAdjPp: serverAdj && serverAdj.applied ? serverAdj.adjPp : null };
   });
   if (aiModel) {
@@ -1237,10 +1256,10 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
   var dir = 0, basis = '';
   // Decisive trend-score bias (the rule-based read that worked well): score >= +25 / <= -25
   // calls the direction unless next-candle odds strongly contradict it (>10 points against).
-  if (sc >= 25 && odds >= 45) { dir = 1; basis = 'trend score is strongly positive and next-candle odds are not against it'; }
-  else if (sc <= -25 && odds <= 55) { dir = -1; basis = 'trend score is strongly negative and next-candle odds are not against it'; }
-  else if (p != null && odds >= 62 && provenAi && aiP != null && aiP >= 53) { dir = 1; basis = 'proven AI edge and next-candle odds lean up'; }
-  else if (p != null && odds <= 38 && provenAi && aiP != null && aiP <= 47) { dir = -1; basis = 'proven AI edge and next-candle odds lean down'; }
+  if (sc >= 30 && odds >= 52) { dir = 1; basis = 'trend score is strongly positive and next-candle odds are not against it'; }
+  else if (sc <= -30 && odds <= 48) { dir = -1; basis = 'trend score is strongly negative and next-candle odds are not against it'; }
+  else if (p != null && odds >= 58 && provenAi && aiP != null && aiP >= 53) { dir = 1; basis = 'proven AI edge and next-candle odds lean up'; }
+  else if (p != null && odds <= 42 && provenAi && aiP != null && aiP <= 47) { dir = -1; basis = 'proven AI edge and next-candle odds lean down'; }
   // Neutral lean (used only for the conditional bracket shown in Simple view)
   var comp = (odds - 50) * 0.5 + sc * 0.25 + (aiP != null ? (aiP - 50) * 0.15 : 0);
   var leanDir = comp >= 1 ? 1 : comp <= -1 ? -1 : (sc < 0 || (sc === 0 && aiP != null && aiP < 50) ? -1 : 1);
@@ -1269,11 +1288,29 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
   main.dir = dir !== 0 ? dir : leanDir;
   main.conditional = dir === 0;
   main.basis = basis;
-  return {
+  var plan = {
     price: price, atr: atr, dir: dir, leanDir: leanDir, basis: basis,
     main: main, bull: bull, bear: bear, res: res, sup: sup,
     oddsUp: p, score: sc, aiP: aiP, biased: dir !== 0
   };
+  /* Anti-flapping: freeze direction + trigger/stop/target levels for the
+     whole current candle. Live ticks only refresh score/odds (used by the
+     weakening warning); levels are re-planned once, at the next candle.
+     Without this the card flipped WAIT/NO-TRADE and the trigger jumped
+     every few seconds as price wiggled around the thresholds. */
+  try {
+    var candleT = last(candles).t;
+    var key = S.mode + '|' + S.symbol + '|' + S.tf + '|' + candleT;
+    var cache = S._stablePlan;
+    if (cache && cache.key === key && cache.plan) {
+      var frozen = cache.plan;
+      frozen.price = price; frozen.atr = atr;
+      frozen.score = sc; frozen.oddsUp = p; frozen.aiP = aiP;
+      return frozen;
+    }
+    S._stablePlan = { key: key, plan: plan };
+  } catch (e) { /* S not ready yet — return the fresh plan */ }
+  return plan;
 }
 
 /* ---------- Monte Carlo "time machine": replay the next N candles thousands of times ---------- */
@@ -5817,6 +5854,11 @@ function recordLocalPred() {
       rec.n++; if (hit) rec.hits++;
       if (rec.n > 300) { rec.n = 300; rec.hits = Math.round(rec.hits * 300 / (rec.n)); }
       all[k] = rec; save('mp_local_acc', all);
+      var calib = storage('mp_calib', {});
+      var bk = Math.floor(pend.p / 10) * 10;
+      var crec = calib[bk] || { n: 0, hits: 0 };
+      crec.n++; if ((pend.p >= 50) === up) crec.hits++;
+      calib[bk] = crec; save('mp_calib', calib);
     }
     S._pendPred = null;
   }
@@ -5831,6 +5873,7 @@ function beep(urgent) {
   if (storage('mp_sound', true) === false) return;
   try {
     var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended' && ctx.resume) ctx.resume(); // browsers start audio suspended until a user gesture
     (urgent ? [0, 0.25, 0.5, 0.9, 1.15, 1.4] : [0, 0.25, 0.5]).forEach(function (d) {
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
@@ -5891,7 +5934,9 @@ function checkPosition(price) {
   if (plan && plan.main) {
     var support = dir * (isFinite(plan.score) ? plan.score : 0); // >0 supports position
     var oddsSupport = plan.oddsUp == null ? 50 : (dir > 0 ? plan.oddsUp : 100 - plan.oddsUp);
-    var reversed = plan.dir !== 0 && plan.dir !== dir;
+    // plan.dir is frozen for the candle (anti-flapping), so also treat a
+    // decisive live score+odds swing against the position as a reversal.
+    var reversed = (plan.dir !== 0 && plan.dir !== dir) || (support <= -30 && oddsSupport <= 40);
     var strongAgain = plan.dir === dir && support >= 25 && oddsSupport >= 50;
     if (strongAgain && (fired.weakening || fired.flip || pos.weakSince)) {
       delete fired.weakening; delete fired.flip; pos.fired = fired; pos.weakSince = 0; setPosition(pos);
@@ -5912,6 +5957,24 @@ function checkPosition(price) {
   if (Date.now() - pos.at > 2 * 3600 * 1000 && ['1m', '5m', '15m'].indexOf(S.tf) >= 0)
     fire('time', '⏰ 2 hours in this intraday trade — consider a time exit, especially if in profit.', false);
 }
+/* Big AI verdict at the top: should a position be taken right now?
+   TAKE POSITION only on a confirmed candle close with agreeing signals;
+   otherwise WAIT or NO TRADE. Confidence is the calibrated odds (capped),
+   shown with the honest local hit-rate — never an overconfident %. */
+function renderVerdict(state, dir, why) {
+  var el = $('aiVerdict'); if (!el) return;
+  var odds = S.chances && S.chances.horizons && S.chances.horizons[1] ? S.chances.horizons[1].p : null;
+  var conf = odds == null ? null : (dir > 0 ? odds : 100 - odds);
+  var la = null; try { la = localAcc(); } catch (e) {}
+  var hitTxt = la && la.n >= 10 ? ' · local hit-rate ' + Math.round(la.hits / la.n * 100) + '% (' + la.n + ' predictions)' : ' · local hit-rate still building';
+  var lowConf = S.chances && /low/i.test(String(S.chances.confidence || ''));
+  var verdict, cls;
+  if (/NO-TRADE/.test(state) || lowConf && /WAIT|GET READY/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE'; cls = 'notrade'; }
+  else if (/TRIGGERED/.test(state) && conf != null && conf >= 54 && !lowConf) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
+  else { verdict = '⏳ AI VERDICT: WAIT' + (dir ? ' — watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
+  el.className = 'aiverdict ' + cls;
+  el.innerHTML = esc(verdict) + '<small>' + esc(why) + (conf != null ? ' Confidence ' + conf + '% (calibrated, capped).' : '') + esc(hitTxt) + '. Educational only, not financial advice.</small>';
+}
 function renderIntradayCard() {
   var box = $('intradayCard'); if (!box) return;
   if (!S.candles || S.candles.length < 5 || !S.tradePlan) { box.innerHTML = '<b>Intraday Entry / Exit</b><div class="muted small">Load a symbol…</div>'; return; }
@@ -5926,13 +5989,24 @@ function renderIntradayCard() {
   var closed = S.candles.length > 1 ? S.candles[S.candles.length - 2] : null;
   var dir = main.dir;
   var confirmed = closed ? (dir > 0 ? closed.c > main.trigger : closed.c < main.trigger) : false;
-  var crossed = dir > 0 ? price >= main.trigger : price <= main.trigger;
+  // Cross hysteresis: price must clear the trigger by a small buffer to enter
+  // GET READY and fall back inside by the same buffer to leave it.
+  var crossBuf = (plan.atr || 0) * 0.05;
+  var beyond = dir > 0 ? price - main.trigger : main.trigger - price;
+  if (beyond > crossBuf) S._crossLatch = main.trigger;
+  else if (beyond < -crossBuf) S._crossLatch = null;
+  var crossed = S._crossLatch === main.trigger;
   var state, cls, why;
-  if (age > 20 && age <= 300) { state = '⛔ NO-TRADE — data stale'; cls = 'dn'; why = 'Last tick is ' + age + 's old. Do not enter on a frozen feed; wait for fresh ticks.'; }
+  // Stale hysteresis: enter stale state after 25s, leave only under 10s,
+  // so the card cannot flip WAIT/NO-TRADE every second near the threshold.
+  if (age > 25 && age <= 300) S._staleLatch = true;
+  else if (age < 10 || age > 300) S._staleLatch = false;
+  if (S._staleLatch) { state = '⛔ NO-TRADE — data stale'; cls = 'dn'; why = 'Last tick is ' + age + 's old. Do not enter on a frozen feed; wait for fresh ticks.'; }
   else if (plan.main && plan.main.conditional) { state = '🟡 NO-TRADE ZONE — wait'; cls = ''; why = 'Trend and odds disagree. Wait for a candle CLOSE beyond a trigger, not a wick.'; }
   else if (confirmed) { state = dir > 0 ? '🟢 TRIGGERED — long plan active' : '🔴 TRIGGERED — short plan active'; cls = dir > 0 ? 'up' : 'dn'; why = 'Last closed candle confirmed beyond the trigger. Manage with the stop below; exit if price closes back through it.'; }
   else if (crossed) { state = '🟠 GET READY — unconfirmed'; cls = ''; why = 'Price crossed the trigger intra-candle. Wait for this candle to CLOSE beyond it before entering.'; }
   else { state = dir > 0 ? '👀 WAIT — long trigger above' : '👀 WAIT — short trigger below'; cls = ''; why = 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.'; }
+  if (typeof renderVerdict === 'function') renderVerdict(state, dir, why);
   function row(k, v) { return '<div class="ic-row"><span>' + k + '</span><b>' + v + '</b></div>'; }
   var dist = Math.abs(main.trigger - price);
   var posNow = getPosition();
@@ -5948,17 +6022,24 @@ function renderIntradayCard() {
   }
   var atrNow = S.ind ? last(S.ind.atr) : null;
   var volWarn = (atrNow && price && atrNow / price > 0.02) ? '<div class="muted small">⚠️ Very high volatility (ATR ' + (atrNow / price * 100).toFixed(1) + '%) — use small quantity or NO-TRADE; big swings likely.</div>' : '';
+  // With an open position, show the POSITION's own stop/targets (correct side
+  // for its direction) — not the opposite plan's levels, which looked wrong-sided.
+  var hasPos = posNow && posNow.mode === S.mode && posNow.symbol === S.symbol;
+  var dispStop = hasPos ? posNow.stop : main.stop;
+  var dispT1 = hasPos ? posNow.target1 : main.target1;
+  var dispT2 = hasPos ? posNow.target2 : main.target2;
+  var posSide = hasPos ? (posNow.dir > 0 ? 'BUY' : 'SHORT') : '';
   box.innerHTML = '<div class="ic-head"><b>🎯 What to do now? (Entry / Exit)</b><span class="' + cls + '"><b>' + state + '</b></span></div>' + volWarn + posHtml +
     '<div class="ic-why"><b>Reason:</b> ' + why + '</div>' +
     row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away') +
-    row('Stop-loss (exit if hit)', fmtPriceTxt(main.stop, cur)) +
-    row('Target 1 / Target 2', fmtPriceTxt(main.target1, cur) + ' / ' + fmtPriceTxt(main.target2, cur)) +
+    row(hasPos ? 'Your stop-loss (' + posSide + ' position, exit if hit)' : 'Stop-loss (exit if hit)', fmtPriceTxt(dispStop, cur)) +
+    row(hasPos ? 'Your Target 1 / Target 2 (' + posSide + ')' : 'Target 1 / Target 2', fmtPriceTxt(dispT1, cur) + ' / ' + fmtPriceTxt(dispT2, cur)) +
     row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · past similar setups hit target ' + main.chance + '%' : '')) +
     (vwap ? row('VWAP', fmtPriceTxt(vwap, cur) + (price >= vwap ? ' · price above (buyers intraday)' : ' · price below (sellers intraday)')) : '') +
     (cpr ? row('CPR (TC / Pivot / BC)', fmtPriceTxt(cpr.TC, cur) + ' / ' + fmtPriceTxt(cpr.P, cur) + ' / ' + fmtPriceTxt(cpr.BC, cur) + (price > cpr.TC ? ' · above CPR' : price < cpr.BC ? ' · below CPR' : ' · inside CPR = range, avoid breakout entries')) : '') +
     (function () {
       var atr = S.ind ? last(S.ind.atr) : null;
-      var risk = Math.abs(main.trigger - main.stop);
+      var risk = hasPos ? Math.abs(posNow.entry - posNow.stop) : Math.abs(main.trigger - main.stop);
       var zone = atr ? fmtPriceTxt(main.trigger - dir * 0.1 * atr, cur) + ' – ' + fmtPriceTxt(main.trigger + dir * 0.1 * atr, cur) : fmtPriceTxt(main.trigger, cur);
       var qty = risk > 0 ? Math.max(1, Math.floor(1000 / risk)) : null; // 1% risk on ₹1,00,000 example
       var strength = main.chance != null ? (main.chance >= 60 ? '🟢 Strong' : main.chance >= 50 ? '🟡 Moderate' : '🔴 Weak') + ' · ' + main.chance + '% past hit-rate' : '⚪ Building (not enough history)';
@@ -5968,7 +6049,7 @@ function renderIntradayCard() {
         row('Signal strength', strength + mtfTxt + laTxt) +
         (qty ? row('Position size hint', 'Risk 1% of ₹1,00,000 (₹1,000) ≈ ' + qty + ' qty · risk/qty ' + fmtPriceTxt(risk, cur)) : '') +
         row('Exit plan', 'At Target 1, book half profit and move stop to entry (breakeven), then ' + (atr ? fmtPriceTxt(atr, cur) + ' (1 ATR) trailing stop' : 'trailing stop') + '; stop hit = exit, no averaging') +
-        '<div class="ic-row"><span>Exit / entry alerts</span><span><button class="ghost" data-mp-alert="' + main.trigger + '" data-mp-side="' + (dir > 0 ? 'above' : 'below') + '">🔔 Trigger alert</button> <button class="ghost" data-mp-alert="' + main.stop + '" data-mp-side="' + (dir > 0 ? 'below' : 'above') + '">🔔 Stop alert</button> <button class="ghost" data-mp-test="1">🔔 Test alert</button></span></div>';
+        '<div class="ic-row"><span>Exit / entry alerts</span><span><button class="ghost" data-mp-alert="' + main.trigger + '" data-mp-side="' + (dir > 0 ? 'above' : 'below') + '">🔔 Trigger alert</button> <button class="ghost" data-mp-alert="' + dispStop + '" data-mp-side="' + ((hasPos ? posNow.dir : dir) > 0 ? 'below' : 'above') + '">🔔 Stop alert</button> <button class="ghost" data-mp-test="1">🔔 Test alert</button></span></div>';
     })() +
     '<div class="muted small">PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.</div>';
 }
@@ -6033,6 +6114,10 @@ function applyBrand() {
 function init() {
   applyBrand();
   applyTheme(S.settings.theme || 'dark');
+  var soundBtn = $('soundBtn');
+  function paintSound() { var on = storage('mp_sound', true) !== false; if (soundBtn) { soundBtn.textContent = on ? '🔊' : '🔇'; soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); soundBtn.title = on ? 'Alert sound ON — tap to mute' : 'Alert sound OFF — tap to unmute'; } }
+  paintSound();
+  if (soundBtn) soundBtn.addEventListener('click', function () { var on = storage('mp_sound', true) !== false; save('mp_sound', !on); paintSound(); toast(!on ? '🔊 Alert sound ON' : '🔇 Alert sound OFF'); if (!on) beep(false); });
   var params = new URLSearchParams(location.search);
   if (params.get('embed') === '1') document.body.classList.add('embed');
   if (['stock', 'crypto', 'mcom'].indexOf(params.get('type')) >= 0) S.mode = params.get('type');
@@ -6161,7 +6246,22 @@ function init() {
       renderIntradayCard(); return;
     }
     var tb = ev.target.closest ? ev.target.closest('[data-mp-test]') : null;
-    if (tb) { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {}); exitAlert('🔔 Test alert — exit alerts will look like this on screen.', true); return; }
+    if (tb) {
+      // Immediate visible feedback first, then ask permission and report the
+      // result — previously the prompt raced the alert and the button looked silent.
+      toast('🔔 Testing alert…');
+      var showTest = function (perm) {
+        var note = perm === 'granted' ? 'Browser notifications are ON.'
+          : perm === 'denied' ? 'Browser notifications are BLOCKED in site settings — the on-screen banner and sound will still work.'
+          : 'Browser notifications are not enabled — the on-screen banner and sound will still work.';
+        exitAlert('🔔 Test alert — exit alerts will look like this on screen. ' + note, true);
+        if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
+      };
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().then(showTest).catch(function () { showTest(Notification.permission); });
+      } else showTest(('Notification' in window) ? Notification.permission : 'unsupported');
+      return;
+    }
     var b = ev.target.closest ? ev.target.closest('[data-mp-alert]') : null;
     if (!b) return;
     var level = parseFloat(b.getAttribute('data-mp-alert')), side = b.getAttribute('data-mp-side') || 'above';
