@@ -5972,8 +5972,21 @@ function renderVerdict(state, dir, why) {
   if (/NO-TRADE/.test(state) || lowConf && /WAIT|GET READY/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE'; cls = 'notrade'; }
   else if (/TRIGGERED/.test(state) && conf != null && conf >= 54 && !lowConf) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
   else { verdict = '⏳ AI VERDICT: WAIT' + (dir ? ' — watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
-  el.className = 'aiverdict ' + cls;
-  el.innerHTML = esc(verdict) + '<small>' + esc(why) + (conf != null ? ' Confidence ' + conf + '% (calibrated, capped).' : '') + esc(hitTxt) + '. Educational only, not financial advice.</small>';
+  el.className = 'aipill ' + cls;
+  var short = cls.indexOf('take') === 0 ? '✅ TAKE ' + (dir > 0 ? 'BUY' : 'SELL')
+    : cls === 'notrade' ? '⛔ NO TRADE'
+    : '⏳ WAIT' + (dir ? ' · ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch' : '');
+  el.textContent = '🤖 ' + short + (conf != null ? ' ' + conf + '%' : '');
+  var det = $('aiVerdictDetail');
+  if (det) det.innerHTML = '<b>' + esc(verdict) + '</b> — ' + esc(why) + (conf != null ? ' Confidence ' + conf + '% (calibrated, capped).' : '') + esc(hitTxt) + '. Educational only, not financial advice.';
+  if (!el.dataset.bound) {
+    el.dataset.bound = '1';
+    el.addEventListener('click', function () {
+      var d = $('aiVerdictDetail'); if (!d) return;
+      d.hidden = !d.hidden;
+      el.setAttribute('aria-expanded', d.hidden ? 'false' : 'true');
+    });
+  }
 }
 function renderIntradayCard() {
   var box = $('intradayCard'); if (!box) return;
