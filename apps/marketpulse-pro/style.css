@@ -447,6 +447,10 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
 
 #exitBanner{position:sticky;top:8px;z-index:60;padding:14px 16px;border-radius:12px;font-size:18px;font-weight:800;text-align:center;margin:8px 0;background:#7f1d1d;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.45)}
 #exitBanner.good{background:#14532d}
+#exitBanner.warn{background:#92400e}
+#exitBanner.urgent{background:#991b1b;font-size:22px;padding:20px 16px;border:3px solid #fca5a5;animation:mpPulse 1s ease-in-out 6}
+@keyframes mpPulse{0%,100%{box-shadow:0 8px 30px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 8px rgba(220,38,38,.45)}}
+@media(prefers-reduced-motion:reduce){#exitBanner.urgent{animation:none}}
 #exitBanner button{margin-left:12px}
 .ic-head{font-size:17px}
 

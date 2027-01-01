@@ -5822,16 +5822,16 @@ function recordLocalPred() {
   }
   if (!S._pendPred) S._pendPred = { key: S.mode + '|' + S.symbol + '|' + S.tf, t: cur.t, p: S.chances.ai.p1, price: cur.c };
 }
-/* ---- Entry tracking + profit protection (user pain: profit aaya, exit
-   nahi liya, wait-wait me profit loss ban gaya). Screen khula ho to bada
-   banner + sound + browser notification. Har alert ek baar. ---- */
+/* ---- Entry tracking + profit protection: profit must not turn into a loss
+   while waiting. With the screen open, alerts show a big banner + sound +
+   browser notification. Each alert fires once, then re-arms on recovery. ---- */
 function getPosition() { return storage('mp_position', null); }
 function setPosition(pos) { save('mp_position', pos); }
-function beep() {
+function beep(urgent) {
   if (storage('mp_sound', true) === false) return;
   try {
     var ctx = new (window.AudioContext || window.webkitAudioContext)();
-    [0, 0.25, 0.5].forEach(function (d) {
+    (urgent ? [0, 0.25, 0.5, 0.9, 1.15, 1.4] : [0, 0.25, 0.5]).forEach(function (d) {
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
       g.gain.setValueAtTime(0.15, ctx.currentTime + d);
@@ -5840,15 +5840,19 @@ function beep() {
   } catch (e) {}
 }
 function exitAlert(msg, good) {
+  // good: true = green, 'warn' = amber early warning, 'urgent' = big red exit banner
+  var urgent = good === 'urgent';
   var b = $('exitBanner');
   if (b) {
-    b.hidden = false; b.className = good ? 'good' : '';
+    b.hidden = false; b.className = urgent ? 'urgent' : good === 'warn' ? 'warn' : good ? 'good' : '';
     b.innerHTML = esc(msg) + '<button class="ghost" id="exitBannerClose">Got it ✕</button>';
     var cb = $('exitBannerClose');
     if (cb) cb.addEventListener('click', function () { b.hidden = true; });
+    try { b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
   }
-  beep();
-  if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('MarketPulse — Exit Alert', { body: msg }); } catch (e) {} }
+  beep(urgent);
+  if (urgent && navigator.vibrate) { try { navigator.vibrate([200, 100, 200, 100, 300]); } catch (e) {} }
+  if ('Notification' in window && Notification.permission === 'granted') { try { new Notification(urgent ? 'MarketPulse — Trend Reversed, Exit Now' : 'MarketPulse — Exit Alert', { body: msg, requireInteraction: urgent }); } catch (e) {} }
   toast(msg);
 }
 function checkPosition(price) {
@@ -5872,10 +5876,39 @@ function checkPosition(price) {
     fire('t1', '🎯 Target 1 reached! Book half profit, move stop to entry (breakeven) for the rest.', true);
   if (profit >= 0.5 * risk)
     fire('be', '✅ In profit — move stop to entry price (breakeven) so this trade cannot turn into a loss.', true);
-  if (pos.peak > 0.5 * risk && profit < pos.peak * 0.6 && profit > 0)
-    fire('giveback', '⚠️ Profit giving back — over 40% of peak profit gone. Consider exit / book profit now.', false);
-  if (S.tradePlan && S.tradePlan.main && !S.tradePlan.conditional && S.tradePlan.main.dir !== dir)
-    fire('flip', '🔄 Signal flipped — exit now. Close the position and make a fresh plan.', false);
+  if (pos.peak > 0.5 * risk && profit < pos.peak * 0.6)
+    fire('giveback', profit > 0
+      ? '⚠️ Profit giving back — over 40% of peak profit gone. Consider exit / book profit now.'
+      : '⚠️ Profit is gone — the trade has turned against you. Exit now, do not wait for a recovery.', profit > 0 ? 'warn' : 'urgent');
+  // Trend-reversal protection, in two stages, while a marked position is open:
+  //  1) Early warning — the decisive signal fades to neutral / odds turn against
+  //     the position while still in profit: warn BEFORE the full flip so profit
+  //     can be protected (book part, or move the stop to entry).
+  //  2) Full reversal — a decisive opposite signal: big urgent exit banner.
+  // Both re-arm if the trend recovers in the position's favour, so a second
+  // weakening/reversal later in the same trade alerts again.
+  var plan = S.tradePlan;
+  if (plan && plan.main) {
+    var support = dir * (isFinite(plan.score) ? plan.score : 0); // >0 supports position
+    var oddsSupport = plan.oddsUp == null ? 50 : (dir > 0 ? plan.oddsUp : 100 - plan.oddsUp);
+    var reversed = plan.dir !== 0 && plan.dir !== dir;
+    var strongAgain = plan.dir === dir && support >= 25 && oddsSupport >= 50;
+    if (strongAgain && (fired.weakening || fired.flip || pos.weakSince)) {
+      delete fired.weakening; delete fired.flip; pos.fired = fired; pos.weakSince = 0; setPosition(pos);
+    }
+    var weakening = !reversed && profit > 0 && (pos.peak || 0) >= 0.2 * risk &&
+      (plan.dir === 0 || support < 15 || oddsSupport < 45 || profit < (pos.peak || 0) * 0.75);
+    if (weakening) {
+      if (!pos.weakSince) { pos.weakSince = Date.now(); setPosition(pos); }
+      // Require ~10s of sustained weakening so one noisy tick cannot warn.
+      else if (Date.now() - pos.weakSince >= 10000)
+        fire('weakening', '⚠️ Trend weakening — protect profit. Consider booking profit, or move your stop to entry now.', 'warn');
+    } else if (pos.weakSince) { pos.weakSince = 0; setPosition(pos); }
+    if (reversed)
+      fire('flip', profit > 0
+        ? '🔄 Trend reversed — exit now to protect profit. Close the position and make a fresh plan.'
+        : '🔄 Trend reversed — exit now. Do not let the loss grow; close the position and make a fresh plan.', 'urgent');
+  }
   if (Date.now() - pos.at > 2 * 3600 * 1000 && ['1m', '5m', '15m'].indexOf(S.tf) >= 0)
     fire('time', '⏰ 2 hours in this intraday trade — consider a time exit, especially if in profit.', false);
 }
@@ -5896,7 +5929,7 @@ function renderIntradayCard() {
   var crossed = dir > 0 ? price >= main.trigger : price <= main.trigger;
   var state, cls, why;
   if (age > 20 && age <= 300) { state = '⛔ NO-TRADE — data stale'; cls = 'dn'; why = 'Last tick is ' + age + 's old. Do not enter on a frozen feed; wait for fresh ticks.'; }
-  else if (plan.conditional) { state = '🟡 NO-TRADE ZONE — wait'; cls = ''; why = 'Trend and odds disagree. Wait for a candle CLOSE beyond a trigger, not a wick.'; }
+  else if (plan.main && plan.main.conditional) { state = '🟡 NO-TRADE ZONE — wait'; cls = ''; why = 'Trend and odds disagree. Wait for a candle CLOSE beyond a trigger, not a wick.'; }
   else if (confirmed) { state = dir > 0 ? '🟢 TRIGGERED — long plan active' : '🔴 TRIGGERED — short plan active'; cls = dir > 0 ? 'up' : 'dn'; why = 'Last closed candle confirmed beyond the trigger. Manage with the stop below; exit if price closes back through it.'; }
   else if (crossed) { state = '🟠 GET READY — unconfirmed'; cls = ''; why = 'Price crossed the trigger intra-candle. Wait for this candle to CLOSE beyond it before entering.'; }
   else { state = dir > 0 ? '👀 WAIT — long trigger above' : '👀 WAIT — short trigger below'; cls = ''; why = 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.'; }
