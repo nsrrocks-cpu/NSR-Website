@@ -73,7 +73,17 @@ function fmtHms(t) {
 function fmtSecDateTime(t) {
   var d = new Date(t);
   if (!isFinite(d.getTime())) return '—';
-  return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  // Same timezone as fmtHms (IST for Indian instruments) — mixing viewer tz
+  // here with IST there produced nonsense windows like 10:30 → 10:30 on 1D.
+  return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: exchangeTz() });
+}
+function fmtCandleWindow(openTime, closeTime) {
+  // Daily/weekly/monthly candles are dates, not clock times.
+  if (S.tf === '1d' || S.tf === '1w' || S.tf === '1M') {
+    var f = function (t) { return new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: exchangeTz() }); };
+    return f(openTime) + ' → ' + f(closeTime);
+  }
+  return fmtSecDateTime(openTime) + ' → ' + fmtHms(closeTime);
 }
 function fmtCountdown(ms) {
   if (ms == null || !isFinite(ms)) return '—';
@@ -1457,11 +1467,15 @@ function resolveCoinSymbolBase(qRaw) {
   return hit;
 }
 
-function yahooParams(tf) {
+function yahooParams(tf, symbol) {
+  // Yahoo futures (GC=F, SI=F, CL=F…) return ZERO timestamps for short
+  // intraday ranges (1d/5d) even while the market trades — verified live
+  // 2027-01-01: GC=F 15m/5d = 0 candles, 15m/1mo = 2415. Wider ranges work.
+  var fut = /=F$/.test(symbol || '');
   switch (tf) {
-    case '1m': return { interval: '1m', range: '1d' };
-    case '5m': return { interval: '5m', range: '5d' };
-    case '15m': return { interval: '15m', range: '5d' };
+    case '1m': return { interval: '1m', range: fut ? '7d' : '1d' };
+    case '5m': return { interval: '5m', range: fut ? '1mo' : '5d' };
+    case '15m': return { interval: '15m', range: fut ? '1mo' : '5d' };
     case '1h': return { interval: '60m', range: '1mo' };
     case '4h': return { interval: '60m', range: '3mo', resample: 4 };
     case '1w': return { interval: '1wk', range: '5y' };
@@ -1734,8 +1748,22 @@ function yahooQuote(symbol) {
   });
 }
 function stockData(symbol, tf) {
-  var p = yahooParams(tf);
-  return Promise.all([yahooChart(symbol, p.interval, p.range), tvStockQuote(symbol)]).then(function (r) {
+  var p = yahooParams(tf, symbol);
+  var chartP = yahooChart(symbol, p.interval, p.range).then(function (res) {
+    // Intraday history can come back empty (holiday/weekend windows, futures
+    // range quirks): retry a wider range, then daily, instead of failing with
+    // "Not enough candles" / "Symbol not found" for a symbol that exists.
+    if (parseYahoo(res).length >= 30 || tf === '1d' || tf === '1w' || tf === '1M') return res;
+    return yahooChart(symbol, p.interval, '1mo').then(function (res2) {
+      if (parseYahoo(res2).length >= 2) { res2._tfNotice = 'Showing wider ' + tf.toUpperCase() + ' history (short window was empty).'; return res2; }
+      return yahooChart(symbol, '1d', '2y').then(function (res3) {
+        res3._tfNotice = tf.toUpperCase() + ' candles unavailable right now — showing 1D candles instead.';
+        res3._tfFallback = '1d';
+        return res3;
+      });
+    }).catch(function () { return res; });
+  });
+  return Promise.all([chartP, tvStockQuote(symbol)]).then(function (r) {
     var candles = parseYahoo(r[0]);
     if (p.resample) candles = resample(candles, p.resample);
     if (candles.length > 600) candles = candles.slice(candles.length - 600);
@@ -1770,7 +1798,8 @@ function stockData(symbol, tf) {
         liveTime: m.liveTime,
         high52: m.fiftyTwoWeekHigh, low52: m.fiftyTwoWeekLow,
         exchange: m.exchange,
-        priceSource: tvLive ? 'TradingView' : 'Yahoo live'
+        priceSource: tvLive ? 'TradingView' : 'Yahoo live',
+        tfNotice: r[0]._tfNotice || null, tfFallback: r[0]._tfFallback || null
       }
     };
   });
@@ -2019,7 +2048,7 @@ function wsConnect(mode, symbol, onPrice, providerOverride) {
       if (provider === 'bybit') {
         try { sock.send(JSON.stringify({ op: 'subscribe', args: ['tickers.' + symUpper] })); } catch (e) {}
       }
-      setLiveBadge('LIVE · ' + (provider === 'bybit' ? 'BYBIT WS' : 'BINANCE WS'));
+      if (!S.paused) setLiveBadge('LIVE · ' + (provider === 'bybit' ? 'BYBIT WS' : 'BINANCE WS'));
     };
     sock.onmessage = function (ev) {
       if (gen !== WS.gen) return;
@@ -2101,6 +2130,7 @@ function runLiveRecompute() {
   if (typeof renderLevels === 'function') { try { renderLevels(); } catch (e) {} }
 }
 function applyLiveTick(price, time, extras) {
+  if (S.paused) return; // Pause must freeze quote/chart/badge — WS ticks included
   if (S._loading || !S.candles || !S.candles.length) return;
   if (price == null || !isFinite(price) || price <= 0) return;
   var ts = (time && isFinite(time)) ? time : Date.now();
@@ -2123,7 +2153,12 @@ function applyLiveTick(price, time, extras) {
     if (extras.prevClose != null && isFinite(extras.prevClose) && extras.prevClose > 0) S.meta.prevClose = extras.prevClose;
     if (extras.high != null && isFinite(extras.high)) S.meta.tvHigh = extras.high;
     if (extras.low != null && isFinite(extras.low)) S.meta.tvLow = extras.low;
-    if (extras.source) S.meta.liveSource = extras.source;
+    if (extras.source) {
+      S.meta.liveSource = extras.source;
+      // Header source must match the feed actually ticking (candle race may
+      // have won on Bybit while the WS stream is Binance, or vice versa).
+      if (S.mode === 'crypto') { S.meta.exchange = extras.source.replace(/\s*(WS|1s)$/, '') + ' · 24h'; S.meta.priceSource = extras.source; }
+    }
   }
   S.lastUpdate = Date.now(); S.lastTickAt = ts;
   var rawSrc = extras && extras.source ? extras.source : '';
@@ -3924,7 +3959,7 @@ function renderLastCandles() {
     var estTxt = r.targetClose != null ? 'Est: ' + esc(fmtPrice(r.targetClose, cur)) + ' · ' : '';
     return '<tr class="' + (r.isLive ? 'lc-row-live' : '') + '">' +
       '<td>' + tag + '</td>' +
-      '<td class="lc-time"><b>' + fmtSecDateTime(r.openTime) + '</b><small>→ ' + fmtHms(r.closeTime) + '</small></td>' +
+      '<td class="lc-time"><b>' + fmtCandleWindow(r.openTime, r.closeTime) + '</b></td>' +
       '<td class="lc-ohlc">' + shapeBadge + '<br>O <b>' + esc(fmtPrice(r.o, cur)) + '</b> · C <b>' + esc(fmtPrice(r.c, cur)) + '</b><br>H ' + esc(fmtPrice(r.h, cur)) + ' · L ' + esc(fmtPrice(r.l, cur)) + '</td>' +
       '<td>' + (patLine || '<span class="muted small">Price action</span>') + volLine + '</td>' +
       '<td>' + predBadge + '<small class="lc-reason">' + estTxt + esc(r.reason) + '</small></td>' +
@@ -3940,7 +3975,7 @@ function renderLastCandles() {
         '<span class="lc-countdown" id="lcNextCountdown">Closes in ' + liveLeft + '</span>' +
       '</div>' +
       '<div class="lc-nextmeta">' +
-        '<span>Next candle window: <b>' + fmtSecDateTime(nxt.openTime) + ' → ' + (new Date(nxt.openTime).toDateString() !== new Date(nxt.closeTime).toDateString() ? fmtSecDateTime(nxt.closeTime) : fmtHms(nxt.closeTime)) + '</b></span>' +
+        '<span>Next candle window: <b>' + fmtCandleWindow(nxt.openTime, nxt.closeTime) + '</b></span>' +
         '<span>Est. close: <b>' + (nxt.targetClose != null ? esc(fmtPrice(nxt.targetClose, cur)) : '— (coin-flip call)') + '</b></span>' +
         '<span>Expected range: <b>' + esc(fmtPrice(nxt.rangeLo, cur)) + ' – ' + esc(fmtPrice(nxt.rangeHi, cur)) + '</b></span>' +
         '<span>Driver: <b>' + esc(nxt.reason) + '</b></span>' +
@@ -4988,6 +5023,10 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
   // Block live quote/tick application while a different symbol/feed is loading so
   // the new symbol's quote can never be painted onto the old symbol's meta/currency.
   S._loading = true;
+  // URL must reflect the switch immediately, not only after a successful
+  // load — otherwise share/refresh during (or after a failed) load reopens
+  // the previous symbol.
+  try { var u0 = new URL(location.href); u0.searchParams.set('symbol', symbol); u0.searchParams.set('type', mode); u0.searchParams.set('tf', S.tf); history.replaceState(null, '', u0.toString()); } catch (e) {}
   if (S._liveRecomputeTimer) { clearTimeout(S._liveRecomputeTimer); S._liveRecomputeTimer = null; }
   setModeUI();
   $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
@@ -5020,6 +5059,12 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     S._loading = false;
     if (!data.candles || data.candles.length < 2) throw new Error('Not enough candles returned');
     S.candles = data.candles; S.meta = data.meta;
+    if (data.meta.tfFallback && data.meta.tfFallback !== S.tf) {
+      S.tf = data.meta.tfFallback;
+      $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
+      try { var uf = new URL(location.href); uf.searchParams.set('tf', S.tf); history.replaceState(null, '', uf.toString()); } catch (e) {}
+    }
+    if (data.meta.tfNotice) toast(data.meta.tfNotice);
     showChartMsg(null);
     renderAll();
     // Pull persistent server memory, re-apply context once it arrives, then
@@ -5188,7 +5233,7 @@ function startPolling() {
       }, 20000);
       Promise.resolve().then(function () { return loadCandles(mode, sym, tf); }).then(function (data) {
         if (S._histId !== histId) return;
-        if (S.mode !== mode || S.symbol !== sym || S.tf !== tf) return;
+        if (S.paused || S.mode !== mode || S.symbol !== sym || S.tf !== tf) return;
         if (!data.candles.length) return;
         S.candles = data.candles; S.meta = data.meta;
         var wasAtEnd = keepEnd === -1 || keepEnd >= S.candles.length;
@@ -5676,9 +5721,24 @@ function loadBoard(mode) {
     $('boardBody').innerHTML = '<tr><td colspan="6" class="muted">Could not load crypto board. Check connection and retry.</td></tr>';
   });
 }
+var TAPE_WANTED = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT', 'AVAXUSDT', 'NEARUSDT'];
+var _tapeAt = 0;
+function refreshTape() {
+  // Tape previously re-rendered the SAME allTickers snapshot every 60s, so
+  // prices lagged forever. Fetch just the tape symbols, throttled to 15s.
+  if (S.paused || document.hidden || Date.now() - _tapeAt < 15000) return;
+  _tapeAt = Date.now();
+  fetchJSON('https://api.binance.com/api/v3/ticker/24hr?symbols=' + encodeURIComponent(JSON.stringify(TAPE_WANTED)), 4000)
+    .then(function (arr) {
+      if (!arr || !arr.length) return;
+      if (!S.allTickers) S.allTickers = arr;
+      else { var m = {}; arr.forEach(function (t) { m[t.symbol] = t; }); S.allTickers = S.allTickers.map(function (t) { return m[t.symbol] || t; }); }
+      buildTape();
+    }).catch(function () {});
+}
 function buildTape() {
   if (!S.allTickers) return;
-  var wanted = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT', 'AVAXUSDT', 'NEARUSDT'];
+  var wanted = TAPE_WANTED;
   var map = {}; S.allTickers.forEach(function (t) { map[t.symbol] = t; });
   var html = wanted.filter(function (s) { return map[s]; }).map(function (s) {
     var t = map[s], chg = +t.priceChangePercent;
@@ -5741,7 +5801,7 @@ function tickClocks() {
     var stale = !S.paused && age > 20;
     $('updatedAt').textContent = (stale ? '⚠ STALE DATA · ' : '') + 'Last tick ' + fmtHms(tickAt) + (exchangeTz() ? ' IST' : '') + ' · ' + ageTxt + (age > 300 ? ' (market may be closed)' : '') + (S.paused ? '  (paused)' : '');
     $('updatedAt').style.color = stale ? '#f59e0b' : '';
-    if (stale && $('liveTxt')) $('liveTxt').textContent = '⚠ STALE ' + age + 's';
+    if (stale && !S.paused && $('liveTxt')) $('liveTxt').textContent = '⚠ STALE ' + age + 's';
     if (typeof renderIntradayCard === 'function') renderIntradayCard();
   }
   updateLiveCountdowns();
@@ -5903,6 +5963,8 @@ function init() {
     $('pauseBtn').textContent = S.paused ? '▶ Resume' : '⏸ Pause';
     $('liveDot').parentNode.classList.toggle('paused', S.paused);
     $('liveTxt').textContent = S.paused ? 'PAUSED' : 'LIVE';
+    if (S.paused) { if (S._liveRecomputeTimer) { clearTimeout(S._liveRecomputeTimer); S._liveRecomputeTimer = null; } }
+    else syncLiveQuote(); // resume: paint the freshest tick straight away
   });
 
   // sub-tabs
@@ -6053,7 +6115,7 @@ function init() {
   loadSymbol(S.mode, S.symbol, S.tf);
   var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1600); };
   idle(function () { loadBoard('gainers'); });
-  setInterval(buildTape, 60000);
+  setInterval(refreshTape, 15000);
   setTimeout(refreshWatchPrices, 2500);
   setInterval(refreshWatchPrices, 60000);
 }
