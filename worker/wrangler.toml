@@ -29,4 +29,4 @@ MP_WATCHLIST = "[{\"mode\":\"stock\",\"symbol\":\"^NSEI\",\"yahoo\":\"^NSEI\",\"
 #    page will not see what this Worker learns.
 [[kv_namespaces]]
 binding = "MP_AI_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "5989ef043d7b4a92a50da9209d615816"
