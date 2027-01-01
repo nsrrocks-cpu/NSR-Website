@@ -6,8 +6,8 @@
   var LEDE = 'Launching or rebranding? Get a custom <strong>logo &amp; brand identity from $99</strong> — for clinics, cafés, retailers &amp; startups in the US, UK, UAE, Australia &amp; Canada. 2–3 original concepts in <strong>24–48 hours</strong>, editable vector files you own 100%. Fixed price in writing: 50% deposit, balance only on approval. Business cards &amp; brochures too.';
   var STRIP =
     '<div class="mem-proof"><div class="mem-proof__in">' +
-    '<span><b>10+ years</b> of craft</span><span><b>140+ projects</b> delivered</span>' +
-    '<span><b>20+ industries</b> served</span><span>No templates — drawn from scratch</span>' +
+    '<span><b>Fixed price</b> in writing</span><span><b>50% deposit</b>, balance on approval</span>' +
+    '<span><b>100% copyright</b> transfer</span><span>Concepts in <b>24–48 hours</b></span>' +
     '<a class="mem-proof__cta" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20need%20a%20logo.%20My%20business%20name%2C%20country%20and%20industry%20are%3A%20" target="_blank" rel="noopener noreferrer">Get my fixed quote on WhatsApp →</a>' +
     '</div></div>';
   var BADGE =
@@ -20,6 +20,42 @@
     '<div class="mem-marquee" aria-hidden="true"><div class="mem-marquee__track">' +
     '<span>' + MARQUEE_ITEMS.repeat(3) + '</span><span>' + MARQUEE_ITEMS.repeat(3) + '</span>' +
     '</div></div>';
+
+
+  var WA = 'https://wa.me/919241111191?text=';
+  function card(tag, art, label, h, p, wa) {
+    return '<article class="mem-card"><span class="mem-tag">' + tag + '</span>' +
+      '<div class="mem-card__art" role="img" aria-label="' + label + '">' + art + '</div>' +
+      '<h3>' + h + '</h3><p>' + p + '</p>' +
+      '<a href="' + WA + wa + '" target="_blank" rel="noopener noreferrer">Get yours on WhatsApp \u2192</a></article>';
+  }
+  var GRAD = '<defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d80c3"/><stop offset=".55" stop-color="#6a18f6"/><stop offset="1" stop-color="#a3199a"/></linearGradient></defs>';
+  function svg(inner){return '<svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">'+GRAD+inner+'</svg>';}
+  var PORTFOLIO =
+    '<section class="mem-portfolio" id="concepts" aria-label="Logo, business card and brochure design samples"><div class="mem-portfolio__in">' +
+    '<p class="po-eyebrow">Design samples \u00b7 Concept work</p>' +
+    '<h2>Logo, business card &amp; brochure design for <em>everyday businesses</em></h2>' +
+    '<p class="mem-portfolio__lede">Sample concepts showing the styles local businesses search for every day \u2014 caf\u00e9, clinic, real estate, salon, retail. Your logo is drawn from scratch for your brand, never copied from a sample. See <a href="/logo-design/">logo packages &amp; pricing</a>.</p>' +
+    '<div class="mem-grid">' +
+    card('Concept sample', svg('<circle cx="60" cy="52" r="34" fill="none" stroke="url(#mg)" stroke-width="5"/><path d="M42 52h36M48 40c6 6 18 6 24 0" stroke="url(#mg)" stroke-width="5" fill="none" stroke-linecap="round"/><text x="60" y="106" text-anchor="middle" fill="#f4f6ff" font-size="13" font-weight="800" letter-spacing="3">CAF\u00c9</text>'),
+      'Caf\u00e9 logo design concept sample', 'Caf\u00e9 &amp; restaurant logo design', 'Warm, memorable marks for caf\u00e9s, bakeries and restaurants \u2014 signboard, cup and menu ready.',
+      'Hi%20Natwar%2C%20I%20need%20a%20caf%C3%A9%20%2F%20restaurant%20logo.') +
+    card('Concept sample', svg('<rect x="28" y="22" width="64" height="64" rx="16" fill="none" stroke="url(#mg)" stroke-width="5"/><path d="M60 38v32M44 54h32" stroke="url(#mg)" stroke-width="7" stroke-linecap="round"/><text x="60" y="106" text-anchor="middle" fill="#f4f6ff" font-size="13" font-weight="800" letter-spacing="3">CLINIC</text>'),
+      'Dental and medical clinic logo design concept sample', 'Clinic &amp; dental logo design', 'Trust-first identity for clinics, dentists and healthcare brands, in English or bilingual lockups.',
+      'Hi%20Natwar%2C%20I%20need%20a%20clinic%20logo.') +
+    card('Concept sample', svg('<path d="M24 62 60 30l36 32" fill="none" stroke="url(#mg)" stroke-width="6" stroke-linecap="round"/><path d="M38 58v34h44V58" fill="none" stroke="url(#mg)" stroke-width="5"/><text x="60" y="110" text-anchor="middle" fill="#f4f6ff" font-size="12" font-weight="800" letter-spacing="2">REAL ESTATE</text>'),
+      'Real estate logo design concept sample', 'Real estate logo design', 'Premium marks for property, architecture and interiors \u2014 hoarding to business card.',
+      'Hi%20Natwar%2C%20I%20need%20a%20real%20estate%20logo.') +
+    card('Concept sample', svg('<circle cx="60" cy="48" r="30" fill="none" stroke="url(#mg)" stroke-width="5"/><path d="M42 84c10-14 26-14 36 0" stroke="url(#mg)" stroke-width="5" fill="none" stroke-linecap="round"/><text x="60" y="108" text-anchor="middle" fill="#f4f6ff" font-size="13" font-weight="800" letter-spacing="3">SALON</text>'),
+      'Salon and beauty logo design concept sample', 'Salon &amp; beauty logo design', 'Elegant identity for salons, spas and beauty brands \u2014 foil-print and social ready.',
+      'Hi%20Natwar%2C%20I%20need%20a%20salon%20logo.') +
+    card('Concept sample', '<div class="mem-bcard"><b>Your Brand</b><span>Business card \u00b7 print-ready</span></div>',
+      'Business card design sample', 'Business card design', 'Print-ready business cards matched to your logo \u2014 front, back and QR options.',
+      'Hi%20Natwar%2C%20I%20need%20business%20card%20design.') +
+    card('Concept sample', '<div class="mem-brochure"><i></i><i></i><i></i></div>',
+      'Brochure and pamphlet design sample', 'Brochure &amp; pamphlet design', 'Trifold brochures and pamphlets for schools, clinics, real estate and local services.',
+      'Hi%20Natwar%2C%20I%20need%20a%20brochure%20%2F%20pamphlet%20design.') +
+    '</div></div></section>';
 
   function initParticles(hero) {
     var canvas = document.createElement('canvas');
@@ -123,6 +159,20 @@
         t3.innerHTML = STRIP.trim();
         mq.parentNode.insertBefore(t3.content.firstChild, mq.nextSibling);
       }
+    }
+    if (!document.querySelector('.mem-portfolio')) {
+      var po = document.querySelector('.premium-offer');
+      if (po) { var t4 = document.createElement('template'); t4.innerHTML = PORTFOLIO.trim(); po.parentNode.insertBefore(t4.content.firstChild, po.nextSibling); }
+    }
+    var nav = document.querySelector('.nav');
+    if (nav && !nav.querySelector('.mem-nav-packages')) {
+      var a = document.createElement('a'); a.className = 'nav__link mem-nav-packages'; a.href = '#premium-offer'; a.textContent = 'Packages';
+      nav.insertBefore(a, nav.firstChild);
+    }
+    var brand = document.querySelector('.brand');
+    if (brand && !brand.querySelector('.mem-brandname')) {
+      var bn = document.createElement('span'); bn.className = 'mem-brandname';
+      bn.innerHTML = 'Natwar Rathore<small>Creative World</small>'; brand.appendChild(bn);
     }
     return true;
   }
