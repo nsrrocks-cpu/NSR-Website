@@ -198,10 +198,10 @@ visible = true;
     '<span>Seen once. Never forgotten.</span><span><a href="/privacy/">Privacy</a> \u00b7 <a href="/sitemap.xml">Sitemap</a></span></div></div>';
 
   var WORK_FIX = {
-    'Fast Feed': {img:'/media/pf-social-media.webp', title:'Social reels viewers finish \u2014 and share', meta:'Reels \u00b7 9:16 \u00b7 Hook-led editing for retention', cat:'reels', action:'Get reels like this'},
-    'Zuflo|02': {img:'/media/portfolio-brand-identity.svg', title:'Zuflo launch film \u2014 logo reveal &amp; motion', meta:'Video \u00b7 Launch film \u00b7 Logo reveal, titles &amp; motion', cat:'reels', action:'Get a launch film like this'},
-    'Fabricare': {img:'/media/portfolio-ai-3d.svg', cat:'ai3d', action:'Get product films like this'},
-    'Healthcare Engine': {img:'/media/portfolio-clinic-logo.svg', cat:'reels', action:'Get explainers like this'},
+    'Fast Feed': {img:'/media/pf-reels-800.webp', title:'Social reels viewers finish \u2014 and share', meta:'Reels \u00b7 9:16 \u00b7 Hook-led editing for retention', cat:'reels', action:'Get reels like this'},
+    'Zuflo': {img:'/media/portfolio-brand-identity.svg', title:'Zuflo launch film \u2014 logo reveal &amp; motion', meta:'Video \u00b7 Launch film \u00b7 Logo reveal, titles &amp; motion', cat:'reels', action:'Get a launch film like this'},
+    'Fabricare': {img:'/media/pf-video-editing-800.webp', title:'Fabricare product films that stop the scroll', meta:'Video \u00b7 Product film \u00b7 Launch assets in days', cat:'reels', action:'Get product films like this'},
+    'Healthcare Engine': {cat:'reels'},
     'SVHSPL': {cat:'reels', title:'Social reels series for a seed brand', meta:'Reels \u00b7 9:16 \u00b7 Campaign reels for brand visibility', img:'/media/social-reels.webp', action:'Get reels like this'},
     'Distil': {img:'/media/portfolio-business-cards.svg', cat:'brand', action:'Get a social kit like this'}
   };
@@ -221,11 +221,13 @@ visible = true;
     var grid = document.querySelector('.work-grid');
     if (!grid) return;
     var cards = grid.querySelectorAll('.plate');
-    cards.forEach(function (c) {
+    var seenClient = {};
+    cards.forEach(function (c, idx) {
       var client = (c.querySelector('.plate__client') || {}).textContent || '';
       var no = (c.querySelector('.plate__no') || {}).textContent || '';
       var meta = (c.querySelector('.plate__meta') || {}).textContent || '';
-      var fix = WORK_FIX[client.trim() + '|' + no.trim()] || WORK_FIX[client.trim()];
+      seenClient[client.trim()] = (seenClient[client.trim()] || 0) + 1;
+      var fix = seenClient[client.trim()] === 1 ? (WORK_FIX[client.trim() + '|' + no.trim()] || WORK_FIX[client.trim()]) : null;
       if (/YouTube/.test(meta)) c.dataset.cat = 'reels';
       else if (fix && fix.cat) c.dataset.cat = fix.cat;
       else if (!c.dataset.cat) c.dataset.cat = 'brand';
@@ -239,7 +241,8 @@ visible = true;
         if (img && fix.title) img.alt = client.trim() + ' \u2014 ' + fix.title.replace(/&amp;/g, '&');
         c.dataset.memfix = '1';
       }
-      var im = c.querySelector('img'); if (im) im.loading = 'eager';
+      var im = c.querySelector('img'); if (im) { im.loading = 'eager'; im.onerror = function(){ if (im.src.indexOf('cw_reels')<0) im.src='/media/cw_reels-800.jpg'; }; }
+      if (idx === 0) { c.classList.remove('mem-hide'); c.classList.add('aw-in'); c.style.opacity='1'; c.style.transform='none'; }
     });
     if (!grid.querySelector('.mem-ai-card')) {
       var t = document.createElement('template');
@@ -252,6 +255,7 @@ visible = true;
           '/media/portfolio-brand-identity.svg');
       while (t.content.firstChild) grid.appendChild(t.content.firstChild);
     }
+    bindCardOpen(grid);
     var filters = document.querySelectorAll('.filters .filter');
     filters.forEach(function (btn) {
       if (btn.dataset.memfilter === '1') return;
@@ -270,12 +274,47 @@ visible = true;
       }, true);
     });
   }
+
+  function openCard(c) {
+    var img = c.querySelector('img');
+    var title = (c.querySelector('.plate__title')||{}).textContent || '';
+    var client = (c.querySelector('.plate__client')||{}).textContent || '';
+    var meta = (c.querySelector('.plate__meta')||{}).textContent || '';
+    var old = document.querySelector('.mem-lightbox'); if (old) old.remove();
+    var box = document.createElement('div'); box.className = 'mem-lightbox';
+    box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); box.setAttribute('aria-label', title);
+    var isReel = c.dataset.cat === 'reels';
+    box.innerHTML = '<div class="mem-lightbox__backdrop"></div><div class="mem-lightbox__card">' +
+      '<button type="button" class="mem-lightbox__close" aria-label="Close">\u2715</button>' +
+      (isReel ? '<video class="mem-lightbox__media" src="/media/hero-ai-designer.mp4" poster="' + (img?img.src:'') + '" autoplay muted loop playsinline controls></video>'
+              : '<img class="mem-lightbox__media" src="' + (img?img.src:'') + '" alt="' + title.replace(/"/g,'') + '"/>') +
+      '<p class="mem-lightbox__client">' + client + '</p><h3>' + title + '</h3><p>' + meta + '</p>' +
+      '<a class="mem-lightbox__cta" target="_blank" rel="noopener noreferrer" href="https://wa.me/919241111191?text=' +
+      encodeURIComponent('Hi Natwar, I want work like this: ' + client + ' — ' + title) + '">Get work like this on WhatsApp \u2192</a></div>';
+    document.body.appendChild(box);
+    document.body.style.overflow = 'hidden';
+    function close(){ box.remove(); document.body.style.overflow=''; document.removeEventListener('keydown', onKey); }
+    function onKey(e){ if (e.key === 'Escape') close(); }
+    box.querySelector('.mem-lightbox__close').addEventListener('click', close);
+    box.querySelector('.mem-lightbox__backdrop').addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+  }
+  function bindCardOpen(grid) {
+    grid.querySelectorAll('.plate').forEach(function (c) {
+      if (c.dataset.memopen === '1') return; c.dataset.memopen = '1';
+      c.style.cursor = 'pointer';
+      c.addEventListener('click', function (e) {
+        if (e.target.closest('a')) return;
+        e.preventDefault(); e.stopPropagation(); openCard(c);
+      }, true);
+    });
+  }
   function fixJournal() {
     var grid = document.querySelector('.journal__grid');
-    if (!grid || grid.dataset.memJournal === '2rows') return;
+    if (!grid || grid.dataset.memJournal === 'infinite5') return;
     var cards = grid.querySelectorAll('.journal__card');
     if (!cards.length) return;
-    grid.dataset.memJournal = '2rows';
+    grid.dataset.memJournal = 'infinite5';
     var DATA = [{"id": "dental-and-medical-clinic-logo-design-patient-trust-guide", "t": "Dental Clinic Logo Design: Build Patient Trust & More Bookings", "img": "/media/pixabay/clinic-1.svg?v=20270101px1", "x": "How clinics build a calm, authoritative identity from signboard to patient portal."}, {"id": "bakery-and-coffee-shop-brand-identity-cups-windows-guide", "t": "Coffee Shop Logo & Bakery Branding: Cups, Packaging & Signage", "img": "/media/pixabay/cafe-1.svg?v=20270101px1", "x": "Cup stamps, window type and warm packaging that make a cafe memorable."}, {"id": "hair-salon-and-medspa-brand-identity-monograms-foil-guide", "t": "Hair Salon Logo Design & Medspa Branding Guide", "img": "/media/pixabay/salon-1.svg?v=20270101px1", "x": "Elegant monograms and foil prints that turn first visits into regulars."}, {"id": "real-estate-and-architecture-firm-branding-hoardings-brochures", "t": "Real Estate Logo Design & Branding for Builders and Brokers", "img": "/media/pixabay/realestate-1.svg?v=20270101px1", "x": "Hoardings, brochures and property marks that sell site visits."}, {"id": "law-firm-and-accounting-practice-logo-design-authority-type", "t": "Law Firm Logo Design: Authority Branding for Lawyers & CPAs", "img": "/media/pixabay/law-1.svg?v=20270101px1", "x": "Calm serif wordmarks and executive stationery that convert retainers."}, {"id": "b2b-and-saas-startup-wordmarks-favicon-legibility-dark-mode", "t": "SaaS Logo Design: Wordmarks, Favicons & Dark-Mode Branding", "img": "/media/pixabay/office-1.svg?v=20270101px1", "x": "Geometric icons that stay crisp at 16px, in light and dark UI."}, {"id": "restaurant-menu-and-takeaway-packaging-design-repeat-orders", "t": "Restaurant Menu & Packaging Design That Gets Repeat Orders", "img": "/media/pixabay/restaurant-1.svg?v=20270101px1", "x": "Menus and takeaway boxes that turn delivery orders into direct traffic."}, {"id": "gym-and-pilates-studio-logo-systems-apparel-wall-stencils", "t": "Gym Logo Design: Fitness Branding, Apparel & Wall Graphics", "img": "/media/pixabay/gym-1.svg?v=20270101px1", "x": "Merchandise, wall stencils and apparel systems for fitness studios."}, {"id": "retail-and-d2c-packaging-labels-crowded-shelves-unboxing", "t": "Packaging Label Design for Retail & D2C Brands", "img": "/media/pixabay/packaging-1.svg?v=20270101px1", "x": "Labels that sell on crowded shelves and in unboxing reels."}, {"id": "boutique-hotel-and-venue-local-seo-photography-schema-direct-bookings", "t": "Boutique Hotel Branding & Local SEO for Direct Bookings", "img": "/media/pixabay/hotel-1.svg?v=20270101px1", "x": "Photography, schema and pages that bring direct bookings."}, {"id": "local-coaching-and-training-academy-marketing-guides-signage", "t": "Coaching Institute Logo, Brochure & Signage Design", "img": "/media/pixabay/education-1.svg?v=20270101px1", "x": "Course brochures and signage that fill enquiry desks."}, {"id": "auto-detailing-and-workshop-branding-bay-signage-fleet-badges", "t": "Auto Detailing Logo & Workshop Branding Guide", "img": "/media/pixabay/auto-1.svg?v=20270101px1", "x": "Bay signage, fleet badges and Google profile photos that ring phones."}];
     var tpl = cards[cards.length - 1];
     DATA.forEach(function (d, i) {
@@ -290,6 +329,21 @@ visible = true;
       if (title) title.textContent = d.t;
       var ex = card.querySelector('.journal__excerpt');
       if (ex) ex.textContent = d.x;
+    });
+    /* infinite scroll: top row 5 blogs, bottom row rest, seamless loop */
+    var all = Array.prototype.slice.call(grid.querySelectorAll('.journal__card')).slice(0, DATA.length);
+    grid.innerHTML = '';
+    grid.classList.add('mem-journal-infinite');
+    [all.slice(0, 5), all.slice(5)].forEach(function (rowCards, r) {
+      var row = document.createElement('div'); row.className = 'mem-journal-row';
+      var track = document.createElement('div'); track.className = 'mem-journal-track' + (r ? ' mem-journal-track--rev' : '');
+      rowCards.forEach(function (c) { track.appendChild(c); });
+      rowCards.forEach(function (c) {
+        var clone = c.cloneNode(true); clone.setAttribute('aria-hidden','true');
+        clone.querySelectorAll('a').forEach(function (a) { a.setAttribute('tabindex','-1'); });
+        track.appendChild(clone);
+      });
+      row.appendChild(track); grid.appendChild(row);
     });
   }
   function fixFooter() {
@@ -364,15 +418,19 @@ visible = true;
       bn.innerHTML = 'Natwar Rathore<small>Creative World</small>'; brand.appendChild(bn);
     }
     var bg = hero.querySelector('.hero__bg');
-    if (bg && !bg.querySelector('video') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData)) {
-      var v = document.createElement('video');
-      v.className = 'mem-hero-video'; v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true;
-      v.setAttribute('playsinline',''); v.setAttribute('aria-hidden','true');
-      v.poster = '/media/landor-hero-identity.svg?v=20270101ld1';
-      v.src = '/media/hero-ai-designer.mp4';
-      bg.insertBefore(v, bg.firstChild);
-      var im = bg.querySelector('img'); if (im) im.style.display = 'none';
-      v.play().catch(function(){});
+    if (bg) {
+      var v = bg.querySelector('video');
+      if (!v) {
+        v = document.createElement('video');
+        v.className = 'mem-hero-video'; v.muted = true; v.loop = true; v.playsInline = true;
+        v.setAttribute('playsinline',''); v.setAttribute('aria-hidden','true');
+        v.poster = '/media/hero-poster-800.webp';
+        v.src = '/media/hero-ai-designer.mp4';
+        bg.insertBefore(v, bg.firstChild);
+      }
+      var him = bg.querySelector('img'); if (him) him.remove();
+      v.muted = true; v.loop = true;
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) v.play().catch(function(){});
     }
     var tick = document.querySelector('.ticker--clients .ticker__track');
     if (tick && !tick.dataset.mem) {

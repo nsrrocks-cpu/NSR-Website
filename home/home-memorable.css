@@ -45,7 +45,7 @@
   min-height:100svh;display:flex;flex-direction:column;justify-content:center;
   padding-top:120px!important;
 }
-.hero__bg img{opacity:.30;filter:grayscale(.4) contrast(1.12) saturate(1.2);transform:scale(1.06)}
+.hero__bg img{opacity:.30;animation:none!important;transform:none!important}
 .hero__bg::after{
   content:"";position:absolute;inset:0;
   background:
@@ -376,7 +376,7 @@ html[data-theme="light"] .mem-canvas--fixed{opacity:.55}
 /* attractive hero title + video bg */
 .hero__title{font-family:'Sofia Sans Extra Condensed',sans-serif!important;font-weight:200!important;letter-spacing:.01em!important;line-height:.92!important;text-transform:uppercase}
 .hero__title em{font-family:'Instrument Serif',serif!important;font-style:italic!important;text-transform:none!important;background:linear-gradient(92deg,#1D80C3,#6A18F6 55%,#A3199A);-webkit-background-clip:text;background-clip:text;color:transparent!important}
-.hero__bg video.mem-hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45;filter:saturate(1.15) contrast(1.05)}
+.hero__bg video.mem-hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:.55;animation:none!important;transform:none!important}
 html[data-theme="light"] .hero__bg video.mem-hero-video{opacity:.30}
 
 /* statement theme contrast + journal one line */
@@ -387,3 +387,27 @@ html[data-theme="dark"] .ld-statement__line,html[data-theme="dark"] .ld-statemen
 .journal__grid{display:grid!important;grid-template-rows:repeat(2,auto)!important;grid-auto-flow:column!important;grid-auto-columns:minmax(270px,320px)!important;overflow-x:auto!important;scroll-snap-type:x mandatory;padding-bottom:14px;gap:18px!important;scrollbar-width:thin}
 .journal__card{scroll-snap-align:start}
 @media(min-width:1100px){.journal__grid{grid-auto-columns:minmax(300px,1fr)!important}} .journal__card img{aspect-ratio:8/5;object-fit:cover;width:100%}
+
+/* straight hero video: no zoom, no slide */
+.hero__bg img,.hero__bg video{animation:none!important;transform:none!important}
+html[data-theme="light"] .hero__bg video.mem-hero-video{opacity:.38}
+/* work card lightbox */
+.mem-lightbox{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px}
+.mem-lightbox__backdrop{position:absolute;inset:0;background:rgba(4,6,16,.82);backdrop-filter:blur(6px)}
+.mem-lightbox__card{position:relative;max-width:760px;width:100%;max-height:92vh;overflow:auto;background:#0d1226;color:#fff;border-radius:20px;padding:18px;border:1px solid rgba(255,255,255,.16)}
+html[data-theme="light"] .mem-lightbox__card{background:#fff;color:#141c36}
+.mem-lightbox__media{width:100%;max-height:58vh;object-fit:cover;border-radius:14px;display:block;background:#000}
+.mem-lightbox__close{position:absolute;top:10px;right:10px;z-index:2;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:18px;cursor:pointer}
+.mem-lightbox__client{opacity:.75;text-transform:uppercase;letter-spacing:.18em;font-size:11px;margin:14px 0 4px}
+.mem-lightbox__card h3{margin:0 0 6px;font-size:24px}
+.mem-lightbox__cta{display:inline-block;margin-top:12px;padding:12px 18px;border-radius:999px;background:#25d366;color:#06281a;font-weight:700;text-decoration:none}
+
+/* Notes from studio: infinite scroll, 5 blogs on top row */
+.journal__grid.mem-journal-infinite{display:block!important;overflow:hidden!important;padding-bottom:6px}
+.mem-journal-row{overflow:hidden;margin-bottom:18px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.mem-journal-track{display:flex;gap:18px;width:max-content;animation:mem-journal-scroll 55s linear infinite}
+.mem-journal-track--rev{animation-direction:reverse;animation-duration:65s}
+.mem-journal-row:hover .mem-journal-track,.mem-journal-row:focus-within .mem-journal-track,.mem-journal-row:active .mem-journal-track{animation-play-state:paused}
+.mem-journal-track .journal__card{flex:0 0 min(320px,82vw)}
+@keyframes mem-journal-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){.mem-journal-track{animation:none}}
