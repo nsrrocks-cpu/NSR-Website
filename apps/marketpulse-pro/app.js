@@ -1271,13 +1271,17 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
   // Multi-timeframe agreement gate: a directional call needs the higher
   // timeframe trend on the same side. Walk-forward backtest (2027-01-01,
   // 3,222 steps): plan calls with higher-TF agreement hit ~53% next candle
-  // vs ~48-49% when the higher timeframe was neutral/against, so neutral or
-  // disagreeing higher-TF trend stays WAIT (conditional bracket still shown).
-  // If higher-TF data has not loaded yet, do not block on missing data.
+  // vs ~48-49% when the higher timeframe was neutral/against, so a
+  // disagreeing higher-TF trend stays WAIT (conditional bracket still
+  // shown). A genuinely strong move (|score| >= 55) is not blocked by a
+  // merely neutral higher timeframe, so clear moves can still call a
+  // direction. If higher-TF data has not loaded yet, do not block on
+  // missing data.
   try {
     var mtf = (typeof S !== 'undefined') ? S.mtf : null;
     if (dir !== 0 && mtf && mtf.key === S.mode + '|' + S.symbol && mtf.tf === higherTf(S.tf)) {
       if (mtf.dir === dir) basis += '; higher timeframe (' + mtf.tf.toUpperCase() + ') trend agrees';
+      else if (mtf.dir === 0 && Math.abs(sc) >= 55) basis += '; higher timeframe (' + mtf.tf.toUpperCase() + ') is neutral but the move is strong';
       else {
         basis = 'higher timeframe (' + mtf.tf.toUpperCase() + ') trend does not agree yet, so this stays a WAIT — wait for both timeframes to line up or a candle close beyond a trigger';
         dir = 0;
