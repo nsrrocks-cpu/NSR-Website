@@ -509,7 +509,7 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
 .volatilepanel{padding:14px 16px}
 .volhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .volhead h2{margin:0;font-size:16px}
-.vollist{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.vollist{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px;max-height:340px;overflow-y:auto;padding-right:4px}
 .volcard{display:flex;flex-direction:column;align-items:flex-start;gap:3px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--tx);text-align:left;cursor:pointer;min-height:44px}
 .volcard:hover{border-color:var(--ac)}
 .volsym{font-weight:800;font-size:15px}.volsym small{color:var(--mu);font-weight:600}

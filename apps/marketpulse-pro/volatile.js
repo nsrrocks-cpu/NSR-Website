@@ -77,7 +77,7 @@ function renderVolatile() {
       return { t: t, range: range, score: range * Math.log10(+t.quoteVolume) };
     })
     .sort(function (a, b) { return b.score - a.score; })
-    .slice(0, 6);
+    .slice(0, 15);
   if (!rows.length) { box.innerHTML = '<span class="muted small">Live volatile list unavailable right now.</span>'; return; }
   box.innerHTML = rows.map(function (r) {
     var t = r.t, v = verdict(t), chg = +t.priceChangePercent;
