@@ -32,7 +32,7 @@
 <link rel="icon" href="/favicon.ico?v=20261217b" sizes="16x16 32x32 48x48" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217b" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest?v=20261217b" />
-<link rel="stylesheet" href="style.css?v=20261227b">
+<link rel="stylesheet" href="style.css?v=20270101a">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebApplication","@id":"https://natwarrathore.in/apps/marketpulse-pro/#app","name":"MarketPulse Pro","url":"https://natwarrathore.in/apps/marketpulse-pro/","applicationCategory":"FinanceApplication","operatingSystem":"Any modern browser","browserRequirements":"Requires JavaScript","description":"Free stock and cryptocurrency analysis with Nifty 50 key levels — CPR, Camarilla and Fibonacci pivots, previous day/week/month levels, live charts, RSI, MACD, patterns, backtesting and risk tools.","inLanguage":"en-IN","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@id":"https://natwarrathore.in/#business"}},
@@ -177,6 +177,7 @@
         <button data-pane="levels">🎯 Levels &amp; Pivots</button>
         <button data-pane="backtest">🧪 Backtest</button>
         <button data-pane="risk">🛡️ Risk Calculator</button>
+        <button data-pane="checklist" id="subTabChecklist" hidden>✅ Before You Invest</button>
         <button data-pane="compare">⚖️ Compare</button>
         <button data-pane="picks">🏆 Top Picks</button>
         <button data-pane="news">📰 News &amp; Sentiment</button>
@@ -242,6 +243,21 @@
         </div>
         <div id="rkOut" class="rkout"></div>
         <p class="muted small">Quantity = risk amount ÷ distance to stop. Targets are reward:risk multiples of that distance. Set entry/stop from the chart or the ATR plan in Levels.</p>
+      </div>
+
+      <div class="subpane" id="pane-checklist" hidden>
+        <h3 style="margin-top:0">🤖 AI pre-investment checklist — what to verify before buying a stock</h3>
+        <p class="muted small" style="margin-top:0">The AI reads only price, volume, indicators, news headlines and this symbol’s own history. It <b>cannot</b> see the company’s books, management, valuation or your personal finances — those need your checks below.</p>
+        <div id="ckSummary" class="cksummary"></div>
+        <h3 class="lc-subhead">1) What the loaded stock data + AI can check</h3>
+        <div id="ckAuto" class="cklist"></div>
+        <h3 class="lc-subhead">2) What humans must verify — AI &amp; charts cannot check these</h3>
+        <div id="ckManual" class="cklist"></div>
+        <div class="ck-actions">
+          <button id="ckReset" class="ghost">Reset ticked checks</button>
+          <span class="muted small">Ticks save in this browser per symbol. Checklist is educational, not investment advice.</span>
+        </div>
+        <div class="truthbox"><b>AI angle:</b> AI is good at speed, consistency and spotting patterns in past prices; it is blind to fraud, debt, governance, competitive moats, valuation and taxes. Treat AI output as one input, verify every human check independently, and never invest borrowed money or money you can’t afford to lose.</div>
       </div>
 
       <div class="subpane" id="pane-compare" hidden>
@@ -411,6 +427,6 @@
 </div>
 
 <div id="toastBox"></div>
-<script src="app.js?v=20270101d"></script>
+<script src="app.js?v=20270101e"></script>
 </body>
 </html>

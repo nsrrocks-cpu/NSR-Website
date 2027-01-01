@@ -416,3 +416,24 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
 .lc-ai-mom b{color:var(--tx)}
 @media(max-width:640px){.ai-plain-row{grid-template-columns:1fr;gap:2px}}
 @media(max-width:520px){.lc-forming{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:10px}.lc-candle-viz{width:36px;height:96px}.lc-candle-body{left:7px;right:7px}}
+
+/* stock AI pre-investment checklist */
+.cksummary{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.ckpill{font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--mu);line-height:1.4}
+.ckpill.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.ckpill.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.cklist{display:grid;gap:8px;margin:8px 0 14px}
+.ckitem{display:grid;grid-template-columns:24px minmax(0,1fr);gap:9px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font-size:13px;line-height:1.45}
+.ckitem b{display:block;color:var(--tx);margin-bottom:2px}
+.ckitem p{margin:0;color:var(--mu);font-size:12.5px;overflow-wrap:anywhere}
+.ckico{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;border:1px solid var(--line);line-height:1}
+.ck-pass .ckico{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.ck-warn .ckico{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.ck-na .ckico{color:var(--mu);border-color:var(--line)}
+.ckstat{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);margin-left:6px}
+.ck-pass .ckstat{color:var(--ok)} .ck-warn .ckstat{color:var(--warn)}
+.ckmanual{grid-template-columns:22px minmax(0,1fr);cursor:pointer;align-items:start}
+.ckmanual input[type="checkbox"]{width:16px;height:16px;padding:0;margin:2px 0 0;accent-color:var(--ac);border-radius:4px}
+.ckmanual.done{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 6%,var(--panel2))}
+.ck-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 10px}
+@media(max-width:640px){.ckitem{padding:9px 10px;gap:8px}}

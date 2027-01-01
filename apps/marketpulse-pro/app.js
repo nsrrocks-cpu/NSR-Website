@@ -360,6 +360,7 @@ var S = {
   pivotMethod: storage('mp_pivotMethod', 'classic'),
   watch: storage('mp_watch2', []),
   alerts: storage('mp_alerts2', []),
+  checklist: storage('mp_checklist1', {}),
   simpleView: storage('mp_simpleView', false),
   settings: {
     brand: storage('mp_brand', '') || 'MarketPulse',
@@ -3419,6 +3420,7 @@ function renderAiPlainCard(fc, ai, nxt) {
       '<div class="ai-plain-row"><small>Why AI thinks this (main clues)</small><div class="ai-clues">' + clueHtml + '</div><div class="muted small" style="margin-top:4px">↑ pushes price up · ↓ pushes price down</div></div>' +
       '<div class="ai-plain-row"><small>How much to trust it</small><div><b>' + esc(rel ? rel.label : 'Untested') + '</b> — ' + esc(rel ? rel.note : '') + ' Trained on ' + (rel ? rel.samples : ai.samples1) + ' past candles.</div></div>' +
       '<div class="ai-plain-row"><small>Server memory (learned across visits)</small><div>' + esc(aiMemoryPlainText(activeAiMemory())) + (S.chances && S.chances.memory && S.chances.memory.applied ? ' <b>Applied to next-candle odds: ' + (S.chances.memory.adjPp >= 0 ? '+' : '') + S.chances.memory.adjPp + ' pp calibration trim.</b>' : '') + '</div></div>' +
+      (S.mode === 'stock' ? '<div class="ai-plain-row"><small>Before you invest</small><div>AI reads price, volume and headlines only — it cannot verify <b>fundamentals, valuation, governance, taxes or your personal suitability</b>. Open the <b>✅ Before You Invest</b> tab for the full stock checklist.</div></div>' : '') +
     '</div>';
 }
 
@@ -4257,6 +4259,7 @@ function renderNews(items) {
   }).join('');
   S.newsListHtml = $('newsList').innerHTML;
   if (S.simpleView) renderSimpleView();
+  renderInvestorChecklist();
 }
 function renderChances() {
   var ch = S.chances;
@@ -4317,6 +4320,156 @@ function renderChances() {
     var lv = s.levels ? '<div>' + Object.keys(s.levels).map(function (k) { return '<div class="lv"><span>' + esc(k) + '</span><b>' + esc(s.levels[k]) + '</b></div>'; }).join('') + '</div>' : '';
     return '<div class="sugg ' + s.type + '"><span>' + s.icon + '</span><span><b>' + esc(s.title) + '</b>' + esc(s.detail) + lv + '</span></div>';
   }).join('') + '<p class="muted small">Suggestions are rule-based education, not financial advice. Always confirm on your broker/exchange and manage risk.</p>' : '<span class="muted">No strong suggestion right now — neutral conditions.</span>';
+}
+/* ---------- stock AI pre-investment checklist ---------- */
+var INVESTOR_MANUAL_CHECKS = [
+  { id: 'business', label: 'Business model & moat', detail: 'What does the company sell, who pays for it, and why won’t a competitor copy it? Read the latest annual report and investor presentation.' },
+  { id: 'financials', label: 'Financial statements', detail: 'Check 3–5 years of revenue/profit growth, operating margin, cash flow from operations, debt/equity, interest coverage and receivables. Profits without cash flow are a red flag.' },
+  { id: 'valuation', label: 'Valuation vs peers', detail: 'Compare P/E, P/B, EV/EBITDA and dividend yield with 3–5 listed peers and the company’s own 5-year average. A great company can still be a bad price.' },
+  { id: 'governance', label: 'Governance & ownership', detail: 'Promoter/insider holding and pledged shares, related-party transactions, auditor qualifications or changes, board independence and any regulatory actions.' },
+  { id: 'events', label: 'Events & exchange filings', detail: 'Check the next results date, dividends/splits/bonus, guidance, order wins, litigation and any corporate announcements on NSE/BSE or SEC filings.' },
+  { id: 'liquidity', label: 'Liquidity & tradability', detail: 'Average daily volume, delivery percentage, bid–ask spread, circuit limits and the F&O ban list (if any). Thin stocks can trap you at exit.' },
+  { id: 'costs', label: 'Costs, taxes & holding period', detail: 'Brokerage, STT, GST, stamp duty, DP charges and capital-gains tax depend on holding period and country. Confirm exact rules with your broker/CA.' },
+  { id: 'size', label: 'Position size, diversification & horizon', detail: 'Risk only 1–2% of capital per trade, avoid one-sector concentration, use money you won’t need for 5+ years, and keep an emergency fund separate.' },
+  { id: 'legit', label: 'Advice legitimacy', detail: 'Verify any adviser is registered with SEBI (or the local regulator), ignore “guaranteed returns” and tips, and cross-check news with official exchange filings.' }
+];
+function investorChecklist(st) {
+  st = st || S;
+  var candles = st.candles || [], ind = st.ind || {}, meta = st.meta || {}, scores = st.scores || null, ai = st.ai || null, plan = st.tradePlan || null;
+  var symbol = st.symbol || '', tf = st.tf || '1d';
+  var tickedMap = (st.checklist && typeof st.checklist === 'object' ? st.checklist : {})[symbol] || {};
+  var manual = INVESTOR_MANUAL_CHECKS.map(function (m) {
+    return { id: m.id, label: m.label, detail: m.detail, checked: !!tickedMap[m.id] };
+  });
+  var auto = [];
+  function add(id, label, status, detail) { auto.push({ id: id, label: label, status: status, detail: detail }); }
+  if (!candles.length) return { auto: auto, manual: manual, summary: null, empty: true };
+  var lastC = last(candles) || {};
+  var price = (meta.price != null && isFinite(meta.price) && meta.price > 0) ? meta.price : lastC.c;
+  var cur = meta.currency || '';
+  var s20 = ind.sma20 ? last(ind.sma20) : null, s50 = ind.sma50 ? last(ind.sma50) : null, s200 = ind.sma200 ? last(ind.sma200) : null;
+  var adx = ind.adx ? last(ind.adx) : null;
+  if (!(price > 0) || s20 == null || s50 == null) {
+    add('trend', 'Trend alignment', 'na', 'Not enough candles for moving averages on this timeframe — switch to 1D or 1W for a meaningful trend check.');
+  } else {
+    var aboveShort = price > s20 && price > s50, longOk = s200 == null ? true : price > s200;
+    var adxTxt = adx != null ? ' ADX ' + adx.toFixed(0) + (adx >= 25 ? ' (strong trend)' : adx >= 20 ? ' (developing trend)' : ' (weak/choppy trend)') + '.' : '';
+    if (aboveShort && longOk) add('trend', 'Trend alignment', 'pass', 'Price is above SMA20 (' + fmtPriceTxt(s20, cur) + '), SMA50 (' + fmtPriceTxt(s50, cur) + ')' + (s200 != null ? ' and SMA200 (' + fmtPriceTxt(s200, cur) + ')' : '') + '.' + adxTxt);
+    else if (!aboveShort && longOk) add('trend', 'Trend alignment', 'warn', 'Long-term trend is intact (above SMA200) but price is below SMA20/SMA50 — short-term pullback; wait for a reclaim or a confirmed reversal.' + adxTxt);
+    else if (aboveShort && !longOk) add('trend', 'Trend alignment', 'warn', 'Short-term bounce above SMA20/50, but price is still below SMA200 (' + fmtPriceTxt(s200, cur) + ') — long-term trend not repaired yet.' + adxTxt);
+    else add('trend', 'Trend alignment', 'warn', 'Price is below SMA20, SMA50' + (s200 != null ? ' and SMA200' : '') + ' — downtrend; buying here is catching a falling knife until the trend repairs.' + adxTxt);
+  }
+  var rsi = ind.rsi ? last(ind.rsi) : null, macdH = ind.macd && ind.macd.hist ? last(ind.macd.hist) : null;
+  if (rsi == null) add('momentum', 'Momentum quality', 'na', 'RSI/MACD not available yet — load more candles.');
+  else {
+    var momNote = ' RSI ' + rsi.toFixed(0) + (macdH != null ? ', MACD histogram ' + (macdH >= 0 ? 'positive' : 'negative') : '') + '.';
+    if (rsi >= 70) add('momentum', 'Momentum quality', 'warn', 'Overbought — RSI ' + rsi.toFixed(0) + ' (≥70): chasing here has poor risk/reward; wait for a dip or consolidation.' + momNote);
+    else if (rsi <= 30) add('momentum', 'Momentum quality', 'warn', 'Oversold — RSI ' + rsi.toFixed(0) + ' (≤30): downside momentum is stretched; only trust a bounce after price reclaims SMA20 or a bullish pattern confirms.' + momNote);
+    else if (rsi >= 45 && rsi <= 68 && (macdH == null || macdH >= 0)) add('momentum', 'Momentum quality', 'pass', 'Balanced momentum —' + momNote);
+    else add('momentum', 'Momentum quality', 'warn', 'Momentum is mixed or fading —' + momNote + ' Wait for alignment before entering.');
+  }
+  var pm = plan && plan.main ? plan.main : null;
+  if (!pm) add('plan', 'Entry, stop-loss & reward:risk', 'na', 'No trade plan yet — wait for more data or build one in the Entry & Exit tab.');
+  else {
+    var dirW = plan.biased ? (plan.dir > 0 ? 'long' : 'short') : 'conditional ' + (pm.dir > 0 ? 'long' : 'short');
+    var rr = pm.stopDist > 0 ? (pm.tgtDist / pm.stopDist) : (pm.rr || 1.5);
+    var chanceTxt = pm.chance != null ? ' Target-before-stop hit ' + pm.chance + '% of similar past setups.' : '';
+    var planTxt = 'Plan (' + dirW + '): trigger close ' + (pm.dir > 0 ? 'above ' : 'below ') + fmtPriceTxt(pm.trigger, cur) + ', stop-loss ' + fmtPriceTxt(pm.stop, cur) + ', target ' + fmtPriceTxt(pm.target1, cur) + ', reward:risk 1:' + Number(rr).toFixed(1) + '.' + chanceTxt;
+    if (plan.biased && (pm.chance == null || pm.chance >= 45)) add('plan', 'Entry, stop-loss & reward:risk', 'pass', planTxt + ' Never enter without the stop and position size.');
+    else if (!plan.biased) add('plan', 'Entry, stop-loss & reward:risk', 'warn', 'No confirmed direction — ' + planTxt + ' Wait for the breakout trigger (or no trade).');
+    else add('plan', 'Entry, stop-loss & reward:risk', 'warn', planTxt + ' Historical hit-rate is below half — the odds are not in your favour yet.');
+  }
+  var atr = ind.atr ? last(ind.atr) : null;
+  if (!(atr > 0) || !(price > 0)) add('volatility', 'Volatility & position sizing', 'na', 'ATR unavailable on this timeframe — check volatility yourself before sizing.');
+  else {
+    var atrPct = atr / price * 100;
+    var vTxt = 'ATR is ' + atrPct.toFixed(2) + '% of price per ' + tf.toUpperCase() + ' candle. Keep risk ≤1% of capital per trade and use the Risk Calculator to size the position.';
+    if (atrPct > 2) add('volatility', 'Volatility & position sizing', 'warn', (atrPct > 4 ? 'High volatility — ' : 'Moderate-to-high volatility — ') + vTxt);
+    else add('volatility', 'Volatility & position sizing', 'pass', 'Normal volatility — ' + vTxt);
+  }
+  var last20 = candles.slice(-20), avgV = 0;
+  last20.forEach(function (c) { avgV += (c.v || 0); });
+  avgV = last20.length ? avgV / last20.length : 0;
+  var lastV = lastC.v || 0;
+  if (!(avgV > 0) || !(lastV > 0)) add('volume', 'Volume & liquidity confirmation', 'na', 'Volume is zero or unavailable (normal for some indices) — verify average traded volume and bid–ask spread on the exchange.');
+  else {
+    var vr = lastV / avgV;
+    if (vr >= 1.2) add('volume', 'Volume & liquidity confirmation', 'pass', 'Latest volume is ' + vr.toFixed(1) + '× the 20-candle average — participation supports the move. Still check delivery % on the exchange.');
+    else if (vr < 0.6) add('volume', 'Volume & liquidity confirmation', 'warn', 'Latest volume is only ' + vr.toFixed(1) + '× the 20-candle average — weak participation; breakouts can fail without volume.');
+    else add('volume', 'Volume & liquidity confirmation', 'pass', 'Latest volume is ' + vr.toFixed(1) + '× the 20-candle average — normal participation; confirm liquidity on your exchange.');
+  }
+  if (meta.high52 != null && meta.low52 != null && meta.high52 > meta.low52 && isFinite(meta.high52) && isFinite(meta.low52)) {
+    var pos = (price - meta.low52) / (meta.high52 - meta.low52) * 100;
+    var posTxt = Math.max(0, Math.min(100, pos)).toFixed(0) + '% of the 52-week range (' + fmtPriceTxt(meta.low52, cur) + ' – ' + fmtPriceTxt(meta.high52, cur) + ').';
+    if (pos >= 90) add('range', 'Price location in 52-week range', 'warn', 'Near the 52-week high — ' + posTxt + ' Chasing highs needs strong confirmation; wait for a breakout or pullback.');
+    else if (pos <= 10) add('range', 'Price location in 52-week range', 'warn', 'Near the 52-week low — ' + posTxt + ' Cheap for a reason? Check fundamentals and news before averaging down.');
+    else add('range', 'Price location in 52-week range', 'pass', 'Mid-range — ' + posTxt + ' Not stretched at either extreme.');
+  } else add('range', 'Price location in 52-week range', 'na', '52-week high/low not available — check the yearly range on your exchange.');
+  var ns = st.newsSentiment;
+  if (ns && (ns.pos + ns.neg) >= 3) {
+    var mood = ns.neg > ns.pos ? 'negative' : ns.pos > ns.neg ? 'positive' : 'mixed/neutral';
+    var newsDetail = ns.pos + ' positive vs ' + ns.neg + ' negative recent headlines (' + mood + '). Read the actual stories and check the next results date and exchange filings before investing.';
+    if (ns.neg > ns.pos + 1) add('news', 'News & event risk', 'warn', 'Headlines skew negative — ' + newsDetail);
+    else add('news', 'News & event risk', ns.pos > ns.neg + 1 ? 'pass' : 'na', 'Headlines skew ' + mood + ' — ' + newsDetail);
+  } else add('news', 'News & event risk', 'na', 'Not enough headlines loaded — check the next results/earnings date, dividends, splits and exchange announcements manually.');
+  if (ai && ai.current) {
+    var rel = aiPlainReliability(ai);
+    if (rel && rel.acc != null && rel.base != null) {
+      add('ai', 'AI model reliability', rel.proven ? 'pass' : 'warn',
+        'Walk-forward check: right ' + rel.acc + '% vs ' + rel.base + '% baseline on ' + rel.n + ' unseen past candles (' + rel.label + '). Trained on ' + ai.samples1 + ' past candles. AI reads price/volume patterns only — never fundamentals, and its odds are not certainty.');
+    } else add('ai', 'AI model reliability', 'na', 'AI model has not been validated yet on unseen candles — do not rely on its lean.');
+  } else add('ai', 'AI model reliability', 'na', 'AI needs at least 90 candles on this timeframe to train and validate — not available yet.');
+  var mem = st.aiMemory || (st === S ? activeAiMemory() : null);
+  if (mem && mem.n >= 8) {
+    add('aimemory', 'Server memory learning', mem.proven ? 'pass' : 'warn',
+      'Server memory has ' + mem.n + ' resolved forecasts' + (mem.acc != null && mem.baseAcc != null ? ': ' + mem.acc + '% direction hit vs ' + mem.baseAcc + '% baseline.' : '.') + (mem.proven ? ' Meets the skill gate — still odds, not certainty.' : ' Not yet a proven edge; it only trims calibration slightly.'));
+  }
+  var ex = meta.exchange || '';
+  var src = meta.priceSource || meta.src || '';
+  if (ex || meta.name) add('listing', 'Listing & quote sanity', ex ? 'pass' : 'warn',
+    'Loaded ' + (meta.name ? meta.name + ' (' : '') + symbol + (meta.name ? ')' : '') + (ex ? ' on ' + ex : '') + (cur ? ' · ' + cur : '') + (src ? ' · source: ' + src : '') + '. Confirm the ISIN / NSE-vs-BSE or ADR listing and that your broker shows the same price before ordering.');
+  else add('listing', 'Listing & quote sanity', 'na', 'Exchange metadata unavailable — verify the exact listing, ISIN and currency on your broker.');
+  var counts = { pass: 0, warn: 0, na: 0 };
+  auto.forEach(function (c) { counts[c.status] = (counts[c.status] || 0) + 1; });
+  return {
+    auto: auto, manual: manual,
+    summary: { pass: counts.pass, warn: counts.warn, na: counts.na, autoTotal: auto.length, manualDone: manual.filter(function (m) { return m.checked; }).length, manualTotal: manual.length }
+  };
+}
+function resetInvestorChecklist() {
+  S._ckManualKey = null;
+  var auto = $('ckAuto'), manual = $('ckManual'), sum = $('ckSummary');
+  if (auto) auto.innerHTML = '<span class="muted small">Loading stock data…</span>';
+  if (manual) manual.innerHTML = '';
+  if (sum) sum.innerHTML = '';
+}
+function renderInvestorChecklist(force) {
+  var pane = $('pane-checklist'); if (!pane || pane.hidden) return;
+  var boxAuto = $('ckAuto'), boxManual = $('ckManual'), sum = $('ckSummary');
+  if (!boxAuto || !boxManual) return;
+  var res = investorChecklist(S);
+  if (sum) {
+    if (res.summary) {
+      var mm = res.summary.manualDone + '/' + res.summary.manualTotal;
+      sum.innerHTML =
+        '<span class="ckpill ok">✓ ' + res.summary.pass + ' data checks OK</span>' +
+        '<span class="ckpill warn">! ' + res.summary.warn + ' to verify</span>' +
+        (res.summary.na ? '<span class="ckpill na">– ' + res.summary.na + ' not available</span>' : '') +
+        '<span class="ckpill ' + (res.summary.manualDone === res.summary.manualTotal ? 'ok' : 'warn') + '">☑ ' + mm + ' human checks ticked</span>';
+    } else sum.innerHTML = '';
+  }
+  function ico(st) { return st === 'pass' ? '✓' : st === 'warn' ? '!' : '–'; }
+  function stat(st) { return st === 'pass' ? 'Looks OK' : st === 'warn' ? 'Check' : 'Not available'; }
+  boxAuto.innerHTML = res.auto.length ? res.auto.map(function (c) {
+    return '<div class="ckitem ck-' + c.status + '"><span class="ckico">' + ico(c.status) + '</span><div><b>' + esc(c.label) + '<span class="ckstat">' + stat(c.status) + '</span></b><p>' + esc(c.detail) + '</p></div></div>';
+  }).join('') : '<span class="muted small">Waiting for stock data — load a symbol such as RELIANCE.NS, TCS.NS, ^NSEI or AAPL.</span>';
+  var mKey = S.mode + '|' + S.symbol;
+  if (force || S._ckManualKey !== mKey || !boxManual.children.length) {
+    boxManual.innerHTML = res.manual.map(function (m) {
+      return '<label class="ckitem ckmanual ' + (m.checked ? 'done' : '') + '"><input type="checkbox" data-ck="' + esc(m.id) + '"' + (m.checked ? ' checked' : '') + '><div><b>' + esc(m.label) + '</b><p>' + esc(m.detail) + '</p></div></label>';
+    }).join('');
+    S._ckManualKey = mKey;
+  }
 }
 /* ---------- entry & exit plan ---------- */
 function tfUnit() {
@@ -4495,6 +4648,7 @@ function resetPanels(title) {
   ['simpleTarget', 'simpleStop', 'simplePred', 'simpleChance', 'simpleAiPred', 'simpleAiMove', 'simpleAiAcc', 'simpleNextTime'].forEach(function (id) { var el = $(id); if (el) el.textContent = '—'; });
   var sAdvBox = $('simpleAdvice'); var sPat = sAdvBox && sAdvBox.querySelector ? sAdvBox.querySelector('.simplepattern') : null; if (sPat && sPat.parentNode) sPat.parentNode.removeChild(sPat);
   var sNews = $('simpleNews'); if (sNews) sNews.innerHTML = '<span class="muted small">Load a valid symbol to see news.</span>';
+  resetInvestorChecklist();
 }
 
 /* ---------- symbol suggestions (for not-found errors) ---------- */
@@ -4745,6 +4899,7 @@ function renderAll() {
   renderSimpleView();
   S._stockCands = [];
   renderChances();
+  renderInvestorChecklist();
   // Auto-fill / refresh the Entry & Exit plan from the unified trade plan
   // unless the user has manually edited the plan fields.
   if (!S._planManual && S.tradePlan && S.tradePlan.main) autoPlan();
@@ -4765,6 +4920,24 @@ function setModeUI() {
   inp.placeholder = S.mode === 'crypto' ? 'Search crypto… e.g. BTC, ETH, SOLANA'
     : S.mode === 'mcom' ? 'Search MCX: Gold, Silver, Crude Oil, Natural Gas, Copper, Zinc, Aluminium'
     : 'Search stocks & indices… e.g. NIFTY 50, RELIANCE, AAPL';
+  var ckTab = $('subTabChecklist');
+  if (ckTab) {
+    var isStock = S.mode === 'stock';
+    ckTab.hidden = !isStock;
+    if (!isStock) {
+      var ckPane = $('pane-checklist');
+      if (ckPane && !ckPane.hidden) {
+        ckPane.hidden = true;
+        $$('#subTabs button').forEach(function (b) {
+          var on = b.id === 'subTabChecklist' ? false : b.getAttribute('data-pane') === 'patterns';
+          b.classList.toggle('on', on);
+        });
+        var patPane = $('pane-patterns'); if (patPane) patPane.hidden = false;
+      }
+    } else {
+      renderInvestorChecklist();
+    }
+  }
   renderPopChips();
 }
 function renderPopChips() {
@@ -5680,12 +5853,36 @@ function init() {
   $$('#subTabs button').forEach(function (b) {
     b.addEventListener('click', function () {
       $$('#subTabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      ['patterns', 'levels', 'backtest', 'risk', 'compare', 'picks', 'news', 'plan', 'tm'].forEach(function (p) { $('pane-' + p).hidden = p !== b.getAttribute('data-pane'); });
+      ['patterns', 'levels', 'backtest', 'risk', 'compare', 'picks', 'news', 'plan', 'tm', 'checklist'].forEach(function (p) { $('pane-' + p).hidden = p !== b.getAttribute('data-pane'); });
       if (b.getAttribute('data-pane') === 'compare') renderCompare();
       if (b.getAttribute('data-pane') === 'picks') openPicks();
       if (b.getAttribute('data-pane') === 'plan') { if (!$('plEntry').value) autoPlan(); else recalcPlan(); }
       if (b.getAttribute('data-pane') === 'tm' && !$('tmEntry').value) tmUsePlan();
+      if (b.getAttribute('data-pane') === 'checklist') renderInvestorChecklist();
     });
+  });
+  // investor checklist ticks (saved per symbol in this browser)
+  var ckManualEl = $('ckManual');
+  if (ckManualEl) ckManualEl.addEventListener('change', function (ev) {
+    var cb = ev.target;
+    if (!cb || !cb.getAttribute || cb.getAttribute('data-ck') == null) return;
+    var sym = S.symbol || '';
+    if (!S.checklist || typeof S.checklist !== 'object') S.checklist = {};
+    if (!S.checklist[sym]) S.checklist[sym] = {};
+    if (cb.checked) S.checklist[sym][cb.getAttribute('data-ck')] = true;
+    else delete S.checklist[sym][cb.getAttribute('data-ck')];
+    save('mp_checklist1', S.checklist);
+    var row = cb.closest ? cb.closest('.ckmanual') : null;
+    if (row) row.classList.toggle('done', !!cb.checked);
+    renderInvestorChecklist();
+  });
+  var ckResetEl = $('ckReset');
+  if (ckResetEl) ckResetEl.addEventListener('click', function () {
+    var sym = S.symbol || '';
+    if (S.checklist && typeof S.checklist === 'object') delete S.checklist[sym];
+    save('mp_checklist1', S.checklist || {});
+    renderInvestorChecklist(true);
+    toast('Checklist ticks cleared for ' + sym);
   });
 
   // risk calculator (manual entry/stop/direction/currency must not be overwritten by live ticks)
@@ -5824,6 +6021,7 @@ window.MP = {
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
   cryptoSuggestions: cryptoSuggestions, stockSuggestions: stockSuggestions,
   mcomSuggestions: mcomSuggestions, mcomSuggestItems: mcomSuggestItems, mcxCrossItems: mcxCrossItems, mcomName: mcomName,
+  investorChecklist: investorChecklist, investorManualChecks: INVESTOR_MANUAL_CHECKS,
   MCX_UNIVERSE: MCX_UNIVERSE, MCX_ALIASES: MCX_ALIASES,
   MCX_CONVERSION: MCX_CONVERSION, mcomInr: mcomInr, applyMcomUnits: applyMcomUnits,
   MCX_TV: MCX_TV, fetchMcomQuote: fetchMcomQuote, anchorMcomToTv: anchorMcomToTv,
