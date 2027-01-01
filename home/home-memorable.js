@@ -311,7 +311,7 @@ visible = true;
   }
   function fixJournal() {
     var grid = document.querySelector('.journal__grid');
-    if (!grid || grid.dataset.memJournal === 'infinite5') return;
+    if (!grid || grid.classList.contains('mem-journal-infinite')) return;
     var cards = grid.querySelectorAll('.journal__card');
     if (!cards.length) return;
     grid.dataset.memJournal = 'infinite5';
@@ -379,9 +379,9 @@ visible = true;
     var hero = document.querySelector('.hero');
     if (!hero) return false;
     var title = hero.querySelector('.hero__title');
-    if (title && title.dataset.mem !== '1') { title.innerHTML = TITLE; title.dataset.mem = '1'; }
+    if (title && title.textContent.indexOf('Seen once') < 0) { title.innerHTML = TITLE; title.dataset.mem = '1'; }
     var lede = hero.querySelector('.hero__lede');
-    if (lede && lede.dataset.mem !== '1') { lede.innerHTML = LEDE; lede.dataset.mem = '1'; }
+    if (lede && lede.textContent.trim().length > 170) { lede.innerHTML = LEDE; lede.dataset.mem = '1'; }
     var oldGhost = hero.querySelector('.mem-ghost');
     if (oldGhost) oldGhost.remove();
     if (!document.querySelector('.mem-canvas--fixed')) initParticles(hero);
@@ -447,13 +447,21 @@ visible = true;
   }
   function boot() {
     apply();
-    var tries = 0;
+    /* Persistent + throttled: React re-renders can land minutes later
+       (theme/filter/scroll) and wipe hero video, journal rows and
+       lightbox listeners; keep restoring, one pass per frame max. */
+    var pending = false;
     var mo = new MutationObserver(function () {
-      apply();
-      if (++tries > 80) mo.disconnect();
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(function () { pending = false; apply(); });
     });
     mo.observe(document.body, { childList: true, subtree: true });
-    setTimeout(function () { mo.disconnect(); apply(); }, 15000);
+    var tries = 0;
+    var timer = setInterval(function () {
+      apply();
+      if (++tries > 40) clearInterval(timer);
+    }, 500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
