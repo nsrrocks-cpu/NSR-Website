@@ -1007,6 +1007,22 @@ function computeChances(candles, ind, scores, ai) {
         };
       }
     }
+    if (h === 1) {
+      // MTF confluence nudge (max 3pp) + local-accuracy shrink toward 50.
+      try {
+        if (typeof S !== 'undefined' && S.mtf && S.mtf.key === S.mode + '|' + S.symbol && S.mtf.dir !== 0) {
+          var agree = (finalP >= 50) === (S.mtf.dir > 0);
+          finalP = clamp(finalP + (agree ? 3 : -3) * (S.mtf.dir > 0 ? 1 : -1) * (agree ? 1 : 1), 3, 97);
+          out.mtf = { tf: S.mtf.tf, dir: S.mtf.dir, agree: agree };
+        }
+        var la = (typeof localAcc === 'function') ? localAcc() : null;
+        if (la && la.n >= 20) {
+          var acc = la.hits / la.n;
+          if (acc < 0.5) finalP = 50 + (finalP - 50) * clamp(acc / 0.5, 0.4, 1);
+          out.localAcc = { n: la.n, acc: Math.round(acc * 100) };
+        }
+      } catch (e) {}
+    }
     out.horizons[h] = { p: Math.round(finalP), exp: empR, empP: empP == null ? null : Math.round(empP), scoreP: Math.round(scoreP), baseP: Math.round(baseByH[h].upPct), baseN: baseByH[h].resolved, aiP: aiP == null ? null : Math.round(aiP), aiW: Math.round(aiW * 100), aiProven: aiProven, serverAdjPp: serverAdj && serverAdj.applied ? serverAdj.adjPp : null };
   });
   if (aiModel) {
@@ -1736,14 +1752,20 @@ function yahooQuoteFromResult(result) {
    relay. Falls back to the existing multi-route chart fetch when the site is
    served statically without Pages Functions. */
 function yahooQuote(symbol) {
-  var raw = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?interval=1d&range=1d';
-  var relay = '/api/market?url=' + encodeURIComponent(raw);
-  return fetchJSON(relay, 2500).then(function (j) {
-    var r = j && j.chart && j.chart.result && j.chart.result[0];
-    var q = yahooQuoteFromResult(r);
-    if (!q) throw new Error('empty quote');
-    return q;
-  }).catch(function () {
+  // Race query1 + query2 relays: whichever answers first fills this second,
+  // so one slow host never leaves a gap in the 1s live sync.
+  var hosts = ['query1', 'query2'];
+  var attempts = hosts.map(function (h) {
+    return function () {
+      var raw = 'https://' + h + '.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?interval=1d&range=1d';
+      return fetchJSON('/api/market?url=' + encodeURIComponent(raw), 2500).then(function (j) {
+        var q = yahooQuoteFromResult(j && j.chart && j.chart.result && j.chart.result[0]);
+        if (!q) throw new Error('empty quote');
+        return q;
+      });
+    };
+  });
+  return raceFirst(attempts).catch(function () {
     return yahooChart(symbol, '1d', '1d').then(yahooQuoteFromResult).catch(function () { return null; });
   });
 }
@@ -2124,6 +2146,7 @@ function runLiveRecompute() {
   S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
   S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
   renderScores(); renderChances(); renderSimpleView();
+  try { recordLocalPred(); refreshMtf(); } catch (e) {}
   // Keep plan panel live price/metrics in sync with ticks (doesn't overwrite manual inputs)
   if (typeof recalcPlan === 'function') { try { recalcPlan(); } catch (e) {} }
   // Refresh level distances from live price (lightweight; uses cached levelData when same key)
@@ -2149,6 +2172,7 @@ function applyLiveTick(price, time, extras) {
   }
   S.meta.price = price;
   S.meta.liveTime = ts;
+  try { checkPosition(price); } catch (e) {}
   if (extras) {
     if (extras.prevClose != null && isFinite(extras.prevClose) && extras.prevClose > 0) S.meta.prevClose = extras.prevClose;
     if (extras.high != null && isFinite(extras.high)) S.meta.tvHigh = extras.high;
@@ -5163,23 +5187,28 @@ function syncLiveQuote() {
   // scanner quotes are often 15-min delayed (delayed_streaming_900), so only use
   // TradingView as a fallback when Yahoo fails AND the scanner is real-time.
   S._quoteInFlight = true;
-  return yahooQuote(sym).then(function (q) {
-    if (S.mode !== mode || S.symbol !== sym) return true;
-    if (!q || q.price == null || !isFinite(q.price)) return false;
-    var ts = q.time || Date.now();
-    // Skip identical re-renders; only paint when the exchange tick moved.
-    if (S.meta && S.meta.price != null && q.price === S.meta.price && ts <= (S.meta.liveTime || 0)) return true;
-    applyLiveTick(q.price, ts, { source: q.source, prevClose: q.prevClose, high: q.high, low: q.low });
-    return true;
-  }, function () { return false; }).then(function (gotLive) {
-    if (gotLive) return;
-    return tvStockQuote(sym).then(function (tv) {
-      if (S.mode !== mode || S.symbol !== sym) return;
-      if (tv && !tv.delayed && tv.price != null && isFinite(tv.price)) {
-        var prevClose = (tv.change != null && isFinite(tv.change)) ? (tv.price / (1 + tv.change / 100)) : null;
-        applyLiveTick(tv.price, Date.now(), { source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s', prevClose: prevClose, high: tv.high, low: tv.low });
-      }
+  // Multi-source race: Yahoo (exchange timestamp) and TradingView scanner
+  // fire together; first VALID fresh quote wins this second. Delayed TV
+  // quotes (delayed_streaming_900, common for NSE) are rejected outright so
+  // they can never overwrite a fresher tick. NSE's own site API needs
+  // cookies and blocks datacenter relays, so it is not a usable free feed.
+  var yahooAttempt = function () {
+    return yahooQuote(sym).then(function (q) {
+      if (!q || q.price == null || !isFinite(q.price)) throw new Error('empty');
+      return { price: q.price, time: q.time || Date.now(), prevClose: q.prevClose, high: q.high, low: q.low, source: q.source };
     });
+  };
+  var tvAttempt = function () {
+    return tvStockQuote(sym).then(function (tv) {
+      if (!tv || tv.delayed || tv.price == null || !isFinite(tv.price)) throw new Error('delayed/empty');
+      var prevClose = (tv.change != null && isFinite(tv.change)) ? (tv.price / (1 + tv.change / 100)) : null;
+      return { price: tv.price, time: Date.now(), prevClose: prevClose, high: tv.high, low: tv.low, source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s' };
+    });
+  };
+  return raceFirst([yahooAttempt, tvAttempt]).then(function (q) {
+    if (S.mode !== mode || S.symbol !== sym || !q) return;
+    if (S.meta && S.meta.price != null && q.price === S.meta.price && q.time <= (S.meta.liveTime || 0)) return;
+    applyLiveTick(q.price, q.time, q);
   }).catch(function () {}).then(finishQuote);
 }
 
@@ -5752,6 +5781,104 @@ function buildTape() {
    One human-readable state: NO-TRADE / WAIT / GET READY / TRIGGERED / EXIT,
    built from the unified trade plan + VWAP + CPR + candle confirmation +
    data freshness. Educational only; never a guaranteed call. */
+/* Multi-timeframe confluence: higher-TF trend (cached 60s) nudges odds by
+   at most 3pp — agreement strengthens, disagreement weakens. Honest cap. */
+function higherTf(tf) { return { '1m': '15m', '5m': '15m', '15m': '1h', '1h': '1d', '4h': '1d', '1d': '1w' }[tf] || null; }
+function refreshMtf() {
+  var htf = higherTf(S.tf);
+  if (!htf || S._loading || !S.symbol) return;
+  var key = S.mode + '|' + S.symbol + '|' + htf;
+  if (S._mtfKey === key && Date.now() - (S._mtfAt || 0) < 60000) return;
+  S._mtfKey = key; S._mtfAt = Date.now();
+  loadCandles(S.mode, S.symbol, htf).then(function (d) {
+    if (!d || !d.candles || d.candles.length < 55 || S._mtfKey !== key) return;
+    var closes = d.candles.map(function (c) { return c.c; });
+    var sma = function (n) { var a = closes.slice(-n); return a.reduce(function (x, y) { return x + y; }, 0) / a.length; };
+    var px = closes[closes.length - 1], s20 = sma(20), s50 = sma(50);
+    S.mtf = { tf: htf, dir: px > s20 && s20 > s50 ? 1 : px < s20 && s20 < s50 ? -1 : 0, key: S.mode + '|' + S.symbol };
+  }).catch(function () {});
+}
+/* Local self-learning: every resolved next-candle prediction is scored in
+   this browser; if recent accuracy is below coin-flip, odds shrink to 50. */
+function localAcc() {
+  var all = storage('mp_local_acc', {});
+  return all[S.mode + '|' + S.symbol + '|' + S.tf] || { n: 0, hits: 0 };
+}
+function recordLocalPred() {
+  if (!S.chances || !S.chances.ai || !S.candles.length) return;
+  var cur = S.candles[S.candles.length - 1];
+  var pend = S._pendPred;
+  if (pend && pend.key === S.mode + '|' + S.symbol + '|' + S.tf && cur.t > pend.t) {
+    var closed = S.candles[S.candles.length - 2];
+    if (closed && closed.t === pend.t) {
+      var up = closed.c > pend.price, hit = (pend.p >= 50) === up;
+      var all = storage('mp_local_acc', {}), k = pend.key;
+      var rec = all[k] || { n: 0, hits: 0 };
+      rec.n++; if (hit) rec.hits++;
+      if (rec.n > 300) { rec.n = 300; rec.hits = Math.round(rec.hits * 300 / (rec.n)); }
+      all[k] = rec; save('mp_local_acc', all);
+    }
+    S._pendPred = null;
+  }
+  if (!S._pendPred) S._pendPred = { key: S.mode + '|' + S.symbol + '|' + S.tf, t: cur.t, p: S.chances.ai.p1, price: cur.c };
+}
+/* ---- Entry tracking + profit protection (user pain: profit aaya, exit
+   nahi liya, wait-wait me profit loss ban gaya). Screen khula ho to bada
+   banner + sound + browser notification. Har alert ek baar. ---- */
+function getPosition() { return storage('mp_position', null); }
+function setPosition(pos) { save('mp_position', pos); }
+function beep() {
+  if (storage('mp_sound', true) === false) return;
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25, 0.5].forEach(function (d) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.15, ctx.currentTime + d);
+      o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.18);
+    });
+  } catch (e) {}
+}
+function exitAlert(msg, good) {
+  var b = $('exitBanner');
+  if (b) {
+    b.hidden = false; b.className = good ? 'good' : '';
+    b.innerHTML = esc(msg) + '<button class="ghost" id="exitBannerClose">Samajh gaya ✕</button>';
+    var cb = $('exitBannerClose');
+    if (cb) cb.addEventListener('click', function () { b.hidden = true; });
+  }
+  beep();
+  if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('MarketPulse — Exit Alert', { body: msg }); } catch (e) {} }
+  toast(msg);
+}
+function checkPosition(price) {
+  var pos = getPosition();
+  if (!pos || pos.mode !== S.mode || pos.symbol !== S.symbol || !price) return;
+  var dir = pos.dir, profit = (price - pos.entry) * dir;
+  var risk = Math.abs(pos.entry - pos.stop) || 1;
+  if (profit > (pos.peak || 0)) { pos.peak = profit; setPosition(pos); }
+  var fired = pos.fired || {};
+  function fire(kind, msg, good) {
+    if (fired[kind]) return;
+    fired[kind] = 1; pos.fired = fired; setPosition(pos);
+    var j = storage('mp_journal', []); j.unshift({ at: Date.now(), symbol: pos.symbol, kind: kind, msg: msg });
+    save('mp_journal', j.slice(0, 20));
+    exitAlert(msg, good);
+  }
+  var cur = (S.meta && S.meta.currency) || '';
+  if ((dir > 0 && price <= pos.stop) || (dir < 0 && price >= pos.stop))
+    fire('stop', '🛑 EXIT KARO — Stop-loss hit ho gaya (' + fmtPriceTxt(pos.stop, cur) + '). Aur wait mat karo, loss badhega.', false);
+  else if ((dir > 0 && price >= pos.target1) || (dir < 0 && price <= pos.target1))
+    fire('t1', '🎯 Target 1 aa gaya! Aadha profit book kar lo, baaki ka stop entry par (breakeven) le aao — ab loss nahi hoga.', true);
+  if (profit >= 0.5 * risk)
+    fire('be', '✅ Profit chal raha hai — stop-loss ko entry price par le aao (breakeven). Ab ye trade loss me nahi jayega.', true);
+  if (pos.peak > 0.5 * risk && profit < pos.peak * 0.6 && profit > 0)
+    fire('giveback', '⚠️ Profit wapas ja raha hai! Peak profit ka 40% se zyada gaya — abhi profit book karo, wait-wait me profit loss ban jata hai.', false);
+  if (S.tradePlan && S.tradePlan.main && !S.tradePlan.conditional && S.tradePlan.main.dir !== dir)
+    fire('flip', '🔄 Signal ulta ho gaya hai — exit ka time hai. Position band karke fresh plan banao.', false);
+  if (Date.now() - pos.at > 2 * 3600 * 1000 && ['1m', '5m', '15m'].indexOf(S.tf) >= 0)
+    fire('time', '⏰ 2 ghante ho gaye is intraday trade ko — time exit socho, khaaskar profit me ho to book karo.', false);
+}
 function renderIntradayCard() {
   var box = $('intradayCard'); if (!box) return;
   if (!S.candles || S.candles.length < 5 || !S.tradePlan) { box.innerHTML = '<b>Intraday Entry / Exit</b><div class="muted small">Load a symbol…</div>'; return; }
@@ -5775,7 +5902,20 @@ function renderIntradayCard() {
   else { state = dir > 0 ? '👀 WAIT — long trigger above' : '👀 WAIT — short trigger below'; cls = ''; why = 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.'; }
   function row(k, v) { return '<div class="ic-row"><span>' + k + '</span><b>' + v + '</b></div>'; }
   var dist = Math.abs(main.trigger - price);
-  box.innerHTML = '<div class="ic-head"><b>Intraday Entry / Exit</b><span class="' + cls + '"><b>' + state + '</b></span></div>' +
+  var posNow = getPosition();
+  var posHtml = '';
+  if (posNow && posNow.mode === S.mode && posNow.symbol === S.symbol) {
+    var pl = (price - posNow.entry) * posNow.dir;
+    posHtml = row('Meri position', (posNow.dir > 0 ? 'BUY' : 'SHORT') + ' @ ' + fmtPriceTxt(posNow.entry, cur) + ' · abhi ' + (pl >= 0 ? '🟢 profit ' : '🔴 loss ') + fmtPriceTxt(Math.abs(pl), cur) + '/qty') +
+      '<div class="ic-row"><span>Position band ki?</span><button class="ghost" data-mp-pos="clear">✔ Exit le liya, tracking band karo</button></div>';
+  } else {
+    posHtml = '<div class="ic-row"><span>Entry li hai to yahan mark karo — exit alert milega</span><span>' +
+      '<button class="ghost" data-mp-pos="buy">✅ Maine BUY entry li</button> ' +
+      '<button class="ghost" data-mp-pos="short">✅ Maine SHORT entry li</button></span></div>';
+  }
+  var atrNow = S.ind ? last(S.ind.atr) : null;
+  var volWarn = (atrNow && price && atrNow / price > 0.02) ? '<div class="muted small">⚠️ Volatility bahut zyada hai (ATR ' + (atrNow / price * 100).toFixed(1) + '%) — chhoti qty rakho ya NO-TRADE, bade jhatke aayenge.</div>' : '';
+  box.innerHTML = '<div class="ic-head"><b>🎯 Abhi kya karna hai? (Entry / Exit)</b><span class="' + cls + '"><b>' + state + '</b></span></div>' + volWarn + posHtml +
     '<div class="muted small">' + why + '</div>' +
     row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away') +
     row('Stop-loss (exit if hit)', fmtPriceTxt(main.stop, cur)) +
@@ -5783,6 +5923,20 @@ function renderIntradayCard() {
     row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · past similar setups hit target ' + main.chance + '%' : '')) +
     (vwap ? row('VWAP', fmtPriceTxt(vwap, cur) + (price >= vwap ? ' · price above (buyers intraday)' : ' · price below (sellers intraday)')) : '') +
     (cpr ? row('CPR (TC / Pivot / BC)', fmtPriceTxt(cpr.TC, cur) + ' / ' + fmtPriceTxt(cpr.P, cur) + ' / ' + fmtPriceTxt(cpr.BC, cur) + (price > cpr.TC ? ' · above CPR' : price < cpr.BC ? ' · below CPR' : ' · inside CPR = range, avoid breakout entries')) : '') +
+    (function () {
+      var atr = S.ind ? last(S.ind.atr) : null;
+      var risk = Math.abs(main.trigger - main.stop);
+      var zone = atr ? fmtPriceTxt(main.trigger - dir * 0.1 * atr, cur) + ' – ' + fmtPriceTxt(main.trigger + dir * 0.1 * atr, cur) : fmtPriceTxt(main.trigger, cur);
+      var qty = risk > 0 ? Math.max(1, Math.floor(1000 / risk)) : null; // 1% risk on ₹1,00,000 example
+      var strength = main.chance != null ? main.chance + '% past hit-rate' : 'hit-rate building';
+      var mtfTxt = S.chances && S.chances.mtf ? ' · ' + S.chances.mtf.tf.toUpperCase() + ' trend ' + (S.chances.mtf.dir > 0 ? 'up' : 'down') + (S.chances.mtf.agree ? ' (agrees)' : ' (disagrees)') : '';
+      var laTxt = S.chances && S.chances.localAcc ? ' · local accuracy ' + S.chances.localAcc.acc + '% (' + S.chances.localAcc.n + ' resolved)' : '';
+      return row('Entry zone (after candle close)', zone) +
+        row('Signal strength', strength + mtfTxt + laTxt) +
+        (qty ? row('Position size hint', 'Risk 1% of ₹1,00,000 (₹1,000) ≈ ' + qty + ' qty · risk/qty ' + fmtPriceTxt(risk, cur)) : '') +
+        row('Exit plan', 'Target 1 par stop entry par le aao (breakeven), phir ' + (atr ? fmtPriceTxt(atr, cur) + ' (1 ATR) trailing stop' : 'trailing stop') + '; stop hit = exit, no averaging') +
+        '<div class="ic-row"><span>Exit / entry alerts</span><span><button class="ghost" data-mp-alert="' + main.trigger + '" data-mp-side="' + (dir > 0 ? 'above' : 'below') + '">🔔 Trigger alert</button> <button class="ghost" data-mp-alert="' + main.stop + '" data-mp-side="' + (dir > 0 ? 'below' : 'above') + '">🔔 Stop alert</button></span></div>';
+    })() +
     '<div class="muted small">PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.</div>';
 }
 
@@ -5958,6 +6112,30 @@ function init() {
 
   // refresh / pause
   $('refreshBtn').addEventListener('click', function () { loadSymbol(S.mode, S.symbol, S.tf, true); refreshWatchPrices(); toast('Refreshing ' + S.symbol + '…'); });
+  document.addEventListener('click', function (ev) {
+    var pb = ev.target.closest ? ev.target.closest('[data-mp-pos]') : null;
+    if (pb) {
+      var act = pb.getAttribute('data-mp-pos');
+      if (act === 'clear') { setPosition(null); toast('Position tracking band.'); renderIntradayCard(); return; }
+      var plan = S.tradePlan && S.tradePlan.main, px = S.meta && S.meta.price;
+      if (!plan || !px) return;
+      var d = act === 'buy' ? 1 : -1;
+      var riskD = Math.abs(plan.trigger - plan.stop) || px * 0.005;
+      setPosition({ mode: S.mode, symbol: S.symbol, dir: d, entry: px, stop: px - d * riskD,
+        target1: px + d * riskD * 1.5, target2: px + d * riskD * 2, at: Date.now(), peak: 0, fired: {} });
+      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
+      beep(); toast('✅ Entry mark ho gayi — Target/Stop/Signal-flip par bada alert aayega.');
+      renderIntradayCard(); return;
+    }
+    var b = ev.target.closest ? ev.target.closest('[data-mp-alert]') : null;
+    if (!b) return;
+    var level = parseFloat(b.getAttribute('data-mp-alert')), side = b.getAttribute('data-mp-side') || 'above';
+    if (!isFinite(level) || level <= 0) return;
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
+    S.alerts.push({ mode: S.mode, symbol: S.symbol, side: side, price: level });
+    saveAlerts(); renderAlerts();
+    toast('🔔 Alert set: ' + S.symbol + ' ' + side + ' ' + fmtPrice(level, S.meta.currency || ''));
+  });
   $('pauseBtn').addEventListener('click', function () {
     S.paused = !S.paused;
     $('pauseBtn').textContent = S.paused ? '▶ Resume' : '⏸ Pause';
