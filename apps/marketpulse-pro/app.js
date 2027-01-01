@@ -4870,11 +4870,11 @@ function stockSuggestions(q) {
   return out.slice(0, 5);
 }
 function friendlyErrorHTML(mode, symbol, message) {
-  var reason = 'Network or data-source problem.';
+  var reason = 'Price data could not load. Check your internet, then tap Refresh. The market may also be closed.';
   var m = String(message || '');
   if (/invalid symbol/i.test(m)) reason = mode === 'crypto' ? 'This USDT pair does not exist on Binance (it may be delisted, or traded against a different quote).' : 'This symbol was not found.';
-  else if (/HTTP 400/.test(m)) reason = 'The data source rejected this symbol (HTTP 400).';
-  else if (/HTTP 404/.test(m)) reason = 'Symbol not found (404).';
+  else if (/HTTP 400/.test(m)) reason = 'This name was not found. Check the spelling, or tap a suggestion below.';
+  else if (/HTTP 404/.test(m)) reason = 'This name was not found. Check the spelling, or tap a suggestion below.';
   else if (m) reason = m.replace(/^\{"code".*$/, 'Data-source error.').slice(0, 160);
   var sugs = mode === 'crypto' ? cryptoSuggestions(symbol) : mode === 'mcom' ? mcomSuggestions(symbol) : stockSuggestions(symbol);
   var chips = sugs.map(function (s) {
@@ -5096,9 +5096,9 @@ function setModeUI() {
   $('tabCrypto').setAttribute('aria-pressed', String(S.mode === 'crypto'));
   $('tabMcom').setAttribute('aria-pressed', String(S.mode === 'mcom'));
   var inp = $('searchInput');
-  inp.placeholder = S.mode === 'crypto' ? 'Search crypto… e.g. BTC, ETH, SOLANA'
-    : S.mode === 'mcom' ? 'Search MCX: Gold Mini, Crude Oil Mini, Silver, Natural Gas, Copper'
-    : 'Search stocks & indices… e.g. NIFTY 50, RELIANCE, AAPL';
+  inp.placeholder = S.mode === 'crypto' ? 'Type a coin name… Bitcoin, Ethereum, Solana'
+    : S.mode === 'mcom' ? 'Type a name… Gold, Gold Mini, Silver, Crude Oil Mini'
+    : 'Type a name… Nifty, Reliance, Tata Motors, Apple';
   var ckTab = $('subTabChecklist');
   if (ckTab) {
     var isStock = S.mode === 'stock';
@@ -6157,7 +6157,7 @@ function renderIntradayCard() {
     posHtml = row('My position', (posNow.dir > 0 ? 'BUY' : 'SHORT') + ' @ ' + fmtPriceTxt(posNow.entry, cur) + ' · now ' + (pl >= 0 ? '🟢 profit ' : '🔴 loss ') + fmtPriceTxt(Math.abs(pl), cur) + '/qty') +
       '<div class="ic-row"><span>Closed the position?</span><button class="ghost" data-mp-pos="clear">✔ I exited, stop tracking</button></div>';
   } else {
-    posHtml = '<div class="ic-row"><span>Took an entry? Mark it here to get exit alerts</span><span>' +
+    posHtml = '<div class="ic-row"><span>Already bought/sold in your app? Mark it here to get exit alerts (this does not place any order)</span><span>' +
       '<button class="ghost" data-mp-pos="buy">✅ I took BUY entry</button> ' +
       '<button class="ghost" data-mp-pos="short">✅ I took SHORT entry</button></span></div>';
   }
@@ -6553,6 +6553,16 @@ function init() {
   // init simple view state
   $('simpleBtn').classList.toggle('active', S.simpleView);
   renderSimpleView();
+  // plain-English help, bigger text, first-visit strip (normal-human personas)
+  if ($('helpBtn')) $('helpBtn').addEventListener('click', function () { $('helpModal').hidden = false; });
+  if ($('closeHelp')) $('closeHelp').addEventListener('click', function () { $('helpModal').hidden = true; });
+  if ($('helpModal')) $('helpModal').addEventListener('click', function (ev) { if (ev.target === $('helpModal')) $('helpModal').hidden = true; });
+  var bigText = storage('mp_bigText', false);
+  function applyBigText() { document.body.classList.toggle('bigtext', !!bigText); if ($('bigTextBtn')) $('bigTextBtn').setAttribute('aria-pressed', String(!!bigText)); }
+  if ($('bigTextBtn')) $('bigTextBtn').addEventListener('click', function () { bigText = !bigText; save('mp_bigText', bigText); applyBigText(); toast(bigText ? 'Bigger text ON' : 'Bigger text OFF'); });
+  applyBigText();
+  if ($('firstHelp') && !storage('mp_firstHelpSeen', false)) $('firstHelp').hidden = false;
+  if ($('firstHelpClose')) $('firstHelpClose').addEventListener('click', function () { $('firstHelp').hidden = true; save('mp_firstHelpSeen', true); });
   $('settingsBtn').addEventListener('click', function () {
     $('brandInput').value = S.settings.brand; $('proxyInput').value = S.settings.proxy; $('refreshSel').value = String(S.settings.refresh);
     $('settingsModal').hidden = false;
