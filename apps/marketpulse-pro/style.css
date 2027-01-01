@@ -539,3 +539,21 @@ body.bigtext .small,body.bigtext .muted.small{font-size:15px}
 body.bigtext button,body.bigtext input,body.bigtext select{min-height:44px;font-size:16px}
 body.bigtext .clocks,body.bigtext .chartlegend,body.bigtext .ohlc{font-size:14.5px}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+
+/* Pro Desk */
+.mppro{margin-top:14px}.mppro h2 small{font-size:.55em;opacity:.7;font-weight:400}
+.mppro-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mppro-card{border:1px solid rgba(128,140,170,.35);border-radius:14px;padding:14px}
+.mppro-card h3{margin:0 0 10px;font-size:1rem}
+.mppro-card label{display:block;font-size:.8rem;opacity:.9;margin:8px 0}
+.mppro-card input,.mppro-card select,.mppro-card textarea{width:100%;box-sizing:border-box;margin-top:3px;padding:9px;border-radius:9px;border:1px solid rgba(128,140,170,.45);background:transparent;color:inherit;font:inherit}
+.mppro-btn{padding:9px 14px;border-radius:10px;border:0;cursor:pointer;font:inherit;font-weight:600;background:#6a18f6;color:#fff;margin:6px 0}
+.mppro-btn.ghost{background:transparent;border:1px solid rgba(128,140,170,.5);color:inherit;display:inline-block}
+.mppro-out{margin-top:10px;line-height:1.55;font-size:.92rem}
+.mppro-list{margin-top:8px;font-size:.9rem;line-height:1.7;word-break:break-word}
+.mppro-list button{background:none;border:0;color:inherit;cursor:pointer;opacity:.7}
+.mppro-note{font-size:.78rem;opacity:.75}
+.mppro-check{display:flex!important;gap:8px;align-items:flex-start}
+.mppro-check input{width:auto!important;margin-top:2px}
+.mppro-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;background:#141c36;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:92vw;text-align:center}
+@media(max-width:480px){.mppro-grid{grid-template-columns:1fr}}
