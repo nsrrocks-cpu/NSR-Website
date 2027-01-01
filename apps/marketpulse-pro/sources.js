@@ -10,27 +10,44 @@
   "use strict";
   var WORKER = "https://marketpulse-background-learning.nsrrocks.workers.dev/health";
   var SOURCES = [
-    ["Live data scanned", [
+    ["Live data scanned (public APIs, no key)", [
       ["Yahoo Finance", "NSE / BSE / MCX / global candles"],
-      ["Binance", "Crypto candles + live ticks (exchange public API)"],
-      ["Bybit", "Crypto live tick fallback"],
+      ["Binance", "Crypto candles + futures funding / open interest"],
+      ["Bybit", "Crypto ticks + linear funding / open interest"],
+      ["Kraken · Coinbase · OKX · KuCoin · Gate.io · Bitstamp · Deribit", "BTC price cross-checked across 7 exchanges — spread shows stress"],
+      ["CoinGecko", "Crypto market cap + BTC dominance"],
       ["Alternative.me", "Crypto Fear & Greed"],
-      ["FRED (US Fed)", "US 10Y yield, VIX, dollar index"]
+      ["mempool.space", "Bitcoin network fees / congestion"],
+      ["FRED (US Fed)", "US 10Y yield, VIX, dollar index"],
+      ["Frankfurter / ECB rates", "USD/INR reference FX"],
+      ["Open-Meteo", "Weather context (agri / MCX backdrop)"],
+      ["US Treasury FiscalData", "Treasury average interest rates"],
+      ["GDELT", "Discovers which news websites are reporting on Nifty/markets (domains only)"],
+      ["Federal Reserve RSS", "Official press-release headlines"]
     ]],
-    ["Official exchange files (free EOD)", [
-      ["NSE India", "Bhavcopy close + delivery % cross-check; no free live API"],
-      ["BSE India", "EOD files; no free live API"],
-      ["MCX", "EOD bhavcopy; live feed is licensed"]
+    ["Main exchanges where trading happens", [
+      ["NSE India · BSE India · MCX · NCDEX", "Official free EOD bhavcopy scanned (NSE close + delivery %); live feed is licensed"],
+      ["NYSE · Nasdaq · CME Group", "US equities/futures — live data licensed, link cross-check"],
+      ["LSE · Euronext · Deutsche Boerse", "UK/Europe — live data licensed, link cross-check"],
+      ["HKEX · SGX · JPX · KRX", "Asia — live data licensed, link cross-check (SGX trades Nifty futures)"],
+      ["ASX · TSX · Saudi Exchange · DFM/ADX", "Australia/Canada/Gulf — link cross-check"]
     ]],
-    ["Link / official widget only", [
+    ["Link / official widget only (no data API — never scraped)", [
+      ["Google Finance", "No public data API — use the Google Finance button above to cross-check"],
       ["Moneycontrol", "Terms forbid data reuse — open the site to cross-check"],
       ["TradingView", "Free Technical Analysis widget below; data extraction not allowed"],
-      ["Groww", "No public free market-data API"]
+      ["Groww · Investing.com · Reuters · Bloomberg", "Link cross-check only"]
     ]],
-    ["Broker API (your own account)", [
+    ["Broker / data API (your own account or key)", [
       ["Upstox / Angel One / Fyers", "Free live + historical data with own account and daily token"],
-      ["Zerodha Kite Connect", "Market data ₹500/month per app"],
-      ["DhanHQ", "Data API ₹499/month"]
+      ["Zerodha Kite Connect", "Market data \u20b9500/month per app"],
+      ["DhanHQ", "Data API \u20b9499/month"],
+      ["Alpha Vantage · Twelve Data · Polygon.io · Tiingo · FMP", "API with your own key"]
+    ]],
+    ["Auto-discovery (AI probes these itself, hourly)", [
+      ["HTX · MEXC · Bitfinex · Gemini · Crypto.com public APIs", "Probed for health; promoted to the scan only when proven"],
+      ["ECB Data · World Bank · BLS · SEC EDGAR · IMF", "Official macro/filings APIs probed"],
+      ["RBI · SEBI · PIB · ECB RSS · CoinDesk RSS", "Official/news feeds probed — headlines only, articles never copied"]
     ]]
   ];
 
@@ -74,6 +91,11 @@
     html += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">';
     html += '<a target="_blank" rel="noopener" style="padding:10px 14px;border:1px solid var(--border,#333);border-radius:999px;text-decoration:none" href="https://www.nseindia.com/get-quotes/equity?symbol=' + encodeURIComponent(plain) + '">Check on NSE ↗</a>';
     html += '<a target="_blank" rel="noopener" style="padding:10px 14px;border:1px solid var(--border,#333);border-radius:999px;text-decoration:none" href="https://www.moneycontrol.com/india/stockpricequote/' + encodeURIComponent(plain.toLowerCase()) + '">Check on Moneycontrol ↗</a>';
+    var gfMap = { "^NSEI": "NIFTY_50:INDEXNSE", "^NIFTYBANK": "NIFTY_BANK:INDEXNSE", "^NSEBANK": "NIFTY_BANK:INDEXNSE", "BTCUSDT": "BTC-USD", "ETHUSDT": "ETH-USD" };
+    var gf = gfMap[symbol] || (/\.NS$/.test(symbol) ? plain + ":NSE" : /\.BO$/.test(symbol) ? plain + ":BOM" : null);
+    var gfUrl = gf ? "https://www.google.com/finance/quote/" + encodeURIComponent(gf)
+                   : "https://www.google.com/finance/search?q=" + encodeURIComponent(plain);
+    html += '<a target="_blank" rel="noopener" style="padding:10px 14px;border:1px solid var(--border,#333);border-radius:999px;text-decoration:none" href="' + gfUrl + '">Check on Google Finance ↗</a>';
     if (tv) {
       html += '<a target="_blank" rel="noopener" style="padding:10px 14px;border:1px solid var(--border,#333);border-radius:999px;text-decoration:none" href="https://www.tradingview.com/symbols/' + encodeURIComponent(tv.replace(":", "-")) + '/">Check on TradingView ↗</a>';
       html += '<button id="mpTvBtn" type="button" style="padding:10px 14px;border:1px solid var(--border,#333);border-radius:999px;background:none;color:inherit;cursor:pointer;min-height:44px">TradingView technical rating</button>';
@@ -92,7 +114,9 @@
       "<li>Names the candlestick pattern (breakout, engulfing, hammer, doji…) and the regime (bull / bear / range).</li>" +
       "<li>Predicts next-candle direction as an honest % (capped 35–65%, never overconfident).</li>" +
       "<li>When the candle closes, scores itself — hit rate overall, per pattern and per regime.</li>" +
-      "<li>Weak patterns lose weight; odds shrink toward 50% when accuracy drops. Learning runs every 5 minutes on the server, even with this page closed.</li></ol>";
+      "<li>Weak patterns lose weight; odds shrink toward 50% when accuracy drops. Learning runs every 5 minutes on the server, even with this page closed.</li>" +
+      "<li>Every hour it auto-discovers sources: probes documented public APIs/RSS feeds for health and uses GDELT to see which news websites are reporting on the market. Only legal feeds are read — sites that forbid reuse are linked, never scraped.</li>" +
+      "<li>Context (funding rate, Fear &amp; Greed, VIX, BTC dominance, cross-exchange spread) is bucketed and learned too: if crowded-long or extreme-fear setups historically rose less, odds get a small learned nudge (max 3 points, needs 20+ samples).</li></ol>";
     html += '<p style="font-size:13px;opacity:.85;margin:10px 0 2px">Only free, legal routes are used. ' +
       "A site with no free data API is linked, not scraped, and no number is ever invented. " +
       "Broker-API data needs your own broker account and daily token, so it cannot be built into this public page.</p>";
@@ -178,12 +202,19 @@
           if (ctx.us10y && ctx.us10y.value != null) ctxBits.push("US 10Y " + ctx.us10y.value + "%");
           if (ctx.vix && ctx.vix.value != null) ctxBits.push("VIX " + ctx.vix.value);
           if (ctx.nseEod && ctx.nseEod.date) ctxBits.push("NSE official EOD " + ctx.nseEod.date);
+          if (ctx.btcCrossExchange && ctx.btcCrossExchange.spreadPct != null) ctxBits.push("BTC spread across " + ctx.btcCrossExchange.exchanges + " exchanges " + ctx.btcCrossExchange.spreadPct + "%");
+          if (ctx.binanceFunding && ctx.binanceFunding.fundingRate != null) ctxBits.push("BTC funding " + (ctx.binanceFunding.fundingRate * 100).toFixed(3) + "%");
+          if (ctx.coinGecko && ctx.coinGecko.btcDominance != null) ctxBits.push("BTC dominance " + ctx.coinGecko.btcDominance.toFixed(1) + "%");
+          if (ctx.usdInr && ctx.usdInr.usdInr != null) ctxBits.push("USD/INR " + ctx.usdInr.usdInr);
+          if (ctx.gdeltNews && ctx.gdeltNews.topDomains && ctx.gdeltNews.topDomains.length) ctxBits.push("News sites reporting: " + ctx.gdeltNews.topDomains.slice(0, 3).join(", "));
         }
         el.innerHTML =
           "<b>AI direction hit rate</b> (resolved past candles, background learning): " +
           esc(parts.length ? parts.join(" · ") : "building up") +
           (pats.length ? "<br><b>Pattern hit rates:</b> " + esc(pats.join(" · ")) : "") +
           (ctxBits.length ? "<br><b>Context scan:</b> " + esc(ctxBits.join(" · ")) : "") +
+          (run.context && run.context.discovery ? "<br><b>Auto-discovery:</b> " + esc(run.context.discovery.healthy.length + " of " + run.context.discovery.probed.length + " probed public feeds healthy (" + run.context.discovery.candidatesTotal + " candidates)") : "") +
+          (j.sourcesCount ? "<br><b>Sources registry:</b> " + esc(j.sourcesCount + " websites/exchanges/APIs with legal access routes") : "") +
           "<br><span style=\"opacity:.85\">Past hit rate is not a guarantee of the next candle.</span>";
       })
       .catch(function () {
