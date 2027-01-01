@@ -244,10 +244,25 @@ visible = true;
     });
   }
   function fixJournal() {
-    var imgs = ['/media/portfolio-clinic-logo.svg','/media/landor-cafe-bloom.svg','/media/portfolio-salon-logo.svg','/media/landor-realestate-haven.svg','/media/portfolio-business-cards.svg','/media/portfolio-brand-identity.svg'];
-    document.querySelectorAll('.journal__card img').forEach(function (im, i) {
-      if (im.dataset.mem) return; im.dataset.mem = '1';
-      im.src = imgs[i % imgs.length]; im.removeAttribute('srcset');
+    var grid = document.querySelector('.journal__grid');
+    if (!grid || grid.dataset.memJournal === '2rows') return;
+    var cards = grid.querySelectorAll('.journal__card');
+    if (!cards.length) return;
+    grid.dataset.memJournal = '2rows';
+    var DATA = [{"id": "dental-and-medical-clinic-logo-design-patient-trust-guide", "t": "Dental Clinic Logo Design: Build Patient Trust & More Bookings", "img": "/media/pixabay/clinic-1.svg?v=20270101px1", "x": "How clinics build a calm, authoritative identity from signboard to patient portal."}, {"id": "bakery-and-coffee-shop-brand-identity-cups-windows-guide", "t": "Coffee Shop Logo & Bakery Branding: Cups, Packaging & Signage", "img": "/media/pixabay/cafe-1.svg?v=20270101px1", "x": "Cup stamps, window type and warm packaging that make a cafe memorable."}, {"id": "hair-salon-and-medspa-brand-identity-monograms-foil-guide", "t": "Hair Salon Logo Design & Medspa Branding Guide", "img": "/media/pixabay/salon-1.svg?v=20270101px1", "x": "Elegant monograms and foil prints that turn first visits into regulars."}, {"id": "real-estate-and-architecture-firm-branding-hoardings-brochures", "t": "Real Estate Logo Design & Branding for Builders and Brokers", "img": "/media/pixabay/realestate-1.svg?v=20270101px1", "x": "Hoardings, brochures and property marks that sell site visits."}, {"id": "law-firm-and-accounting-practice-logo-design-authority-type", "t": "Law Firm Logo Design: Authority Branding for Lawyers & CPAs", "img": "/media/pixabay/law-1.svg?v=20270101px1", "x": "Calm serif wordmarks and executive stationery that convert retainers."}, {"id": "b2b-and-saas-startup-wordmarks-favicon-legibility-dark-mode", "t": "SaaS Logo Design: Wordmarks, Favicons & Dark-Mode Branding", "img": "/media/pixabay/office-1.svg?v=20270101px1", "x": "Geometric icons that stay crisp at 16px, in light and dark UI."}, {"id": "restaurant-menu-and-takeaway-packaging-design-repeat-orders", "t": "Restaurant Menu & Packaging Design That Gets Repeat Orders", "img": "/media/pixabay/restaurant-1.svg?v=20270101px1", "x": "Menus and takeaway boxes that turn delivery orders into direct traffic."}, {"id": "gym-and-pilates-studio-logo-systems-apparel-wall-stencils", "t": "Gym Logo Design: Fitness Branding, Apparel & Wall Graphics", "img": "/media/pixabay/gym-1.svg?v=20270101px1", "x": "Merchandise, wall stencils and apparel systems for fitness studios."}, {"id": "retail-and-d2c-packaging-labels-crowded-shelves-unboxing", "t": "Packaging Label Design for Retail & D2C Brands", "img": "/media/pixabay/packaging-1.svg?v=20270101px1", "x": "Labels that sell on crowded shelves and in unboxing reels."}, {"id": "boutique-hotel-and-venue-local-seo-photography-schema-direct-bookings", "t": "Boutique Hotel Branding & Local SEO for Direct Bookings", "img": "/media/pixabay/hotel-1.svg?v=20270101px1", "x": "Photography, schema and pages that bring direct bookings."}, {"id": "local-coaching-and-training-academy-marketing-guides-signage", "t": "Coaching Institute Logo, Brochure & Signage Design", "img": "/media/pixabay/education-1.svg?v=20270101px1", "x": "Course brochures and signage that fill enquiry desks."}, {"id": "auto-detailing-and-workshop-branding-bay-signage-fleet-badges", "t": "Auto Detailing Logo & Workshop Branding Guide", "img": "/media/pixabay/auto-1.svg?v=20270101px1", "x": "Bay signage, fleet badges and Google profile photos that ring phones."}];
+    var tpl = cards[cards.length - 1];
+    DATA.forEach(function (d, i) {
+      var card = cards[i];
+      if (!card) { card = tpl.cloneNode(true); card.classList.remove('journal__card--lead'); grid.appendChild(card); }
+      card.querySelectorAll('a[href*="?article="]').forEach(function (a) { a.href = '/blog/?article=' + d.id; });
+      var media = card.querySelector('.journal__media');
+      if (media) media.setAttribute('aria-label', 'Read ' + d.t);
+      var img = card.querySelector('img');
+      if (img) { img.src = d.img; img.removeAttribute('srcset'); img.removeAttribute('data-blog-alt-src'); img.alt = d.t + ' — logo design guide, photo from Pixabay'; img.loading = i < 2 ? 'eager' : 'lazy'; }
+      var title = card.querySelector('.journal__title a');
+      if (title) title.textContent = d.t;
+      var ex = card.querySelector('.journal__excerpt');
+      if (ex) ex.textContent = d.x;
     });
   }
   function fixFooter() {
