@@ -1,9 +1,14 @@
 /* Server-side learning memory for MarketPulse Pro AI.
    Stores resolved out-of-sample forecast outcomes, model/context snapshots and
    derives honest calibration / pattern context. Uses Cloudflare KV when bound
-   (MP_AI_KV or SITE_KV), otherwise a self-provisioned Telegraph-hosted JSON
-   document store is used as a fallback so server memory works without any
-   account setup. The client still trains its own walk-forward model on candle
+   (MP_AI_KV or SITE_KV), otherwise a Telegraph-hosted JSON document store is
+   used as a fallback ONLY when the MP_TELEGRAPH_TOKEN secret is set in the
+   Cloudflare Pages environment (never hardcode a token in this public repo).
+   Without KV and without that secret the endpoint degrades gracefully: the
+   existing server memory stays readable (read-only), new server writes pause
+   with a clear warning, and learning continues locally in the browser
+   (including catch-up learning on next open). The client still trains its
+   own walk-forward model on candle
    history; this endpoint is the persistent memory that survives reloads and
    learns as candles close.
 
@@ -22,12 +27,30 @@ const TFS = new Set(["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]);
 /* Fallback storage (Telegraph API): a dedicated author account owns one
    registry page plus one page per symbol/timeframe. Pages are addressed by
    path and edited through the account token; content is a compact base64url
-   JSON document inside a <pre> node. KV is always preferred when bound. */
+   JSON document inside a <pre> node. KV is always preferred when bound.
+
+   SECURITY: the Telegraph token is a secret. It must only come from the
+   Cloudflare Pages environment secret MP_TELEGRAPH_TOKEN (TELEGRAPH_TOKEN is
+   accepted as an alias). A token was previously hardcoded here in this
+   public repo, so that old token must be treated as compromised and rotated
+   (new Telegraph account + new registry, or preferably bind MP_AI_KV and
+   drop Telegraph entirely) — see worker/README.md. The registry page path
+   below is a public page identifier, not a credential: reading it needs no
+   token, editing it does. MP_TELEGRAPH_REGISTRY can override it after
+   rotation to a registry page owned by the new account. */
 const TG_API = "https://api.telegra.ph/";
-const TG_TOKEN = "4a0bf46a3be9f6a55072a1999aba2d465250dee6e56df1137f8b6538b6cc";
 const TG_REGISTRY = "MarketPulse-AI-server-memory-01-01";
 const TG_TITLE = "MarketPulse AI server memory";
 const TG_MAX_B64 = 59000;
+
+function getTelegraphConfig(env) {
+  const token = String((env && (env.MP_TELEGRAPH_TOKEN || env.TELEGRAPH_TOKEN)) || "").trim();
+  const regOverride = String((env && env.MP_TELEGRAPH_REGISTRY) || "").trim();
+  const registry = /^[A-Za-z0-9_-]{1,80}$/.test(regOverride) ? regOverride : TG_REGISTRY;
+  return { token, registry };
+}
+
+const TG_READONLY_WARNING = "Server memory is read-only: set the MP_TELEGRAPH_TOKEN secret or bind MP_AI_KV in Cloudflare to resume server learning writes. Local learning continues.";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -386,18 +409,18 @@ async function tgGetDoc(path) {
   return JSON.parse(b64UrlToUtf8(txt.trim()));
 }
 
-async function tgEditDoc(path, doc) {
+async function tgEditDoc(path, doc, token) {
   const enc = utf8ToB64Url(JSON.stringify(doc));
   if (enc.length > TG_MAX_B64) throw new Error("Telegraph content too large");
   const content = JSON.stringify([{ tag: "pre", children: [enc] }]);
-  await tgRequest("editPage", { access_token: TG_TOKEN, path, title: TG_TITLE, content });
+  await tgRequest("editPage", { access_token: token, path, title: TG_TITLE, content });
 }
 
-async function tgCreateDoc(doc) {
+async function tgCreateDoc(doc, token) {
   const enc = utf8ToB64Url(JSON.stringify(doc));
   if (enc.length > TG_MAX_B64) throw new Error("Telegraph content too large");
   const content = JSON.stringify([{ tag: "pre", children: [enc] }]);
-  const res = await tgRequest("createPage", { access_token: TG_TOKEN, title: TG_TITLE, author_name: "MarketPulse AI", content });
+  const res = await tgRequest("createPage", { access_token: token, title: TG_TITLE, author_name: "MarketPulse AI", content });
   if (!res || !/^[A-Za-z0-9_-]{1,80}$/.test(String(res.path || ""))) throw new Error("Telegraph bad page path");
   return res.path;
 }
@@ -434,11 +457,12 @@ function fitRegistry(reg) {
   return out;
 }
 
-async function telegraphGet(mode, symbol, tf) {
+async function telegraphGet(mode, symbol, tf, env) {
+  const cfg = getTelegraphConfig(env);
   const key = PREFIX + mode + ":" + symbol + ":" + tf;
   let reg, state = null;
   try {
-    reg = cleanRegistry(await tgGetDoc(TG_REGISTRY));
+    reg = cleanRegistry(await tgGetDoc(cfg.registry));
     const path = reg.pages[key];
     if (path) {
       try { state = sanitizeState(await tgGetDoc(path)); } catch { state = null; }
@@ -448,17 +472,27 @@ async function telegraphGet(mode, symbol, tf) {
   }
   const records = state && state.records ? state.records : [];
   const stats = calcStats(records, symbol, mode, tf);
+  const readOnly = !cfg.token;
   return json({
-    ok: true, configured: true, persisted: !!state, storage: "telegraph",
+    ok: true, configured: true, persisted: !!state,
+    storage: readOnly ? "telegraph-readonly" : "telegraph",
+    warning: readOnly ? TG_READONLY_WARNING : undefined,
     memory: memoryPayload(state, stats, summarizeGlobal(reg.global), true)
   });
 }
 
-async function telegraphPost(mode, symbol, tf, incoming, model, context) {
+async function telegraphPost(mode, symbol, tf, incoming, model, context, env) {
+  const cfg = getTelegraphConfig(env);
+  if (!cfg.token) {
+    // No KV bound and no Telegraph secret: pause server writes gracefully.
+    // The page keeps learning locally (incl. catch-up on next open); nothing
+    // is lost except cross-device server persistence until setup is done.
+    return json({ ok: true, configured: false, persisted: false, storage: "telegraph-readonly", added: 0, memory: null, warning: TG_READONLY_WARNING });
+  }
   const key = PREFIX + mode + ":" + symbol + ":" + tf;
   let reg, state = null, oldPath = null;
   try {
-    reg = cleanRegistry(await tgGetDoc(TG_REGISTRY));
+    reg = cleanRegistry(await tgGetDoc(cfg.registry));
     oldPath = reg.pages[key] || null;
     if (oldPath) {
       try { state = sanitizeState(await tgGetDoc(oldPath)); } catch { state = null; }
@@ -485,10 +519,10 @@ async function telegraphPost(mode, symbol, tf, incoming, model, context) {
     if (enc.length > TG_MAX_B64) throw new Error("State too large");
     if (!path) {
       if (Object.keys(reg.pages).length >= MAX_SYMBOLS * 2) throw new Error("Registry full");
-      path = await tgCreateDoc(stored);
+      path = await tgCreateDoc(stored, cfg.token);
       reg.pages[key] = path;
     } else {
-      await tgEditDoc(path, stored);
+      await tgEditDoc(path, stored, cfg.token);
     }
   } catch (e) {
     return json({ ok: true, configured: false, persisted: false, storage: "telegraph", added: 0, memory: null, warning: "Server fallback storage write failed" });
@@ -499,7 +533,7 @@ async function telegraphPost(mode, symbol, tf, incoming, model, context) {
   try {
     reg.global = applyGlobalUpdate(reg.global, key, stats);
     const fitted = fitRegistry(reg);
-    await tgEditDoc(TG_REGISTRY, fitted);
+    await tgEditDoc(cfg.registry, fitted, cfg.token);
     globalSummary = summarizeGlobal(fitted.global);
   } catch (e) {
     registrySaved = false;
@@ -524,7 +558,7 @@ export async function onRequestGet({ request, env }) {
     return json({ ok: false, error: "Invalid mode, symbol or timeframe" }, 400);
   }
   const kv = getKV(env);
-  if (!kv) return telegraphGet(mode, symbol, tf);
+  if (!kv) return telegraphGet(mode, symbol, tf, env);
   const key = PREFIX + mode + ":" + symbol + ":" + tf;
   let state = null, global = null;
   try {
@@ -568,7 +602,7 @@ export async function onRequestPost({ request, env }) {
   const context = cleanContext(body.context);
   if (!incoming.length && !model && !context) return json({ ok: false, error: "No valid learning data" }, 400);
 
-  if (!kv) return telegraphPost(mode, symbol, tf, incoming, model, context);
+  if (!kv) return telegraphPost(mode, symbol, tf, incoming, model, context, env);
 
   const key = PREFIX + mode + ":" + symbol + ":" + tf;
   let state = null, global = null;
