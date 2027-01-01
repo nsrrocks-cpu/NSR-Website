@@ -133,7 +133,7 @@
   .hero{padding-top:104px!important;min-height:auto}
   .hero__title{font-size:clamp(2.9rem,13.8vw,5.2rem)!important}
   .hero__title em{-webkit-text-stroke-width:1.8px}
-  .mem-badge{display:none}.hero__plate{display:none}
+  .mem-badge{display:none}.hero__plate{display:none}.hero__title .mem-star{display:none}
   .mem-badge__core{font-size:16px}
   .mem-ghost{font-size:19rem;top:16%}
   .hero .btn{padding:14px 20px!important}
