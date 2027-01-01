@@ -2264,6 +2264,7 @@ function applyLiveTick(price, time, extras) {
   S.meta.price = price;
   S.meta.liveTime = ts;
   try { checkPosition(price); } catch (e) {}
+  try { if (typeof updateIntradayLive === 'function') updateIntradayLive(price); } catch (e) {}
   if (extras) {
     if (extras.prevClose != null && isFinite(extras.prevClose) && extras.prevClose > 0) S.meta.prevClose = extras.prevClose;
     if (extras.high != null && isFinite(extras.high)) S.meta.tvHigh = extras.high;
@@ -6147,6 +6148,7 @@ function renderIntradayCard() {
   else if (confirmed) { state = dir > 0 ? '🟢 TRIGGERED — long plan active' : '🔴 TRIGGERED — short plan active'; cls = dir > 0 ? 'up' : 'dn'; why = 'Last closed candle confirmed beyond the trigger. Manage with the stop below; exit if price closes back through it.'; }
   else if (crossed) { state = '🟠 GET READY — unconfirmed'; cls = ''; why = 'Price crossed the trigger intra-candle. Wait for this candle to CLOSE beyond it before entering.'; }
   else { state = dir > 0 ? '👀 WAIT — long trigger above' : '👀 WAIT — short trigger below'; cls = ''; why = 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.'; }
+  S._icCrossedShown = crossed; S._icTriggerShown = main.trigger; S._icDirShown = dir;
   if (typeof renderVerdict === 'function') renderVerdict(state, dir, why);
   function row(k, v) { return '<div class="ic-row"><span>' + k + '</span><b>' + v + '</b></div>'; }
   var dist = Math.abs(main.trigger - price);
@@ -6154,7 +6156,7 @@ function renderIntradayCard() {
   var posHtml = '';
   if (posNow && posNow.mode === S.mode && posNow.symbol === S.symbol) {
     var pl = (price - posNow.entry) * posNow.dir;
-    posHtml = row('My position', (posNow.dir > 0 ? 'BUY' : 'SHORT') + ' @ ' + fmtPriceTxt(posNow.entry, cur) + ' · now ' + (pl >= 0 ? '🟢 profit ' : '🔴 loss ') + fmtPriceTxt(Math.abs(pl), cur) + '/qty') +
+    posHtml = row('My position', (posNow.dir > 0 ? 'BUY' : 'SHORT') + ' @ ' + fmtPriceTxt(posNow.entry, cur) + ' · <span id="mpPosPl">now ' + (pl >= 0 ? '🟢 profit ' : '🔴 loss ') + fmtPriceTxt(Math.abs(pl), cur) + '/qty</span>') +
       '<div class="ic-row"><span>Closed the position?</span><button class="ghost" data-mp-pos="clear">✔ I exited, stop tracking</button></div>';
   } else {
     posHtml = '<div class="ic-row"><span>Already bought/sold in your app? Mark it here to get exit alerts (this does not place any order)</span><span>' +
@@ -6172,7 +6174,7 @@ function renderIntradayCard() {
   var posSide = hasPos ? (posNow.dir > 0 ? 'BUY' : 'SHORT') : '';
   box.innerHTML = '<div class="ic-head"><b>🎯 What to do now? (Entry / Exit)</b><span class="' + cls + '"><b>' + state + '</b></span></div>' + volWarn + posHtml +
     '<div class="ic-why"><b>Reason:</b> ' + why + '</div>' +
-    row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away') +
+    row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', '<span id="mpTrigVal">' + fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away</span> · now <span id="mpNowPrice">' + fmtPriceTxt(price, cur) + '</span>') +
     row(hasPos ? 'Your stop-loss (' + posSide + ' position, exit if hit)' : 'Stop-loss (exit if hit)', fmtPriceTxt(dispStop, cur)) +
     row(hasPos ? 'Your Target 1 / Target 2 (' + posSide + ')' : 'Target 1 / Target 2', fmtPriceTxt(dispT1, cur) + ' / ' + fmtPriceTxt(dispT2, cur)) +
     row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · past similar setups hit target ' + main.chance + '%' : '')) +
@@ -6205,6 +6207,36 @@ function renderIntradayCard() {
     })();
 }
 
+/* Per-second lightweight refresh of the "What to do now?" card: only the
+ * live numbers (position profit/loss, trigger distance, current price)
+ * change in place. The full card is NOT rebuilt every second, so buttons
+ * never move under the finger and there is no mobile jank — but profit /
+ * loss now moves with every tick instead of waiting for the 10s/15s
+ * re-evaluation. A full rebuild happens only if the trigger-cross state
+ * actually flips. */
+function updateIntradayLive(price) {
+  if (!price || !isFinite(price) || price <= 0) return;
+  var cur = (S.meta && S.meta.currency) || '';
+  var pos = getPosition();
+  var plEl = $('mpPosPl');
+  if (plEl && pos && pos.mode === S.mode && pos.symbol === S.symbol) {
+    var pl = (price - pos.entry) * pos.dir;
+    plEl.textContent = 'now ' + (pl >= 0 ? '🟢 profit ' : '🔴 loss ') + fmtPriceTxt(Math.abs(pl), cur) + '/qty';
+  }
+  var trigEl = $('mpTrigVal'), nowEl = $('mpNowPrice');
+  if (trigEl && S._icTriggerShown != null) {
+    trigEl.textContent = fmtPriceTxt(S._icTriggerShown, cur) + ' · ' + Math.abs(S._icTriggerShown - price).toFixed(1) + ' pts away';
+  }
+  if (nowEl) nowEl.textContent = fmtPriceTxt(price, cur);
+  if (S._icTriggerShown != null && S._icDirShown) {
+    var beyond = S._icDirShown > 0 ? price - S._icTriggerShown : S._icTriggerShown - price;
+    var crossedNow = beyond > 0;
+    if (crossedNow !== !!S._icCrossedShown && Math.abs(beyond) > (S.tradePlan && S.tradePlan.atr ? S.tradePlan.atr * 0.05 : 0)) {
+      renderIntradayCard();
+    }
+  }
+}
+
 function tickClocks() {
   function f(tz) { try { return new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour12: false }); } catch (e) { return ''; } }
   if ($('clockIn')) $('clockIn').textContent = f('Asia/Kolkata');
@@ -6226,6 +6258,11 @@ function tickClocks() {
     // buttons under the user's finger.
     var bucket = S.paused ? 'p' : age > 300 ? 'closed' : age > 25 ? 'stale' : 'live';
     if (S._icBucket !== bucket) { S._icBucket = bucket; if (typeof renderIntradayCard === 'function') renderIntradayCard(); }
+    // Every second: profit/loss + trigger distance follow the latest price,
+    // even between ticks (sparse feeds) — numbers only, no card rebuild.
+    if (!S.paused && S.meta && S.meta.price != null && typeof updateIntradayLive === 'function') {
+      try { updateIntradayLive(S.meta.price); } catch (e) {}
+    }
   }
   updateLiveCountdowns();
 }

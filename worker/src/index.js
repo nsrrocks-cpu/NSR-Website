@@ -47,13 +47,45 @@ const DEFAULT_WATCHLIST = [
   { mode: "crypto", symbol: "BNBUSDT", yahoo: "BNB-USD", tf: "15m" }
 ];
 
+/* Main market websites given to the AI, with the legal way each can be used.
+ * "live" = public feed already scanned; "eod" = official free end-of-day
+ * files scanned for cross-check; "link/widget" = no free data API, so the
+ * page links out / embeds the official widget only (scraping these sites
+ * breaks their terms — Moneycontrol and TradingView both forbid
+ * redistribution / machine-readable reuse without written permission);
+ * "broker-api" = free only with the user's own broker account + daily token,
+ * so it can never be baked into this public site. No fake data anywhere:
+ * a source that cannot be read legally is listed, not simulated. */
+const SOURCES = [
+  { name: "Yahoo Finance", site: "finance.yahoo.com", access: "live", use: "NSE/BSE/MCX/global candles scanned every run" },
+  { name: "Binance", site: "binance.com", access: "live", use: "Crypto candles from the exchange public API (Yahoo fallback)" },
+  { name: "Bybit", site: "bybit.com", access: "live", use: "Crypto live ticks on the page" },
+  { name: "Alternative.me", site: "alternative.me", access: "live", use: "Crypto Fear & Greed snapshot scanned hourly" },
+  { name: "FRED (US Fed)", site: "fred.stlouisfed.org", access: "live", use: "US 10Y yield, VIX, dollar index snapshot scanned hourly" },
+  { name: "NSE India", site: "nseindia.com", access: "eod", use: "Official bhavcopy EOD close + delivery % cross-check; no free live API" },
+  { name: "BSE India", site: "bseindia.com", access: "eod", use: "Official EOD files; no free live API" },
+  { name: "MCX", site: "mcxindia.com", access: "eod", use: "Official EOD bhavcopy; live feed is licensed" },
+  { name: "Moneycontrol", site: "moneycontrol.com", access: "link/widget", use: "Link-out only — terms forbid redistribution/machine-readable reuse" },
+  { name: "TradingView", site: "tradingview.com", access: "link/widget", use: "Official free Technical Analysis widget + link-out; data extraction not allowed" },
+  { name: "Upstox API", site: "upstox.com", access: "broker-api", use: "Free live/historical data with own Upstox account + daily token" },
+  { name: "Angel One SmartAPI", site: "angelone.in", access: "broker-api", use: "Free live/historical data with own Angel One account + daily token" },
+  { name: "Fyers API", site: "fyers.in", access: "broker-api", use: "Free data (Standard) with own Fyers account + daily login" },
+  { name: "Zerodha Kite Connect", site: "zerodha.com", access: "broker-api", use: "Market data Rs 500/month per app, own Zerodha account" },
+  { name: "DhanHQ API", site: "dhan.co", access: "broker-api", use: "Trading API free; Data API Rs 499/month, own Dhan account" },
+  { name: "Groww", site: "groww.in", access: "link/widget", use: "No public free market-data API for third-party sites" }
+];
+const CONTEXT_KEY = "mp-context:v1:latest";
+
 const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
 const TF_RANGE = { "1m": "1d", "5m": "5d", "15m": "5d", "1h": "1mo", "4h": "3mo", "1d": "6mo" };
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+    headers: {
+      "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
+      "access-control-allow-origin": "*"
+    }
   });
 }
 
@@ -134,6 +166,36 @@ async function fetchCandles(yahooSymbol, tf) {
   throw lastErr || new Error("Yahoo fetch failed");
 }
 
+/* Crypto candles straight from the exchange public API (free, no key).
+ * Yahoo BTC-USD is an aggregated quote that can differ from the traded
+ * BTCUSDT pair the page shows, so Binance is primary for crypto learning
+ * and Yahoo stays the fallback if Binance is unreachable. */
+async function fetchBinanceCandles(symbol, tf) {
+  const interval = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d" }[tf] || "15m";
+  let lastErr = null;
+  for (const host of ["api.binance.com", "data-api.binance.vision"]) {
+    try {
+      const url = "https://" + host + "/api/v3/klines?symbol=" + encodeURIComponent(symbol) +
+        "&interval=" + interval + "&limit=500";
+      const res = await fetch(url, { headers: { "Accept": "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+      if (!res.ok) throw new Error("Binance HTTP " + res.status);
+      const rows = await res.json();
+      if (!Array.isArray(rows) || rows.length < 60) throw new Error("Binance too few candles");
+      return rows.map((r) => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }))
+        .filter((c) => isFinite(c.c) && c.c > 0);
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error("Binance fetch failed");
+}
+
+async function fetchItemCandles(item) {
+  if (item.mode === "crypto") {
+    try { return await fetchBinanceCandles(item.symbol, item.tf); }
+    catch { return fetchCandles(item.yahoo, item.tf); }
+  }
+  return fetchCandles(item.yahoo, item.tf);
+}
+
 /* ---- transparent walk-forward model (closed candles only) ---- */
 
 function sma(candles, end, n) {
@@ -168,6 +230,39 @@ function regimeAt(candles, i) {
  * Fixed, documented weights — deliberately simple and honest; the page's
  * own model remains the primary signal. This Worker's job is to keep the
  * resolved-outcome memory growing while the page is closed. */
+/* Candlestick pattern at closed candle i (only candles[0..i] are used).
+ * Every resolved record now carries its pattern name, so hit rate can be
+ * learned per pattern instead of one blended number. */
+function patternAt(candles, i) {
+  if (i < 21) return "none";
+  const c = candles[i], p = candles[i - 1];
+  const range = c.h - c.l;
+  if (range <= 0) return "none";
+  const body = Math.abs(c.c - c.o);
+  const upper = c.h - Math.max(c.c, c.o);
+  const lower = Math.min(c.c, c.o) - c.l;
+  const prevBody = Math.abs(p.c - p.o);
+  let hi20 = -Infinity, lo20 = Infinity;
+  for (let k = i - 20; k < i; k++) { hi20 = Math.max(hi20, candles[k].h); lo20 = Math.min(lo20, candles[k].l); }
+  if (c.c > hi20) return "breakout20";
+  if (c.c < lo20) return "breakdown20";
+  if (p.c < p.o && c.c > c.o && c.c >= p.o && c.o <= p.c && body > prevBody) return "bullish-engulfing";
+  if (p.c > p.o && c.c < c.o && c.c <= p.o && c.o >= p.c && body > prevBody) return "bearish-engulfing";
+  if (body / range < 0.1) return "doji";
+  if (lower > body * 2 && upper < body) return "hammer";
+  if (upper > body * 2 && lower < body) return "shooting-star";
+  if (c.h <= p.h && c.l >= p.l) return "inside-bar";
+  if (c.c > c.o && body / range > 0.7) return "strong-bull";
+  if (c.c < c.o && body / range > 0.7) return "strong-bear";
+  return "none";
+}
+const PATTERN_BIAS = {
+  "breakout20": 0.30, "breakdown20": -0.30,
+  "bullish-engulfing": 0.22, "bearish-engulfing": -0.22,
+  "hammer": 0.12, "shooting-star": -0.12,
+  "strong-bull": 0.15, "strong-bear": -0.15, "doji": 0, "inside-bar": 0, "none": 0
+};
+
 function predictUp(candles, i) {
   const c = candles[i].c;
   const ret = (n) => (i - n >= 0 && candles[i - n].c > 0 ? c / candles[i - n].c - 1 : 0);
@@ -181,6 +276,7 @@ function predictUp(candles, i) {
   if (s20) score += Math.max(-1, Math.min(1, (c / s20 - 1) * 40)) * 0.35;
   if (s20 && s50) score += (s20 > s50 ? 1 : -1) * 0.25;      // trend alignment
   if (rsi != null) score += Math.max(-1, Math.min(1, (rsi - 50) / 25)) * 0.20;
+  score += PATTERN_BIAS[patternAt(candles, i)] || 0; // candlestick pattern, small weight
   const raw = 1 / (1 + Math.exp(-score));
   // Calibrate like the page's next-candle odds: shrink hard toward 50%
   // (factor 0.45, from the 2027-01-01 walk-forward backtest) and cap at
@@ -220,7 +316,7 @@ function resolvedRecords(candles, tf, nowMs) {
       p: predictUp(candles, i),
       y: nx.c > cur.c ? 1 : 0,
       b: baseRateUp(candles, i),
-      pat: "",
+      pat: patternAt(candles, i),
       reg: regimeAt(candles, i)
     });
   }
@@ -278,17 +374,33 @@ function statsFor(records) {
   const acc = Math.round((hits / n) * 1000) / 10;
   const baseAcc = Math.round((baseHits / n) * 1000) / 10;
   const brierSkill = brierBase > 0 ? Math.round((1 - brier / brierBase) * 1000) / 1000 : null;
+  // Hit rate learned per candlestick pattern and per regime. Old records
+  // written before pattern labelling have pat:"" and are grouped as
+  // "unlabelled" — never guessed.
+  const group = (keyOf) => {
+    const g = {};
+    for (const r of records) {
+      const k = keyOf(r) || "unlabelled";
+      if (!g[k]) g[k] = { n: 0, hits: 0 };
+      g[k].n += 1;
+      if ((r.p >= 0.5 ? 1 : 0) === r.y) g[k].hits += 1;
+    }
+    for (const k of Object.keys(g)) g[k].acc = Math.round((g[k].hits / g[k].n) * 1000) / 10;
+    return g;
+  };
   return {
     n, acc, baseAcc, brierSkill,
     proven: n >= 30 && brierSkill != null && brierSkill >= 0.02 && acc >= baseAcc + 1,
-    lastT: records[n - 1].t
+    lastT: records[n - 1].t,
+    byPattern: group((r) => r.pat),
+    byRegime: group((r) => r.reg)
   };
 }
 
 async function learnOne(env, item, nowMs) {
   const kv = env.MP_AI_KV || env.SITE_KV;
   const key = PREFIX + item.mode + ":" + item.symbol + ":" + item.tf;
-  const candles = await fetchCandles(item.yahoo, item.tf);
+  const candles = await fetchItemCandles(item);
   const incoming = resolvedRecords(candles, item.tf, nowMs);
   let state = sanitizeState(null);
   try {
@@ -298,6 +410,77 @@ async function learnOne(env, item, nowMs) {
   const added = mergeRecords(state, incoming);
   if (added > 0) await kv.put(key, JSON.stringify(state)); // write only on change (KV quota)
   return { key, symbol: item.symbol, tf: item.tf, added, total: state.records.length, stats: statsFor(state.records) };
+}
+
+/* Hourly context scan of free legal sources. Snapshots are stored with
+ * their fetch time and are NEVER applied to historical candles (that
+ * would be lookahead). They give the AI today's backdrop: crypto mood,
+ * US yields/VIX/dollar, and NSE's official EOD close + delivery % for
+ * cross-checking the live feed. Any source that fails is reported as an
+ * error in the snapshot — never replaced with invented numbers. */
+async function scanContext(env, now) {
+  const kv = env.MP_AI_KV || env.SITE_KV;
+  try {
+    const raw = await kv.get(CONTEXT_KEY);
+    if (raw) {
+      const prev = JSON.parse(raw);
+      if (prev && now.getTime() - (prev.fetchedAt || 0) < 55 * 60000) return prev;
+    }
+  } catch { /* rescan */ }
+  const ctx = { fetchedAt: now.getTime(), at: now.toISOString(), sources: {} };
+  const grab = async (name, fn) => {
+    try { ctx.sources[name] = await fn(); }
+    catch (e) { ctx.sources[name] = { error: String((e && e.message) || e) }; }
+  };
+  await grab("fearGreed", async () => {
+    const r = await fetch("https://api.alternative.me/fng/?limit=1", { headers: { "Accept": "application/json" } });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    const d = j && j.data && j.data[0];
+    if (!d) throw new Error("empty");
+    return { value: +d.value, label: d.value_classification, source: "alternative.me" };
+  });
+  for (const [name, series] of [["us10y", "DGS10"], ["vix", "VIXCLS"], ["dollarIndex", "DTWEXBGS"]]) {
+    await grab(name, async () => {
+      const r = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + series, { headers: { "Accept": "text/csv" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const lines = (await r.text()).trim().split("\n");
+      for (let i = lines.length - 1; i > 0; i--) {
+        const [date, val] = lines[i].split(",");
+        if (val && val !== "." && isFinite(+val)) return { value: +val, date, source: "FRED " + series };
+      }
+      throw new Error("no value");
+    });
+  }
+  await grab("nseEod", async () => {
+    // Official NSE full bhavcopy (free EOD file). Try today (IST) backwards
+    // until a trading day file exists.
+    const want = { RELIANCE: 1, TCS: 1, HDFCBANK: 1, INFY: 1, SBIN: 1, TATAMOTORS: 1 };
+    for (let back = 0; back < 7; back++) {
+      const d = new Date(now.getTime() + 5.5 * 3600000 - back * 86400000);
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const file = "sec_bhavdata_full_" + dd + mm + d.getUTCFullYear() + ".csv";
+      const r = await fetch("https://nsearchives.nseindia.com/products/content/" + file,
+        { headers: { "User-Agent": "Mozilla/5.0 (compatible; MarketPulseWorker/1.0)", "Accept": "text/csv" } });
+      if (!r.ok) continue;
+      const text = await r.text();
+      if (!text.startsWith("SYMBOL")) continue;
+      const rows = {};
+      for (const line of text.split("\n").slice(1)) {
+        const c = line.split(",").map((s) => s.trim());
+        if (want[c[0]] && c[1] === "EQ") {
+          rows[c[0]] = { close: +c[8], deliveryPct: +c[14] };
+        }
+      }
+      if (Object.keys(rows).length) {
+        return { date: dd + "-" + mm + "-" + d.getUTCFullYear(), file, rows, source: "NSE official bhavcopy" };
+      }
+    }
+    throw new Error("no bhavcopy in last 7 days");
+  });
+  try { await kv.put(CONTEXT_KEY, JSON.stringify(ctx)); } catch { /* best-effort */ }
+  return ctx;
 }
 
 async function runLearning(env, now = new Date()) {
@@ -333,7 +516,8 @@ async function runLearning(env, now = new Date()) {
         global.symbols[r.key] = {
           n: r.stats.n, acc: r.stats.acc, baseAcc: r.stats.baseAcc,
           brierSkill: r.stats.brierSkill, proven: !!r.stats.proven,
-          lastT: r.stats.lastT, updatedAt: Date.now()
+          lastT: r.stats.lastT, updatedAt: Date.now(),
+          byPattern: r.stats.byPattern, byRegime: r.stats.byRegime
         };
       }
       const entries = Object.entries(global.symbols)
@@ -343,12 +527,20 @@ async function runLearning(env, now = new Date()) {
       await kv.put(GLOBAL_KEY, JSON.stringify(global));
     } catch { /* symbol memory already saved; global rollup is best-effort */ }
   }
+  let context = null;
+  try { context = await scanContext(env, now); } catch { context = null; }
   const summary = {
     ok: true,
     configured: true,
     at: now.toISOString(),
     added: results.reduce((s, r) => s + (r.added || 0), 0),
-    results: results.map((r) => ({ symbol: r.symbol, tf: r.tf, added: r.added || 0, total: r.total || null, skipped: r.skipped || null, error: r.error || null }))
+    context,
+    results: results.map((r) => ({
+      symbol: r.symbol, tf: r.tf, added: r.added || 0, total: r.total || null,
+      skipped: r.skipped || null, error: r.error || null,
+      hitRate: r.stats ? r.stats.acc : null,
+      byPattern: r.stats ? r.stats.byPattern : null
+    }))
   };
   try { await kv.put(LAST_RUN_KEY, JSON.stringify(summary)); } catch { /* best-effort */ }
   return summary;
@@ -376,6 +568,7 @@ export default {
         configured: !!kv,
         warning: kv ? undefined : "MP_AI_KV is not bound yet — see worker/README.md.",
         watchlist: parseWatchlist(env).map((w) => w.mode + ":" + w.symbol + ":" + w.tf),
+        sources: SOURCES,
         lastRun
       });
     }
@@ -392,4 +585,4 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning };
+export const _test = { parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, SOURCES };
