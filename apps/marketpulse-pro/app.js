@@ -2172,6 +2172,7 @@ function applyLiveTick(price, time, extras) {
   }
   S.meta.price = price;
   S.meta.liveTime = ts;
+  try { checkPosition(price); } catch (e) {}
   if (extras) {
     if (extras.prevClose != null && isFinite(extras.prevClose) && extras.prevClose > 0) S.meta.prevClose = extras.prevClose;
     if (extras.high != null && isFinite(extras.high)) S.meta.tvHigh = extras.high;
@@ -5821,6 +5822,63 @@ function recordLocalPred() {
   }
   if (!S._pendPred) S._pendPred = { key: S.mode + '|' + S.symbol + '|' + S.tf, t: cur.t, p: S.chances.ai.p1, price: cur.c };
 }
+/* ---- Entry tracking + profit protection (user pain: profit aaya, exit
+   nahi liya, wait-wait me profit loss ban gaya). Screen khula ho to bada
+   banner + sound + browser notification. Har alert ek baar. ---- */
+function getPosition() { return storage('mp_position', null); }
+function setPosition(pos) { save('mp_position', pos); }
+function beep() {
+  if (storage('mp_sound', true) === false) return;
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25, 0.5].forEach(function (d) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.15, ctx.currentTime + d);
+      o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.18);
+    });
+  } catch (e) {}
+}
+function exitAlert(msg, good) {
+  var b = $('exitBanner');
+  if (b) {
+    b.hidden = false; b.className = good ? 'good' : '';
+    b.innerHTML = esc(msg) + '<button class="ghost" id="exitBannerClose">Samajh gaya ✕</button>';
+    var cb = $('exitBannerClose');
+    if (cb) cb.addEventListener('click', function () { b.hidden = true; });
+  }
+  beep();
+  if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('MarketPulse — Exit Alert', { body: msg }); } catch (e) {} }
+  toast(msg);
+}
+function checkPosition(price) {
+  var pos = getPosition();
+  if (!pos || pos.mode !== S.mode || pos.symbol !== S.symbol || !price) return;
+  var dir = pos.dir, profit = (price - pos.entry) * dir;
+  var risk = Math.abs(pos.entry - pos.stop) || 1;
+  if (profit > (pos.peak || 0)) { pos.peak = profit; setPosition(pos); }
+  var fired = pos.fired || {};
+  function fire(kind, msg, good) {
+    if (fired[kind]) return;
+    fired[kind] = 1; pos.fired = fired; setPosition(pos);
+    var j = storage('mp_journal', []); j.unshift({ at: Date.now(), symbol: pos.symbol, kind: kind, msg: msg });
+    save('mp_journal', j.slice(0, 20));
+    exitAlert(msg, good);
+  }
+  var cur = (S.meta && S.meta.currency) || '';
+  if ((dir > 0 && price <= pos.stop) || (dir < 0 && price >= pos.stop))
+    fire('stop', '🛑 EXIT KARO — Stop-loss hit ho gaya (' + fmtPriceTxt(pos.stop, cur) + '). Aur wait mat karo, loss badhega.', false);
+  else if ((dir > 0 && price >= pos.target1) || (dir < 0 && price <= pos.target1))
+    fire('t1', '🎯 Target 1 aa gaya! Aadha profit book kar lo, baaki ka stop entry par (breakeven) le aao — ab loss nahi hoga.', true);
+  if (profit >= 0.5 * risk)
+    fire('be', '✅ Profit chal raha hai — stop-loss ko entry price par le aao (breakeven). Ab ye trade loss me nahi jayega.', true);
+  if (pos.peak > 0.5 * risk && profit < pos.peak * 0.6 && profit > 0)
+    fire('giveback', '⚠️ Profit wapas ja raha hai! Peak profit ka 40% se zyada gaya — abhi profit book karo, wait-wait me profit loss ban jata hai.', false);
+  if (S.tradePlan && S.tradePlan.main && !S.tradePlan.conditional && S.tradePlan.main.dir !== dir)
+    fire('flip', '🔄 Signal ulta ho gaya hai — exit ka time hai. Position band karke fresh plan banao.', false);
+  if (Date.now() - pos.at > 2 * 3600 * 1000 && ['1m', '5m', '15m'].indexOf(S.tf) >= 0)
+    fire('time', '⏰ 2 ghante ho gaye is intraday trade ko — time exit socho, khaaskar profit me ho to book karo.', false);
+}
 function renderIntradayCard() {
   var box = $('intradayCard'); if (!box) return;
   if (!S.candles || S.candles.length < 5 || !S.tradePlan) { box.innerHTML = '<b>Intraday Entry / Exit</b><div class="muted small">Load a symbol…</div>'; return; }
@@ -5844,7 +5902,20 @@ function renderIntradayCard() {
   else { state = dir > 0 ? '👀 WAIT — long trigger above' : '👀 WAIT — short trigger below'; cls = ''; why = 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.'; }
   function row(k, v) { return '<div class="ic-row"><span>' + k + '</span><b>' + v + '</b></div>'; }
   var dist = Math.abs(main.trigger - price);
-  box.innerHTML = '<div class="ic-head"><b>Intraday Entry / Exit</b><span class="' + cls + '"><b>' + state + '</b></span></div>' +
+  var posNow = getPosition();
+  var posHtml = '';
+  if (posNow && posNow.mode === S.mode && posNow.symbol === S.symbol) {
+    var pl = (price - posNow.entry) * posNow.dir;
+    posHtml = row('Meri position', (posNow.dir > 0 ? 'BUY' : 'SHORT') + ' @ ' + fmtPriceTxt(posNow.entry, cur) + ' · abhi ' + (pl >= 0 ? '🟢 profit ' : '🔴 loss ') + fmtPriceTxt(Math.abs(pl), cur) + '/qty') +
+      '<div class="ic-row"><span>Position band ki?</span><button class="ghost" data-mp-pos="clear">✔ Exit le liya, tracking band karo</button></div>';
+  } else {
+    posHtml = '<div class="ic-row"><span>Entry li hai to yahan mark karo — exit alert milega</span><span>' +
+      '<button class="ghost" data-mp-pos="buy">✅ Maine BUY entry li</button> ' +
+      '<button class="ghost" data-mp-pos="short">✅ Maine SHORT entry li</button></span></div>';
+  }
+  var atrNow = S.ind ? last(S.ind.atr) : null;
+  var volWarn = (atrNow && price && atrNow / price > 0.02) ? '<div class="muted small">⚠️ Volatility bahut zyada hai (ATR ' + (atrNow / price * 100).toFixed(1) + '%) — chhoti qty rakho ya NO-TRADE, bade jhatke aayenge.</div>' : '';
+  box.innerHTML = '<div class="ic-head"><b>🎯 Abhi kya karna hai? (Entry / Exit)</b><span class="' + cls + '"><b>' + state + '</b></span></div>' + volWarn + posHtml +
     '<div class="muted small">' + why + '</div>' +
     row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away') +
     row('Stop-loss (exit if hit)', fmtPriceTxt(main.stop, cur)) +
@@ -6042,6 +6113,20 @@ function init() {
   // refresh / pause
   $('refreshBtn').addEventListener('click', function () { loadSymbol(S.mode, S.symbol, S.tf, true); refreshWatchPrices(); toast('Refreshing ' + S.symbol + '…'); });
   document.addEventListener('click', function (ev) {
+    var pb = ev.target.closest ? ev.target.closest('[data-mp-pos]') : null;
+    if (pb) {
+      var act = pb.getAttribute('data-mp-pos');
+      if (act === 'clear') { setPosition(null); toast('Position tracking band.'); renderIntradayCard(); return; }
+      var plan = S.tradePlan && S.tradePlan.main, px = S.meta && S.meta.price;
+      if (!plan || !px) return;
+      var d = act === 'buy' ? 1 : -1;
+      var riskD = Math.abs(plan.trigger - plan.stop) || px * 0.005;
+      setPosition({ mode: S.mode, symbol: S.symbol, dir: d, entry: px, stop: px - d * riskD,
+        target1: px + d * riskD * 1.5, target2: px + d * riskD * 2, at: Date.now(), peak: 0, fired: {} });
+      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
+      beep(); toast('✅ Entry mark ho gayi — Target/Stop/Signal-flip par bada alert aayega.');
+      renderIntradayCard(); return;
+    }
     var b = ev.target.closest ? ev.target.closest('[data-mp-alert]') : null;
     if (!b) return;
     var level = parseFloat(b.getAttribute('data-mp-alert')), side = b.getAttribute('data-mp-side') || 'above';
