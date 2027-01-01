@@ -1,0 +1,32 @@
+# MarketPulse background-learning Worker — PREPARED, NOT DEPLOYED.
+# Follow worker/README.md step by step in your own Cloudflare account.
+# No secrets belong in this file. Secrets (MP_WORKER_KEY) are set with
+# `wrangler secret put` or in the Cloudflare dashboard.
+
+name = "marketpulse-background-learning"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# Cron: every 5 minutes. The Worker itself skips stock/MCX symbols outside
+# Indian market hours (Mon-Fri, widened 03:30-10:45 UTC) and always runs
+# crypto. 288 ticks/day is well inside the Workers free plan.
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Non-secret config. Keep the watchlist SMALL (max 8): KV free tier allows
+# 1,000 writes/day and the Worker writes only when a new candle resolves.
+# "symbol" must match what the MarketPulse page uses (so the page finds the
+# memory); "yahoo" is the Yahoo Finance ticker used to fetch candles.
+[vars]
+MP_WATCHLIST = "[{\"mode\":\"stock\",\"symbol\":\"^NSEI\",\"yahoo\":\"^NSEI\",\"tf\":\"5m\"},{\"mode\":\"stock\",\"symbol\":\"^NIFTYBANK\",\"yahoo\":\"^NIFTYBANK\",\"tf\":\"5m\"},{\"mode\":\"crypto\",\"symbol\":\"BTCUSDT\",\"yahoo\":\"BTC-USD\",\"tf\":\"15m\"}]"
+
+# 1) Create a KV namespace in Cloudflare (Workers & Pages -> KV -> Create),
+#    e.g. named "marketpulse-ai".
+# 2) Replace the id below with that namespace's id (the id is not a secret).
+# 3) Bind the SAME namespace to the Pages project as MP_AI_KV
+#    (Pages project -> Settings -> Bindings -> KV namespace), otherwise the
+#    page will not see what this Worker learns.
+[[kv_namespaces]]
+binding = "MP_AI_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
