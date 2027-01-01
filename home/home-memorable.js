@@ -59,21 +59,21 @@
 
   function initParticles(hero) {
     var canvas = document.createElement('canvas');
-    canvas.className = 'mem-canvas'; canvas.setAttribute('aria-hidden', 'true');
-    hero.insertBefore(canvas, hero.firstChild);
+    canvas.className = 'mem-canvas mem-canvas--fixed'; canvas.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(canvas);
     var ctx = canvas.getContext('2d');
     var COLORS = ['#1d80c3', '#6a18f6', '#a3199a', '#8a4dff', '#c94bb8'];
     var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var W = 0, H = 0, pts = [], raf = 0, running = false, visible = true;
     var pointer = { x: -9999, y: -9999, active: false };
     function resize() {
-      var r = hero.getBoundingClientRect();
+      var r = {width:window.innerWidth,height:window.innerHeight};
       var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       W = r.width; H = r.height;
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var n = Math.max(28, Math.min(90, Math.round(W * H / 16000)));
+      var n = Math.max(22, Math.min(window.innerWidth<820?42:80, Math.round(W * H / 20000)));
       pts = [];
       for (var i = 0; i < n; i++) pts.push({
         x: Math.random() * W, y: Math.random() * H,
@@ -115,21 +115,132 @@
     function start() { if (!running && !reduced && visible && !document.hidden) { running = true; raf = requestAnimationFrame(loop); } }
     function stop() { running = false; cancelAnimationFrame(raf); }
     function setPointer(e) {
-      var r = hero.getBoundingClientRect();
       var src = e.touches && e.touches[0] ? e.touches[0] : e;
-      pointer.x = src.clientX - r.left; pointer.y = src.clientY - r.top; pointer.active = true;
+      pointer.x = src.clientX; pointer.y = src.clientY; pointer.active = true;
       if (reduced) draw(0);
     }
-    hero.addEventListener('pointermove', setPointer, { passive: true });
-    hero.addEventListener('touchmove', setPointer, { passive: true });
-    hero.addEventListener('pointerleave', function () { pointer.active = false; pointer.x = pointer.y = -9999; });
-    hero.addEventListener('touchend', function () { pointer.active = false; }, { passive: true });
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (es) { visible = es[0].isIntersecting; visible ? start() : stop(); }).observe(hero);
-    }
+    window.addEventListener('pointermove', setPointer, { passive: true });
+    window.addEventListener('touchmove', setPointer, { passive: true });
+    document.addEventListener('pointerleave', function () { pointer.active = false; pointer.x = pointer.y = -9999; });
+    window.addEventListener('touchend', function () { pointer.active = false; }, { passive: true });
+visible = true;
     document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start(); });
     var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(resize, 180); }, { passive: true });
     resize(); start();
+  }
+
+
+  /* ---- v4: footer, work filter/cards, sticky CTA, reveal ---- */
+  var FOOTER =
+    '<div class="mem-foot"><div class="mem-foot__top">' +
+    '<div><div class="mem-foot__brand"><img src="/media/nr-logo-sm.webp" alt="" width="44" height="44"/>Natwar Rathore<small>Creative World</small></div>' +
+    '<p class="mem-foot__blurb">Logo &amp; brand identity first — custom logos, business cards and brochures for clinics, caf\u00e9s, retailers and startups worldwide. Concepts in 24\u201348 hours, files you own 100%.</p>' +
+    '<span class="mem-foot__badge">Logo design from $99 \u00b7 24\u201348h concepts</span></div>' +
+    '<div><h4>Services</h4><div class="mem-foot__links">' +
+    '<a href="/logo-design/">Logo design</a><a href="#concepts">Business card design</a><a href="#concepts">Brochure &amp; pamphlet design</a><a href="/video-editing/">Video editing</a></div></div>' +
+    '<div><h4>Packages</h4><div class="mem-foot__links">' +
+    '<a href="#premium-offer">Starter Logo \u00b7 $99</a><a href="#premium-offer">Brand Identity \u00b7 $249</a><a href="#premium-offer">Complete + Bilingual \u00b7 $499</a><a href="#work">Selected work</a><a href="#faq">FAQ</a></div></div>' +
+    '<div><h4>Start your logo</h4>' +
+    '<a class="mem-foot__wa" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20need%20a%20logo.%20My%20business%20name%2C%20country%20and%20industry%20are%3A%20" target="_blank" rel="noopener noreferrer">WhatsApp \u00b7 +91 92411 11191</a>' +
+    '<div class="mem-foot__links"><a href="tel:+919241111191">Call the studio</a><a href="mailto:nsrrocks@gmail.com">nsrrocks@gmail.com</a><span>Hisar, India \u2192 worldwide, remote-first</span></div></div>' +
+    '</div><div class="mem-foot__bottom"><span>\u00a9 2027 Natwar Rathore Creative World. All rights reserved.</span>' +
+    '<span>Seen once. Never forgotten.</span><span><a href="/privacy/">Privacy</a> \u00b7 <a href="/sitemap.xml">Sitemap</a></span></div></div>';
+
+  var WORK_FIX = {
+    'Fast Feed': {title:'Social reels viewers finish \u2014 and share', meta:'Reels \u00b7 9:16 \u00b7 Hook-led editing for retention', cat:'reels', action:'Get reels like this'},
+    'Zuflo|02': {title:'Zuflo launch film \u2014 logo reveal &amp; motion', meta:'Video \u00b7 Launch film \u00b7 Logo reveal, titles &amp; motion', cat:'reels', action:'Get a launch film like this'},
+    'Fabricare': {cat:'ai3d', action:'Get product films like this'},
+    'Healthcare Engine': {cat:'reels', action:'Get explainers like this'},
+    'SVHSPL': {cat:'adfilms', action:'Get a walkthrough like this'},
+    'Distil': {cat:'brand', action:'Get a social kit like this'}
+  };
+  function aiCard(no, label, h, p, inner) {
+    return '<article class="plate plate--half mem-ai-card" data-cat="ai3d" data-reveal="true">' +
+      '<div class="plate__media"><span class="plate__no">' + no + '</span>' +
+      '<div class="mem-work-art" role="img" aria-label="' + label + '">' + svg(inner) + '</div></div>' +
+      '<div class="plate__body"><p class="plate__client">Concept sample</p><h3 class="plate__title">' + h + '</h3>' +
+      '<p class="plate__meta">' + p + '</p>' +
+      '<a class="plate__action" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20need%20AI%20%2F%203D%20product%20visuals." target="_blank" rel="noopener noreferrer" style="text-decoration:none">Get AI / 3D visuals \u2192</a></div></article>';
+  }
+  function fixWork() {
+    var grid = document.querySelector('.work-grid');
+    if (!grid) return;
+    var cards = grid.querySelectorAll('.plate');
+    cards.forEach(function (c) {
+      var client = (c.querySelector('.plate__client') || {}).textContent || '';
+      var no = (c.querySelector('.plate__no') || {}).textContent || '';
+      var meta = (c.querySelector('.plate__meta') || {}).textContent || '';
+      var fix = WORK_FIX[client.trim() + '|' + no.trim()] || WORK_FIX[client.trim()];
+      if (/YouTube/.test(meta)) c.dataset.cat = 'reels';
+      else if (fix && fix.cat) c.dataset.cat = fix.cat;
+      else if (!c.dataset.cat) c.dataset.cat = 'brand';
+      if (fix && c.dataset.memfix !== '1') {
+        if (fix.title) c.querySelector('.plate__title').innerHTML = fix.title;
+        if (fix.meta) c.querySelector('.plate__meta').innerHTML = fix.meta;
+        var act = c.querySelector('.plate__action');
+        if (act && fix.action) act.childNodes[0].textContent = fix.action + ' ';
+        var img = c.querySelector('img');
+        if (img && fix.title) img.alt = client.trim() + ' \u2014 ' + fix.title.replace(/&amp;/g, '&');
+        c.dataset.memfix = '1';
+      }
+      var im = c.querySelector('img'); if (im) im.loading = 'eager';
+    });
+    if (!grid.querySelector('.mem-ai-card')) {
+      var t = document.createElement('template');
+      t.innerHTML =
+        aiCard('09', 'AI 3D product visual concept sample', 'AI &amp; 3D product visuals that sell the shine',
+          'AI &amp; 3D \u00b7 Product renders \u00b7 Concept sample \u2014 made for your product',
+          '<rect x="34" y="30" width="52" height="62" rx="10" fill="none" stroke="url(#mg)" stroke-width="5"/><path d="M34 48h52M48 30v-8h24v8" stroke="url(#mg)" stroke-width="5" fill="none"/><circle cx="60" cy="70" r="10" fill="url(#mg)"/>') +
+        aiCard('10', '3D logo animation concept sample', '3D logo animation for reels &amp; intros',
+          'AI &amp; 3D \u00b7 Animated logo intro \u00b7 Concept sample',
+          '<circle cx="60" cy="58" r="34" fill="none" stroke="url(#mg)" stroke-width="5"/><path d="M48 44l24 14-24 14z" fill="url(#mg)"/>');
+      while (t.content.firstChild) grid.appendChild(t.content.firstChild);
+    }
+    var filters = document.querySelectorAll('.filters .filter');
+    filters.forEach(function (btn) {
+      if (btn.dataset.memfilter === '1') return;
+      btn.dataset.memfilter = '1';
+      btn.addEventListener('click', function () {
+        var label = btn.textContent.trim();
+        var cat = label === 'All work' ? 'all' : label === 'Ad films' ? 'adfilms' :
+          label === 'Brand identity' ? 'brand' : label === 'Reels & YouTube' ? 'reels' : 'ai3d';
+        filters.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        grid.querySelectorAll('.plate').forEach(function (c) {
+          var show = cat === 'all' || c.dataset.cat === cat ||
+            (cat === 'adfilms' && c.dataset.cat === 'reels' && /Fast Feed|Zuflo/.test(c.textContent));
+          c.classList.toggle('mem-hide', !show);
+          if (show) { c.style.opacity = '1'; c.style.transform = 'none'; }
+        });
+      }, true);
+    });
+  }
+  function fixFooter() {
+    var f = document.querySelector('.site-footer');
+    if (f && !f.querySelector('.mem-foot')) f.innerHTML = FOOTER;
+    var secs = document.querySelectorAll('section[aria-label="Video editing services"]');
+    secs.forEach(function (sec) {
+      sec.classList.add('mem-video-sec');
+      if (f && sec.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_PRECEDING) f.parentNode.insertBefore(sec, f);
+    });
+    if (!document.querySelector('.mem-sticky-cta')) {
+      var a = document.createElement('a');
+      a.className = 'mem-sticky-cta';
+      a.href = 'https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20need%20a%20logo.%20My%20business%20is%3A%20';
+      a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = 'Get my logo quote \u2192';
+      document.body.appendChild(a);
+      var onScroll = function () { a.classList.toggle('show', window.scrollY > 700); };
+      window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+    }
+    if ('IntersectionObserver' in window && !window.__memReveal) {
+      window.__memReveal = true;
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+      }, { threshold: .12 });
+      document.querySelectorAll('.mem-portfolio,.mem-proof,.mem-video-sec,.site-footer').forEach(function (el) {
+        el.classList.add('mem-reveal'); io.observe(el);
+      });
+    }
   }
 
   function apply() {
@@ -141,7 +252,7 @@
     if (lede && lede.dataset.mem !== '1') { lede.innerHTML = LEDE; lede.dataset.mem = '1'; }
     var oldGhost = hero.querySelector('.mem-ghost');
     if (oldGhost) oldGhost.remove();
-    if (!hero.querySelector('.mem-canvas')) initParticles(hero);
+    if (!document.querySelector('.mem-canvas--fixed')) initParticles(hero);
     if (!hero.querySelector('.mem-badge')) {
       var tpl = document.createElement('template');
       tpl.innerHTML = BADGE.trim();
@@ -174,6 +285,7 @@
       var bn = document.createElement('span'); bn.className = 'mem-brandname';
       bn.innerHTML = 'Natwar Rathore<small>Creative World</small>'; brand.appendChild(bn);
     }
+    fixWork(); fixFooter();
     return true;
   }
   function boot() {
