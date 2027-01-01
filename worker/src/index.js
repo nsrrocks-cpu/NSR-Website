@@ -29,7 +29,22 @@ const MAX_SYMBOLS = 160;
 const DEFAULT_WATCHLIST = [
   { mode: "stock", symbol: "^NSEI", yahoo: "^NSEI", tf: "5m" },
   { mode: "stock", symbol: "^NIFTYBANK", yahoo: "^NIFTYBANK", tf: "5m" },
-  { mode: "crypto", symbol: "BTCUSDT", yahoo: "BTC-USD", tf: "15m" }
+  { mode: "stock", symbol: "RELIANCE.NS", yahoo: "RELIANCE.NS", tf: "15m" },
+  { mode: "stock", symbol: "TCS.NS", yahoo: "TCS.NS", tf: "15m" },
+  { mode: "stock", symbol: "HDFCBANK.NS", yahoo: "HDFCBANK.NS", tf: "15m" },
+  { mode: "stock", symbol: "INFY.NS", yahoo: "INFY.NS", tf: "15m" },
+  { mode: "stock", symbol: "SBIN.NS", yahoo: "SBIN.NS", tf: "15m" },
+  { mode: "stock", symbol: "TATAMOTORS.NS", yahoo: "TATAMOTORS.NS", tf: "15m" },
+  { mode: "mcom", symbol: "GC=F", yahoo: "GC=F", tf: "15m" },
+  { mode: "mcom", symbol: "SI=F", yahoo: "SI=F", tf: "15m" },
+  { mode: "mcom", symbol: "CL=F", yahoo: "CL=F", tf: "15m" },
+  { mode: "mcom", symbol: "NG=F", yahoo: "NG=F", tf: "15m" },
+  { mode: "crypto", symbol: "BTCUSDT", yahoo: "BTC-USD", tf: "15m" },
+  { mode: "crypto", symbol: "ETHUSDT", yahoo: "ETH-USD", tf: "15m" },
+  { mode: "crypto", symbol: "SOLUSDT", yahoo: "SOL-USD", tf: "15m" },
+  { mode: "crypto", symbol: "XRPUSDT", yahoo: "XRP-USD", tf: "15m" },
+  { mode: "crypto", symbol: "DOGEUSDT", yahoo: "DOGE-USD", tf: "15m" },
+  { mode: "crypto", symbol: "BNBUSDT", yahoo: "BNB-USD", tf: "15m" }
 ];
 
 const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
@@ -48,7 +63,7 @@ function parseWatchlist(env) {
     if (Array.isArray(raw) && raw.length) {
       const clean = raw
         .filter((w) => w && w.mode && w.symbol && TF_MS[w.tf])
-        .slice(0, 8) // keep the list small: KV free tier is 1,000 writes/day
+        .slice(0, 24)
         .map((w) => ({
           mode: String(w.mode),
           symbol: String(w.symbol).toUpperCase(),
@@ -274,15 +289,16 @@ async function runLearning(env, now = new Date()) {
   if (!kv) {
     return { ok: false, configured: false, warning: "MP_AI_KV is not bound to this Worker — background learning is prepared but not active. See worker/README.md." };
   }
-  const watchlist = parseWatchlist(env);
+  const all = parseWatchlist(env);
+  // Rotate 6 symbols per 5-min run (KV free-tier writes) — full list cycles
+  // in ~15 min. Market closed is NOT skipped: historical candles backfill
+  // learning from old records, frozen per timestamp so nothing double-counts.
+  const slot = Math.floor(now.getTime() / 300000);
+  const watchlist = all.filter((_, i) => i % Math.ceil(all.length / 6) === slot % Math.ceil(all.length / 6));
   const results = [];
   for (const item of watchlist) {
-    if (!isMarketWindow(item.mode, now)) {
-      results.push({ symbol: item.symbol, tf: item.tf, skipped: "market-closed", added: 0 });
-      continue;
-    }
     try {
-      results.push(await learnOne(env, item, now.getTime()));
+      const r = await learnOne(env, item, now.getTime()); if (!isMarketWindow(item.mode, now)) r.backfill = true; results.push(r);
     } catch (e) {
       results.push({ symbol: item.symbol, tf: item.tf, error: String((e && e.message) || e), added: 0 });
     }

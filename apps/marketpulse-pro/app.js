@@ -183,9 +183,11 @@ var MCX_UNIVERSE = [
   ['NG=F', 'Natural Gas', 'MCX'], ['HG=F', 'Copper', 'MCX'],
   ['ZNC=F', 'Zinc', 'MCX'], ['ALI=F', 'Aluminium', 'MCX']
 ];
+var MCX_MINI = [['GC=F','Gold Mini'],['GC=F','Gold Petal'],['SI=F','Silver Mini'],['SI=F','Silver Micro'],['CL=F','Crude Oil Mini'],['NG=F','Natural Gas Mini']];
 var MCX_ALIASES = {
   'GOLD': 'GC=F', 'GOLDMINI': 'GC=F', 'XAU': 'GC=F',
   'SILVER': 'SI=F', 'SILVERMINI': 'SI=F', 'XAG': 'SI=F',
+  'CRUDEMINI': 'CL=F', 'CRUDEOILMINI': 'CL=F', 'SILVERMICRO': 'SI=F', 'GOLDPETAL': 'GC=F', 'NATURALGASMINI': 'NG=F', 'NATGASMINI': 'NG=F',
   'CRUDE': 'CL=F', 'CRUDEOIL': 'CL=F', 'CRUDE OIL': 'CL=F', 'WTI': 'CL=F', 'OIL': 'CL=F',
   'BRENT': 'CL=F', // MCX has a single crude contract (WTI-linked); Brent search lands there
   'NATURALGAS': 'NG=F', 'NATURAL GAS': 'NG=F', 'NATGAS': 'NG=F', 'GAS': 'NG=F',
@@ -231,12 +233,15 @@ function mcomSuggestItems(q) {
       return { label: x[1], sub: 'MCX commodity', right: x[0], mode: 'mcom', symbol: x[0] };
     });
   }
+  var qn2 = mcomNorm(raw);
+  var mini = MCX_MINI.filter(function (x) { var n = mcomNorm(x[1]); return n.indexOf(qn2) >= 0 || qn2.indexOf('MINI') >= 0 && n.indexOf(qn2.replace('MINI','')) === 0; })
+    .map(function (x) { return { label: x[1], sub: 'MCX mini contract · same live price as ' + mcomName(x[0]), right: x[0], mode: 'mcom', symbol: x[0] }; });
   var matches = mcomMatches(raw);
-  if (matches.length) {
-    return matches.slice(0, 8).map(function (m) {
+  if (matches.length || mini.length) {
+    return mini.concat(matches.slice(0, 8).map(function (m) {
       var sub = m.via === 'alias' ? 'MCX · matches “' + m.label + '”' : m.via === 'name' ? 'MCX commodity' : 'MCX symbol';
       return { label: mcomName(m.s), sub: sub, right: m.s, mode: 'mcom', symbol: m.s };
-    });
+    })).slice(0, 10);
   }
   var qn = mcomNorm(raw);
   return MCX_UNIVERSE.map(function (x) {
@@ -247,13 +252,16 @@ function mcomSuggestItems(q) {
 }
 function mcxCrossItems(q) {
   if (mcomNorm(q).length < 2) return [];
-  return mcomMatches(q).slice(0, 3).map(function (m) {
+  var qn3 = mcomNorm(q);
+  var mini = MCX_MINI.filter(function (x) { return mcomNorm(x[1]).indexOf(qn3) >= 0; })
+    .map(function (x) { return { label: x[1] + ' · MCX', sub: 'MCX mini contract · same live price as ' + mcomName(x[0]), right: x[0], mode: 'mcom', symbol: x[0] }; });
+  return mini.concat(mcomMatches(q).slice(0, 3).map(function (m) {
     return {
       label: mcomName(m.s) + ' · MCX',
       sub: 'MCX commodity' + (m.via === 'alias' ? ' · “' + m.label + '”' : ''),
       right: m.s, mode: 'mcom', symbol: m.s
     };
-  });
+  })).slice(0, 5);
 }
 function mcomSuggestions(q) {
   if (!mcomNorm(q)) return MCX_UNIVERSE.map(function (x) { return x[0]; });
@@ -1264,8 +1272,8 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
   var dir = 0, basis = '';
   // Decisive trend-score bias (the rule-based read that worked well): score >= +25 / <= -25
   // calls the direction unless next-candle odds strongly contradict it (>10 points against).
-  if (sc >= 30 && odds >= 52) { dir = 1; basis = 'trend score is strongly positive and next-candle odds are not against it'; }
-  else if (sc <= -30 && odds <= 48) { dir = -1; basis = 'trend score is strongly negative and next-candle odds are not against it'; }
+  if (sc >= 20 && odds >= 51) { dir = 1; basis = 'trend score is strongly positive and next-candle odds are not against it'; }
+  else if (sc <= -20 && odds <= 49) { dir = -1; basis = 'trend score is strongly negative and next-candle odds are not against it'; }
   else if (p != null && odds >= 58 && provenAi && aiP != null && aiP >= 53) { dir = 1; basis = 'proven AI edge and next-candle odds lean up'; }
   else if (p != null && odds <= 42 && provenAi && aiP != null && aiP <= 47) { dir = -1; basis = 'proven AI edge and next-candle odds lean down'; }
   // Multi-timeframe agreement gate: a directional call needs the higher
@@ -1281,7 +1289,8 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
     var mtf = (typeof S !== 'undefined') ? S.mtf : null;
     if (dir !== 0 && mtf && mtf.key === S.mode + '|' + S.symbol && mtf.tf === higherTf(S.tf)) {
       if (mtf.dir === dir) basis += '; higher timeframe (' + mtf.tf.toUpperCase() + ') trend agrees';
-      else if (mtf.dir === 0 && Math.abs(sc) >= 55) basis += '; higher timeframe (' + mtf.tf.toUpperCase() + ') is neutral but the move is strong';
+      else if (mtf.dir === 0) basis += '; higher timeframe (' + mtf.tf.toUpperCase() + ') is neutral';
+      else if (Math.abs(sc) >= 45) basis += '; higher timeframe disagrees but the move is strong — smaller size';
       else {
         basis = 'higher timeframe (' + mtf.tf.toUpperCase() + ') trend does not agree yet, so this stays a WAIT — wait for both timeframes to line up or a candle close beyond a trigger';
         dir = 0;
@@ -6045,8 +6054,8 @@ function renderVerdict(state, dir, why) {
   var hitTxt = la && la.n >= 10 ? ' · local hit-rate ' + Math.round(la.hits / la.n * 100) + '% (' + la.n + ' predictions)' : ' · local hit-rate still building';
   var lowConf = S.chances && /low/i.test(String(S.chances.confidence || ''));
   var verdict, cls;
-  if (/NO-TRADE/.test(state) || lowConf && /WAIT|GET READY/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE'; cls = 'notrade'; }
-  else if (/TRIGGERED/.test(state) && conf != null && conf >= 54 && !lowConf) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
+  if (/data stale/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — stale data'; cls = 'notrade'; }
+  else if (/TRIGGERED/.test(state) && conf != null && conf >= 53) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
   else { verdict = '⏳ AI VERDICT: WAIT' + (dir ? ' — watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
   el.className = 'aipill ' + cls;
   var short = cls.indexOf('take') === 0 ? '✅ TAKE ' + (dir > 0 ? 'BUY' : 'SELL')
@@ -6091,7 +6100,7 @@ function renderIntradayCard() {
   if (age > 25 && age <= 300) S._staleLatch = true;
   else if (age < 10 || age > 300) S._staleLatch = false;
   if (S._staleLatch) { state = '⛔ NO-TRADE — data stale'; cls = 'dn'; why = 'Last tick is ' + age + 's old. Do not enter on a frozen feed; wait for fresh ticks.'; }
-  else if (plan.main && plan.main.conditional) { state = '🟡 NO-TRADE ZONE — wait'; cls = ''; why = 'Trend and odds disagree. Wait for a candle CLOSE beyond a trigger, not a wick.'; }
+  else if (plan.main && plan.main.conditional) { state = '🟡 WAIT — mixed signals, ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch'; cls = ''; why = 'Signals are mixed, lean is ' + (dir > 0 ? 'up' : 'down') + '. Wait for a candle CLOSE beyond the trigger, not a wick.'; }
   else if (confirmed) { state = dir > 0 ? '🟢 TRIGGERED — long plan active' : '🔴 TRIGGERED — short plan active'; cls = dir > 0 ? 'up' : 'dn'; why = 'Last closed candle confirmed beyond the trigger. Manage with the stop below; exit if price closes back through it.'; }
   else if (crossed) { state = '🟠 GET READY — unconfirmed'; cls = ''; why = 'Price crossed the trigger intra-candle. Wait for this candle to CLOSE beyond it before entering.'; }
   else { state = dir > 0 ? '👀 WAIT — long trigger above' : '👀 WAIT — short trigger below'; cls = ''; why = 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.'; }
