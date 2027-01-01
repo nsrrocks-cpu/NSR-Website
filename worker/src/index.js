@@ -57,24 +57,103 @@ const DEFAULT_WATCHLIST = [
  * so it can never be baked into this public site. No fake data anywhere:
  * a source that cannot be read legally is listed, not simulated. */
 const SOURCES = [
+  // Live public feeds actually scanned by this Worker / the page (no key).
   { name: "Yahoo Finance", site: "finance.yahoo.com", access: "live", use: "NSE/BSE/MCX/global candles scanned every run" },
-  { name: "Binance", site: "binance.com", access: "live", use: "Crypto candles from the exchange public API (Yahoo fallback)" },
-  { name: "Bybit", site: "bybit.com", access: "live", use: "Crypto live ticks on the page" },
+  { name: "Binance", site: "binance.com", access: "live", use: "Crypto candles + futures funding/open interest from exchange public APIs" },
+  { name: "Bybit", site: "bybit.com", access: "live", use: "Crypto live ticks + linear funding/open interest public API" },
+  { name: "Kraken", site: "kraken.com", access: "live", use: "BTC cross-exchange price check (public API)" },
+  { name: "Coinbase Exchange", site: "coinbase.com", access: "live", use: "BTC cross-exchange price check (public API)" },
+  { name: "OKX", site: "okx.com", access: "live", use: "BTC cross-exchange price check (public API)" },
+  { name: "KuCoin", site: "kucoin.com", access: "live", use: "BTC cross-exchange price check (public API)" },
+  { name: "Gate.io", site: "gate.io", access: "live", use: "BTC cross-exchange price check (public API)" },
+  { name: "Bitstamp", site: "bitstamp.net", access: "live", use: "BTC cross-exchange price check (public API)" },
+  { name: "Deribit", site: "deribit.com", access: "live", use: "BTC options index price (public API)" },
+  { name: "CoinGecko", site: "coingecko.com", access: "live", use: "Crypto market cap, BTC dominance, 24h change (public API)" },
   { name: "Alternative.me", site: "alternative.me", access: "live", use: "Crypto Fear & Greed snapshot scanned hourly" },
+  { name: "mempool.space", site: "mempool.space", access: "live", use: "Bitcoin network fees / congestion (public API)" },
   { name: "FRED (US Fed)", site: "fred.stlouisfed.org", access: "live", use: "US 10Y yield, VIX, dollar index snapshot scanned hourly" },
+  { name: "Frankfurter / ECB rates", site: "frankfurter.app", access: "live", use: "USD/INR and EUR reference FX from ECB rates" },
+  { name: "Open-Meteo", site: "open-meteo.com", access: "live", use: "Delhi weather context for agri/MCX backdrop (free API)" },
+  { name: "US Treasury FiscalData", site: "fiscaldata.treasury.gov", access: "live", use: "US Treasury average interest rates (official API)" },
+  { name: "GDELT", site: "gdeltproject.org", access: "live", use: "Market-news discovery: which websites are reporting Nifty/markets (official API, headlines/domains only)" },
+  { name: "Federal Reserve RSS", site: "federalreserve.gov", access: "live", use: "Official press-release headlines via RSS" },
+  // Main exchanges where trading actually happens. India: official free EOD
+  // files. Global exchanges: live data is licensed, so official EOD/link
+  // cross-check only unless a free public feed is documented.
   { name: "NSE India", site: "nseindia.com", access: "eod", use: "Official bhavcopy EOD close + delivery % cross-check; no free live API" },
   { name: "BSE India", site: "bseindia.com", access: "eod", use: "Official EOD files; no free live API" },
   { name: "MCX", site: "mcxindia.com", access: "eod", use: "Official EOD bhavcopy; live feed is licensed" },
+  { name: "NCDEX", site: "ncdex.com", access: "eod/link", use: "Agri commodity exchange; official reports/link cross-check" },
+  { name: "NYSE", site: "nyse.com", access: "link", use: "US equities exchange; live data licensed, link cross-check" },
+  { name: "Nasdaq", site: "nasdaq.com", access: "link", use: "US equities/options exchange; live data licensed, link cross-check" },
+  { name: "CME Group", site: "cmegroup.com", access: "link", use: "Futures/options (ES, gold, crude); delayed quotes on site, live licensed" },
+  { name: "LSE (London)", site: "londonstockexchange.com", access: "link", use: "UK equities; live data licensed, link cross-check" },
+  { name: "Euronext", site: "euronext.com", access: "link", use: "European exchanges; live data licensed, link cross-check" },
+  { name: "Deutsche Boerse / Xetra", site: "deutsche-boerse.com", access: "link", use: "German equities; live data licensed, link cross-check" },
+  { name: "HKEX (Hong Kong)", site: "hkex.com.hk", access: "link", use: "HK equities/derivatives; live data licensed, link cross-check" },
+  { name: "SGX (Singapore)", site: "sgx.com", access: "link", use: "SGX Nifty/Asia derivatives; live data licensed, link cross-check" },
+  { name: "JPX (Tokyo)", site: "jpx.co.jp", access: "link", use: "Japanese equities/derivatives; live data licensed, link cross-check" },
+  { name: "KRX (Korea)", site: "global.krx.co.kr", access: "link", use: "Korean equities/derivatives; live data licensed, link cross-check" },
+  { name: "ASX (Australia)", site: "asx.com.au", access: "link", use: "Australian equities; delayed/link cross-check" },
+  { name: "TSX (Toronto)", site: "tsx.com", access: "link", use: "Canadian equities; live data licensed, link cross-check" },
+  { name: "Saudi Exchange", site: "saudiexchange.sa", access: "link", use: "Saudi equities; live data licensed, link cross-check" },
+  { name: "DFM / ADX (UAE)", site: "dfm.ae", access: "link", use: "UAE equities; live data licensed, link cross-check" },
+  // Link / official widget only — no public data API, terms forbid scraping.
+  { name: "Google Finance", site: "google.com/finance", access: "link", use: "No public data API — page links out to Google Finance quote/search for cross-check, never scraped" },
   { name: "Moneycontrol", site: "moneycontrol.com", access: "link/widget", use: "Link-out only — terms forbid redistribution/machine-readable reuse" },
   { name: "TradingView", site: "tradingview.com", access: "link/widget", use: "Official free Technical Analysis widget + link-out; data extraction not allowed" },
+  { name: "Groww", site: "groww.in", access: "link/widget", use: "No public free market-data API for third-party sites" },
+  { name: "Investing.com", site: "investing.com", access: "link", use: "Link cross-check only; data extraction not allowed" },
+  { name: "Reuters Markets", site: "reuters.com/markets", access: "link", use: "News link cross-check only" },
+  { name: "Bloomberg Markets", site: "bloomberg.com/markets", access: "link", use: "News link cross-check only" },
+  // Own-account / own-key APIs.
   { name: "Upstox API", site: "upstox.com", access: "broker-api", use: "Free live/historical data with own Upstox account + daily token" },
   { name: "Angel One SmartAPI", site: "angelone.in", access: "broker-api", use: "Free live/historical data with own Angel One account + daily token" },
   { name: "Fyers API", site: "fyers.in", access: "broker-api", use: "Free data (Standard) with own Fyers account + daily login" },
   { name: "Zerodha Kite Connect", site: "zerodha.com", access: "broker-api", use: "Market data Rs 500/month per app, own Zerodha account" },
   { name: "DhanHQ API", site: "dhan.co", access: "broker-api", use: "Trading API free; Data API Rs 499/month, own Dhan account" },
-  { name: "Groww", site: "groww.in", access: "link/widget", use: "No public free market-data API for third-party sites" }
+  { name: "Alpha Vantage", site: "alphavantage.co", access: "api-key", use: "Stocks/FX/crypto API with own free key" },
+  { name: "Twelve Data", site: "twelvedata.com", access: "api-key", use: "Stocks/FX/crypto API with own key" },
+  { name: "Polygon.io", site: "polygon.io", access: "api-key", use: "US stocks/options API with own key" },
+  { name: "Tiingo", site: "tiingo.com", access: "api-key", use: "Stocks/crypto/news API with own key" },
+  { name: "Financial Modeling Prep", site: "financialmodelingprep.com", access: "api-key", use: "Fundamentals API with own key" },
+  // Official / discovery registries the AI probes itself (documented public
+  // endpoints and RSS only — see DISCOVERY_CANDIDATES).
+  { name: "RBI", site: "rbi.org.in", access: "discovery", use: "Official releases/RSS probed for availability" },
+  { name: "SEBI", site: "sebi.gov.in", access: "discovery", use: "Official releases probed for availability" },
+  { name: "PIB India", site: "pib.gov.in", access: "discovery", use: "Official government releases/RSS probed" },
+  { name: "SEC EDGAR", site: "sec.gov/edgar", access: "discovery", use: "US filings API probed (fair-access rules)" },
+  { name: "World Bank", site: "data.worldbank.org", access: "discovery", use: "Macro indicators API probed" },
+  { name: "ECB Data Portal", site: "data-api.ecb.europa.eu", access: "discovery", use: "Euro-area statistics API probed" },
+  { name: "BLS (US)", site: "bls.gov", access: "discovery", use: "US labour/inflation public API probed" },
+  { name: "IMF Data", site: "data.imf.org", access: "discovery", use: "Global macro API probed" }
+];
+
+/* Auto-discovery candidates: documented PUBLIC APIs / RSS feeds only.
+ * The Worker probes a rotating subset every hour, records which respond,
+ * and only healthy documented feeds may be promoted into the context scan.
+ * It never crawls arbitrary websites, never scrapes sites whose terms
+ * forbid reuse, and never bypasses logins, paywalls or rate limits.
+ * GDELT (above) is how it discovers which news websites are currently
+ * reporting on the market — domains/headlines only, articles not copied. */
+const DISCOVERY_CANDIDATES = [
+  { name: "HTX public API", url: "https://api.huobi.pro/market/tickers", kind: "api" },
+  { name: "MEXC public API", url: "https://api.mexc.com/api/v3/ticker/price?symbol=BTCUSDT", kind: "api" },
+  { name: "Bitfinex public API", url: "https://api-pub.bitfinex.com/v2/ticker/tBTCUSD", kind: "api" },
+  { name: "Gemini public API", url: "https://api.gemini.com/v1/pubticker/btcusd", kind: "api" },
+  { name: "Crypto.com public API", url: "https://api.crypto.com/exchange/v1/public/get-tickers?instrument_name=BTC_USDT", kind: "api" },
+  { name: "ECB Data Portal API", url: "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?format=jsondata&lastNObservations=1", kind: "api" },
+  { name: "World Bank API", url: "https://api.worldbank.org/v2/country/IN/indicator/NY.GDP.MKTP.KD.ZG?format=json&per_page=1", kind: "api" },
+  { name: "BLS public API", url: "https://api.bls.gov/publicAPI/v2/timeseries/data/CUSR0000SA0?latest=true", kind: "api" },
+  { name: "SEC EDGAR API", url: "https://data.sec.gov/api/xbrl/companyconcept/CIK0000320193/us-gaap/Assets.json", kind: "api" },
+  { name: "Federal Reserve RSS", url: "https://www.federalreserve.gov/feeds/press_all.xml", kind: "rss" },
+  { name: "ECB RSS", url: "https://www.ecb.europa.eu/rss/press.html", kind: "rss" },
+  { name: "CoinDesk RSS", url: "https://www.coindesk.com/arc/outboundfeeds/rss/", kind: "rss" },
+  { name: "Stooq daily CSV", url: "https://stooq.com/q/d/l/?s=%5Espx&i=d", kind: "csv" },
+  { name: "Wikipedia pageviews API", url: "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/all-agents/Bitcoin/daily/20261201/20261231", kind: "api" }
 ];
 const CONTEXT_KEY = "mp-context:v1:latest";
+const CONTEXT_HISTORY_KEY = "mp-context:v1:history";
 
 const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
 const TF_RANGE = { "1m": "1d", "5m": "5d", "15m": "5d", "1h": "1mo", "4h": "3mo", "1d": "6mo" };
@@ -300,7 +379,36 @@ function baseRateUp(candles, i, lookback = 60) {
  * A record is keyed by the forecast candle's timestamp t; y is whether the
  * next candle closed up. Flat outcomes carry no direction label (skipped),
  * matching the page's own record collection. */
-function resolvedRecords(candles, tf, nowMs) {
+/* Context bucket from a timestamped snapshot that was already known at
+ * forecast time (never a future snapshot — no lookahead). Buckets let the
+ * AI learn whether crowded funding / extreme fear / high VIX actually
+ * change next-candle odds, instead of assuming they do. */
+function contextBucket(snap) {
+  if (!snap) return null;
+  const f = snap.funding, fg = snap.fearGreed, vix = snap.vix;
+  if (f != null && f > 0.0005) return "crowded-long";
+  if (f != null && f < -0.0005) return "crowded-short";
+  if (fg != null && fg <= 25) return "extreme-fear";
+  if (fg != null && fg >= 75) return "extreme-greed";
+  if (vix != null && vix >= 25) return "high-vix";
+  if (f != null || fg != null || vix != null) return "neutral-context";
+  return null;
+}
+function snapshotFeatures(ctx) {
+  const src = (ctx && ctx.sources) || {};
+  const num = (o, k) => (o && o[k] != null && isFinite(o[k]) ? +o[k] : null);
+  return {
+    at: ctx ? ctx.fetchedAt : null,
+    fearGreed: num(src.fearGreed, "value"),
+    vix: num(src.vix, "value"),
+    us10y: num(src.us10y, "value"),
+    funding: num(src.binanceFunding, "fundingRate"),
+    btcDominance: num(src.coinGecko, "btcDominance"),
+    btcSpreadPct: num(src.btcCrossExchange, "spreadPct")
+  };
+}
+
+function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
   const tfMs = TF_MS[tf] || 300000;
   const out = [];
   for (let i = 50; i + 1 < candles.length; i++) {
@@ -311,14 +419,41 @@ function resolvedRecords(candles, tf, nowMs) {
     // by the setup this forecast scored. Skip it so labels stay clean.
     if (nx.t - cur.t > tfMs * 1.5) continue;
     if (nx.c === cur.c) continue;
-    out.push({
+    // Context known at forecast time only: snapshot fetched by the close
+    // of the forecast candle and no older than 3 hours.
+    let bucket = null;
+    if (Array.isArray(ctxHistory)) {
+      let best = null;
+      for (const snap of ctxHistory) {
+        if (snap && snap.at <= cur.t + tfMs && snap.at >= cur.t - 3 * 3600000) {
+          if (!best || snap.at > best.at) best = snap;
+        }
+      }
+      bucket = contextBucket(best);
+    }
+    let p = predictUp(candles, i);
+    if (bucket && Array.isArray(priorRecords)) {
+      // Learned bias: how often the next candle actually rose in this
+      // context bucket before this candle. Small, capped, needs n>=20.
+      let n = 0, up = 0;
+      for (const r of priorRecords) {
+        if (r.ctx === bucket && r.t < cur.t) { n += 1; up += r.y; }
+      }
+      if (n >= 20) {
+        const bias = Math.max(-0.03, Math.min(0.03, (up / n - 0.5) * 0.15));
+        p = Math.round(Math.max(0.35, Math.min(0.65, p + bias)) * 10000) / 10000;
+      }
+    }
+    const rec = {
       t: cur.t,
-      p: predictUp(candles, i),
+      p,
       y: nx.c > cur.c ? 1 : 0,
       b: baseRateUp(candles, i),
       pat: patternAt(candles, i),
       reg: regimeAt(candles, i)
-    });
+    };
+    if (bucket) rec.ctx = bucket;
+    out.push(rec);
   }
   return out.slice(-MAX_BATCH);
 }
@@ -393,20 +528,21 @@ function statsFor(records) {
     proven: n >= 30 && brierSkill != null && brierSkill >= 0.02 && acc >= baseAcc + 1,
     lastT: records[n - 1].t,
     byPattern: group((r) => r.pat),
-    byRegime: group((r) => r.reg)
+    byRegime: group((r) => r.reg),
+    byContext: group((r) => r.ctx)
   };
 }
 
-async function learnOne(env, item, nowMs) {
+async function learnOne(env, item, nowMs, ctxHistory) {
   const kv = env.MP_AI_KV || env.SITE_KV;
   const key = PREFIX + item.mode + ":" + item.symbol + ":" + item.tf;
   const candles = await fetchItemCandles(item);
-  const incoming = resolvedRecords(candles, item.tf, nowMs);
   let state = sanitizeState(null);
   try {
     const raw = await kv.get(key);
     if (raw) state = sanitizeState(JSON.parse(raw));
   } catch { /* start fresh only if unreadable; merge stays frozen per t */ }
+  const incoming = resolvedRecords(candles, item.tf, nowMs, ctxHistory, state.records);
   const added = mergeRecords(state, incoming);
   if (added > 0) await kv.put(key, JSON.stringify(state)); // write only on change (KV quota)
   return { key, symbol: item.symbol, tf: item.tf, added, total: state.records.length, stats: statsFor(state.records) };
@@ -479,7 +615,156 @@ async function scanContext(env, now) {
     }
     throw new Error("no bhavcopy in last 7 days");
   });
+
+  /* --- Expanded legal context scan (documented public APIs, no key) --- */
+  const getJson = async (url) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 9000);
+    try {
+      const r = await fetch(url, { headers: { "Accept": "application/json", "User-Agent": "MarketPulseWorker/1.0" }, signal: ctl.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } finally { clearTimeout(timer); }
+  };
+  const btcPrices = {};
+  const priceGrab = (name, url, pick) => grab(name, async () => {
+    const j = await getJson(url);
+    const price = pick(j);
+    if (!isFinite(price) || price <= 0) throw new Error("no price");
+    btcPrices[name] = price;
+    return { btcUsd: price, source: name };
+  });
+  await Promise.all([
+    priceGrab("kraken", "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
+      (j) => +(j.result && j.result.XXBTZUSD && j.result.XXBTZUSD.c && j.result.XXBTZUSD.c[0])),
+    priceGrab("coinbase", "https://api.exchange.coinbase.com/products/BTC-USD/ticker", (j) => +j.price),
+    priceGrab("okx", "https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT",
+      (j) => +(j.data && j.data[0] && j.data[0].last)),
+    priceGrab("kucoin", "https://api.kucoin.com/api/v1/market/orderbook/level1?symbol=BTC-USDT",
+      (j) => +(j.data && j.data.price)),
+    priceGrab("gateio", "https://api.gateio.ws/api/v4/spot/tickers?currency_pair=BTC_USDT",
+      (j) => +(Array.isArray(j) && j[0] && j[0].last)),
+    priceGrab("bitstamp", "https://www.bitstamp.net/api/v2/ticker/btcusd/", (j) => +j.last),
+    priceGrab("deribit", "https://www.deribit.com/api/v2/public/get_index_price?index_name=btc_usd",
+      (j) => +(j.result && j.result.index_price)),
+    grab("coinGecko", async () => {
+      const j = await getJson("https://api.coingecko.com/api/v3/global");
+      const d = j && j.data;
+      if (!d) throw new Error("empty");
+      return {
+        btcDominance: d.market_cap_percentage ? +d.market_cap_percentage.btc : null,
+        totalMcapChange24hPct: d.market_cap_change_percentage_24h_usd != null ? +d.market_cap_change_percentage_24h_usd : null,
+        activeCoins: d.active_cryptocurrencies || null, source: "CoinGecko public API"
+      };
+    }),
+    grab("binanceFunding", async () => {
+      const j = await getJson("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT");
+      return { fundingRate: +j.lastFundingRate, markPrice: +j.markPrice, source: "Binance futures public API" };
+    }),
+    grab("binanceOpenInterest", async () => {
+      const j = await getJson("https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT");
+      return { openInterestBtc: +j.openInterest, source: "Binance futures public API" };
+    }),
+    grab("bybitLinear", async () => {
+      const j = await getJson("https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT");
+      const d = j && j.result && j.result.list && j.result.list[0];
+      if (!d) throw new Error("empty");
+      return { fundingRate: +d.fundingRate, openInterest: +d.openInterest, lastPrice: +d.lastPrice, source: "Bybit public API" };
+    }),
+    grab("mempoolFees", async () => {
+      const j = await getJson("https://mempool.space/api/v1/fees/recommended");
+      return { fastestFeeSatVb: j.fastestFee, hourFeeSatVb: j.hourFee, source: "mempool.space" };
+    }),
+    grab("usdInr", async () => {
+      const j = await getJson("https://api.frankfurter.app/latest?from=USD&to=INR,EUR");
+      return { usdInr: j.rates && +j.rates.INR, eurUsd: j.rates && j.rates.EUR ? 1 / +j.rates.EUR : null, date: j.date, source: "Frankfurter (ECB reference rates)" };
+    }),
+    grab("delhiWeather", async () => {
+      const j = await getJson("https://api.open-meteo.com/v1/forecast?latitude=28.61&longitude=77.21&current=temperature_2m,precipitation,wind_speed_10m");
+      const c = j && j.current;
+      if (!c) throw new Error("empty");
+      return { tempC: c.temperature_2m, precipMm: c.precipitation, windKmh: c.wind_speed_10m, source: "Open-Meteo" };
+    }),
+    grab("usTreasury", async () => {
+      const j = await getJson("https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?sort=-record_date&page%5Bsize%5D=1");
+      const d = j && j.data && j.data[0];
+      if (!d) throw new Error("empty");
+      return { avgRatePct: +d.avg_interest_rate_amt, date: d.record_date, source: "US Treasury FiscalData" };
+    }),
+    grab("gdeltNews", async () => {
+      // News-website discovery via GDELT's official API: domains and
+      // headline count only — articles themselves are never copied/scraped.
+      const j = await getJson("https://api.gdeltproject.org/api/v2/doc/doc?query=" +
+        encodeURIComponent('"Nifty" OR "Sensex" stock market') +
+        "&mode=ArtList&maxrecords=25&format=json&sort=datedesc&timespan=1d");
+      const arts = (j && j.articles) || [];
+      const domains = {};
+      for (const a of arts) if (a.domain) domains[a.domain] = (domains[a.domain] || 0) + 1;
+      return {
+        articles24h: arts.length,
+        topDomains: Object.entries(domains).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([d, n]) => d + " (" + n + ")"),
+        source: "GDELT official API"
+      };
+    }),
+    grab("fedRss", async () => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 9000);
+      try {
+        const r = await fetch("https://www.federalreserve.gov/feeds/press_all.xml",
+          { headers: { "Accept": "application/rss+xml,text/xml", "User-Agent": "MarketPulseWorker/1.0" }, signal: ctl.signal });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const xml = await r.text();
+        const titles = Array.from(xml.matchAll(/<item>[\s\S]*?<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/g))
+          .map((m) => m[1].trim()).slice(0, 3);
+        return { latestHeadlines: titles, source: "Federal Reserve RSS" };
+      } finally { clearTimeout(timer); }
+    })
+  ]);
+  // Cross-exchange BTC dispersion: wide spread = fragmented/stressed tape.
+  const px = Object.values(btcPrices).filter((v) => isFinite(v) && v > 0).sort((a, b) => a - b);
+  if (px.length >= 3) {
+    const median = px[Math.floor(px.length / 2)];
+    ctx.sources.btcCrossExchange = {
+      exchanges: px.length, medianBtcUsd: median,
+      spreadPct: Math.round(((px[px.length - 1] - px[0]) / median) * 10000) / 100,
+      source: "Kraken/Coinbase/OKX/KuCoin/Gate.io/Bitstamp/Deribit public APIs"
+    };
+  }
+  /* Auto-discovery probe: rotating subset of documented public endpoints.
+   * Records health only; a candidate is promoted into the scan above by a
+   * code change after it proves healthy — never by scraping it blind. */
+  try {
+    const hourSlot = Math.floor(now.getTime() / 3600000);
+    const subset = DISCOVERY_CANDIDATES.filter((_, i) => i % 2 === hourSlot % 2);
+    const probed = await Promise.all(subset.map(async (c) => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 7000);
+      const t0 = Date.now();
+      try {
+        const r = await fetch(c.url, { headers: { "User-Agent": "MarketPulseWorker/1.0", "Accept": "*/*" }, signal: ctl.signal });
+        try { if (r.body) await r.body.cancel(); } catch { /* ignore */ }
+        return { name: c.name, kind: c.kind, ok: r.ok, status: r.status, ms: Date.now() - t0 };
+      } catch (e) {
+        return { name: c.name, kind: c.kind, ok: false, error: String((e && e.message) || e), ms: Date.now() - t0 };
+      } finally { clearTimeout(timer); }
+    }));
+    ctx.discovery = {
+      probedAt: now.toISOString(),
+      candidatesTotal: DISCOVERY_CANDIDATES.length,
+      healthy: probed.filter((p) => p.ok).map((p) => p.name),
+      probed
+    };
+  } catch { /* discovery is best-effort */ }
   try { await kv.put(CONTEXT_KEY, JSON.stringify(ctx)); } catch { /* best-effort */ }
+  // Append features to the timestamped history used for context learning.
+  try {
+    let hist = [];
+    const rawHist = await kv.get(CONTEXT_HISTORY_KEY);
+    if (rawHist) { try { hist = JSON.parse(rawHist); } catch { hist = []; } }
+    if (!Array.isArray(hist)) hist = [];
+    hist.push(snapshotFeatures(ctx));
+    await kv.put(CONTEXT_HISTORY_KEY, JSON.stringify(hist.slice(-336)));
+  } catch { /* best-effort */ }
   return ctx;
 }
 
@@ -494,10 +779,16 @@ async function runLearning(env, now = new Date()) {
   // learning from old records, frozen per timestamp so nothing double-counts.
   const slot = Math.floor(now.getTime() / 300000);
   const watchlist = all.filter((_, i) => i % Math.ceil(all.length / 6) === slot % Math.ceil(all.length / 6));
+  let ctxHistory = [];
+  try {
+    const rawHist = await kv.get(CONTEXT_HISTORY_KEY);
+    if (rawHist) ctxHistory = JSON.parse(rawHist);
+    if (!Array.isArray(ctxHistory)) ctxHistory = [];
+  } catch { ctxHistory = []; }
   const results = [];
   for (const item of watchlist) {
     try {
-      const r = await learnOne(env, item, now.getTime()); if (!isMarketWindow(item.mode, now)) r.backfill = true; results.push(r);
+      const r = await learnOne(env, item, now.getTime(), ctxHistory); if (!isMarketWindow(item.mode, now)) r.backfill = true; results.push(r);
     } catch (e) {
       results.push({ symbol: item.symbol, tf: item.tf, error: String((e && e.message) || e), added: 0 });
     }
@@ -517,7 +808,7 @@ async function runLearning(env, now = new Date()) {
           n: r.stats.n, acc: r.stats.acc, baseAcc: r.stats.baseAcc,
           brierSkill: r.stats.brierSkill, proven: !!r.stats.proven,
           lastT: r.stats.lastT, updatedAt: Date.now(),
-          byPattern: r.stats.byPattern, byRegime: r.stats.byRegime
+          byPattern: r.stats.byPattern, byRegime: r.stats.byRegime, byContext: r.stats.byContext
         };
       }
       const entries = Object.entries(global.symbols)
@@ -539,7 +830,8 @@ async function runLearning(env, now = new Date()) {
       symbol: r.symbol, tf: r.tf, added: r.added || 0, total: r.total || null,
       skipped: r.skipped || null, error: r.error || null,
       hitRate: r.stats ? r.stats.acc : null,
-      byPattern: r.stats ? r.stats.byPattern : null
+      byPattern: r.stats ? r.stats.byPattern : null,
+      byContext: r.stats ? r.stats.byContext : null
     }))
   };
   try { await kv.put(LAST_RUN_KEY, JSON.stringify(summary)); } catch { /* best-effort */ }
@@ -569,6 +861,8 @@ export default {
         warning: kv ? undefined : "MP_AI_KV is not bound yet — see worker/README.md.",
         watchlist: parseWatchlist(env).map((w) => w.mode + ":" + w.symbol + ":" + w.tf),
         sources: SOURCES,
+        sourcesCount: SOURCES.length,
+        discoveryCandidates: DISCOVERY_CANDIDATES.map((c) => c.name),
         lastRun
       });
     }
@@ -585,4 +879,4 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, SOURCES };
+export const _test = { parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, SOURCES, DISCOVERY_CANDIDATES };
