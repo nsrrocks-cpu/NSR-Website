@@ -1051,10 +1051,6 @@ T("Number to Indian Words Converter", "business", "Rupees in Lakhs/Crores words 
   FIELD.number("amount", "Amount (₹)", 1250000, { min: 0 })
 ], (v) => `Amount: ${money(num(v.amount))}\nIn words: Rupees ${numberToIndianWords(num(v.amount))} only\n\nCheque line:\nRupees ${numberToIndianWords(num(v.amount))} Only`);
 
-/* Embedded full app (hosted under /apps/) */
-T("MarketPulse Pro", "business", "Live stock & crypto analyzer: candlestick charts, RSI/MACD/Bollinger signals, signal score, risk calculator, watchlist and news sentiment — in your browser.", [], () => ({
-  html: `<iframe class="ncw-app-frame" src="/apps/marketpulse-pro/index.html?embed=1" title="MarketPulse Pro — live stock and crypto analyzer" loading="lazy" allow="clipboard-write"></iframe>`
-}), { app: true, keywords: "stock market crypto bitcoin trading chart RSI MACD bollinger signal backtest risk calculator watchlist nifty sensex binance" });
 
 /* ---------- Category 6: Image & Graphics Utilities (Tools 64–73) ---------- */
 T("Image Format Converter", "image", "Convert JPG/PNG/WebP in-browser with quality control and flattening color for JPG.", [
@@ -3149,9 +3145,7 @@ function renderFooterActions(custom = []) {
   const btn = (label, action, primary = false) => `<button type="button" class="btn ${primary ? "btn--primary" : "btn--tonal"} btn--small" data-tool-action="${esc(action)}">${esc(label)}</button>`;
   const wa = `https://wa.me/919241111191?text=${encodeURIComponent(`Hi Natwar, I'm using the ${activeTool.name} tool and need a custom design.`)}`;
   const shareWa = `https://wa.me/?text=${encodeURIComponent(`Free tool: ${activeTool.name} → ${location.origin}${location.pathname}?tool=${activeTool.id}`)}`;
-  const lead = activeTool.app
-    ? `<a class="btn btn--primary btn--small" href="/apps/marketpulse-pro/index.html" target="_blank" rel="noopener">Open full screen</a>`
-    : [btn("Run", "run", true), btn("Copy output", "copy"), btn("Download .txt", "download")].join("");
+  const lead = [btn("Run", "run", true), btn("Copy output", "copy"), btn("Download .txt", "download")].join("");
   wrap.innerHTML = [
     lead,
     btn("Share link", "share"),

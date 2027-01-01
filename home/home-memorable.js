@@ -61,6 +61,25 @@
     card('Concept sample', '<img src="/media/portfolio-brand-identity.svg" alt="Complete brand identity stationery concept sample" width="800" height="590" loading="lazy" decoding="async"/>',
       'Brand identity stationery concept sample', 'Complete brand identity set', 'Logo, letterhead, envelope, business card and brand sheet \u2014 one system, every surface.',
       'Hi%20Natwar%2C%20I%20need%20a%20complete%20brand%20identity%20set.') +
+
+    card('Graphic design', '<img src="/media/portfolio-ai-3d.svg" alt="Social media post design concept sample" width="800" height="590" loading="lazy" decoding="async"/>',
+      'Social media post design sample', 'Social media post design', 'Instagram posts, carousels and festival creatives that stop the scroll.',
+      'Hi%20Natwar%2C%20I%20need%20social%20media%20post%20design.') +
+    card('Graphic design', '<img src="/media/portfolio-brochure.svg" alt="Flyer and poster design concept sample" width="800" height="590" loading="lazy" decoding="async"/>',
+      'Flyer and poster design sample', 'Flyer &amp; poster design', 'Offer flyers, event posters and pamphlets, print-ready in any size.',
+      'Hi%20Natwar%2C%20I%20need%20flyer%20%2F%20poster%20design.') +
+    card('Graphic design', '<img src="/media/portfolio-brand-identity.svg" alt="Packaging design concept sample" width="800" height="590" loading="lazy" decoding="async"/>',
+      'Packaging design sample', 'Packaging design', 'Boxes, labels and pouches that look premium on the shelf.',
+      'Hi%20Natwar%2C%20I%20need%20packaging%20design.') +
+    card('Graphic design', '<img src="/media/portfolio-cafe-logo.svg" alt="Restaurant menu design concept sample" width="800" height="590" loading="lazy" decoding="async"/>',
+      'Menu design sample', 'Menu design', 'Caf\u00e9 and restaurant menus \u2014 printed, QR and WhatsApp versions.',
+      'Hi%20Natwar%2C%20I%20need%20menu%20design.') +
+    card('Graphic design', '<img src="/media/portfolio-realestate-logo.svg" alt="Banner and hoarding design concept sample" width="800" height="590" loading="lazy" decoding="async"/>',
+      'Banner and hoarding design sample', 'Banner &amp; hoarding design', 'Shop banners, hoardings and standees readable from the road.',
+      'Hi%20Natwar%2C%20I%20need%20banner%20%2F%20hoarding%20design.') +
+    card('Graphic design', '<img src="/media/portfolio-business-cards.svg" alt="Presentation and thumbnail design concept sample" width="800" height="590" loading="lazy" decoding="async"/>',
+      'Presentation and thumbnail design sample', 'Presentation &amp; thumbnail design', 'Pitch decks, company profiles and YouTube thumbnails that get clicks.',
+      'Hi%20Natwar%2C%20I%20need%20presentation%20%2F%20thumbnail%20design.') +
     '</div><p class="mem-portfolio__cta"><a href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20saw%20your%20portfolio.%20I%20need%20a%20logo%20%2F%20design.%20My%20business%20is%3A%20" target="_blank" rel="noopener noreferrer">Pasand aaya? WhatsApp par apna design shuru karein \u2192</a></p></div></section>';
 
   function initParticles(hero) {
@@ -157,18 +176,22 @@ visible = true;
     'Zuflo|02': {title:'Zuflo launch film \u2014 logo reveal &amp; motion', meta:'Video \u00b7 Launch film \u00b7 Logo reveal, titles &amp; motion', cat:'reels', action:'Get a launch film like this'},
     'Fabricare': {cat:'ai3d', action:'Get product films like this'},
     'Healthcare Engine': {cat:'reels', action:'Get explainers like this'},
-    'SVHSPL': {cat:'adfilms', action:'Get a walkthrough like this'},
+    'SVHSPL': {cat:'reels', title:'Social reels series for a seed brand', meta:'Reels \u00b7 9:16 \u00b7 Campaign reels for brand visibility', img:'/media/social-reels.webp', action:'Get reels like this'},
     'Distil': {cat:'brand', action:'Get a social kit like this'}
   };
-  function aiCard(no, label, h, p, inner) {
+  function aiCard(no, label, h, p, img) {
     return '<article class="plate plate--half mem-ai-card" data-cat="ai3d" data-reveal="true">' +
-      '<div class="plate__media"><span class="plate__no">' + no + '</span>' +
-      '<div class="mem-work-art" role="img" aria-label="' + label + '">' + svg(inner) + '</div></div>' +
+      '<div class="plate__media">' +
+      '<img src="' + img + '" alt="' + label + '" width="800" height="590" loading="lazy" decoding="async"/></div>' +
       '<div class="plate__body"><p class="plate__client">Concept sample</p><h3 class="plate__title">' + h + '</h3>' +
       '<p class="plate__meta">' + p + '</p>' +
       '<a class="plate__action" href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20need%20AI%20%2F%203D%20product%20visuals." target="_blank" rel="noopener noreferrer" style="text-decoration:none">Get AI / 3D visuals \u2192</a></div></article>';
   }
   function fixWork() {
+    var wh = document.querySelector('#work .section-head__title');
+    if (wh) wh.textContent = 'Work that gets remembered';
+    var wl = document.querySelector('#work .section-head__lede');
+    if (wl) wl.textContent = 'Logos, films and reels made to be seen once \u2014 and never forgotten. Filter by the outcome you need.';
     var grid = document.querySelector('.work-grid');
     if (!grid) return;
     var cards = grid.querySelectorAll('.plate');
@@ -186,6 +209,7 @@ visible = true;
         var act = c.querySelector('.plate__action');
         if (act && fix.action) act.childNodes[0].textContent = fix.action + ' ';
         var img = c.querySelector('img');
+        if (img && fix.img) { img.src = fix.img; img.removeAttribute('srcset'); }
         if (img && fix.title) img.alt = client.trim() + ' \u2014 ' + fix.title.replace(/&amp;/g, '&');
         c.dataset.memfix = '1';
       }
@@ -196,10 +220,10 @@ visible = true;
       t.innerHTML =
         aiCard('09', 'AI 3D product visual concept sample', 'AI &amp; 3D product visuals that sell the shine',
           'AI &amp; 3D \u00b7 Product renders \u00b7 Concept sample \u2014 made for your product',
-          '<rect x="34" y="30" width="52" height="62" rx="10" fill="none" stroke="url(#mg)" stroke-width="5"/><path d="M34 48h52M48 30v-8h24v8" stroke="url(#mg)" stroke-width="5" fill="none"/><circle cx="60" cy="70" r="10" fill="url(#mg)"/>') +
+          '/media/portfolio-ai-3d.svg') +
         aiCard('10', '3D logo animation concept sample', '3D logo animation for reels &amp; intros',
           'AI &amp; 3D \u00b7 Animated logo intro \u00b7 Concept sample',
-          '<circle cx="60" cy="58" r="34" fill="none" stroke="url(#mg)" stroke-width="5"/><path d="M48 44l24 14-24 14z" fill="url(#mg)"/>');
+          '/media/portfolio-brand-identity.svg');
       while (t.content.firstChild) grid.appendChild(t.content.firstChild);
     }
     var filters = document.querySelectorAll('.filters .filter');

@@ -13,7 +13,6 @@
 - [Creator Lab — 123 Free Browser Tools](https://natwarrathore.in/tools/): On-device tools for AI media, branding, video production, SEO & web dev, Indian GST & business math, image utilities, PDF/docs, text/Hinglish, and construction calculators. Zero sign-up, zero uploads.
 - [Free Creative Asset Vault (270+ Resources)](https://natwarrathore.in/tools/#vault): Curated directory of CC0, MIT, OFL, and free stock photos, SVG illustrations, patterns, mockups, videos, audio/SFX, fonts, and icon packs filterable by licence.
 - [Browser Video Editor](https://natwarrathore.in/tools/video-editor/): Free client-side video editor with zero uploads and zero watermarks.
-- [MarketPulse Pro](https://natwarrathore.in/apps/marketpulse-pro/): Free stock and crypto market analyzer with INR conversion and scanner.
 
 ## Art Direction & Journal
 - [Frames — 12 Visual Art Directions](https://natwarrathore.in/frames/): Original art directions (liquid chrome, neon, glass, ink, light) for brand campaigns and films.
@@ -39,7 +38,6 @@
 - [Image Compressor — free tool](https://natwarrathore.in/tools/?tool=image-compressor)
 - [On-Page SEO HTML Auditor — free tool](https://natwarrathore.in/tools/?tool=on-page-seo-html-auditor)
 - [Indian GST Calculator — free tool](https://natwarrathore.in/tools/?tool=indian-gst-calculator)
-- [MarketPulse Pro — free tool](https://natwarrathore.in/tools/?tool=marketpulse-pro)
 - Photography: article covers are freely licensed Wikimedia Commons photographs, self-hosted under /media/photos/ with full attribution in https://natwarrathore.in/media/photos/CREDITS.md
 
 ## Official Profiles
