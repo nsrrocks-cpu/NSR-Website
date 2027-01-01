@@ -915,6 +915,19 @@ function rsiZone(v) { if (v == null) return null; if (v >= 70) return 'overbough
 function computeChances(candles, ind, scores, ai) {
   var n = candles.length;
   if (n < 70 || !scores) return null;
+  // Next-candle odds are a closed-candle prediction: cache per closed candle
+  // so live ticks cannot flip WAIT/BUY/SELL every second (and to skip the
+  // O(evidence x horizons x history) recompute on every tick). MTF/memory
+  // changes still invalidate via the key.
+  var _ci = lastClosedIdx(candles, (typeof S !== 'undefined' && S.tf) || null);
+  var _ck = null;
+  try {
+    _ck = S.mode + '|' + S.symbol + '|' + S.tf + '|' + n + '|' + candles[_ci].t + '|' + candles[_ci].c +
+      '|' + (S.mtf && S.mtf.key === S.mode + '|' + S.symbol ? S.mtf.dir : 'x') +
+      '|' + (S.aiMemory ? (S.aiMemory.n || 0) : 0) +
+      '|' + (ai && ai.current ? Math.round(ai.current.p1 * 1000) : 'x');
+    if (S._chancesCache && S._chancesCache.key === _ck) return S._chancesCache.val;
+  } catch (e) { _ck = null; }
   var closes = ind.closes;
   var defs = [
     { label: 'Trend vs SMA20', state: function (i) { return ind.sma20[i] == null ? null : (closes[i] > ind.sma20[i] ? 'above' : 'below'); },
@@ -933,7 +946,7 @@ function computeChances(candles, ind, scores, ai) {
       detail: function (k) { return 'Stochastic %K is ' + k; } }
   ];
   var horizons = [1, 5, 20];
-  var lastIdx = n - 1;
+  var lastIdx = lastClosedIdx(candles, (typeof S !== 'undefined' && S.tf) || null);
   var evidence = [];
   var scoreByH = { 1: scores.overall, 5: scores.intra.score, 20: scores.swing.score };
   // Horizon-specific base up-rate: small conditional samples are shrunk
@@ -941,7 +954,7 @@ function computeChances(candles, ind, scores, ai) {
   var baseByH = {};
   horizons.forEach(function (h) {
     var up = 0, dn = 0, sum = 0, cnt = 0;
-    for (var j = 40; j + h < n; j++) {
+    for (var j = 40; j + h <= lastIdx; j++) { // label candle must be closed, never the forming bar
       var r = closes[j + h] / closes[j] - 1;
       if (r > 0) up++; else if (r < 0) dn++;
       sum += r; cnt++;
@@ -953,12 +966,12 @@ function computeChances(candles, ind, scores, ai) {
   var blended = {};
   horizons.forEach(function (h) { blended[h] = { wsum: 0, psum: 0, rsum: 0 }; });
   defs.forEach(function (def) {
-    var cur = def.state(Math.max(0, lastIdx - 1)); // last CLOSED candle: forming-candle state flips tick to tick
+    var cur = def.state(Math.max(0, lastIdx)); // last CLOSED candle: forming-candle state flips tick to tick
     if (cur == null) return;
     var perH = {};
     horizons.forEach(function (h) {
       var up = 0, dn = 0, sum = 0, cnt = 0;
-      for (var i = 40; i + h < n; i++) {
+      for (var i = 40; i + h <= lastIdx; i++) { // closed labels only
         if (def.state(i) !== cur) continue;
         var fwd = closes[i + h] / closes[i] - 1;
         if (fwd > 0) up++; else if (fwd < 0) dn++;
@@ -1046,11 +1059,14 @@ function computeChances(candles, ind, scores, ai) {
     // actually hit less often than predicted, pull further toward 50.
     if (h === 1) {
       try {
-        var calib = storage('mp_calib', {});
+        var calib = storage('mp_calib2', {});
         var bucket = Math.floor(finalP / 10) * 10;
         var rec = calib[bucket];
-        if (rec && rec.n >= 20) {
-          var actual = rec.hits / rec.n * 100;
+        if (rec && rec.n >= 20 && rec.up != null) {
+          // rec.up = how often price actually closed UP in this predicted
+          // up-probability bucket. (Old mp_calib stored direction hits, which
+          // pulled down-leaning odds upward — exactly backwards.)
+          var actual = rec.up / rec.n * 100;
           finalP = clamp(0.5 * finalP + 0.5 * actual, 35, 65);
           out.calib = { bucket: bucket, n: rec.n, actual: Math.round(actual) };
         }
@@ -1081,6 +1097,7 @@ function computeChances(candles, ind, scores, ai) {
   var strong = evidence.filter(function (e) { return e.h1.cnt >= 20 && e.h1.upPct != null; });
   var agree = strong.filter(function (e) { return (e.h1.upPct >= 50) === (out.horizons[1].p >= 50); }).length;
   out.confidence = strong.length === 0 ? 'Low' : (agree / strong.length >= 0.75 && strong.length >= 4) ? 'Higher' : (agree / strong.length >= 0.55 ? 'Medium' : 'Low — signals conflict');
+  try { if (_ck) S._chancesCache = { key: _ck, val: out }; } catch (e) {}
   return out;
 }
 
@@ -2648,6 +2665,18 @@ function renderPatterns() {
   }).join('');
 }
 
+/* Last CLOSED candle index: predictions must train/score/predict from closed
+   candles only. The forming candle's partial OHLC/volume is a different
+   distribution from the closed candles the model learned on, and using its
+   provisional close as a label contaminates accuracy/calibration. */
+function lastClosedIdx(candles, tf) {
+  if (!candles || !candles.length) return -1;
+  var n = candles.length;
+  try {
+    if (n > 1 && tf && candleCloseTime(candles[n - 1].t, tf) > Date.now()) return n - 2;
+  } catch (e) {}
+  return n - 1;
+}
 /* ---------- AI prediction model (previous → current → upcoming) ----------
    A small machine-learning model trained in the browser on this symbol's own
    candle history and validated honestly before it touches a live forecast.
@@ -2973,7 +3002,8 @@ function aiSwingFor(rawPred, baseAy, r2) {
 }
 function aiBuildSamples(candles, ind, h, patMap, cache) {
   var out = [], n = candles.length;
-  for (var i = 55; i + h < n; i++) {
+  var closedIdx = lastClosedIdx(candles, (typeof S !== 'undefined' && S.tf) || null);
+  for (var i = 55; i + h <= closedIdx; i++) { // label candle closed only
     var c = candles[i], nx = candles[i + h];
     if (!c || !(c.c > 0) || !nx || !(nx.c > 0)) continue;
     if (nx.c === c.c) continue; // flat outcomes carry no direction signal
@@ -3047,9 +3077,11 @@ function aiWalkForward(samples, h) {
   brierBase /= calPairs.length;
   var brierSkill = ev.brier != null && brierBase > 0 ? 1 - ev.brier / brierBase : null;
   // Ridge range model: out-of-sample R² vs training-mean predictor
+  var sampleByIdx = {};
+  samples.forEach(function (sm) { sampleByIdx[sm.i] = sm; }); // q.i is a candle index, not a samples[] offset
   var sse = 0, sst = 0, regN = 0;
   calPairs.forEach(function (q) {
-    var s = samples[q.i], pr = oosReg[q.i];
+    var s = sampleByIdx[q.i], pr = oosReg[q.i];
     if (!s || pr == null) return;
     sse += (s.ay - pr) * (s.ay - pr);
     sst += (s.ay - q.baseAy) * (s.ay - q.baseAy);
@@ -3060,7 +3092,7 @@ function aiWalkForward(samples, h) {
   calPairs.forEach(function (q) {
     valPred[q.i] = Math.round(q.p * 10000) / 10000;
     valBase[q.i] = Math.round(q.baseUp * 10000) / 10000;
-    var s = samples[q.i];
+    var s = sampleByIdx[q.i];
     valPat[q.i] = s && s.pat ? s.pat : '';
     valReg[q.i] = s && s.reg ? s.reg : 'range';
     if (oosReg[q.i] != null) valSwing[q.i] = Math.round(aiSwingFor(oosReg[q.i], q.baseAy, r2) * 1000) / 1000;
@@ -3082,11 +3114,14 @@ function aiWalkForward(samples, h) {
   };
 }
 function aiCurrentPrediction(model, candles, ind, patMap) {
-  var lastIdx = candles.length - 1;
+  // Predict the upcoming/forming candle's close vs the last CLOSED candle,
+  // using that closed candle's complete features — the exact setup the model
+  // was trained/validated on. Feeding the partial forming candle instead
+  // (half-formed body/wicks/volume) systematically distorted the odds.
+  var lastIdx = lastClosedIdx(candles, (typeof S !== 'undefined' && S.tf) || null);
   if (lastIdx < 1 || !model || !model.final) return null;
-  var volMult = (typeof S !== 'undefined' && S.tf) ? aiLiveVolumeMultiplier(candles, S.tf) : 1;
   var patMapUse = patMap || aiRecentPatternMap(candles);
-  var x = aiFeatureAt(candles, ind, lastIdx, patMapUse, volMult);
+  var x = aiFeatureAt(candles, ind, lastIdx, patMapUse, 1);
   if (!x) return null;
   var v1 = model.validation.h1 || {}, v5 = model.validation.h5 || {};
   var rawP1 = aiPredictRaw(model.final.h1, x);
@@ -3632,10 +3667,10 @@ function predictCandleAt(candles, ind, i, patByIdx) {
     why.push(volRatio.toFixed(1) + '× vol');
   }
 
-  // Calibrated directional band (honest range: 50%–82%)
+  // Calibrated directional band (honest range: 50%–65%)
   var absS = Math.abs(score);
   var predDir = absS < 0.45 ? 'FLAT' : (score > 0 ? 'UP' : 'DOWN');
-  var confidence = predDir === 'FLAT' ? 50 : Math.min(82, Math.round(52 + absS * 6.5));
+  var confidence = predDir === 'FLAT' ? 50 : Math.min(65, Math.round(52 + absS * 4)); // honest cap, same as AI odds
 
   var atrArr = (ind && ind.atr) || [];
   var atr = (atrArr[i] != null && isFinite(atrArr[i]) && atrArr[i] > 0) ? atrArr[i] : Math.max(c.h - c.l, c.c * 0.005);
@@ -3716,8 +3751,9 @@ function analyzeRecentCandles(candles, ind, tf, count, patterns, ai) {
       var swing = !isLive && ai.valSwing && ai.valSwing[i] != null ? ai.valSwing[i]
         : (isLive && ai.current && ai.current.swingAtr1 != null ? ai.current.swingAtr1 : null);
       if (aSign !== 0) {
-        if (swing != null) aTarget = c.c + aSign * clamp(swing, 0.35, 1.6) * pred.atr;
-        else aTarget = c.c + aSign * clamp(Math.abs(aiP - 50) / 30, 0.35, 1.2) * pred.atr;
+        var basePx = (isLive && i > 0) ? candles[i - 1].c : c.c; // live AI call is vs last closed close
+        if (swing != null) aTarget = basePx + aSign * clamp(swing, 0.35, 1.6) * pred.atr;
+        else aTarget = basePx + aSign * clamp(Math.abs(aiP - 50) / 30, 0.35, 1.2) * pred.atr;
       }
       pred = Object.assign({}, pred, {
         predDir: aDir, confidence: aConf, targetClose: aTarget,
@@ -5866,7 +5902,9 @@ function refreshMtf() {
   S._mtfKey = key; S._mtfAt = Date.now();
   loadCandles(S.mode, S.symbol, htf).then(function (d) {
     if (!d || !d.candles || d.candles.length < 55 || S._mtfKey !== key) return;
-    var closes = d.candles.map(function (c) { return c.c; });
+    var hClosed = lastClosedIdx(d.candles, htf);
+    var closes = d.candles.slice(0, hClosed + 1).map(function (c) { return c.c; });
+    if (closes.length < 55) return;
     var sma = function (n) { var a = closes.slice(-n); return a.reduce(function (x, y) { return x + y; }, 0) / a.length; };
     var px = closes[closes.length - 1], s20 = sma(20), s50 = sma(50);
     S.mtf = { tf: htf, dir: px > s20 && s20 > s50 ? 1 : px < s20 && s20 < s50 ? -1 : 0, key: S.mode + '|' + S.symbol };
@@ -5892,23 +5930,25 @@ function catchUpLearning() {
   if (!records.length) return 0;
   var all = storage('mp_local_acc', {});
   var rec = all[key] || { n: 0, hits: 0 };
-  var calib = storage('mp_calib', {});
+  var calib = storage('mp_calib2', {});
   records.forEach(function (r) {
     var pPct = r.p * 100, hit = (pPct >= 50) === (r.y === 1);
     rec.n++; if (hit) rec.hits++;
     var bk = Math.floor(pPct / 10) * 10;
-    var crec = calib[bk] || { n: 0, hits: 0 };
-    crec.n++; if (hit) crec.hits++;
+    var crec = calib[bk] || { n: 0, up: 0 };
+    crec.n++; if (r.y === 1) crec.up++; // actual UP rate in this odds bucket
     calib[bk] = crec;
   });
   if (rec.n > 300) { rec.hits = Math.round(rec.hits * 300 / rec.n); rec.n = 300; }
-  all[key] = rec; save('mp_local_acc', all); save('mp_calib', calib);
+  all[key] = rec; save('mp_local_acc', all); save('mp_calib2', calib);
   cursors[key] = records[records.length - 1].t; save('mp_learn_cursor', cursors);
   return records.length;
 }
 function recordLocalPred() {
   if (!S.chances || !S.chances.ai || !S.candles.length) return;
-  var cur = S.candles[S.candles.length - 1];
+  var closedIdx = lastClosedIdx(S.candles, S.tf);
+  if (closedIdx < 0) return;
+  var cur = S.candles[closedIdx]; // prediction baseline = last closed close, never a live tick price
   var key = learnCursorKey();
   // Pending prediction is persisted, so it still resolves after the page was
   // closed and reopened many candles later (matched by candle timestamp).
@@ -5917,8 +5957,8 @@ function recordLocalPred() {
     var idx = -1;
     for (var i = S.candles.length - 1; i >= 0; i--) { if (S.candles[i].t === pend.t) { idx = i; break; } if (S.candles[i].t < pend.t) break; }
     var cursors = storage('mp_learn_cursor', {});
-    if (idx >= 0 && idx + 1 < S.candles.length && (cursors[key] || 0) < pend.t) {
-      var nx = S.candles[idx + 1];
+    if (idx >= 0 && idx + 1 <= closedIdx && (cursors[key] || 0) < pend.t) {
+      var nx = S.candles[idx + 1]; // outcome candle must be closed too
       if (nx.c !== pend.price) {
         var up = nx.c > pend.price, hit = (pend.p >= 50) === up;
         var all = storage('mp_local_acc', {});
@@ -5926,19 +5966,22 @@ function recordLocalPred() {
         rec.n++; if (hit) rec.hits++;
         if (rec.n > 300) { rec.hits = Math.round(rec.hits * 300 / rec.n); rec.n = 300; }
         all[key] = rec; save('mp_local_acc', all);
-        var calib = storage('mp_calib', {});
+        var calib = storage('mp_calib2', {});
         var bk = Math.floor(pend.p / 10) * 10;
-        var crec = calib[bk] || { n: 0, hits: 0 };
-        crec.n++; if (hit) crec.hits++;
-        calib[bk] = crec; save('mp_calib', calib);
+        var crec = calib[bk] || { n: 0, up: 0 };
+        crec.n++; if (up) crec.up++;
+        calib[bk] = crec; save('mp_calib2', calib);
       }
       cursors[key] = pend.t; save('mp_learn_cursor', cursors);
     }
     S._pendPred = null; save('mp_pend_pred', null);
   }
   if (!S._pendPred) {
-    S._pendPred = { key: key, t: cur.t, p: S.chances.ai.p1, price: cur.c };
-    save('mp_pend_pred', S._pendPred);
+    var curs2 = storage('mp_learn_cursor', {});
+    if ((curs2[key] || 0) < cur.t) {
+      S._pendPred = { key: key, t: cur.t, p: S.chances.ai.p1, price: cur.c };
+      save('mp_pend_pred', S._pendPred);
+    }
   }
   // Backfill every candle missed while closed (once per symbol/timeframe load).
   var ck = key + '|' + cur.t;
