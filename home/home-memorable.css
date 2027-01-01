@@ -1,0 +1,143 @@
+/* ============================================================
+   MEMORABLE — front-page redesign layer (2027-01-01)
+   One hook a stranger remembers after a single look:
+   SEEN ONCE. NEVER FORGOTTEN.  +  rotating NR star badge
+   +  acid-lime on near-black, type-as-hero (Awwwards pattern,
+   original execution). Loaded last; survives React hydration
+   because it restyles existing classes. JS guard re-applies
+   the injected badge/marquee/headline after hydration.
+   ============================================================ */
+:root{
+  --mem-bg:#0a0a0e; --mem-ink:#f5f2e9; --mem-lime:#d7ff3e;
+  --mem-lime-ink:#131a02; --mem-mut:rgba(245,242,233,.72);
+  --mem-line:rgba(245,242,233,.16);
+}
+::selection{background:var(--mem-lime);color:var(--mem-lime-ink)}
+
+/* ---------- header: floating glass pill ---------- */
+.site-header{background:transparent!important;border-bottom:0!important}
+.site-header__inner{
+  margin-top:14px;padding:10px 14px 10px 18px;border-radius:999px;
+  background:rgba(10,10,14,.66);backdrop-filter:blur(14px);
+  border:1px solid var(--mem-line);
+}
+.site-header .nav__link{color:var(--mem-ink)!important;font-weight:600;letter-spacing:.02em}
+.site-header .nav__link:hover{color:var(--mem-lime)!important}
+.site-header .nav__cta,.hero .btn--primary{
+  background:var(--mem-lime)!important;color:var(--mem-lime-ink)!important;
+  border:0!important;border-radius:999px!important;font-weight:800!important;
+}
+.site-header .nav__cta:hover,.hero .btn--primary:hover{transform:translateY(-2px) rotate(-1deg)}
+
+/* ---------- HERO: type is the hero ---------- */
+.hero{
+  position:relative;overflow:hidden;background:var(--mem-bg)!important;
+  color:var(--mem-ink);min-height:100svh;display:flex;flex-direction:column;justify-content:center;
+  padding-top:120px!important;
+}
+.hero__bg img{opacity:.34;filter:grayscale(1) contrast(1.15);transform:scale(1.06)}
+.hero__bg::after{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(900px 520px at 82% 18%,rgba(215,255,62,.20),transparent 60%),
+    radial-gradient(700px 500px at 8% 90%,rgba(124,92,255,.20),transparent 60%),
+    linear-gradient(180deg,rgba(10,10,14,.55),rgba(10,10,14,.25) 45%,var(--mem-bg) 96%)!important;
+}
+.hero__glow{display:none!important}
+.hero__inner{position:relative;z-index:3}
+.hero__meta{display:flex;flex-wrap:wrap;gap:8px}
+.hero__meta span{
+  border:1px solid var(--mem-line)!important;background:rgba(10,10,14,.55)!important;
+  color:var(--mem-ink)!important;border-radius:999px;padding:7px 13px;
+  font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;
+}
+.hero__meta span:first-child{background:var(--mem-lime)!important;color:var(--mem-lime-ink)!important;border-color:var(--mem-lime)!important}
+.hero__plate{color:var(--mem-lime)!important;font-family:ui-monospace,monospace;letter-spacing:.2em}
+.hero__title{
+  font-size:clamp(3.4rem,10.2vw,9.6rem)!important;line-height:.88!important;
+  letter-spacing:-.035em!important;font-weight:900!important;text-transform:uppercase;
+  color:var(--mem-ink)!important;margin:.35em 0 .25em!important;
+  animation:memRise 1s cubic-bezier(.16,1,.3,1) both;
+}
+.hero__title em{
+  font-style:normal;color:transparent!important;
+  -webkit-text-stroke:2.5px var(--mem-lime);
+  text-stroke:2.5px var(--mem-lime);
+}
+.hero__title .mem-star{color:var(--mem-lime);-webkit-text-stroke:0;display:inline-block;font-size:.55em;vertical-align:.35em;animation:memSpin 9s linear infinite}
+@keyframes memRise{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
+@keyframes memSpin{to{transform:rotate(360deg)}}
+.hero__lede{color:var(--mem-mut)!important;font-size:clamp(16px,1.6vw,19px)!important;line-height:1.65!important;max-width:620px}
+.hero__lede strong{color:var(--mem-lime)}
+.hero__clients{color:var(--mem-ink)!important;letter-spacing:.18em;text-transform:uppercase;font-size:12px!important;font-weight:700;opacity:.85}
+.hero .btn{border-radius:999px!important;padding:15px 24px!important;font-weight:750!important;transition:transform .25s}
+.hero .btn--wa{background:#22c55e!important;color:#04150a!important;border:0!important}
+.hero .btn:not(.btn--primary):not(.btn--wa){background:transparent!important;color:var(--mem-ink)!important;border:1px solid var(--mem-line)!important}
+.hero .btn:hover{transform:translateY(-2px)}
+.hero .playlink{color:var(--mem-lime)!important;font-weight:800;letter-spacing:.08em}
+
+/* giant ghost NR watermark */
+.mem-ghost{
+  position:absolute;z-index:1;right:-4vw;top:6%;font-weight:900;
+  font-size:clamp(16rem,38vw,34rem);line-height:.8;letter-spacing:-.06em;
+  color:transparent;-webkit-text-stroke:1.5px rgba(215,255,62,.20);
+  pointer-events:none;user-select:none;
+}
+/* rotating badge */
+.mem-badge{
+  position:absolute;z-index:4;right:5vw;top:21%;width:148px;height:148px;
+  animation:memPop .9s .35s cubic-bezier(.16,1,.3,1) both;
+}
+.mem-badge svg{width:100%;height:100%;animation:memSpin 14s linear infinite}
+.mem-badge text{font-size:12.5px;font-weight:800;letter-spacing:3.2px;fill:var(--mem-lime);text-transform:uppercase}
+.mem-badge__core{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  color:var(--mem-ink);font-weight:900;line-height:1.05;font-size:21px;
+}
+.mem-badge__core small{display:block;font-size:10px;letter-spacing:.18em;color:var(--mem-mut);font-weight:700;margin-top:3px}
+@keyframes memPop{from{opacity:0;transform:scale(.6) rotate(-14deg)}to{opacity:1;transform:none}}
+
+/* stats strip */
+.hero__stats{position:relative;z-index:3;border-top:1px solid var(--mem-line)!important;background:rgba(10,10,14,.5);backdrop-filter:blur(8px)}
+.hero__stats .figure__value{color:var(--mem-lime)!important;font-weight:900!important;font-size:clamp(26px,3.4vw,42px)!important}
+.hero__stats .figure__label{color:var(--mem-mut)!important;letter-spacing:.14em;text-transform:uppercase;font-size:11px!important}
+
+/* lime marquee — the strip you remember */
+.mem-marquee{
+  position:relative;z-index:5;background:var(--mem-lime);color:var(--mem-lime-ink);
+  transform:rotate(-1.2deg) scale(1.02);overflow:hidden;padding:13px 0;
+  border-block:2px solid var(--mem-lime-ink);margin:-14px 0 8px;
+}
+.mem-marquee__track{display:flex;width:max-content;animation:memScroll 26s linear infinite;
+  font-weight:900;text-transform:uppercase;letter-spacing:.06em;font-size:clamp(17px,2.4vw,26px);white-space:nowrap}
+.mem-marquee__track span{padding:0 18px}
+@keyframes memScroll{to{transform:translateX(-50%)}}
+
+/* ---------- premium offer: same identity ---------- */
+.premium-offer{--po-bg:#0a0a0e;--po-panel:#12121a;--po-line:rgba(215,255,62,.35);
+  --po-gold:#d7ff3e;--po-cream:#f5f2e9;--po-mut:rgba(245,242,233,.72);
+  background:radial-gradient(1000px 520px at 88% -10%,rgba(215,255,62,.14),transparent 60%),
+             radial-gradient(800px 480px at 0% 110%,rgba(124,92,255,.16),transparent 55%),var(--po-bg)}
+.premium-offer h2{font-weight:850;letter-spacing:-.02em}
+.premium-offer .po-card{border-radius:22px}
+.premium-offer .po-card--hot{transform:rotate(-.6deg)}
+.premium-offer .po-cta{color:var(--mem-lime-ink)}
+.premium-offer .po-play span{background:var(--mem-lime);color:var(--mem-lime-ink)}
+
+/* ticker joins the identity */
+.ticker--clients{background:var(--mem-bg)!important;color:var(--mem-ink)}
+.ticker__dot{background:var(--mem-lime)!important}
+.ticker__item svg{color:var(--mem-lime)}
+
+@media(max-width:820px){
+  .hero{padding-top:104px!important;min-height:auto}
+  .hero__title{font-size:clamp(2.9rem,13.8vw,5.2rem)!important}
+  .hero__title em{-webkit-text-stroke-width:1.8px}
+  .mem-badge{display:none}.hero__plate{display:none}
+  .mem-badge__core{font-size:16px}
+  .mem-ghost{font-size:19rem;top:16%}
+  .hero .btn{padding:14px 20px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero__title,.mem-badge,.mem-badge svg,.mem-marquee__track,.hero__title .mem-star{animation:none!important}
+}
