@@ -3354,7 +3354,7 @@ function syncAiMemory() {
   if (S._aiMemoryState && S._aiMemoryState.noKv) return Promise.resolve(null);
   if (S._aiMemPromise) return S._aiMemPromise.then(function () { return syncAiMemory(); });
   var mode = S.mode, symbol = S.symbol, tf = S.tf, key = aiMemoryKeyFor(mode, symbol, tf);
-  var records = collectResolvedAiRecords(S.ai, 60);
+  var records = collectResolvedAiRecords(S.ai, 80);
   var model = buildAiMemoryModel(S.ai);
   var context = buildAiMemoryContext(S.ai);
   if (!records.length && !model && !context) return Promise.resolve(activeAiMemory());
@@ -5841,28 +5841,76 @@ function localAcc() {
   var all = storage('mp_local_acc', {});
   return all[S.mode + '|' + S.symbol + '|' + S.tf] || { n: 0, hits: 0 };
 }
+function learnCursorKey() { return S.mode + '|' + S.symbol + '|' + S.tf; }
+/* Catch-up learning: candles that closed while this page was shut are scored
+   on the next open from the walk-forward out-of-sample predictions over the
+   loaded history, so closing the link does not lose learning. A per-symbol
+   cursor in localStorage prevents double counting. */
+function catchUpLearning() {
+  if (!S.ai || !S.ai.valPred || !S.candles || S.candles.length < 90) return 0;
+  var key = learnCursorKey();
+  var cursors = storage('mp_learn_cursor', {});
+  var cursor = cursors[key] || 0;
+  var records = collectResolvedAiRecords(S.ai, 1000).filter(function (r) { return r.t > cursor; });
+  if (!records.length) return 0;
+  var all = storage('mp_local_acc', {});
+  var rec = all[key] || { n: 0, hits: 0 };
+  var calib = storage('mp_calib', {});
+  records.forEach(function (r) {
+    var pPct = r.p * 100, hit = (pPct >= 50) === (r.y === 1);
+    rec.n++; if (hit) rec.hits++;
+    var bk = Math.floor(pPct / 10) * 10;
+    var crec = calib[bk] || { n: 0, hits: 0 };
+    crec.n++; if (hit) crec.hits++;
+    calib[bk] = crec;
+  });
+  if (rec.n > 300) { rec.hits = Math.round(rec.hits * 300 / rec.n); rec.n = 300; }
+  all[key] = rec; save('mp_local_acc', all); save('mp_calib', calib);
+  cursors[key] = records[records.length - 1].t; save('mp_learn_cursor', cursors);
+  return records.length;
+}
 function recordLocalPred() {
   if (!S.chances || !S.chances.ai || !S.candles.length) return;
   var cur = S.candles[S.candles.length - 1];
-  var pend = S._pendPred;
-  if (pend && pend.key === S.mode + '|' + S.symbol + '|' + S.tf && cur.t > pend.t) {
-    var closed = S.candles[S.candles.length - 2];
-    if (closed && closed.t === pend.t) {
-      var up = closed.c > pend.price, hit = (pend.p >= 50) === up;
-      var all = storage('mp_local_acc', {}), k = pend.key;
-      var rec = all[k] || { n: 0, hits: 0 };
-      rec.n++; if (hit) rec.hits++;
-      if (rec.n > 300) { rec.n = 300; rec.hits = Math.round(rec.hits * 300 / (rec.n)); }
-      all[k] = rec; save('mp_local_acc', all);
-      var calib = storage('mp_calib', {});
-      var bk = Math.floor(pend.p / 10) * 10;
-      var crec = calib[bk] || { n: 0, hits: 0 };
-      crec.n++; if ((pend.p >= 50) === up) crec.hits++;
-      calib[bk] = crec; save('mp_calib', calib);
+  var key = learnCursorKey();
+  // Pending prediction is persisted, so it still resolves after the page was
+  // closed and reopened many candles later (matched by candle timestamp).
+  var pend = S._pendPred || storage('mp_pend_pred', null);
+  if (pend && pend.key === key && cur.t > pend.t) {
+    var idx = -1;
+    for (var i = S.candles.length - 1; i >= 0; i--) { if (S.candles[i].t === pend.t) { idx = i; break; } if (S.candles[i].t < pend.t) break; }
+    var cursors = storage('mp_learn_cursor', {});
+    if (idx >= 0 && idx + 1 < S.candles.length && (cursors[key] || 0) < pend.t) {
+      var nx = S.candles[idx + 1];
+      if (nx.c !== pend.price) {
+        var up = nx.c > pend.price, hit = (pend.p >= 50) === up;
+        var all = storage('mp_local_acc', {});
+        var rec = all[key] || { n: 0, hits: 0 };
+        rec.n++; if (hit) rec.hits++;
+        if (rec.n > 300) { rec.hits = Math.round(rec.hits * 300 / rec.n); rec.n = 300; }
+        all[key] = rec; save('mp_local_acc', all);
+        var calib = storage('mp_calib', {});
+        var bk = Math.floor(pend.p / 10) * 10;
+        var crec = calib[bk] || { n: 0, hits: 0 };
+        crec.n++; if (hit) crec.hits++;
+        calib[bk] = crec; save('mp_calib', calib);
+      }
+      cursors[key] = pend.t; save('mp_learn_cursor', cursors);
     }
-    S._pendPred = null;
+    S._pendPred = null; save('mp_pend_pred', null);
   }
-  if (!S._pendPred) S._pendPred = { key: S.mode + '|' + S.symbol + '|' + S.tf, t: cur.t, p: S.chances.ai.p1, price: cur.c };
+  if (!S._pendPred) {
+    S._pendPred = { key: key, t: cur.t, p: S.chances.ai.p1, price: cur.c };
+    save('mp_pend_pred', S._pendPred);
+  }
+  // Backfill every candle missed while closed (once per symbol/timeframe load).
+  var ck = key + '|' + cur.t;
+  if (S._catchUpKey !== ck) {
+    S._catchUpKey = ck;
+    var learned = 0;
+    try { learned = catchUpLearning(); } catch (e) {}
+    if (learned >= 3 && typeof toast === 'function') toast('🧠 Catch-up learning: ' + learned + ' candle' + (learned === 1 ? '' : 's') + ' that closed while you were away have been learned.');
+  }
 }
 /* ---- Entry tracking + profit protection: profit must not turn into a loss
    while waiting. With the screen open, alerts show a big banner + sound +
