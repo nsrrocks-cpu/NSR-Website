@@ -179,15 +179,75 @@ function mcomName(symbol) {
   var hit = MCX_UNIVERSE.filter(function (x) { return x[0] === symbol; })[0];
   return hit ? hit[1] : symbol;
 }
-function mcomSuggestions(q) {
-  q = String(q || '').toUpperCase();
-  var out = [];
-  MCX_UNIVERSE.forEach(function (x) { if (x[0].toUpperCase().indexOf(q) >= 0 || x[1].toUpperCase().indexOf(q) >= 0) out.push(x[0]); });
-  if (!out.length) {
-    MCX_UNIVERSE.map(function (x) { return { s: x[0], d: levenshtein(q.replace(/[^A-Z0-9]/g, ''), x[0].replace(/[^A-Z0-9]/g, '')) }; })
-      .sort(function (a, b) { return a.d - b.d; }).slice(0, 4).forEach(function (x) { out.push(x.s); });
+function mcomNorm(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function mcomMatches(q) {
+  var qn = mcomNorm(q);
+  var scored = {};
+  if (!qn) return [];
+  function consider(sym, via, text) {
+    var tn = mcomNorm(text);
+    if (!tn) return;
+    var sc = -1;
+    if (tn === qn) sc = 0;
+    else if (tn.indexOf(qn) === 0) sc = 1;
+    else if (qn.length >= 3 && tn.indexOf(qn) > 0) sc = 2;
+    if (sc < 0) return;
+    var cur = scored[sym];
+    if (!cur || sc < cur.score || (sc === cur.score && via === 'alias' && cur.via !== 'alias')) {
+      scored[sym] = { s: sym, score: sc, via: via, label: text };
+    }
   }
-  return out.slice(0, 5);
+  MCX_UNIVERSE.forEach(function (x) {
+    consider(x[0], 'symbol', x[0]);
+    consider(x[0], 'name', x[1]);
+  });
+  Object.keys(MCX_ALIASES).forEach(function (a) { consider(MCX_ALIASES[a], 'alias', a); });
+  var order = MCX_UNIVERSE.map(function (x) { return x[0]; });
+  return Object.keys(scored).map(function (k) { return scored[k]; }).sort(function (a, b) {
+    return (a.score - b.score) || (order.indexOf(a.s) - order.indexOf(b.s));
+  });
+}
+function mcomSuggestItems(q) {
+  var raw = String(q || '').trim();
+  if (!raw) {
+    return MCX_UNIVERSE.map(function (x) {
+      return { label: x[1], sub: 'MCX commodity', right: x[0], mode: 'mcom', symbol: x[0] };
+    });
+  }
+  var matches = mcomMatches(raw);
+  if (matches.length) {
+    return matches.slice(0, 8).map(function (m) {
+      var sub = m.via === 'alias' ? 'MCX · matches “' + m.label + '”' : m.via === 'name' ? 'MCX commodity' : 'MCX symbol';
+      return { label: mcomName(m.s), sub: sub, right: m.s, mode: 'mcom', symbol: m.s };
+    });
+  }
+  var qn = mcomNorm(raw);
+  return MCX_UNIVERSE.map(function (x) {
+    return { s: x[0], d: Math.min(levenshtein(qn, mcomNorm(x[0])), levenshtein(qn, mcomNorm(x[1]))) };
+  }).sort(function (a, b) { return a.d - b.d; }).slice(0, 4).map(function (m) {
+    return { label: mcomName(m.s), sub: 'Closest MCX match', right: m.s, mode: 'mcom', symbol: m.s };
+  });
+}
+function mcxCrossItems(q) {
+  if (mcomNorm(q).length < 2) return [];
+  return mcomMatches(q).slice(0, 3).map(function (m) {
+    return {
+      label: mcomName(m.s) + ' · MCX',
+      sub: 'MCX commodity' + (m.via === 'alias' ? ' · “' + m.label + '”' : ''),
+      right: m.s, mode: 'mcom', symbol: m.s
+    };
+  });
+}
+function mcomSuggestions(q) {
+  if (!mcomNorm(q)) return MCX_UNIVERSE.map(function (x) { return x[0]; });
+  var out = mcomMatches(q).map(function (m) { return m.s; });
+  if (!out.length) {
+    var qn = mcomNorm(q);
+    MCX_UNIVERSE.map(function (x) {
+      return { s: x[0], d: Math.min(levenshtein(qn, mcomNorm(x[0])), levenshtein(qn, mcomNorm(x[1]))) };
+    }).sort(function (a, b) { return a.d - b.d; }).slice(0, 4).forEach(function (x) { out.push(x.s); });
+  }
+  return out.slice(0, 8);
 }
 /* MCX prices = intl USD quote x conv[0] x live USD/INR.
    conv[0] = (intl unit -> MCX unit) x India premium, calibrated against live
@@ -4703,7 +4763,7 @@ function setModeUI() {
   $('tabMcom').setAttribute('aria-pressed', String(S.mode === 'mcom'));
   var inp = $('searchInput');
   inp.placeholder = S.mode === 'crypto' ? 'Search crypto… e.g. BTC, ETH, SOLANA'
-    : S.mode === 'mcom' ? 'Search MCX commodities… e.g. GOLD, CRUDE OIL, NATURAL GAS'
+    : S.mode === 'mcom' ? 'Search MCX: Gold, Silver, Crude Oil, Natural Gas, Copper, Zinc, Aluminium'
     : 'Search stocks & indices… e.g. NIFTY 50, RELIANCE, AAPL';
   renderPopChips();
 }
@@ -5040,48 +5100,47 @@ function resolveMcomAndLoad(q) {
   var hit = MCX_UNIVERSE.filter(function (x) { return x[0].toUpperCase() === norm || x[1].toUpperCase() === norm; })[0];
   if (hit) { loadSymbol('mcom', hit[0]); return; }
   if (norm.indexOf('=') >= 0 && /^[A-Z0-9.\-^=]+$/.test(norm)) { loadSymbol('mcom', norm); return; } // typed Yahoo futures symbol
-  renderSuggest(mcomSuggestions(norm).map(function (s) {
-    return { label: mcomName(s), sub: 'MCX commodity', right: s, mode: 'mcom', symbol: s };
-  }));
+  renderSuggest(mcomSuggestItems(norm));
   toast('No exact MCX match for “' + q + '” — pick a suggestion below');
 }
 function onSearchInput() {
-  var q = $('searchInput').value.trim().toUpperCase(); if (!q) { hideSuggest(); return; }
+  var q = $('searchInput').value.trim().toUpperCase();
+  if (!q) {
+    if (S.mode === 'mcom') renderSuggest(mcomSuggestItems(''));
+    else hideSuggest();
+    return;
+  }
   var items = [];
+  var cross = S.mode === 'mcom' ? [] : mcxCrossItems(q);
   if (S.mode === 'crypto') {
     var pool = S.exchangeSymbols && S.exchangeSymbols.length ? S.exchangeSymbols : CRYPTO_POPULAR.map(function (x) { return x[0]; });
     var bare = q.replace(/USDT$/, '');
     var baseHit = resolveCoinSymbolBase(q);
+    var nativeCount = 0;
     if (baseHit) {
       var pairHit = findBinancePair(baseHit) || baseHit + 'USDT';
       var knownHit = CRYPTO_POPULAR.filter(function (x) { return x[0] === pairHit; })[0];
       items.push({ label: pairHit.replace(/USDT$/, '') + ' / USDT', sub: knownHit ? knownHit[1] : 'Coin', right: pairHit, mode: 'crypto', symbol: pairHit });
+      nativeCount++;
     }
     var starts = pool.filter(function (s) { return s.indexOf(bare) === 0 && /USDT$/.test(s); }).slice(0, 5);
     var contains = pool.filter(function (s) { return s.indexOf(bare) > 0 && /USDT$/.test(s) && starts.indexOf(s) < 0; }).slice(0, 3);
     var known = {}; CRYPTO_POPULAR.forEach(function (x) { known[x[0]] = x[1]; });
-    starts.concat(contains).forEach(function (s) { items.push({ label: s.replace('USDT', '') + ' / USDT', sub: known[s] || '', right: s, mode: 'crypto', symbol: s }); });
+    starts.concat(contains).forEach(function (s) {
+      items.push({ label: s.replace('USDT', '') + ' / USDT', sub: known[s] || '', right: s, mode: 'crypto', symbol: s });
+      nativeCount++;
+    });
     if (!items.length) {
-      cryptoSuggestions(bare).forEach(function (s) { items.push({ label: s.replace(/USDT$/, '') + ' / USDT', sub: 'Closest match', right: s, mode: 'crypto', symbol: s }); });
-      if (!items.length) items.push({ label: bare + ' / USDT', sub: 'Use typed symbol', right: bare + 'USDT', mode: 'crypto', symbol: bare + 'USDT' });
+      if (cross.length) {
+        items.push({ label: bare + ' / USDT', sub: 'Search as crypto pair', right: bare + 'USDT', mode: 'crypto', symbol: bare + 'USDT' });
+      } else {
+        cryptoSuggestions(bare).forEach(function (s) { items.push({ label: s.replace(/USDT$/, '') + ' / USDT', sub: 'Closest match', right: s, mode: 'crypto', symbol: s }); });
+        if (!items.length) items.push({ label: bare + ' / USDT', sub: 'Use typed symbol', right: bare + 'USDT', mode: 'crypto', symbol: bare + 'USDT' });
+      }
     }
+    if (cross.length) items = nativeCount ? items.concat(cross) : cross.concat(items);
   } else if (S.mode === 'mcom') {
-    var seenSym = {};
-    Object.keys(MCX_ALIASES).forEach(function (a) {
-      if (a === q || a.indexOf(q) === 0) {
-        var sym = MCX_ALIASES[a];
-        if (seenSym[sym]) return; seenSym[sym] = 1;
-        items.push({ label: mcomName(sym), sub: 'MCX alias: ' + a, right: sym, mode: 'mcom', symbol: sym });
-      }
-    });
-    MCX_UNIVERSE.forEach(function (x) {
-      if (seenSym[x[0]]) return;
-      if (x[0].toUpperCase().indexOf(q) >= 0 || x[1].toUpperCase().indexOf(q) >= 0) {
-        seenSym[x[0]] = 1;
-        items.push({ label: x[1], sub: 'Non-agri commodity', right: x[0], mode: 'mcom', symbol: x[0] });
-      }
-    });
-    items = items.slice(0, 8);
+    items = mcomSuggestItems(q);
     if (!items.length) items.push({ label: q, sub: 'Use typed Yahoo symbol (e.g. GC=F)', right: '', mode: 'mcom', symbol: q });
   } else {
     STOCK_UNIVERSE.forEach(function (x) {
@@ -5092,7 +5151,8 @@ function onSearchInput() {
     });
     if (INDEX_ALIASES[q]) items.unshift({ label: INDEX_LABELS[INDEX_ALIASES[q]] || INDEX_ALIASES[q], sub: 'Index shortcut · ' + INDEX_ALIASES[q], right: 'INDEX', mode: 'stock', symbol: INDEX_ALIASES[q] });
     items = items.slice(0, 8);
-    if (!INDEX_ALIASES[q] && (!items.length || items[0].symbol !== q)) items.unshift({ label: q, sub: 'Use typed symbol (Yahoo format, e.g. RELIANCE.NS)', right: '', mode: 'stock', symbol: q });
+    if (cross.length) items = items.concat(cross);
+    if (!INDEX_ALIASES[q] && (!items.length || items[0].symbol !== q)) items.push({ label: q, sub: 'Use typed symbol (Yahoo format, e.g. RELIANCE.NS)', right: '', mode: 'stock', symbol: q });
   }
   renderSuggest(items);
 }
@@ -5506,7 +5566,11 @@ function init() {
 
   // mode + timeframe
   function switchMode(mode) {
-    if (mode === S.mode) { $('searchInput').focus(); return; }
+    if (mode === S.mode) {
+      $('searchInput').focus();
+      if (mode === 'mcom') renderSuggest(mcomSuggestItems(''));
+      return;
+    }
     // Switching asset class must load a valid default for that class so live
     // polling never keeps a symbol from the previous market type.
     var sym = mode === 'stock' ? '^NSEI' : mode === 'crypto' ? 'BTCUSDT' : 'GC=F';
@@ -5515,6 +5579,7 @@ function init() {
     setModeUI();
     loadSymbol(mode, sym);
     $('searchInput').focus();
+    if (mode === 'mcom') renderSuggest(mcomSuggestItems(''));
   }
   $('tabStock').addEventListener('click', function () { switchMode('stock'); });
   $('tabCrypto').addEventListener('click', function () { switchMode('crypto'); });
@@ -5534,10 +5599,29 @@ function init() {
       $$('#suggestBox button').forEach(function (bb, i) { bb.classList.toggle('sel', i === suggestSel); });
     } else if (ev.key === 'Escape') hideSuggest();
   });
-  document.addEventListener('click', function (ev) { if (!$('suggestBox').contains(ev.target) && ev.target !== $('searchInput')) hideSuggest(); });
+  document.addEventListener('click', function (ev) {
+    if ($('suggestBox').contains(ev.target) || ev.target === $('searchInput')) return;
+    if (ev.target.closest && ev.target.closest('#tabStock, #tabCrypto, #tabMcom')) return;
+    hideSuggest();
+  });
   $('searchBtn').addEventListener('click', function () { doSearch($('searchInput').value); });
   /* Exchange metadata is ~MBs: fetch on first search focus, not at startup */
   $('searchInput').addEventListener('focus', function () { loadExchangeSymbols(); }, { once: true });
+  /* MCX mode: open the full commodity list immediately on focus so symbols are discoverable */
+  $('searchInput').addEventListener('focus', function () {
+    if (S.mode !== 'mcom') return;
+    var inp = $('searchInput');
+    if (inp.value && typeof inp.select === 'function') { try { inp.select(); } catch (e) {} }
+    renderSuggest(mcomSuggestItems(''));
+  });
+  $('searchInput').addEventListener('click', function () {
+    if (S.mode !== 'mcom' || !$('suggestBox').hidden) return;
+    var inp = $('searchInput');
+    var q = inp.value.trim();
+    var exact = q && mcomMatches(q).some(function (m) { return m.score === 0; });
+    if (exact && typeof inp.select === 'function') { try { inp.select(); } catch (e) {} }
+    renderSuggest(mcomSuggestItems(exact ? '' : q));
+  });
 
   // suggestion chips inside the chart error/loading overlay
   $('chartMsg').addEventListener('click', function (ev) {
@@ -5739,7 +5823,7 @@ window.MP = {
   aiPlain: { labels: AI_FEATURE_LABELS, drivers: aiDriverList, direction: aiPlainDirection, reliability: aiPlainReliability, agreement: aiAgreement, momentumRead: aiMomentumRead, momentumShort: aiMomentumShort },
   kCandleStats: kCandleStats, simulateHold: simulateHold, monteCarlo: monteCarlo,
   cryptoSuggestions: cryptoSuggestions, stockSuggestions: stockSuggestions,
-  mcomSuggestions: mcomSuggestions, mcomName: mcomName,
+  mcomSuggestions: mcomSuggestions, mcomSuggestItems: mcomSuggestItems, mcxCrossItems: mcxCrossItems, mcomName: mcomName,
   MCX_UNIVERSE: MCX_UNIVERSE, MCX_ALIASES: MCX_ALIASES,
   MCX_CONVERSION: MCX_CONVERSION, mcomInr: mcomInr, applyMcomUnits: applyMcomUnits,
   MCX_TV: MCX_TV, fetchMcomQuote: fetchMcomQuote, anchorMcomToTv: anchorMcomToTv,
