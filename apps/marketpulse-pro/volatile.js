@@ -29,7 +29,7 @@ function fetchTickers(force) {
           return ((j.result && j.result.list) || []).map(function (t) {
             return { symbol: t.symbol, lastPrice: t.lastPrice, highPrice: t.highPrice24h,
               lowPrice: t.lowPrice24h, priceChangePercent: (+t.price24hPcnt * 100),
-              quoteVolume: t.turnover24h };
+              quoteVolume: t.turnover24h, prevPrice1h: t.prevPrice1h };
           });
         });
     })
@@ -43,10 +43,10 @@ function fetchTickers(force) {
 
 /* Momentum verdict: 24h change + where price sits in the 24h range.
    Chance is capped at 65% — volatile coins reverse fast. */
-function verdict(t) {
+function verdict(t, chg1h) {
   var chg = +t.priceChangePercent, hi = +t.highPrice, lo = +t.lowPrice, last = +t.lastPrice;
   var pos = hi > lo ? (last - lo) / (hi - lo) : 0.5; // 0 = at low, 1 = at high
-  var score = chg * 1.6 + (pos - 0.5) * 22;
+  var score = chg * 1.6 + (pos - 0.5) * 22 + (isFinite(chg1h) ? chg1h * 6 : 0);
   if (score >= 7) return { label: 'BUY watch', cls: 'buy', chance: Math.min(65, Math.round(52 + score * 0.55)) };
   if (score <= -7) return { label: 'SELL watch', cls: 'sell', chance: Math.min(65, Math.round(52 - score * 0.55)) };
   return { label: 'WAIT', cls: 'wait', chance: Math.max(50, Math.round(58 - Math.abs(score))) };
@@ -62,10 +62,8 @@ function loadCoin(sym) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function renderVolatile() {
-  var box = document.getElementById('volatileList');
-  if (!box) return;
-  var rows = Object.keys(tickers).map(function (s) { return tickers[s]; })
+function candidates() {
+  return Object.keys(tickers).map(function (s) { return tickers[s]; })
     .filter(function (t) {
       if (!/USDT$/.test(t.symbol)) return false;
       var base = t.symbol.replace(/USDT$/, '');
@@ -74,24 +72,77 @@ function renderVolatile() {
     })
     .map(function (t) {
       var range = (+t.highPrice - +t.lowPrice) / +t.lowPrice * 100;
-      return { t: t, range: range, score: range * Math.log10(+t.quoteVolume) };
+      var chg1h = NaN;
+      if (+t.prevPrice1h > 0) chg1h = (+t.lastPrice - +t.prevPrice1h) / +t.prevPrice1h * 100; /* Bybit */
+      else if (+t.weightedAvgPrice > 0) chg1h = (+t.lastPrice - +t.weightedAvgPrice) / +t.weightedAvgPrice * 100; /* fallback proxy */
+      return { t: t, range: range, chg1h: chg1h,
+        volScore: range * Math.log10(+t.quoteVolume) };
     })
-    .sort(function (a, b) { return b.score - a.score; })
-    .slice(0, 15);
-  if (!rows.length) { box.innerHTML = '<span class="muted small">Live volatile list unavailable right now.</span>'; return; }
-  box.innerHTML = rows.map(function (r) {
-    var t = r.t, v = verdict(t), chg = +t.priceChangePercent;
-    return '<button type="button" class="volcard" data-sym="' + esc(t.symbol) + '" title="Tap to load ' + esc(t.symbol) + '">' +
-      '<span class="volsym">' + esc(t.symbol.replace(/USDT$/, '')) + '<small>/USDT</small></span>' +
-      '<span class="volprice">' + fmtPrice(t.lastPrice) + ' <b class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg) + '</b></span>' +
-      '<span class="volmeta">24h range ' + r.range.toFixed(1) + '% · Vol $' + Math.round(+t.quoteVolume / 1e6) + 'M</span>' +
-      '<span class="volpill ' + v.cls + '">' + v.label + ' · ' + v.chance + '% chance</span></button>';
-  }).join('');
+    /* Slow movers removed: tiny 24h range AND tiny 24h change = not shown at all */
+    .filter(function (r) { return r.range >= 2.5 || Math.abs(+r.t.priceChangePercent) >= 2; });
+}
+
+/* True 1h change for the most active candidates — one Binance rolling-window call.
+   Falls back silently to the proxy above if blocked/unavailable. */
+function fetch1h(rows) {
+  var syms = rows.slice().sort(function (a, b) {
+      return (Math.abs(+b.t.priceChangePercent) + b.range) - (Math.abs(+a.t.priceChangePercent) + a.range);
+    }).slice(0, 40).map(function (r) { return r.t.symbol; });
+  if (!syms.length) return Promise.resolve(rows);
+  var url = 'https://api.binance.com/api/v3/ticker?windowSize=1h&symbols=' +
+    encodeURIComponent(JSON.stringify(syms));
+  return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (arr) {
+      if (!Array.isArray(arr)) throw new Error('restricted');
+      var by = {}; arr.forEach(function (x) { by[x.symbol] = +x.priceChangePercent; });
+      rows.forEach(function (r) { if (isFinite(by[r.t.symbol])) r.chg1h = by[r.t.symbol]; });
+      return rows;
+    }).catch(function () { return rows; });
+}
+
+function cardHtml(r, meta) {
+  var t = r.t, v = verdict(t, r.chg1h), chg = +t.priceChangePercent;
+  return '<button type="button" class="volcard" data-sym="' + esc(t.symbol) + '" title="Tap to load ' + esc(t.symbol) + '">' +
+    '<span class="volsym">' + esc(t.symbol.replace(/USDT$/, '')) + '<small>/USDT</small></span>' +
+    '<span class="volprice">' + fmtPrice(t.lastPrice) + ' <b class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg) + '</b></span>' +
+    '<span class="volmeta">' + meta + '</span>' +
+    '<span class="volpill ' + v.cls + '">' + v.label + ' · ' + v.chance + '% chance</span></button>';
+}
+
+function fillRow(id, rows, metaFn, emptyMsg) {
+  var box = document.getElementById(id);
+  if (!box) return;
+  box.innerHTML = rows.length ? rows.map(function (r) { return cardHtml(r, metaFn(r)); }).join('')
+    : '<span class="muted small">' + emptyMsg + '</span>';
   Array.prototype.forEach.call(box.querySelectorAll('.volcard'), function (b) {
     b.addEventListener('click', function () { loadCoin(b.getAttribute('data-sym')); });
   });
-  var upd = document.getElementById('volatileUpdated');
-  if (upd) upd.textContent = 'Updated ' + new Date(lastFetch).toLocaleTimeString('en-IN', { hour12: false }) + ' IST · refreshes every 30s';
+}
+
+function renderVolatile() {
+  if (!document.getElementById('volatileList')) return;
+  var rows = candidates();
+  fetch1h(rows).then(function (rows) {
+    /* Row 1 — Volatile (24h range): only the top few, slow ones already removed */
+    var volatile = rows.slice().sort(function (a, b) { return b.volScore - a.volScore; }).slice(0, 6);
+    var inVol = {}; volatile.forEach(function (r) { inVol[r.t.symbol] = 1; });
+    /* Row 2 — Fast Movers (1h momentum): more coins, slow 1h movers removed */
+    var fast = rows.filter(function (r) { return !inVol[r.t.symbol] && isFinite(r.chg1h); })
+      .sort(function (a, b) {
+        return Math.abs(b.chg1h) * Math.log10(+b.t.quoteVolume) -
+               Math.abs(a.chg1h) * Math.log10(+a.t.quoteVolume);
+      });
+    var moving = fast.filter(function (r) { return Math.abs(r.chg1h) >= 0.3; });
+    fast = (moving.length >= 8 ? moving : fast).slice(0, 15);
+    fillRow('volatileList', volatile, function (r) {
+      return '24h range ' + r.range.toFixed(1) + '% · Vol $' + Math.round(+r.t.quoteVolume / 1e6) + 'M';
+    }, 'No volatile coins right now.');
+    fillRow('fastList', fast, function (r) {
+      return '1h <b class="' + (r.chg1h >= 0 ? 'up' : 'dn') + '">' + fmtPct(r.chg1h) + '</b> · 24h range ' + r.range.toFixed(1) + '%';
+    }, 'No fast movers right now.');
+    var upd = document.getElementById('volatileUpdated');
+    if (upd) upd.textContent = 'Updated ' + new Date(lastFetch).toLocaleTimeString('en-IN', { hour12: false }) + ' IST · refreshes every 30s';
+  });
 }
 
 function injectSection() {
@@ -99,8 +150,11 @@ function injectSection() {
   if (!search || document.getElementById('volatilePanel')) return;
   var sec = document.createElement('section');
   sec.className = 'panel volatilepanel'; sec.id = 'volatilePanel';
-  sec.innerHTML = '<div class="volhead"><h2>🔥 Volatile crypto — live suggestions</h2>' +
+  sec.innerHTML = '<div class="volhead"><h2>🔥 Volatile &amp; Fast Movers — live</h2>' +
     '<span id="volatileUpdated" class="muted small">Loading live Binance data…</span></div>' +
+    '<h3 class="volrowhead">⚡ Fast Movers <small>jaldi-jaldi badlav · 1h momentum</small></h3>' +
+    '<div id="fastList" class="vollist fastlist"><span class="muted small">Loading…</span></div>' +
+    '<h3 class="volrowhead">🔥 Volatile <small>24h range</small></h3>' +
     '<div id="volatileList" class="vollist"><span class="muted small">Loading…</span></div>' +
     '<p class="muted small volwarn">⚠️ High volatility = high risk. Big moves can reverse in minutes. Verdict is a momentum read only — not financial advice, no guarantee. Tap a coin to load it, check the AI verdict and exit plan before any position.</p>';
   search.parentNode.insertBefore(sec, search.nextSibling);
