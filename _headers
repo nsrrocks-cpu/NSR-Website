@@ -86,3 +86,6 @@
 
 /apps/marketpulse-pro/index.html
   Cache-Control: public, max-age=0, must-revalidate
+
+/apps/marketpulse-pro/app.js
+  Cache-Control: public, max-age=0, must-revalidate

@@ -6506,6 +6506,11 @@ function alertPriority(good) { return good === 'urgent' || good === false ? 3 : 
    throttled so buttons never rebuild under the finger every tick. */
 function maybeRenderIntradayCard(force) {
   if (typeof renderIntradayCard !== 'function' || !S.tradePlan || !S.tradePlan.main) return;
+  // Self-heal: if the card is rendering for an index but the options EOD
+  // fetch was never kicked (e.g. candle load path changed / hung), start it
+  // here; refreshOptionsEod repaints the card when it settles.
+  if (!S.optionsEod && !S._optionsReqKey && optionsSymbolFor(S.mode, S.symbol) &&
+      typeof refreshOptionsEod === 'function') refreshOptionsEod();
   var plan = S.tradePlan, main = plan.main;
   var tickAt = S.lastTickAt || (S.meta && S.meta.liveTime) || 0;
   var age = tickAt ? Math.floor((Date.now() - tickAt) / 1000) : 9999;
@@ -6651,7 +6656,17 @@ function renderIntradayCard() {
     (cpr ? row('CPR (TC / Pivot / BC)', fmtPriceTxt(cpr.TC, cur) + ' / ' + fmtPriceTxt(cpr.P, cur) + ' / ' + fmtPriceTxt(cpr.BC, cur) + (price > cpr.TC ? ' · above CPR' : price < cpr.BC ? ' · below CPR' : ' · inside CPR = range, avoid breakout entries')) : '') +
     (function () {
       var o = activeOptionsEod();
-      if (!o) return '';
+      if (!o) {
+        // Always paint the row for index symbols from the first render:
+        // previously the row only appeared after the EOD fetch resolved AND
+        // a repaint happened, so on a closed market (no tick-driven
+        // repaints) users saw no PCR/max-pain row at all.
+        var wantSym = optionsSymbolFor(S.mode, S.symbol);
+        if (!wantSym) return '';
+        return row('Options EOD (PCR / max pain)', S._optionsReqKey === wantSym
+          ? 'loading previous-session EOD…'
+          : 'could not be loaded right now — check the live NSE option chain');
+      }
       var g = o.signals;
       var pcrTxt = g.pcrOi != null ? g.pcrOi.toFixed(2) : '—';
       var nearTxt = g.nearAtm && g.nearAtm.pcrOi != null ? ' · near-ATM PCR ' + g.nearAtm.pcrOi.toFixed(2) : '';
