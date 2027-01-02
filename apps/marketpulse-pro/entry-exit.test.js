@@ -196,3 +196,38 @@ t('mcx anchor rejects absurd ratio', () => {
   assert.strictEqual(Math.round(ok.candles[0].c), 102, 'normal anchor applies');
 });
 console.log('Anchor tests done. Total tests:', n);
+
+// 23 stocks: renamed Tata Motors resolves to TMPV, universe has no dead ticker
+t('tatamotors renamed to TMPV', () => {
+  assert.strictEqual(MP.resolveStockLocal('TATAMOTORS'), 'TMPV.NS');
+  assert.strictEqual(MP.resolveStockLocal('TATAMOTORS.NS'), 'TMPV.NS');
+  assert.strictEqual(MP.resolveStockLocal('Tata Motors Passenger Vehicles'), 'TMPV.NS');
+  assert(!MP.STOCK_UNIVERSE.some(x => x[0] === 'TATAMOTORS.NS'), 'dead ticker in universe');
+  assert(MP.STOCK_UNIVERSE.some(x => x[0] === 'TMCV.NS'), 'TMCV listed');
+});
+// 24 stocks: closed-market badge is honest, never LIVE on old tick
+t('closed market badge not LIVE', () => {
+  const old = Date.now() - 86400000;
+  assert(/^CLOSED \/ STALE/.test(MP.marketBadgeText('stock', old, 'NSE')));
+  assert(/^STALE/.test(MP.marketBadgeText('stock', Date.now() - 60000, 'NSE')));
+  assert(/^LIVE/.test(MP.marketBadgeText('stock', Date.now() - 2000, 'NSE')));
+});
+// 25 stocks: Yahoo daily null-close last row uses meta price, stays latest session
+t('yahoo daily null close filled from meta', () => {
+  const r = { timestamp: [1000, 2000], meta: { regularMarketPrice: 1230.7 },
+    indicators: { quote: [{ open: [1220, 1225], high: [1231, 1230.7], low: [1210, 1217.1], close: [1231, null], volume: [1, 2] }] } };
+  const c = MP.parseYahoo(r);
+  assert.strictEqual(c.length, 2);
+  assert.strictEqual(c[1].c, 1230.7);
+});
+// 26 stocks: TV ticker uses real exchange (NYSE names not NASDAQ)
+t('tv ticker exchange correct', () => {
+  assert.strictEqual(MP.tvTickerFor('JPM'), 'NYSE:JPM');
+  assert.strictEqual(MP.tvTickerFor('AAPL'), 'NASDAQ:AAPL');
+});
+// 27 stocks: INR Indian digit grouping
+t('inr grouping', () => {
+  assert.strictEqual(MP.fmtPrice(120000, '₹'), '₹1,20,000.00');
+  assert.strictEqual(MP.fmtPrice(120000, '$'), '$120,000.00');
+});
+console.log('Stock tests done. Total tests:', n);

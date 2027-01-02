@@ -28,7 +28,7 @@ card("alerts","🔔 Price alerts (this tab)",
  inp("asym","Symbol","BTCUSDT")+inp("aprice","Alert price",0)+
  '<label>When price<select id="aDir"><option value="above">goes above</option><option value="below">goes below</option></select></label>'+
  '<button class="mppro-btn" id="aAdd">Set alert</button><div id="aList" class="mppro-list"></div>'+
- '<p class="mppro-note">Crypto alerts check Binance/Bybit every 15s while this tab is open (hidden tabs may be throttled by the browser).</p>')+
+ '<p class="mppro-note">Crypto alerts check Binance/Bybit and stock alerts (e.g. RELIANCE, TCS.NS, AAPL) check Yahoo/TradingView every 15s while this tab is open (hidden tabs may be throttled; closed-market prices do not fire).</p>')+
 card("watch","⭐ Watchlist & notes",
  '<label>Symbol<input id="wSym" type="text" placeholder="NIFTY / BTCUSDT / RELIANCE"></label>'+
  '<button class="mppro-btn" id="wAdd">Add</button> <button class="mppro-btn ghost" id="wCurrent">Add current</button>'+
@@ -92,7 +92,7 @@ $("#aAdd").onclick=function(){var p=val("aprice"),s=($("#asym").value||"").toUpp
  if(!s||!p){toast("Enter symbol and price");return}
  if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
  var a=alerts();a.push({sym:s,price:p,dir:$("#aDir").value});store.set("alerts",a);renderAlerts();toast("Alert set for "+s)};
-function alertPrice(s){return fetch("https://api.binance.com/api/v3/ticker/price?symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var v=parseFloat(j.price);if(!v)throw new Error("empty");return v}).catch(function(){return fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var t=j&&j.result&&j.result.list&&j.result.list[0];var v=t?parseFloat(t.lastPrice):0;if(!v)throw new Error("empty");return v})})}
+function alertPrice(s){if(!/USDT$/.test(s)&&window.MP&&MP.fetchQuoteFor){var sym=(MP.resolveStockLocal&&MP.resolveStockLocal(s))||s;return MP.fetchQuoteFor("stock",sym).then(function(v){if(!v)throw new Error("empty");return v})}return fetch("https://api.binance.com/api/v3/ticker/price?symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var v=parseFloat(j.price);if(!v)throw new Error("empty");return v}).catch(function(){return fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var t=j&&j.result&&j.result.list&&j.result.list[0];var v=t?parseFloat(t.lastPrice):0;if(!v)throw new Error("empty");return v})})}
 setInterval(function(){var a=alerts();if(!a.length)return;
  var syms={};a.forEach(function(x){syms[x.sym]=1});
  Object.keys(syms).forEach(function(s){alertPrice(s).then(function(price){
