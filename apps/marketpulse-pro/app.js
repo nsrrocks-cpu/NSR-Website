@@ -3805,37 +3805,62 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
       }
     }
   }
-  // AI team ensemble: specialist votes (pattern/regime/phase/weekday/
-  // prev/inter) with server-measured weights; only when walk-forward
+  // AI team ensemble v2: 37 specialist variants, server-measured
+  // weights + buckets (mem.ensemble.specStats); only when walk-forward
   // validation beat the champion by >1pp (mem.ensemble non-null).
+  // Page recomputes the same specialist keys live and votes identically.
   var ensembleApplied = false;
   if (mem.ensemble && mem.ensemble.weights && mem.baseUp != null && isFinite(mem.baseUp)) {
-    var ew = mem.ensemble.weights, votes = [];
+    var ew = mem.ensemble.weights;
     var patKeyE = pattern ? String(pattern).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : null;
+    var regKeyE = regime ? String(regime).toLowerCase() : null;
     var phKeyE = sessionPhase(Date.now(), S.mode);
-    var wdKeyE = 'wd' + (S.mode === 'crypto' ? new Date().getUTCDay() : istParts(Date.now()).wd);
-    var voteSrc = [
-      ['pattern', patKeyE && mem.patternStats ? mem.patternStats[patKeyE] : null],
-      ['regime', regime && mem.regimeStats ? mem.regimeStats[regime] : null],
-      ['phase', phKeyE !== 'off' && mem.phaseStats ? mem.phaseStats[phKeyE] : null],
-      ['weekday', mem.weekdayStats ? mem.weekdayStats[wdKeyE] : null],
-      ['prev', prevUp != null && mem.prevStats ? mem.prevStats[prevUp ? 'prev-up' : 'prev-down'] : null],
-      ['inter', patKeyE && regime && mem.interStats ? mem.interStats[patKeyE + '|' + String(regime).toLowerCase()] : null]
-    ];
-    var wSumE = 0, pSumE = 0;
-    voteSrc.forEach(function (vs) {
-      var st = vs[1], w = ew[vs[0]] || 0;
-      if (st && st.n >= 20 && st.upPct != null && w > 0) {
-        var ww = w * (st.n / (st.n + 30));
-        wSumE += ww; pSumE += ww * (st.upPct / 100);
-      }
-    });
+    var istE = istParts(Date.now());
+    var wdNumE = S.mode === 'crypto' ? new Date().getUTCDay() : istE.wd;
+    var wdKeyE = 'wd' + wdNumE;
+    var prevKeyE = prevUp != null ? (prevUp ? 'prev-up' : 'prev-down') : null;
+    var bandKeyE = base < 0.45 ? 'b35' : base < 0.5 ? 'b45' : base < 0.55 ? 'b50' : 'b55';
+    var famMapE = { 'breakout20': 'bull', 'bullish-engulfing': 'bull', 'hammer': 'bull', 'strong-bull': 'bull',
+      'breakdown20': 'bear', 'bearish-engulfing': 'bear', 'shooting-star': 'bear', 'strong-bear': 'bear',
+      'doji': 'neutral', 'inside-bar': 'neutral', 'none': 'neutral' };
+    var famE = patKeyE ? (famMapE[patKeyE] || 'neutral') : null;
+    var regFamE = regKeyE ? (regKeyE === 'range' ? 'range' : 'trend') : null;
+    var hrE = S.mode === 'crypto' ? new Date().getUTCHours() : Math.floor(istE.min / 60);
+    var minE = S.mode === 'crypto' ? new Date().getUTCMinutes() : istE.min % 60;
+    var wdGrpE = wdNumE === 1 ? 'mon' : wdNumE === 5 ? 'fri' : (wdNumE === 0 || wdNumE === 6) ? 'wknd' : 'midwk';
+    var strengthE = Math.abs(base - 0.5) >= 0.08 ? 'strong' : Math.abs(base - 0.5) >= 0.03 ? 'mod' : 'weak';
+    var JE = function () { for (var a = 0; a < arguments.length; a++) if (!arguments[a]) return null; return Array.prototype.join.call(arguments, '|'); };
+    var specKeysE = {
+      pattern: patKeyE, regime: regKeyE, phase: phKeyE, weekday: wdKeyE, prev: prevKeyE,
+      inter: JE(patKeyE, regKeyE), band: bandKeyE, ctx: null,
+      hour2: 'h' + Math.floor(hrE / 2), hour4: 'h4-' + Math.floor(hrE / 4), minQ: 'mq' + Math.floor(minE / 15),
+      patFamily: famE, regFamily: regFamE, weekdayGroup: wdGrpE, strength: strengthE,
+      dirStrength: (base >= 0.5 ? 'up' : 'down') + '-' + strengthE,
+      patPhase: JE(patKeyE, phKeyE), regPhase: JE(regKeyE, phKeyE), patWeekday: JE(patKeyE, wdKeyE),
+      regWeekday: JE(regKeyE, wdKeyE), prevReg: JE(prevKeyE, regKeyE), prevPat: JE(prevKeyE, patKeyE),
+      prevPhase: JE(prevKeyE, phKeyE), bandReg: JE(bandKeyE, regKeyE), bandPat: JE(bandKeyE, patKeyE),
+      bandPhase: JE(bandKeyE, phKeyE), weekdayPhase: JE(wdKeyE, phKeyE), ctxReg: null, ctxPat: null,
+      prevWeekday: JE(prevKeyE, wdKeyE), bandWeekday: JE(bandKeyE, wdKeyE), famReg: JE(famE, regKeyE),
+      famPhase: JE(famE, phKeyE), prevBand: JE(prevKeyE, bandKeyE), ctxPhase: null, ctxWeekday: null,
+      famBand: JE(famE, bandKeyE)
+    };
+    var wSumE = 0, pSumE = 0, votersE = 0;
+    if (mem.ensemble.specStats) {
+      Object.keys(specKeysE).forEach(function (name) {
+        var k = specKeysE[name], w = ew[name] || 0;
+        var bucket = k && mem.ensemble.specStats[name] ? mem.ensemble.specStats[name][k] : null;
+        if (bucket && bucket.n >= 20 && bucket.upPct != null && w > 0) {
+          var ww = w * (bucket.n / (bucket.n + 30));
+          wSumE += ww; pSumE += ww * (bucket.upPct / 100); votersE += 1;
+        }
+      });
+    }
     if (wSumE > 0) {
       var ensP = pSumE / wSumE;
       var ensAdj = clamp((ensP - mem.baseUp / 100) * 0.5, -0.06, 0.06);
       if (Math.abs(ensAdj) >= 0.001) {
         adj += ensAdj; ensembleApplied = true;
-        parts.push('AI team vote, checked on old data (' + (ensAdj >= 0 ? '+' : '') + (ensAdj * 100).toFixed(1) + ' points)');
+        parts.push('AI team vote (' + votersE + ' specialists, checked on old data) (' + (ensAdj >= 0 ? '+' : '') + (ensAdj * 100).toFixed(1) + ' points)');
       }
     }
   }

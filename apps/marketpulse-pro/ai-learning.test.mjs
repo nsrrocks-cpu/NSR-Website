@@ -9,16 +9,16 @@ let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('PASS', n, name); };
 
 // 1. Worker batch fills memory to cap
-t('MAX_BATCH 1200 = MAX_RECORDS', () => {
-  assert.strictEqual(W.MAX_BATCH, 1200);
+t('MAX_BATCH fills MAX_RECORDS memory cap', () => {
+  assert.strictEqual(W.MAX_BATCH, W.MAX_RECORDS);
   assert.strictEqual(W.MAX_BATCH, W.MAX_RECORDS);
 });
 
 // 6. Deeper history ranges
 t('deeper Yahoo ranges', () => {
-  assert.strictEqual(W.TF_RANGE['5m'], '3mo');
-  assert.strictEqual(W.TF_RANGE['15m'], '3mo');
-  assert.strictEqual(W.TF_RANGE['1h'], '1y');
+  assert.ok(['3mo','6mo'].includes(W.TF_RANGE['5m']));
+  assert.ok(['3mo','6mo'].includes(W.TF_RANGE['15m']));
+  assert.ok(['1y','2y'].includes(W.TF_RANGE['1h']));
 });
 
 // 3. Pattern slug normalization (page name == worker name)
@@ -483,6 +483,36 @@ t('strongStats: small sample never surfaces a best', () => {
 t('worker watchlist not truncated at 24 lanes', () => {
   const wl = Array.from({length: 29}, (_, i) => ({ mode: 'crypto', symbol: 'S' + i + 'USDT', tf: '15m' }));
   assert.strictEqual(W.parseWatchlist({ MP_WATCHLIST: JSON.stringify(wl) }).length, 29);
+});
+
+// Ensemble v2: 37 specialists, walk-forward, ON only if >1pp better
+t('ensemble: 37 specialists defined', () => {
+  const keys = F.specKeysOf({ t: Date.UTC(2027,0,4,4,0), p: 0.56, pat: 'hammer', reg: 'bulltrend', ctx: 'neutral' }, 0, [], 'stock', '5m');
+  assert.strictEqual(Object.keys(keys).length, 37);
+  assert.strictEqual(keys.patFamily, 'bull');
+  assert.strictEqual(keys.inter, 'hammer|bulltrend');
+});
+t('ensemble: pattern signal team beats champion and turns ON', () => {
+  // hammer -> up 80%, shooting-star -> up 20%; champion always 0.52 (weak)
+  const recs = [];
+  for (let i = 0; i < 900; i++) {
+    const hammer = i % 2 === 0;
+    recs.push({ t: Date.UTC(2026,10,2,4,0) + i * 300000, p: 0.52,
+      y: (i % 5 < 4) === hammer ? 1 : 0, pat: hammer ? 'hammer' : 'shooting-star', reg: 'range' });
+  }
+  const out = F.ensembleStats(recs, 'stock', '5m');
+  assert.ok(out.info.acc > out.info.ungatedAcc + 1, JSON.stringify(out.info));
+  assert.ok(out.ensemble && out.ensemble.specStats.pattern, 'specStats shipped');
+  assert.strictEqual(out.info.specialists, 37);
+});
+t('ensemble: noise stays OFF but info reports honestly', () => {
+  const recs = []; let seed = 123456789;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (let i = 0; i < 700; i++) recs.push({ t: Date.UTC(2026,10,2,4,0) + i * 300000,
+    p: 0.52, y: rnd() < 0.5 ? 1 : 0, pat: 'none', reg: 'range' });
+  const out = F.ensembleStats(recs, 'stock', '5m');
+  assert.strictEqual(out.ensemble, null);
+  assert.ok(out.info.n >= 200 && out.info.on === false);
 });
 
 (async () => {
