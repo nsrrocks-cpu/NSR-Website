@@ -186,3 +186,13 @@ t('good=false banner is urgent styled', () => {
   assert.strictEqual(fakeEl('exitBanner').className, 'urgent');
 });
 console.log('Watcher tests done. Total tests:', n);
+
+// 22 MCX anchor sanity band: absurd ratio must not rescale history
+t('mcx anchor rejects absurd ratio', () => {
+  const d = { candles: [{ t: 1, o: 100, h: 101, l: 99, c: 100, v: 1 }], meta: { price: 100 } };
+  const out = MP.anchorMcomToTv(JSON.parse(JSON.stringify(d)), { close: 10000 });
+  assert.strictEqual(out.candles[0].c, 100, 'history untouched');
+  const ok = MP.anchorMcomToTv(JSON.parse(JSON.stringify(d)), { close: 102 });
+  assert.strictEqual(Math.round(ok.candles[0].c), 102, 'normal anchor applies');
+});
+console.log('Anchor tests done. Total tests:', n);

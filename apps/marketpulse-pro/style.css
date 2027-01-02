@@ -40,7 +40,7 @@ header.top{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--b
 .fgchip{background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:700}
 .tape{overflow:hidden;white-space:nowrap;border-top:1px solid var(--line);padding:6px 0;font-size:13px;font-variant-numeric:tabular-nums}
 .tape-track{display:inline-block;white-space:nowrap;animation:tape 38s linear infinite}
-.tape:hover .tape-track{animation-play-start:paused}
+.tape:hover .tape-track{animation-play-state:paused}
 @keyframes tape{to{transform:translateX(-50%)}}
 .tape b{margin:0 14px 0 4px}.tape .up{color:var(--ok)}.tape .dn{color:var(--bad)}.tape .sym{color:var(--mu);font-weight:700}
 
@@ -259,9 +259,9 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
 .simpleprice{font-size:30px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
 .simplechange{font-size:13px;font-weight:800}
 .simplesignal{display:flex;align-items:center;gap:8px;margin:10px 0 6px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2)}
-.simplesignal .simplebuy{background:color-mix(in srgb,var(--ok) 15%,transparent);border-color:color-mix(in srgb,var(--ok) 35%,transparent);color:var(--ok)}
-.simplesignal .simplesell{background:color-mix(in srgb,var(--bad) 15%,transparent);border-color:color-mix(in srgb,var(--bad) 35%,transparent);color:var(--bad)}
-.simplesignal .simplewait{background:color-mix(in srgb,var(--warn) 12%,transparent);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn)}
+.simplesignal.buy{background:color-mix(in srgb,var(--ok) 15%,transparent);border-color:color-mix(in srgb,var(--ok) 35%,transparent);color:var(--ok)}
+.simplesignal.sell{background:color-mix(in srgb,var(--bad) 15%,transparent);border-color:color-mix(in srgb,var(--bad) 35%,transparent);color:var(--bad)}
+.simplesignal.wait{background:color-mix(in srgb,var(--warn) 12%,transparent);border-color:color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn)}
 .simplesignal #simpleSignalIcon{font-size:20px}
 .simplesignal #simpleSignalText{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
 .simpleadvice{margin:8px 0;font-size:13px;line-height:1.5;color:var(--tx)}
