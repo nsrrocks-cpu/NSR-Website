@@ -389,7 +389,7 @@ var S = {
   mode: 'crypto', symbol: 'BTCUSDT', name: 'Bitcoin', tf: '1d',
   candles: [], meta: {}, ind: {}, scores: null, patterns: [],
   paused: false, pollTimer: null, exchangeSymbols: null, ai: null,
-  chartType: 'candle', viewCount: 200, viewEnd: -1, hoverIdx: -1,
+  chartType: 'candle', viewCount: -1, viewEnd: -1, // -1 = full session view hoverIdx: -1,
   compare: [], boardMode: 'gainers', allTickers: null, _loadId: 0, _stockCands: [], _exchPromise: null,
   chances: null, suggestions: null, newsSentiment: null,
   aiMemory: null, _aiMemoryKey: null, _aiMemoryState: null,
@@ -654,6 +654,57 @@ function istParts(ms) {
   return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes() };
 }
 function istDayKey(ms) { var p = istParts(ms); return p.y * 10000 + p.mo * 100 + p.d; }
+/* Full-session chart window: the WHOLE latest session, never a fixed candle
+   count that cuts the open (1m Nifty session = 375 candles, old default view
+   of 200 showed only ~3h20m) or mixes in previous days (5m/15m).
+   Indian equity/index: latest IST day from 09:15 to the last candle
+   (15:30 close, plus post-close prints if the source sends them).
+   MCX: latest IST day. Crypto: last 24h. Other stocks: latest IST day of
+   the last candle. Daily+ timeframes: all loaded history. */
+function fullSessionView(candles, mode, symbol, tf) {
+  var total = (candles || []).length;
+  if (!total) return { start: 0, end: 0, count: 0 };
+  if (tf === '1d' || tf === '1w' || tf === '1M') {
+    return { start: 0, end: total, count: total, kind: 'history', firstT: candles[0].t, lastT: candles[total - 1].t };
+  }
+  if (mode === 'crypto') {
+    var cutoff = candles[total - 1].t - 24 * 3600000, cs = total - 1;
+    while (cs > 0 && candles[cs - 1].t >= cutoff) cs--;
+    return { start: cs, end: total, count: total - cs, kind: 'crypto24h', firstT: candles[cs].t, lastT: candles[total - 1].t };
+  }
+  var lastKey = istDayKey(candles[total - 1].t), start = total - 1;
+  while (start > 0 && istDayKey(candles[start - 1].t) === lastKey) start--;
+  var indian = isIndianSymbol(mode, symbol);
+  if (indian) {
+    // Drop pre-open prints before 09:15 IST; keep everything from 09:15 on,
+    // including post-close candles after 15:30 when present.
+    while (start < total - 1 && istParts(candles[start].t).min < 555) start++;
+  }
+  var fp = istParts(candles[start].t), lp = istParts(candles[total - 1].t);
+  return {
+    start: start, end: total, count: total - start,
+    kind: indian ? 'india' : (mode === 'mcom' ? 'mcx' : 'day'),
+    dayKey: lastKey, firstMin: fp.min, lastMin: lp.min,
+    firstT: candles[start].t, lastT: candles[total - 1].t,
+    openMissing: indian && fp.min > 555,
+    postClose: indian && lp.min >= 930
+  };
+}
+function sessionCoverageText(v, tf) {
+  if (!v || !v.count) return '';
+  var hm = function (min) { var h = Math.floor(min / 60), m = min % 60; return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; };
+  var day = new Date(v.firstT).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' });
+  if (v.kind === 'india') {
+    var s = 'Full session ' + day + ' · ' + hm(v.firstMin) + '–' + hm(v.lastMin) + ' IST · ' + v.count + ' candles · market 09:15–15:30';
+    if (v.postClose) s += ' + post-close';
+    if (v.openMissing) s += ' · ⚠ source data starts ' + hm(v.firstMin) + ', opening candles missing';
+    return s;
+  }
+  if (v.kind === 'mcx') return 'Full MCX day ' + day + ' · ' + hm(v.firstMin) + '–' + hm(v.lastMin) + ' IST · ' + v.count + ' candles';
+  if (v.kind === 'crypto24h') return 'Last 24 hours · ' + v.count + ' candles · ' + fmtIstHms(v.firstT) + ' → ' + fmtIstHms(v.lastT) + ' IST';
+  if (v.kind === 'history') return 'All loaded history · ' + v.count + ' candles';
+  return 'Full day ' + day + ' · ' + v.count + ' candles';
+}
 function istWeekKey(ms) {
   var p = istParts(ms), dow = p.wd === 0 ? 7 : p.wd;
   return istDayKey(ms - (dow - 1) * 86400000);
@@ -1672,7 +1723,7 @@ function yahooParams(tf, symbol) {
   // 2027-01-01: GC=F 15m/5d = 0 candles, 15m/1mo = 2415. Wider ranges work.
   var fut = /=F$/.test(symbol || '');
   switch (tf) {
-    case '1m': return { interval: '1m', range: fut ? '7d' : '1d' };
+    case '1m': return { interval: '1m', range: fut ? '7d' : '5d' }; // 5d so the full last session (375 x 1m) is present even on weekends
     case '5m': return { interval: '5m', range: '1mo' };
     case '15m': return { interval: '15m', range: '1mo' };
     case '1h': return { interval: '60m', range: '1mo' };
@@ -2036,7 +2087,7 @@ function bybitInterval(tf) {
   return { '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1d': 'D', '1w': 'W', '1M': 'M' }[tf] || 'D';
 }
 function bybitKlines(symbol, tf) {
-  return fetchJSON('https://api.bybit.com/v5/market/kline?category=spot&symbol=' + encodeURIComponent(symbol) + '&interval=' + bybitInterval(tf) + '&limit=500').then(function (j) {
+  return fetchJSON('https://api.bybit.com/v5/market/kline?category=spot&symbol=' + encodeURIComponent(symbol) + '&interval=' + bybitInterval(tf) + '&limit=1000').then(function (j) {
     if (!j || j.retCode !== 0 || !j.result || !j.result.list || !j.result.list.length) throw new Error('Bybit: unsupported symbol');
     return j.result.list.slice().reverse().map(function (k) { return { t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] || 0 }; });
   });
@@ -2064,7 +2115,7 @@ function cryptoData(symbol, tf, onPrice) {
     };
   }
   var binance = function () {
-    return binanceKlines(symbol, tf, 500, { noStaleCache: true }).then(function (candles) {
+    return binanceKlines(symbol, tf, 1000, { noStaleCache: true }).then(function (candles) {
       var last = candles[candles.length - 1];
       return finish(candles, { price: last ? last.c : null, prevClose: null, high: null, low: null, vol: null }, 'Binance');
     });
@@ -2579,10 +2630,22 @@ function drawChart() {
   var fit = fitCanvas(cv), ctx = fit.ctx, W = fit.w, H = fit.h;
   var candles = S.candles, ind = S.ind;
   var total = candles.length;
-  var end = S.viewEnd > total ? total : (S.viewEnd === -1 ? total : S.viewEnd);
-  end = clamp(end, 10, total);
-  var count = S.viewCount === 0 ? total : S.viewCount;
-  var start = clamp(end - count, 0, total - 1);
+  var end, start;
+  if (S.viewCount === -1) {
+    // Full session: whole latest session (India 09:15-15:30 + post-close),
+    // never a fixed count that cuts the open or mixes previous days.
+    var sess = fullSessionView(candles, S.mode, S.symbol, S.tf);
+    start = sess.start; end = sess.end;
+    var covEl = $('sessionCoverage');
+    if (covEl) { var covTxt = sessionCoverageText(sess, S.tf); if (covEl.textContent !== covTxt) covEl.textContent = covTxt; }
+  } else {
+    end = S.viewEnd > total ? total : (S.viewEnd === -1 ? total : S.viewEnd);
+    end = clamp(end, 10, total);
+    var count = S.viewCount === 0 ? total : S.viewCount;
+    start = clamp(end - count, 0, total - 1);
+    var covEl2 = $('sessionCoverage');
+    if (covEl2 && covEl2.textContent) covEl2.textContent = '';
+  }
   var slice = candles.slice(start, end);
   if (slice.length < 2) return;
   var padR = 68, padL = 10, padT = 12, padB = 24;
@@ -6176,7 +6239,7 @@ function bindChart() {
   cv.addEventListener('pointerleave', function () { S.hoverIdx = -1; drawChart(); });
   cv.addEventListener('wheel', function (ev) {
     ev.preventDefault();
-    var cur = S.viewCount === 0 ? S.candles.length : S.viewCount;
+    var cur = S.viewCount === 0 ? S.candles.length : (S.viewCount === -1 ? (S._view ? S._view.end - S._view.start : S.candles.length) : S.viewCount);
     cur = Math.round(cur * (ev.deltaY > 0 ? 1.2 : 0.83));
     S.viewCount = clamp(cur, 20, Math.max(20, S.candles.length));
     $$('#viewSeg button').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-view') === S.viewCount); });
@@ -7735,7 +7798,7 @@ window.MP = {
   cprPivots: cprPivots, camarillaPivots: camarillaPivots, fibPivots: fibPivots,
   roundStep: roundStep, roundNumberLevels: roundNumberLevels, buildConfluence: buildConfluence,
   aggregatePeriods: aggregatePeriods, previousDayFromDaily: previousDayFromDaily, previousPeriodFromDaily: previousPeriodFromDaily,
-  isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, INDEX_ALIASES: INDEX_ALIASES,
+  isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, fullSessionView: fullSessionView, sessionCoverageText: sessionCoverageText, INDEX_ALIASES: INDEX_ALIASES,
   normalizeTf: normalizeTf, parseYahoo: parseYahoo, fmtPriceTxt: fmtPriceTxt, chances: computeChances, suggestions: makeSuggestions,
   aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, aiHasEdge: aiHasEdge, aiGateProb: aiGateProb, tradePlan: buildTradePlan, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
   aiMemoryAdjust: aiMemoryAdjust, aiMemoryPlainText: aiMemoryPlainText, aiMemoryKeyFor: aiMemoryKeyFor, collectResolvedAiRecords: collectResolvedAiRecords, aiRegimeAt: aiRegimeAt, workerPatternAt: workerPatternAt, workerRegimeAt: workerRegimeAt, normalizeSymbol: normalizeSymbol, bybitTicker: bybitTicker, bybitAllTickers: bybitAllTickers, liveTakeOk: liveTakeOk, renderVerdict: renderVerdict,
