@@ -105,7 +105,7 @@ $("#jAdd").onclick=function(){var e=val("jentry"),x=val("jexit"),q=val("jqty"),s
  j.push({date:new Date().toISOString().slice(0,10),sym:($("#jsym").value||symbol()).toUpperCase(),side:side,entry:e,exit:x,qty:q,pnl:Math.round(pnl*100)/100,note:$("#jNote").value});
  store.set("journal",j);renderJournal();toast("Trade logged: ₹"+fmt(pnl,0))};
 $("#jCsv").onclick=function(){var rows=[["date","symbol","side","entry","exit","qty","pnl","note"]].concat(journal().map(function(x){return[x.date,x.sym,x.side,x.entry,x.exit,x.qty,x.pnl,x.note||""]}));
- download("marketpulse-journal.csv",rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv")};
+ download("marketpulse-journal.csv",rows.map(function(r){return r.map(function(c){var v=String(c);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}).join(",")}).join("\n"),"text/csv")};
 renderJournal();
 
 /* Alerts (crypto via Binance public API) */

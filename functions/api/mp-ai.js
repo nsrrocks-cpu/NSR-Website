@@ -1357,9 +1357,12 @@ export async function onRequestPost({ request, env }) {
   if (incoming.length && !recordsValid(incoming, mode, tf)) {
     return json({ ok: false, error: "Records must be resolved and on the timeframe grid" }, 400); // no KV write
   }
-  const model = cleanModel(body.model);
-  const context = cleanContext(body.context);
-  if (!incoming.length && !model && !context) return json({ ok: false, error: "No valid learning data" }, 400);
+  // Security: client-sent model/context are IGNORED — the background
+  // Worker is the only writer of model weights/context. A spoofed-Origin
+  // POST can no longer overwrite them (records remain frozen/validated).
+  const model = null;
+  const context = null;
+  if (!incoming.length) return json({ ok: false, error: "No valid learning data" }, 400);
 
   if (!kv) return telegraphPost(mode, symbol, tf, incoming, model, context, env);
 

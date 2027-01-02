@@ -64,12 +64,17 @@ const DEFAULT_CONTENT = {
   draft: ""
 };
 
+function publicContent(c) {
+  const out = Object.assign({}, c || {});
+  delete out.draft; // drafts never leave the server on the public GET
+  return out;
+}
 export async function onRequestGet({ env }) {
-  if (!env.SITE_KV) return json({ ok: true, source: "default", content: DEFAULT_CONTENT, warning: "SITE_KV binding not configured" });
+  if (!env.SITE_KV) return json({ ok: true, source: "default", content: publicContent(DEFAULT_CONTENT), warning: "SITE_KV binding not configured" });
   const raw = await env.SITE_KV.get("site-content");
-  if (!raw) return json({ ok: true, source: "default", content: DEFAULT_CONTENT });
-  try { return json({ ok: true, source: "kv", content: JSON.parse(raw) }); }
-  catch { return json({ ok: true, source: "default", content: DEFAULT_CONTENT }); }
+  if (!raw) return json({ ok: true, source: "default", content: publicContent(DEFAULT_CONTENT) });
+  try { return json({ ok: true, source: "kv", content: publicContent(JSON.parse(raw)) }); }
+  catch { return json({ ok: true, source: "default", content: publicContent(DEFAULT_CONTENT) }); }
 }
 
 export async function onRequestPut({ request, env }) {

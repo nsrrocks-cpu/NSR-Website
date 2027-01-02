@@ -424,7 +424,9 @@ export async function onRequest(context) {
     "Content-Type": "image/svg+xml; charset=utf-8",
     "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
     "ETag": etag,
-    "X-Content-Type-Options": "nosniff"
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "sandbox",
+    "X-Robots-Tag": "noindex"
   };
   if (req.headers.get("if-none-match") === etag) {
     return new Response(null, { status: 304, headers });

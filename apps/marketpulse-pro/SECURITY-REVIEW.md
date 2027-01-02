@@ -58,3 +58,27 @@ No secret values are printed in this document.
   would reduce resilience when the own relay is down.
 - CSP `connect-src` is broad because the page talks to many market-data
   hosts; tightening it needs per-host testing on live market day.
+
+## Team audit round 2 (same day, full reports consumed)
+Fixed: untrusted remote `currency` HTML-injection chain (allowlist +
+escaped price HTML); TradingView widget symbol validation + textContent;
+deep-link symbol charset/length gate + encoded WS stream; CSV formula
+injection in journal export; options API fields escaped/numeric;
+`/api/mp-ai` client-sent model/context now ignored (Worker-only writer);
+public content GET strips `draft`; Yahoo/TV relays `redirect:"manual"`
++ Yahoo query-param allowlist; localhost removed from production CSP;
+art SVG `CSP: sandbox` + noindex; preview deployments 403 on `/api/*`;
+Worker CORS pinned to site origin, timing-safe manual-run key, 60s
+manual-run guard.
+UX fixed: Simple view now hides intraday card/AI pill/timeframes/chips
+(one verdict), direction-aware stop-loss copy (short stop is ABOVE),
+glossary VWAP/CPR/PCR/ATR/R:R/support-resistance/breakout/trailing,
+chart no longer traps phone scroll, footer source labels honest
+(Yahoo/TradingView relay, not direct exchange).
+Still open (documented, needs dashboard/user decision): Cloudflare
+Access + WAF rate rules, distinct ADMIN_SECRET (fail-closed would break
+admin until set), Telegraph token rotation confirmation, TAKE
+expected-value gate + canonical hit-rate scorecard + unified risk
+profile (quant review), position strip inside Simple + actionable WAIT
+distance/countdown (trader review), header "More" sheet + bigger-text
+scale (beginner review).

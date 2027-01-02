@@ -18,7 +18,7 @@ function storage(k, def) { try { var v = localStorage.getItem(k); return v == nu
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
 /* ---------- formatting ---------- */
-function fmtPriceInr(v, cur) { return fmtPrice(v, cur) + inrTag(v, cur); }
+function fmtPriceInr(v, cur) { return esc(fmtPrice(v, cur)) + inrTag(v, cur); }
 /* Plain-text version (no HTML tags) for panels that escape their strings, e.g. Suggestions. */
 function fmtPriceTxt(v, cur) { return fmtPrice(v, cur) + inrText(v, cur); }
 function inrText(price, cur) {
@@ -2094,7 +2094,7 @@ function stockData(symbol, tf) {
       candles: candles,
       meta: {
         name: tv ? (tv.name || m.longName || m.shortName || symbol) : (m.longName || m.shortName || symbol),
-        currency: symbol.charAt(0) === '^' ? '' : (({ INR: '₹', USD: '$', GBP: '£', EUR: '€', JPY: '¥', AUD: 'A$', CAD: 'C$' })[m.currency] || (m.currency ? m.currency + ' ' : '')),
+        currency: symbol.charAt(0) === '^' ? '' : (({ INR: '₹', USD: '$', GBP: '£', EUR: '€', JPY: '¥', AUD: 'A$', CAD: 'C$' })[m.currency] || ''), // allowlist only: unknown remote currency never reaches HTML
         currencyCode: m.currency || null,
         price: m.price, prevClose: m.prevClose,
         liveTime: m.liveTime,
@@ -2363,7 +2363,7 @@ function wsConnect(mode, symbol, onPrice, providerOverride) {
   WS.sym = symUpper; WS.mode = mode; WS.provider = provider; WS.onPrice = onPrice || null; WS.reconnect = prevReconnect;
   var url = provider === 'bybit'
     ? 'wss://stream.bybit.com/v5/public/spot'
-    : 'wss://stream.binance.com:9443/ws/' + symUpper.toLowerCase() + '@ticker';
+    : 'wss://stream.binance.com:9443/ws/' + encodeURIComponent(symUpper.toLowerCase()) + '@ticker';
   try {
     var sock = new WebSocket(url);
     WS.sock = sock;
@@ -7248,7 +7248,7 @@ function intradayDecision(o) {
     // closed data still never TAKE.
     if (o.confirmed && !o.conditional && age != null && age > 25 && age <= 60) return { kind: 'triggered', cls: dir > 0 ? 'up' : 'dn',
       state: (dir > 0 ? '🟢 TRIGGERED — clear move confirmed, long plan active' : '🔴 TRIGGERED — clear move confirmed, short plan active') + ' (price delayed ' + Math.round(age) + 's — smaller size)',
-      why: 'Clear move confirmed by a candle close. Price is delayed ' + Math.round(age) + 's but updating, so use smaller size and keep the stop below.' };
+      why: 'Clear move confirmed by a candle close. Price is delayed ' + Math.round(age) + 's but updating, so use smaller size and respect your stop-loss (' + (dir > 0 ? 'exit if price falls to it' : 'exit if price rises to it') + ').' };
     return { kind: 'delayed', cls: '',
     state: '⏳ WAIT — tick delayed' + (age != null && age < 9000 ? ' ' + Math.round(age) + 's' : '') + ', feed alive (no entry yet)',
     why: 'Price is delayed' + (age != null && age < 9000 ? ' (' + Math.round(age) + 's old)' : '') +
@@ -7266,7 +7266,7 @@ function intradayDecision(o) {
     why: 'Price moved, but signals do not agree yet. Wait for a clear move.' };
   if (o.confirmed) return { kind: 'triggered', cls: dir > 0 ? 'up' : 'dn',
     state: dir > 0 ? '🟢 TRIGGERED — clear move confirmed, long plan active' : '🔴 TRIGGERED — clear move confirmed, short plan active',
-    why: 'Clear move confirmed by a candle close. Keep the stop below; exit if price closes back through it.' };
+    why: dir > 0 ? 'Clear move confirmed by a candle close. Your stop-loss is below entry; exit if price falls to it.' : 'Clear move confirmed by a candle close. For a SHORT your stop-loss is ABOVE entry; exit if price rises to it.' };
   if (o.conditional) return { kind: 'conditional', cls: '',
     state: '🟡 WAIT — mixed signals, ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch',
     why: 'No clear move yet. Wait for a candle to close beyond the trigger price.' };
@@ -7543,10 +7543,10 @@ function renderIntradayCard() {
       var g = o.signals;
       var pcrTxt = g.pcrOi != null ? g.pcrOi.toFixed(2) : '—';
       var nearTxt = g.nearAtm && g.nearAtm.pcrOi != null ? ' · near-ATM PCR ' + g.nearAtm.pcrOi.toFixed(2) : '';
-      var mpTxt = g.maxPain != null ? fmtPriceTxt(g.maxPain, cur) + (g.maxPainDistPct != null ? ' (' + (g.maxPainDistPct >= 0 ? '+' : '') + g.maxPainDistPct + '% vs EOD spot)' : '') : '—';
+      var mpTxt = g.maxPain != null ? fmtPriceTxt(g.maxPain, cur) + (isFinite(+g.maxPainDistPct) && g.maxPainDistPct != null ? ' (' + (+g.maxPainDistPct >= 0 ? '+' : '') + (+g.maxPainDistPct).toFixed(2) + '% vs EOD spot)' : '') : '—';
       var wallTxt = (g.resistance ? ' · CE wall (resistance) ' + fmtPriceTxt(g.resistance.strike, cur) : '') +
         (g.support ? ' · PE wall (support) ' + fmtPriceTxt(g.support.strike, cur) : '');
-      var expTxt = g.frontExpiry ? ' · expiry ' + g.frontExpiry + (g.daysToExpiry != null ? ' (' + g.daysToExpiry + 'd)' : '') : '';
+      var expTxt = g.frontExpiry ? ' · expiry ' + esc(String(g.frontExpiry).slice(0, 20)) + (isFinite(+g.daysToExpiry) && g.daysToExpiry != null ? ' (' + Math.round(+g.daysToExpiry) + 'd)' : '') : '';
       var nudgeTxt = S.chances && S.chances.options && S.chances.options.nudgePp
         ? ' · odds nudge ' + (S.chances.options.nudgePp > 0 ? '+' : '') + S.chances.options.nudgePp + 'pp (max ±2, context only)' : '';
       return row('Options EOD (PCR / max pain)', 'PCR(OI) ' + pcrTxt + nearTxt + ' · max pain ' + mpTxt + wallTxt + expTxt +
@@ -7725,7 +7725,11 @@ function canonicalDeepLink(mode, symbol) {
     if (/^[A-Z0-9]{2,15}$/.test(up)) return { mode: 'crypto', symbol: up + 'USDT' };
   }
   if (mode === 'stock' && INDEX_ALIASES[up]) return { mode: 'stock', symbol: INDEX_ALIASES[up] };
-  return { mode: mode, symbol: sym };
+  // Charset/length gate: crafted links must not inject WS streams or bloat storage.
+  if (mode === 'crypto') return /^[A-Z0-9]{5,20}$/.test(up) ? { mode: 'crypto', symbol: up } : { mode: 'crypto', symbol: 'BTCUSDT' };
+  if (mode === 'mcom') return { mode: 'mcom', symbol: MCX_CONVERSION[sym] ? sym : 'GC=F' };
+  if (/^[A-Za-z0-9.^=_-]{1,20}$/.test(sym)) return { mode: 'stock', symbol: sym };
+  return { mode: 'stock', symbol: '^NSEI' };
 }
 /* ---------- init ---------- */
 function init() {
