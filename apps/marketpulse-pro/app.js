@@ -29,7 +29,7 @@ function fmtPrice(v, cur) {
   if (v == null || isNaN(v)) return '—';
   if (S.mode === 'mcom' && !cur && MCX_CONVERSION[S.symbol]) cur = '₹'; // MCX section quotes in INR
   var a = Math.abs(v), s;
-  if (a >= 1000) s = Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (a >= 1000) s = Number(v).toLocaleString(cur === '₹' ? 'en-IN' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   else if (a >= 1) s = v.toFixed(2);
   else if (a >= 0.01) s = v.toFixed(4);
   else s = Number(v.toPrecision(4)).toString();
@@ -54,7 +54,8 @@ function exchangeTz() {
   // Indian instruments must always read in IST, whatever the viewer's timezone,
   // otherwise candle labels look offset by hours on foreign devices.
   try {
-    if (typeof S !== 'undefined' && S && (S.mode === 'mcom' || /^\^NSEI$|^\^BSESN$|\.(NS|BO)$/.test(S.symbol || ''))) return 'Asia/Kolkata';
+    if (typeof S !== 'undefined' && S && (S.mode === 'mcom' || /^\^(NSEI|NIFTYBANK|BSESN)$|\.(NS|BO)$/.test(S.symbol || ''))) return 'Asia/Kolkata';
+    if (typeof S !== 'undefined' && S && S.mode === 'stock' && (/^\^(GSPC|IXIC|DJIA)$/.test(S.symbol || '') || /^[A-Z]{1,5}$/.test(S.symbol || ''))) return 'America/New_York';
   } catch (e) {}
   return undefined;
 }
@@ -152,7 +153,7 @@ var STOCK_UNIVERSE = [
   ['AXISBANK.NS', 'Axis Bank', 'NSE'], ['LT.NS', 'Larsen & Toubro', 'NSE'], ['SUNPHARMA.NS', 'Sun Pharma', 'NSE'],
   ['TITAN.NS', 'Titan Company', 'NSE'], ['ADANIENT.NS', 'Adani Enterprises', 'NSE'],
   ['ETERNAL.NS', 'Eternal (Zomato)', 'NSE'],
-  ['TATAMOTORS.NS', 'Tata Motors', 'NSE'], ['NTPC.NS', 'NTPC', 'NSE'], ['ONGC.NS', 'Oil & Natural Gas', 'NSE'],
+  ['TMPV.NS', 'Tata Motors Passenger Vehicles', 'NSE'], ['TMCV.NS', 'Tata Motors (Commercial Vehicles)', 'NSE'], ['NTPC.NS', 'NTPC', 'NSE'], ['ONGC.NS', 'Oil & Natural Gas', 'NSE'],
   ['BHARTIARTL.NS', 'Bharti Airtel', 'NSE'], ['HCLTECH.NS', 'HCL Technologies', 'NSE'],
   ['^NSEI', 'Nifty 50 Index', 'NSE'], ['^NIFTYBANK', 'Nifty Bank Index', 'NSE'], ['^BSESN', 'BSE Sensex', 'BSE'],
   // US large caps
@@ -169,6 +170,7 @@ var BOARD_STOCKS = ['^NSEI', '^BSESN', 'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', '
 var RENAMED_TICKERS = {
   'ZOMATO': 'ETERNAL.NS', 'ZOMATO.NS': 'ETERNAL.NS', 'ZOMATO.BO': 'ETERNAL.NS',
   'HDFC.NS': 'HDFCBANK.NS', 'HDFC.BO': 'HDFCBANK.NS',
+  'TATAMOTORS': 'TMPV.NS', 'TATAMOTORS.NS': 'TMPV.NS', 'TATAMOTORS.BO': 'TMPV.NS',
   'FB': 'META'
 };
 
@@ -1749,6 +1751,13 @@ function parseYahoo(result) {
     // Yahoo sometimes returns a placeholder/forming row with O=H=L=0 (seen on
     // futures/MCX underlyings like GC=F/SI=F/CL=F). Keeping it would put a zero
     // low in the chart and blow up ATR, stops and targets — drop it instead.
+    if ((c == null || !isFinite(c) || c <= 0) && i === ts.length - 1 && result.meta && isFinite(+result.meta.regularMarketPrice) && +result.meta.regularMarketPrice > 0 && o > 0 && h > 0 && l > 0) {
+      // Yahoo daily rows for NSE stocks often carry close:null on the latest
+      // session while O/H/L/volume + regularMarketPrice are present — using
+      // the meta price keeps the 1D chart on the latest session instead of
+      // silently ending one day early.
+      c = +result.meta.regularMarketPrice;
+    }
     if (c == null || !isFinite(c) || c <= 0) continue;
     if (o == null || h == null || l == null || !isFinite(o) || !isFinite(h) || !isFinite(l)) continue;
     if (o <= 0 || h <= 0 || l <= 0) continue;
@@ -1766,6 +1775,11 @@ var TV_INDEX_MAP = {
   '^NIFTYBANK': { market: 'india', ticker: 'NSE:BANKNIFTY', label: 'BANK NIFTY' },
   '^BSESN': { market: 'india', ticker: 'BSE:SENSEX', label: 'SENSEX' }
 };
+function tvTickerFor(symbol) {
+  var hit = STOCK_UNIVERSE.filter(function (x) { return x[0] === symbol; })[0];
+  var exch = hit && /^(NASDAQ|NYSE)$/.test(hit[2] || '') ? hit[2] : 'NASDAQ';
+  return exch + ':' + symbol;
+}
 function tvStockQuote(symbol) {
   var market = 'america';
   var ticker = '';
@@ -1781,7 +1795,7 @@ function tvStockQuote(symbol) {
     market = /^(NSE|BSE):/i.test(symbol) ? 'india' : 'america';
     ticker = symbol;
   } else if (/^[A-Z]{1,5}$/.test(symbol)) {
-    market = 'america'; ticker = 'NASDAQ:' + symbol;
+    market = 'america'; ticker = tvTickerFor(symbol);
   } else {
     return Promise.resolve(null);
   }
@@ -2223,6 +2237,12 @@ function wsDisconnect() {
   if (WS.sock) { try { WS.sock.close(); } catch (e) {} WS.sock = null; }
   WS.sym = null; WS.mode = null; WS.provider = null; WS.price = null; WS.time = 0; WS.onPrice = null;
 }
+function marketBadgeText(mode, liveTime, exchange) {
+  var age = liveTime ? Math.floor((Date.now() - liveTime) / 1000) : null;
+  if (mode === 'stock' && age != null && age > 300) return 'CLOSED / STALE · last tick ' + fmtHms(liveTime);
+  if (mode === 'stock' && age != null && age > 25) return 'STALE · tick ' + age + 's old';
+  return 'LIVE' + (exchange ? ' · ' + exchange : '');
+}
 function setLiveBadge(text) {
   var el = $('liveTxt');
   if (el) el.textContent = text;
@@ -2283,6 +2303,7 @@ function applyLiveTick(price, time, extras) {
   var rawSrc = extras && extras.source ? extras.source : '';
   var srcLabel = rawSrc ? 'LIVE · ' + rawSrc.toUpperCase() : 'LIVE';
   if (rawSrc === 'Yahoo live' && S.meta && S.meta.exchange) srcLabel = 'LIVE · ' + S.meta.exchange;
+  if (S.mode === 'stock') srcLabel = marketBadgeText('stock', ts, S.meta && S.meta.exchange);
   setLiveBadge(srcLabel);
   var liveEl = $('liveTxt');
   if (liveEl) liveEl.title = rawSrc === 'Yahoo live' ? 'Real-time exchange quote via Yahoo Finance' : '';
@@ -5242,7 +5263,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     });
     if (!S.paused) {
       if (mode === 'stock') {
-        setLiveBadge('LIVE · ' + (S.meta.exchange || 'EXCHANGE'));
+        setLiveBadge(marketBadgeText('stock', S.meta.liveTime, S.meta.exchange || 'EXCHANGE'));
         var liveEl0 = $('liveTxt');
         if (liveEl0) liveEl0.title = S.meta.priceSource === 'Yahoo live' ? 'Real-time exchange quote via Yahoo Finance' : 'Live quote via ' + (S.meta.priceSource || 'market feed');
       } else if (mode === 'mcom') setLiveBadge('LIVE · MCX');
@@ -5349,7 +5370,10 @@ function syncLiveQuote() {
   };
   return raceFirst([yahooAttempt, tvAttempt]).then(function (q) {
     if (S.mode !== mode || S.symbol !== sym || !q) return;
-    if (S.meta && S.meta.price != null && q.price === S.meta.price && q.time <= (S.meta.liveTime || 0)) return;
+    if (S.meta && S.meta.price != null && q.price === S.meta.price && q.time <= (S.meta.liveTime || 0)) {
+      setLiveBadge(marketBadgeText('stock', S.meta.liveTime, S.meta.exchange || 'EXCHANGE'));
+      return;
+    }
     applyLiveTick(q.price, q.time, q);
   }).catch(function () {}).then(finishQuote);
 }
@@ -6201,9 +6225,14 @@ function fetchQuoteFor(mode, symbol) {
     }).catch(function () { return null; });
   }
   return raceFirst([
-    function () { return yahooQuote(symbol).then(function (q) { if (!q || !isFinite(q.price)) throw new Error('empty'); return q.price; }); },
-    function () { return tvStockQuote(symbol).then(function (tv) { if (!tv || tv.delayed || !isFinite(tv.price)) throw new Error('delayed/empty'); return tv.price; }); }
-  ]).catch(function () { return null; });
+    function () { return yahooQuote(symbol).then(function (q) { if (!q || !isFinite(q.price)) throw new Error('empty'); return { price: q.price, time: q.time || null }; }); },
+    function () { return tvStockQuote(symbol).then(function (tv) { if (!tv || tv.delayed || !isFinite(tv.price)) throw new Error('delayed/empty'); return { price: tv.price, time: Date.now() }; }); }
+  ]).then(function (r) {
+    // Closed market / dead feed: a Friday-close price must not fire
+    // stop/target/price alerts all weekend. Fresh ticks on reopen will.
+    if (r && r.time && Date.now() - r.time > 15 * 60 * 1000) return null;
+    return r ? r.price : null;
+  }).catch(function () { return null; });
 }
 function watcherTargets() {
   var seen = {}, out = [];
@@ -6866,7 +6895,7 @@ window.MP = {
   intradayDecision: intradayDecision, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
   checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
   wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote,
-  tvStockQuote: tvStockQuote, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
+  tvStockQuote: tvStockQuote, tvTickerFor: tvTickerFor, marketBadgeText: marketBadgeText, fmtPrice: fmtPrice, STOCK_UNIVERSE: STOCK_UNIVERSE, RENAMED_TICKERS: RENAMED_TICKERS, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
 };
 if (typeof document !== 'undefined' && document.getElementById('chartCanvas')) init();
 })();
