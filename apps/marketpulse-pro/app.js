@@ -384,6 +384,7 @@ var S = {
   compare: [], boardMode: 'gainers', allTickers: null, _loadId: 0, _stockCands: [], _exchPromise: null,
   chances: null, suggestions: null, newsSentiment: null,
   aiMemory: null, _aiMemoryKey: null, _aiMemoryState: null,
+  optionsEod: null, _optionsKey: null, _optionsReqKey: null,
   _aiMemReqKey: null, _aiMemPromise: null, _aiSyncSig: null, _aiSyncTimer: null, _aiSyncNextAt: 0,
   _riskManual: false, _rkCurManual: false, _planManual: false, _loading: false,
   dailyContext: null, _dailyLoading: null, levelData: null,
@@ -931,7 +932,8 @@ function computeChances(candles, ind, scores, ai) {
     _ck = S.mode + '|' + S.symbol + '|' + S.tf + '|' + n + '|' + candles[_ci].t + '|' + candles[_ci].c +
       '|' + (S.mtf && S.mtf.key === S.mode + '|' + S.symbol ? S.mtf.dir : 'x') +
       '|' + (S.aiMemory ? (S.aiMemory.n || 0) : 0) +
-      '|' + (ai && ai.current ? Math.round(ai.current.p1 * 1000) : 'x');
+      '|' + (ai && ai.current ? Math.round(ai.current.p1 * 1000) : 'x') +
+      '|' + (S.optionsEod && S.optionsEod.ok ? S.optionsEod.symbol + '@' + S.optionsEod.asOf : 'x');
     if (S._chancesCache && S._chancesCache.key === _ck) return S._chancesCache.val;
   } catch (e) { _ck = null; }
   var closes = ind.closes;
@@ -1075,6 +1077,21 @@ function computeChances(candles, ind, scores, ai) {
           var actual = rec.up / rec.n * 100;
           finalP = clamp(0.5 * finalP + 0.5 * actual, 35, 65);
           out.calib = { bucket: bucket, n: rec.n, actual: Math.round(actual) };
+        }
+      } catch (e) {}
+    }
+    if (h === 1) {
+      // Options EOD context nudge (max ±2pp, previous session only).
+      // Never creates TAKE alone: applyOptionsNudge cannot cross the
+      // 53% confidence gate, and TAKE still needs a triggered close.
+      try {
+        var optPayload = activeOptionsEod();
+        var optNudge = optionsNudgePp(optPayload);
+        if (optPayload) {
+          out.options = { symbol: optPayload.symbol, asOf: optPayload.asOf, stale: !!optPayload.stale,
+            pcrOi: optPayload.signals.pcrOi, maxPain: optPayload.signals.maxPain,
+            maxPainDistPct: optPayload.signals.maxPainDistPct, nudgePp: optNudge };
+          if (optNudge) finalP = applyOptionsNudge(finalP, optNudge);
         }
       } catch (e) {}
     }
@@ -3331,6 +3348,67 @@ function getAiModel(candles, ind) {
    trim (never an override), plus a small pattern/regime conditional nudge
    only when that bucket has 20+ resolved cases. It also appears as context in
    the AI card, Chances panel and Suggestions. */
+/* ---------- NSE options EOD context (/api/mp-options) ----------
+   Previous-session PCR / max-pain / OI walls from NSE's official F&O
+   bhavcopy EOD archive. There is no legal free live NSE option chain
+   (scraping it breaks NSE terms; live needs a broker API account), so
+   this is context only: a max ±2pp odds nudge that can never create a
+   TAKE on its own (trigger + bracket chance gates still decide). */
+function optionsSymbolFor(mode, symbol) {
+  if (mode !== 'stock') return null;
+  if (symbol === '^NSEI') return 'NIFTY';
+  if (symbol === '^NIFTYBANK' || symbol === '^NSEBANK') return 'BANKNIFTY';
+  return null;
+}
+function activeOptionsEod() {
+  var o = (typeof S !== 'undefined') ? S.optionsEod : null;
+  if (!o || !o.ok || !o.signals) return null;
+  if (o.symbol !== optionsSymbolFor(S.mode, S.symbol)) return null;
+  return o;
+}
+/* PCR (put-heavy = support written below, call-heavy = resistance above)
+   plus a small max-pain magnet term. Capped at ±2pp; stale/expired = 0. */
+function optionsNudgePp(payload) {
+  if (!payload || !payload.ok || payload.stale || !payload.signals) return 0;
+  var sig = payload.signals;
+  if (sig.daysToExpiry != null && sig.daysToExpiry < 0) return 0;
+  var nudge = 0;
+  var pcr = sig.nearAtm && sig.nearAtm.pcrOi != null ? sig.nearAtm.pcrOi : sig.pcrOi;
+  if (pcr != null && isFinite(pcr)) nudge += clamp((pcr - 0.95) * 2.5, -1.5, 1.5);
+  if (sig.maxPainDistPct != null && isFinite(sig.maxPainDistPct)) {
+    nudge += clamp(sig.maxPainDistPct * 0.5, -0.5, 0.5);
+  }
+  return Math.round(clamp(nudge, -2, 2) * 100) / 100;
+}
+/* The EOD nudge must never by itself cross the TAKE confidence gate
+   (53% for the lean): odds already past the gate keep the full nudge,
+   odds below it stop just short. */
+function applyOptionsNudge(finalP, nudgePp) {
+  if (!nudgePp) return finalP;
+  var p = finalP + nudgePp;
+  if (nudgePp > 0 && finalP < 53) p = Math.min(p, 52.9);
+  if (nudgePp < 0 && finalP > 47) p = Math.max(p, 47.1);
+  return p;
+}
+function refreshOptionsEod() {
+  var sym = optionsSymbolFor(S.mode, S.symbol);
+  if (!sym || typeof fetch !== 'function') return Promise.resolve(null);
+  if (S._optionsReqKey === sym && S.optionsEod && S.optionsEod.symbol === sym) return Promise.resolve(S.optionsEod);
+  S._optionsReqKey = sym;
+  return fetchTimeout('/api/mp-options?symbol=' + encodeURIComponent(sym), 12000)
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (optionsSymbolFor(S.mode, S.symbol) !== sym) return null; // symbol switched mid-flight
+      S.optionsEod = (j && j.ok) ? j : null;
+      S._optionsKey = sym;
+      if (S.optionsEod && !S._loading && S.candles && S.candles.length && S.ind) applyAiMemoryToState();
+      return S.optionsEod;
+    })
+    .catch(function () {
+      if (optionsSymbolFor(S.mode, S.symbol) === sym) { S.optionsEod = null; S._optionsReqKey = null; }
+      return null;
+    });
+}
 function aiMemoryKeyFor(mode, symbol, tf) { return mode + '|' + symbol + '|' + tf; }
 function activeAiMemory() {
   var mem = (typeof S !== 'undefined') ? S.aiMemory : null;
@@ -5285,6 +5363,10 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
     S._aiMemReqKey = null; S._aiMemPromise = null;
     S._aiSyncSig = null; S._aiSyncNextAt = 0;
   }
+  if (S._optionsKey !== optionsSymbolFor(mode, symbol)) {
+    // Never show the previous index's PCR/max-pain on the new symbol.
+    S.optionsEod = null; S._optionsKey = optionsSymbolFor(mode, symbol); S._optionsReqKey = null;
+  }
   // Block live quote/tick application while a different symbol/feed is loading so
   // the new symbol's quote can never be painted onto the old symbol's meta/currency.
   S._loading = true;
@@ -5335,6 +5417,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
     try { renderAll(); } catch (re) { console.error('render', re); toast('Data loaded — display refresh issue, tap Refresh if panels look stale.'); }
     // Pull persistent server memory, re-apply context once it arrives, then
     // push newly resolved closed-candle forecasts (deduped by signoff/model).
+    refreshOptionsEod();
     refreshAiMemory().then(function (mem) {
       if (loadId !== S._loadId || !S.candles || !S.candles.length) return;
       if (mem && aiMemoryKeyFor(S.mode, S.symbol, S.tf) === newKey) applyAiMemoryToState();
@@ -6544,6 +6627,21 @@ function renderIntradayCard() {
     (vwap ? row('VWAP', fmtPriceTxt(vwap, cur) + (price >= vwap ? ' · price above (buyers intraday)' : ' · price below (sellers intraday)')) : '') +
     (cpr ? row('CPR (TC / Pivot / BC)', fmtPriceTxt(cpr.TC, cur) + ' / ' + fmtPriceTxt(cpr.P, cur) + ' / ' + fmtPriceTxt(cpr.BC, cur) + (price > cpr.TC ? ' · above CPR' : price < cpr.BC ? ' · below CPR' : ' · inside CPR = range, avoid breakout entries')) : '') +
     (function () {
+      var o = activeOptionsEod();
+      if (!o) return '';
+      var g = o.signals;
+      var pcrTxt = g.pcrOi != null ? g.pcrOi.toFixed(2) : '—';
+      var nearTxt = g.nearAtm && g.nearAtm.pcrOi != null ? ' · near-ATM PCR ' + g.nearAtm.pcrOi.toFixed(2) : '';
+      var mpTxt = g.maxPain != null ? fmtPriceTxt(g.maxPain, cur) + (g.maxPainDistPct != null ? ' (' + (g.maxPainDistPct >= 0 ? '+' : '') + g.maxPainDistPct + '% vs EOD spot)' : '') : '—';
+      var wallTxt = (g.resistance ? ' · CE wall (resistance) ' + fmtPriceTxt(g.resistance.strike, cur) : '') +
+        (g.support ? ' · PE wall (support) ' + fmtPriceTxt(g.support.strike, cur) : '');
+      var expTxt = g.frontExpiry ? ' · expiry ' + g.frontExpiry + (g.daysToExpiry != null ? ' (' + g.daysToExpiry + 'd)' : '') : '';
+      var nudgeTxt = S.chances && S.chances.options && S.chances.options.nudgePp
+        ? ' · odds nudge ' + (S.chances.options.nudgePp > 0 ? '+' : '') + S.chances.options.nudgePp + 'pp (max ±2, context only)' : '';
+      return row('Options EOD (PCR / max pain)', 'PCR(OI) ' + pcrTxt + nearTxt + ' · max pain ' + mpTxt + wallTxt + expTxt +
+        ' · ' + esc(o.freshness || ('EOD ' + o.asOf)) + nudgeTxt);
+    })() +
+    (function () {
       var atr = S.ind ? last(S.ind.atr) : null;
       var risk = hasPos ? Math.abs(posNow.entry - posNow.stop) : Math.abs(main.trigger - main.stop);
       var zone = atr ? fmtPriceTxt(main.trigger - dir * 0.1 * atr, cur) + ' – ' + fmtPriceTxt(main.trigger + dir * 0.1 * atr, cur) : fmtPriceTxt(main.trigger, cur);
@@ -6565,7 +6663,14 @@ function renderIntradayCard() {
       if (S.mode === 'stock' && (dow === 0 || dow === 6 || mins < 555 || mins > 930)) notes.push('Indian stock market is closed now (9:15 AM–3:30 PM IST, Mon–Fri, holidays excepted) — this plan is for the next session, prices will gap.');
       if (S.mode === 'mcom' && (dow === 0 || dow === 6 || mins < 540 || mins > 1410)) notes.push('MCX is closed now (9:00 AM–11:30 PM IST, Mon–Fri, holidays excepted) — this plan is for the next session.');
       if (/NSEI|NIFTY|NSEBANK|BANKNIFTY|SENSEX/i.test(S.symbol || '')) notes.push('Options traders: check expiry day, premium decay (theta) and lot size on your broker first — spot direction alone does not make an option profitable, especially on expiry day.');
-      notes.push('PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.');
+      var optNow = activeOptionsEod();
+      if (optNow) {
+        notes.push('PCR / max-pain above are previous-session EOD (NSE F&O bhavcopy, ' + optNow.asOf + '), not live intraday chain data — positions change intraday, so verify the live chain on your broker before option trades. Educational only, not financial advice.');
+      } else if (optionsSymbolFor(S.mode, S.symbol)) {
+        notes.push('PCR / max-pain (previous-session EOD) could not be loaded right now — check the live NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.');
+      } else {
+        notes.push('PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.');
+      }
       return '<div class="muted small">' + notes.join(' ') + '</div>';
     })();
 }
@@ -7047,7 +7152,7 @@ window.MP = {
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
   intradayDecision: intradayDecision, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
   checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
-  wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote, loadCandles: loadCandles, verdictTakeAllowed: verdictTakeAllowed, canonicalDeepLink: canonicalDeepLink, addPriceAlert: addPriceAlert, cachedBinanceKlines: cachedBinanceKlines, updateDecisionStrip: updateDecisionStrip,
+  wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote, loadCandles: loadCandles, verdictTakeAllowed: verdictTakeAllowed, optionsSymbolFor: optionsSymbolFor, optionsNudgePp: optionsNudgePp, applyOptionsNudge: applyOptionsNudge, activeOptionsEod: activeOptionsEod, canonicalDeepLink: canonicalDeepLink, addPriceAlert: addPriceAlert, cachedBinanceKlines: cachedBinanceKlines, updateDecisionStrip: updateDecisionStrip,
   tvStockQuote: tvStockQuote, tvTickerFor: tvTickerFor, marketBadgeText: marketBadgeText, fmtPrice: fmtPrice, STOCK_UNIVERSE: STOCK_UNIVERSE, RENAMED_TICKERS: RENAMED_TICKERS, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
 };
 if (typeof document !== 'undefined' && document.getElementById('chartCanvas')) init();

@@ -19,6 +19,8 @@
  * Non-secret config: MP_WATCHLIST (JSON, see wrangler.toml).
  */
 
+import { fetchOptionsEod, optionsBucket } from "./options.js";
+
 const PREFIX = "mp-ai:v2:";
 const GLOBAL_KEY = PREFIX + "global";
 const LAST_RUN_KEY = "mp-worker:v1:last-run";
@@ -85,7 +87,7 @@ const SOURCES = [
   // Main exchanges where trading actually happens. India: official free EOD
   // files. Global exchanges: live data is licensed, so official EOD/link
   // cross-check only unless a free public feed is documented.
-  { name: "NSE India", site: "nseindia.com", access: "eod", use: "Official bhavcopy EOD close + delivery % cross-check; no free live API" },
+  { name: "NSE India", site: "nseindia.com", access: "eod", use: "Official bhavcopy EOD close + delivery % and F&O bhavcopy EOD options signals (PCR/max-pain/OI walls, previous session); no free live API, live chain needs broker account" },
   { name: "BSE India", site: "bseindia.com", access: "eod", use: "Official EOD files; no free live API" },
   { name: "MCX", site: "mcxindia.com", access: "eod", use: "Official EOD bhavcopy; live feed is licensed" },
   { name: "NCDEX", site: "ncdex.com", access: "eod/link", use: "Agri commodity exchange; official reports/link cross-check" },
@@ -470,6 +472,8 @@ function contextBucket(snap) {
 function snapshotFeatures(ctx) {
   const src = (ctx && ctx.sources) || {};
   const num = (o, k) => (o && o[k] != null && isFinite(o[k]) ? +o[k] : null);
+  const opt = src.optionsEod || {};
+  const nifty = opt.nifty || {}, bank = opt.banknifty || {};
   return {
     at: ctx ? ctx.fetchedAt : null,
     fearGreed: num(src.fearGreed, "value"),
@@ -477,11 +481,30 @@ function snapshotFeatures(ctx) {
     us10y: num(src.us10y, "value"),
     funding: num(src.binanceFunding, "fundingRate") ?? num(src.bybitLinear, "fundingRate"), // Binance futures 403s from some regions; Bybit funding was fetched but unused
     btcDominance: num(src.coinGecko, "btcDominance"),
-    btcSpreadPct: num(src.btcCrossExchange, "spreadPct")
+    btcSpreadPct: num(src.btcCrossExchange, "spreadPct"),
+    // NSE F&O bhavcopy EOD options context (previous session, never live).
+    // pcrOi/maxPainDistPct/expiryDays are NIFTY; bank* are BANKNIFTY.
+    optionsAsOf: opt.asOf || null,
+    pcrOi: num(nifty, "pcrOi"),
+    maxPainDistPct: num(nifty, "maxPainDistPct"),
+    expiryDays: num(nifty, "daysToExpiry"),
+    bankPcrOi: num(bank, "pcrOi"),
+    bankMaxPainDistPct: num(bank, "maxPainDistPct"),
+    bankExpiryDays: num(bank, "daysToExpiry")
   };
 }
+/* Options bucket for one symbol from a context snapshot. Only the two
+ * index symbols get an options bucket — Nifty PCR must not nudge BTC. */
+function optionsBucketFor(snap, symbol) {
+  if (!snap) return null;
+  if (symbol === "^NSEI") return optionsBucket(snap);
+  if (symbol === "^NIFTYBANK" || symbol === "^NSEBANK") {
+    return optionsBucket({ pcrOi: snap.bankPcrOi, maxPainDistPct: snap.bankMaxPainDistPct });
+  }
+  return null;
+}
 
-function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
+function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
   const tfMs = TF_MS[tf] || 300000;
   const out = [];
   // Online replay state: adaptive weights + running group statistics,
@@ -498,15 +521,21 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
     const pat = patternAt(candles, i);
     const reg = regimeAt(candles, i);
     const feats = featuresAt(candles, i);
-    let bucket = null;
+    let bucket = null, optBucket = null;
     if (Array.isArray(ctxHistory)) {
-      let best = null;
+      let best = null, bestOpt = null;
       for (const snap of ctxHistory) {
         if (snap && snap.at <= cur.t + tfMs && snap.at >= cur.t - 3 * 3600000) {
           if (!best || snap.at > best.at) best = snap;
         }
+        // Options EOD is a previous-session snapshot: valid for the next
+        // session(s), so allow up to 4 days old (weekend), never future.
+        if (snap && snap.at <= cur.t + tfMs && snap.at >= cur.t - 4 * 86400000 && snap.pcrOi != null) {
+          if (!bestOpt || snap.at > bestOpt.at) bestOpt = snap;
+        }
       }
       bucket = contextBucket(best);
+      optBucket = optionsBucketFor(bestOpt, symbol);
     }
     // Predict FIRST with everything learned so far (out-of-sample).
     let p = predictUp(candles, i, weights);
@@ -519,6 +548,16 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
       }
       p += groupBias({ n, up }, 0.03);
     }
+    if (optBucket && Array.isArray(priorRecords)) {
+      // Separate options bucket (rec.opt): learned like ctx but capped
+      // tighter (0.02) — EOD PCR/max-pain is context, not a trigger.
+      // groupBias already requires n>=12 and shrinks by n/(n+30).
+      let n = 0, up = 0;
+      for (const r of priorRecords) {
+        if (r.opt === optBucket && r.t < cur.t) { n += 1; up += r.y; }
+      }
+      p += groupBias({ n, up }, 0.02);
+    }
     p = Math.round(Math.max(0.35, Math.min(0.65, p)) * 10000) / 10000;
     if (recentHits.length >= 8) {
       const rAcc = recentHits.reduce((s, v) => s + v, 0) / recentHits.length * 100;
@@ -529,6 +568,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
     if (recentHits.length > 20) recentHits.shift();
     const rec = { t: cur.t, p, y, b: baseRateUp(candles, i), pat, reg, src: "worker-replay", issuedAt: cur.t };
     if (bucket) rec.ctx = bucket;
+    if (optBucket) rec.opt = optBucket;
     out.push(rec);
     // THEN learn from the outcome: weights + group stats update for the
     // next candle. This is the fast-learner loop — every resolved candle
@@ -648,7 +688,8 @@ function statsFor(records) {
     lastT: records[n - 1].t,
     byPattern: group((r) => r.pat),
     byRegime: group((r) => r.reg),
-    byContext: group((r) => r.ctx)
+    byContext: group((r) => r.ctx),
+    byOptions: group((r) => r.opt)
   };
 }
 
@@ -664,7 +705,7 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
     if (!parsed || !Array.isArray(parsed.records)) throw new Error("corrupt stored state for " + key);
     state = sanitizeState(parsed);
   }
-  const incoming = resolvedRecords(candles, item.tf, nowMs, ctxHistory, state.records);
+  const incoming = resolvedRecords(candles, item.tf, nowMs, ctxHistory, state.records, item.symbol);
   const added = mergeRecords(state, incoming);
   // Persist the adaptive weights the replay ended with, so the page and
   // health endpoint can show what the model has learned (same KV write).
@@ -813,6 +854,53 @@ async function scanContext(env, now) {
       }
     }
     throw new Error("no bhavcopy in last 7 days");
+  });
+
+  await grab("optionsEod", async () => {
+    // NSE F&O bhavcopy EOD options signals (previous session). Once/day-ish:
+    // reuse the KV last-good bundle the /api/mp-options endpoint also reads
+    // (mp-options:v1:<SYM>) while it is <20h old, so the hourly context
+    // scan never re-downloads the archive zip. NOTE: merging this Worker
+    // code does not deploy it — wrangler deploy is a separate step.
+    const summarise = (bundle) => ({
+      asOf: bundle.asOf,
+      source: "NSE official F&O bhavcopy (UDiFF) EOD archive",
+      nifty: bundle.signals.NIFTY || null,
+      banknifty: bundle.signals.BANKNIFTY || null,
+      participantOi: bundle.participant || null
+    });
+    try {
+      const raw = await kv.get("mp-options:v1:NIFTY");
+      if (raw) {
+        const prev = JSON.parse(raw);
+        if (prev && prev.bundle && prev.bundle.signals && prev.bundle.signals.NIFTY &&
+            now.getTime() - (prev.checkedAt || prev.fetchedAt || 0) < 20 * 3600000) {
+          // BankNifty may live in its own key; merge if present.
+          try {
+            const rawBank = await kv.get("mp-options:v1:BANKNIFTY");
+            const prevBank = rawBank ? JSON.parse(rawBank) : null;
+            if (prevBank && prevBank.bundle && prevBank.bundle.signals.BANKNIFTY &&
+                prevBank.bundle.asOf === prev.bundle.asOf) {
+              prev.bundle.signals.BANKNIFTY = prevBank.bundle.signals.BANKNIFTY;
+            }
+          } catch { /* Nifty-only context is fine */ }
+          return summarise(prev.bundle);
+        }
+      }
+    } catch { /* fall through to a fresh archive fetch */ }
+    const bundle = await fetchOptionsEod(["NIFTY", "BANKNIFTY"], { now });
+    // Warm the endpoint's KV last-good for both symbols (one put each,
+    // only on this ~daily refresh).
+    for (const sym of ["NIFTY", "BANKNIFTY"]) {
+      if (!bundle.signals[sym]) continue;
+      const single = { asOf: bundle.asOf, todayIso: bundle.todayIso, file: bundle.file,
+        signals: { [sym]: bundle.signals[sym] }, participant: bundle.participant };
+      try {
+        await kv.put("mp-options:v1:" + sym,
+          JSON.stringify({ fetchedAt: now.getTime(), checkedAt: now.getTime(), bundle: single }));
+      } catch { /* best-effort */ }
+    }
+    return summarise(bundle);
   });
 
   /* --- Expanded legal context scan (documented public APIs, no key) --- */
@@ -1091,4 +1179,4 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { learnFromCandles, driftShrink, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };
+export const _test = { learnFromCandles, driftShrink, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };

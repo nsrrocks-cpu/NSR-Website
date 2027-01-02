@@ -110,6 +110,8 @@ function cleanRecord(raw) {
   };
   const ctx = String(raw.ctx || "").toLowerCase().replace(/[^a-z-]/g, "").slice(0, 24);
   if (ctx) out.ctx = ctx; // preserve context bucket (fast-learner memory)
+  const opt = String(raw.opt || "").toLowerCase().replace(/[^a-z-]/g, "").slice(0, 24);
+  if (opt) out.opt = opt; // preserve options-EOD bucket (rec.opt, worker-written)
   // Provenance: live-forward (issued before outcome) vs replay/worker-replay.
   // Existing records without src stay unknown — never relabelled as live.
   const src = String(raw.src || "").toLowerCase();
