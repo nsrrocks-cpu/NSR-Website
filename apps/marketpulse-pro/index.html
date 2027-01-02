@@ -15,7 +15,7 @@
 <link rel="icon" href="/favicon.ico?v=20261217b" sizes="16x16 32x32 48x48" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217b" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest?v=20261217b" />
-<link rel="stylesheet" href="style.css?v=20270102simple2">
+<link rel="stylesheet" href="style.css?v=20270103ux1">
 <link rel="stylesheet" href="luxury.css?v=20270102fullaudit1">
 </head>
 <body>
@@ -69,6 +69,25 @@
         <div class="simpletarget simple-target"><span id="simpleTargetLab">Target</span><b id="simpleTarget">—</b><small>Book profit here. Past results are not a guarantee.</small></div>
       </div>
       <div id="simpleHit" class="simple-hit">Past calls right: still building — past results, not a guarantee</div>
+      <div class="simple-quick" aria-label="Quick controls">
+        <div class="simple-quick-row" role="group" aria-label="Popular symbols">
+          <button type="button" data-quick-sym="stock|^NSEI">Nifty 50</button>
+          <button type="button" data-quick-sym="stock|^NSEBANK">Bank Nifty</button>
+          <button type="button" data-quick-sym="stock|^BSESN">Sensex</button>
+          <button type="button" data-quick-sym="mcom|GC=F">Gold</button>
+          <button type="button" data-quick-sym="crypto|BTCUSDT">Bitcoin</button>
+          <button type="button" data-quick-sym="crypto|ETHUSDT">Ethereum</button>
+        </div>
+        <div class="simple-quick-row" role="group" aria-label="Quick chart time and actions">
+          <button type="button" data-quick-tf="5m" aria-pressed="false">5 min</button>
+          <button type="button" data-quick-tf="15m" aria-pressed="false">15 min</button>
+          <button type="button" data-quick-tf="1h" aria-pressed="false">1 hr</button>
+          <button type="button" data-quick-tf="1d" aria-pressed="false">1 day</button>
+          <button type="button" id="simpleCopyPlan">Copy plan</button>
+          <button type="button" id="simpleTestAlert">Test exit alert</button>
+          <button type="button" id="simplePause" aria-pressed="false">⏸ Pause</button>
+        </div>
+      </div>
       <details class="simple-more">
         <summary>More detail — chance, AI and news (tap to open)</summary>
         <div class="simpletargets">
@@ -100,8 +119,8 @@
     <div class="searchrow">
       <div class="searchbox">
         <input id="searchInput" type="text" autocomplete="off" spellcheck="false"
-          placeholder="Search crypto… e.g. BTC, ETH, SOLANA" aria-label="Search symbol">
-        <div id="suggestBox" class="suggest" hidden></div>
+          placeholder="Search crypto… e.g. BTC, ETH, SOLANA" aria-label="Search symbol" role="combobox" aria-expanded="false" aria-controls="suggestBox" aria-autocomplete="list">
+        <div id="suggestBox" class="suggest" role="listbox" aria-label="Symbol suggestions" hidden></div>
       </div>
       <button id="searchBtn" class="primary">Analyze →</button>
       <button id="aiVerdict" class="aipill wait" type="button" aria-expanded="false" title="AI verdict — tap for detail">🤖 …</button>
@@ -119,9 +138,9 @@
     <div class="tfrow">
       <span class="tblabel" title="How much time each candle (bar) covers. 1D = one day per candle.">Chart time</span>
       <div class="tfbar" id="tfBar">
-        <button data-tf="1m" title="1 minute per candle" aria-label="1 minute chart">1 min</button><button data-tf="5m" title="5 minutes per candle" aria-label="5 minute chart">5 min</button><button data-tf="15m" title="15 minutes per candle" aria-label="15 minute chart">15 min</button>
-        <button data-tf="1h" title="1 hour per candle" aria-label="1 hour chart">1 hr</button><button data-tf="4h" title="4 hours per candle" aria-label="4 hour chart">4 hr</button>
-        <button data-tf="1d" class="on" title="1 day per candle" aria-label="1 day chart">1 day</button><button data-tf="1w" title="1 week per candle" aria-label="1 week chart">1 wk</button><button data-tf="1M" title="1 month per candle" aria-label="1 month chart">1 mo</button>
+        <button data-tf="1m" aria-pressed="false" title="1 minute per candle" aria-label="1 minute chart">1 min</button><button data-tf="5m" aria-pressed="false" title="5 minutes per candle" aria-label="5 minute chart">5 min</button><button data-tf="15m" aria-pressed="false" title="15 minutes per candle" aria-label="15 minute chart">15 min</button>
+        <button data-tf="1h" aria-pressed="false" title="1 hour per candle" aria-label="1 hour chart">1 hr</button><button data-tf="4h" aria-pressed="false" title="4 hours per candle" aria-label="4 hour chart">4 hr</button>
+        <button data-tf="1d" aria-pressed="true" class="on" title="1 day per candle" aria-label="1 day chart">1 day</button><button data-tf="1w" aria-pressed="false" title="1 week per candle" aria-label="1 week chart">1 wk</button><button data-tf="1M" aria-pressed="false" title="1 month per candle" aria-label="1 month chart">1 mo</button>
       </div>
       <span class="spacer"></span>
       <span id="updatedAt" class="muted small"></span>
@@ -172,24 +191,24 @@
         <div id="chartMsg" class="chartmsg" hidden></div>
       </div>
       <div class="chartlegend">
-        <span class="lg sma20">— SMA20</span><span class="lg sma50">— SMA50</span><span class="lg sma200">— SMA200</span>
-        <span class="lg ema">— EMA20</span><span class="lg vwap">— VWAP</span><span class="lg bb">— Bollinger</span>
-        <span class="lg kl">— Key levels (PDH/PDL · CPR · Pivots)</span>
+        <span class="lg sma20" data-lg="sma">— SMA20</span><span class="lg sma50" data-lg="sma">— SMA50</span><span class="lg sma200" data-lg="sma">— SMA200</span>
+        <span class="lg ema" data-lg="ema">— EMA20</span><span class="lg vwap" data-lg="vwap">— VWAP</span><span class="lg bb" data-lg="bb">— Bollinger</span>
+        <span class="lg kl" data-lg="levels">— Key levels (PDH/PDL · CPR · Pivots)</span>
         <span class="muted">Volume at bottom · Last price dashed</span>
       </div>
 
       <!-- sub tabs -->
-      <div class="subtabs" id="subTabs">
-        <button data-pane="patterns" class="on">🕯️ Last Candles &amp; Patterns</button>
-        <button data-pane="levels">🎯 Levels &amp; Pivots</button>
-        <button data-pane="backtest">🧪 Backtest</button>
-        <button data-pane="risk">🛡️ Risk Calculator</button>
-        <button data-pane="checklist" id="subTabChecklist" hidden>✅ Before You Invest</button>
-        <button data-pane="compare">⚖️ Compare</button>
-        <button data-pane="picks">🏆 Top Picks</button>
-        <button data-pane="news">📰 News &amp; Sentiment</button>
-        <button data-pane="plan">🎯 Entry &amp; Exit</button>
-        <button data-pane="tm">🎲 Time Machine</button>
+      <div class="subtabs" id="subTabs" role="tablist" aria-label="Analysis sections">
+        <button data-pane="patterns" class="on" role="tab" aria-selected="true">🕯️ Last Candles &amp; Patterns</button>
+        <button data-pane="levels" role="tab" aria-selected="false">🎯 Levels &amp; Pivots</button>
+        <button data-pane="backtest" role="tab" aria-selected="false">🧪 Backtest</button>
+        <button data-pane="risk" role="tab" aria-selected="false">🛡️ Risk Calculator</button>
+        <button data-pane="checklist" id="subTabChecklist" hidden role="tab" aria-selected="false">✅ Before You Invest</button>
+        <button data-pane="compare" role="tab" aria-selected="false">⚖️ Compare</button>
+        <button data-pane="picks" role="tab" aria-selected="false">🏆 Top Picks</button>
+        <button data-pane="news" role="tab" aria-selected="false">📰 News &amp; Sentiment</button>
+        <button data-pane="plan" role="tab" aria-selected="false">🎯 Entry &amp; Exit</button>
+        <button data-pane="tm" role="tab" aria-selected="false">🎲 Time Machine</button>
       </div>
 
       <div class="subpane" id="pane-patterns">
@@ -444,6 +463,14 @@
 <div id="settingsModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Settings">
   <div class="modalbox">
     <h3>Settings <button id="closeSettings" class="iconbtn" style="float:right" aria-label="Close settings">✕</button></h3>
+    <div class="settings-controls" aria-label="Your controls">
+      <button type="button" id="setTheme" aria-pressed="false">🌙 Dark mode</button>
+      <button type="button" id="setSound" aria-pressed="true">🔊 Alert sound ON</button>
+      <button type="button" id="setBigText" aria-pressed="false">A+ Bigger text OFF</button>
+      <button type="button" id="setSimple" aria-pressed="true">✓ Simple view ON</button>
+      <button type="button" id="setResetView">Reset view settings</button>
+    </div>
+    <p class="muted small" id="notifStatus">Browser notifications: checking… Exit alerts also show on screen with sound while this tab is open.</p>
     <label>Brand name (shown in header)
       <input id="brandInput" type="text" placeholder="MarketPulse"></label>
     <label>Custom data proxy URL template <span class="muted">(optional — use <code>{url}</code> placeholder; leave empty for built-in fallbacks)</span>
@@ -457,10 +484,10 @@
 
 <a id="mpDecisionStrip" href="#intradayPanel" hidden aria-label="Current decision — tap for entry and exit plan"></a>
 <div id="toastBox" aria-live="polite"></div>
-<script src="app.js?v=20270103mm1" defer></script>
+<script src="app.js?v=20270103ux1" defer></script>
 <script src="volatile.js?v=20270102novol1" defer></script>
 <script src="sources.js?v=20270102livewait1" defer></script>
-<script src="pro.js?v=20270102fullaudit1" defer></script>
+<script src="pro.js?v=20270103ux1" defer></script>
 <script src="luxury.js?v=20270102fullaudit1" defer></script>
 </body>
 </html>

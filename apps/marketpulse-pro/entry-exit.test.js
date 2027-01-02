@@ -592,3 +592,19 @@ t('full session view: missing open is flagged, crypto is 24h', () => {
   assert.strictEqual(MP.fullSessionView(cc,'crypto','BTCUSDT','15m').count,97);
 });
 console.log('Full-session tests done. Total tests:', n);
+
+t('UX review: planCopyText has verdict, levels and honesty line', () => {
+  const txt = MP.planCopyText({ symbol: 'NIFTY 50 · 15M', price: '25,275', verdict: 'WAIT — no clear move yet', entry: '25,350', stop: '25,200', target: '25,500', next: 'Next: do nothing now.' });
+  assert.match(txt, /WAIT/); assert.match(txt, /Entry trigger: 25,350/);
+  assert.match(txt, /Stop-loss: 25,200/); assert.match(txt, /not a guarantee/);
+  assert.strictEqual(MP.planCopyText({}).includes('undefined'), false);
+});
+t('UX review: currencyTotals never sums rupees and dollars together', () => {
+  const t2 = MP.currencyTotals([
+    { cur: '₹', cost: 1000, val: 1100 }, { cur: '₹', cost: 500, val: 450 },
+    { cur: '$', cost: 200, val: 260 }, { cur: '', cost: 9, val: 9 }, null,
+  ]);
+  assert.strictEqual(t2['₹'].cost, 1500); assert.strictEqual(t2['₹'].pnl, 50);
+  assert.strictEqual(t2['$'].pnl, 60); assert.strictEqual(Object.keys(t2).length, 2);
+});
+console.log('UX team review tests done. Total tests:', n);

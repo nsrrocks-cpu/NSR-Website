@@ -5759,6 +5759,25 @@ function simpleSourceText(mode) {
   if (mode === 'mcom') return 'Source: TradingView relay — not direct MCX';
   return 'Source: Binance / Bybit';
 }
+/* Copyable one-screen plan (trader/scalper): verdict + levels + honesty. */
+function planCopyText(o) {
+  o = o || {};
+  return [o.symbol || 'Symbol', o.price ? 'Price: ' + o.price : '', o.verdict || 'WAIT',
+    o.entry ? 'Entry trigger: ' + o.entry : '', o.stop ? 'Stop-loss: ' + o.stop : '',
+    o.target ? 'Target: ' + o.target : '', o.next || '',
+    'Past results are not a guarantee. Educational only, not financial advice.']
+    .filter(Boolean).join('\n');
+}
+/* Portfolio totals must never sum different currencies together. */
+function currencyTotals(rows) {
+  var out = {};
+  (rows || []).forEach(function (r) {
+    if (!r || !r.cur || !isFinite(r.cost) || !isFinite(r.val)) return;
+    if (!out[r.cur]) out[r.cur] = { cost: 0, val: 0, pnl: 0 };
+    out[r.cur].cost += r.cost; out[r.cur].val += r.val; out[r.cur].pnl += r.val - r.cost;
+  });
+  return out;
+}
 function renderSimpleView() {
   var panel = $('simplePanel'); if (!panel) return;
   if (!S.simpleView) { panel.hidden = true; return; }
@@ -6055,8 +6074,12 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
   // the previous symbol.
   try { var u0 = new URL(location.href); u0.searchParams.set('symbol', symbol); u0.searchParams.set('type', mode); u0.searchParams.set('tf', S.tf); history.replaceState(null, '', u0.toString()); } catch (e) {}
   if (S._liveRecomputeTimer) { clearTimeout(S._liveRecomputeTimer); S._liveRecomputeTimer = null; }
+  try { save('mp_lastView', { mode: mode, symbol: symbol, tf: S.tf });
+    var byMode = storage('mp_lastByMode', {}); if (!byMode || typeof byMode !== 'object') byMode = {};
+    byMode[mode] = symbol; save('mp_lastByMode', byMode); } catch (e) {}
   setModeUI();
-  $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
+  $$('#tfBar button').forEach(function (b) { var on = b.getAttribute('data-tf') === S.tf; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  $$('[data-quick-tf]').forEach(function (b) { var on2 = b.getAttribute('data-quick-tf') === S.tf; b.classList.toggle('on', on2); b.setAttribute('aria-pressed', String(on2)); });
   $('searchInput').value = symbol;
   hideSuggest();
   if (!silent) {
@@ -6090,7 +6113,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
     markFeedAlive(mode === 'mcom' && !!data.meta.mcxDelayed && mcxSessionOpen());
     if (data.meta.tfFallback && data.meta.tfFallback !== S.tf) {
       S.tf = data.meta.tfFallback;
-      $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
+      $$('#tfBar button').forEach(function (b) { var onF = b.getAttribute('data-tf') === S.tf; b.classList.toggle('on', onF); b.setAttribute('aria-pressed', String(onF)); });
       try { var uf = new URL(location.href); uf.searchParams.set('tf', S.tf); history.replaceState(null, '', uf.toString()); } catch (e) {}
     }
     if (data.meta.tfNotice) toast(data.meta.tfNotice);
@@ -6318,15 +6341,16 @@ function startPolling() {
 
 /* ---------- search & autocomplete ---------- */
 var suggestItems = [], suggestSel = -1;
-function hideSuggest() { $('suggestBox').hidden = true; suggestItems = []; suggestSel = -1; }
+function hideSuggest() { $('suggestBox').hidden = true; suggestItems = []; suggestSel = -1; var si = $('searchInput'); if (si) si.setAttribute('aria-expanded', 'false'); }
 function renderSuggest(items) {
   suggestItems = items; suggestSel = items.length ? 0 : -1;
   var box = $('suggestBox');
   if (!items.length) { hideSuggest(); return; }
   box.innerHTML = items.map(function (it, i) {
-    return '<button data-i="' + i + '" class="' + (i === 0 ? 'sel' : '') + '"><span><b>' + esc(it.label) + '</b> <small>' + esc(it.sub || '') + '</small></span><small>' + esc(it.right || '') + '</small></button>';
+    return '<button data-i="' + i + '" role="option" aria-selected="' + (i === 0 ? 'true' : 'false') + '" class="' + (i === 0 ? 'sel' : '') + '"><span><b>' + esc(it.label) + '</b> <small>' + esc(it.sub || '') + '</small></span><small>' + esc(it.right || '') + '</small></button>';
   }).join('');
   box.hidden = false;
+  var si2 = $('searchInput'); if (si2) si2.setAttribute('aria-expanded', 'true');
   $$('#suggestBox button').forEach(function (b) {
     b.addEventListener('mousedown', function (ev) { ev.preventDefault(); pickSuggest(+b.getAttribute('data-i')); }); b.addEventListener('click', function () { pickSuggest(+b.getAttribute('data-i')); });
   });
@@ -6504,28 +6528,35 @@ function saveWatch() { save('mp_watch2', S.watch); }
 function renderWatch() {
   var body = $('watchBody');
   if (!S.watch.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No symbols yet — click “+ Watch” above.</td></tr>'; $('pfSummary').textContent = 'Star a symbol to track it here. Add qty + buy price to see live P&L (saved in your browser).'; return; }
-  var totCost = 0, totVal = 0, totPnl = 0, hasPnl = false;
+  var totRows = [], hasPnl = false;
   body.innerHTML = S.watch.map(function (w, i) {
     var p = watchPrices[w.mode + '|' + w.symbol], cur = w.mode === 'crypto' ? '$' : (w.mode === 'mcom' && MCX_CONVERSION[w.symbol]) || /\.(NS|BO)$/i.test(w.symbol) ? '₹' : '$';
     var pnlHtml = '<span class="muted">—</span>';
     if (p && p.price != null && w.qty > 0 && w.buyPrice > 0) {
       var pnl = (p.price - w.buyPrice) * w.qty, pct = (p.price - w.buyPrice) / w.buyPrice * 100;
-      totCost += w.buyPrice * w.qty; totVal += p.price * w.qty; totPnl += pnl; hasPnl = true;
+      totRows.push({ cur: cur, cost: w.buyPrice * w.qty, val: p.price * w.qty }); hasPnl = true;
       pnlHtml = '<span class="' + (pnl >= 0 ? 'up' : 'dn') + '">' + (pnl >= 0 ? '+' : '') + fmtNum(pnl) + ' (' + fmtPct(pct, true) + ')</span>';
     }
     var chgHtml = p && p.chg != null ? '<span class="' + (p.chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(p.chg, true) + '</span>' : '…';
-    return '<tr data-i="' + i + '"><td><b>' + esc(w.symbol.replace(/USDT$/, '')) + '</b></td><td>' + (p ? fmtPriceInr(p.price, cur) : '…') + '</td><td>' + chgHtml + '</td><td>' + pnlHtml + '</td><td><button class="rm" data-rm="' + i + '" title="Remove">✕</button></td></tr>';
+    return '<tr data-i="' + i + '" tabindex="0" role="button" aria-label="Open ' + esc(w.symbol) + '"><td><b>' + esc(w.symbol.replace(/USDT$/, '')) + '</b></td><td>' + (p ? fmtPriceInr(p.price, cur) : '…') + '</td><td>' + chgHtml + '</td><td>' + pnlHtml + '</td><td><button class="rm" data-rm="' + i + '" title="Remove" aria-label="Remove ' + esc(w.symbol) + ' from watchlist">✕</button></td></tr>';
   }).join('');
   $$('#watchBody tr').forEach(function (tr) {
     tr.addEventListener('click', function (ev) {
       if (ev.target.getAttribute('data-rm') != null) return;
       var w = S.watch[+tr.getAttribute('data-i')]; if (w) loadSymbol(w.mode, w.symbol);
     });
+    tr.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault(); var w = S.watch[+tr.getAttribute('data-i')]; if (w) loadSymbol(w.mode, w.symbol);
+    });
   });
   $$('#watchBody [data-rm]').forEach(function (b) {
     b.addEventListener('click', function () { S.watch.splice(+b.getAttribute('data-rm'), 1); saveWatch(); renderWatch(); });
   });
-  if (hasPnl) $('pfSummary').innerHTML = 'Invested ' + fmtNum(totCost) + ' · Now ' + fmtNum(totVal) + ' · <span class="' + (totPnl >= 0 ? 'up' : 'dn') + '"><b>' + (totPnl >= 0 ? '+' : '') + fmtNum(totPnl) + ' (' + fmtPct(totCost ? totPnl / totCost * 100 : 0, true) + ')</b></span> <span class="muted">(prices in each instrument’s currency)</span>';
+  if (hasPnl) { var tots = currencyTotals(totRows);
+    $('pfSummary').innerHTML = Object.keys(tots).sort().map(function (cur) { var t = tots[cur];
+      return cur + ' invested ' + fmtNum(t.cost) + ' · now ' + fmtNum(t.val) + ' · <span class="' + (t.pnl >= 0 ? 'up' : 'dn') + '"><b>' + (t.pnl >= 0 ? '+' : '') + fmtNum(t.pnl) + ' (' + fmtPct(t.cost ? t.pnl / t.cost * 100 : 0, true) + ')</b></span>';
+    }).join('<br>') + ' <span class="muted">(totals kept separate by currency)</span>'; }
 }
 function refreshWatchPrices() {
   if (watchTimer && Date.now() - watchTimer < 20000) return;
@@ -6576,11 +6607,23 @@ function refreshWatchPrices() {
 /* ---------- alerts ---------- */
 function saveAlerts() { save('mp_alerts2', S.alerts); }
 function renderAlerts() {
-  var mine = S.alerts.filter(function (a) { return a.mode === S.mode && a.symbol === S.symbol; });
-  $('alList').innerHTML = mine.length ? mine.map(function (a, i) {
-    return '🔔 ' + esc(a.symbol) + ' ' + esc(a.side) + ' <b>' + fmtPriceInr(a.price, S.meta.currency || '') + '</b> ';
-  }).join('<br>') + (mine.length ? '<br><button class="ghost" id="alClear" style="margin-top:6px">Clear alerts for this symbol</button>' : '')
-    : 'No alerts for this symbol yet.';
+  var mine = S.alerts.map(function (a, i) { return { a: a, i: i }; })
+    .filter(function (x) { return x.a.mode === S.mode && x.a.symbol === S.symbol; });
+  var others = S.alerts.length - mine.length;
+  var notif = ('Notification' in window) ? Notification.permission : 'unsupported';
+  var notifTxt = notif === 'granted' ? 'Browser notifications ON.'
+    : notif === 'denied' ? 'Browser notifications BLOCKED — on-screen banner + sound still work while this tab is open.'
+    : 'Alerts show on screen with sound while this tab is open; closed-tab alerts are not possible.';
+  $('alList').innerHTML = (mine.length ? mine.map(function (x) {
+    return '🔔 ' + esc(x.a.symbol) + ' ' + esc(x.a.side) + ' <b>' + fmtPriceInr(x.a.price, S.meta.currency || '') + '</b> ' +
+      '<button class="ghost" data-del-alert="' + x.i + '" aria-label="Delete alert ' + esc(x.a.symbol) + ' ' + esc(x.a.side) + ' ' + x.a.price + '">Delete</button>';
+  }).join('<br>') + '<br><button class="ghost" id="alClear" style="margin-top:6px">Clear alerts for this symbol</button>'
+    : 'No alerts for this symbol yet.') +
+    (others > 0 ? '<div class="muted small" style="margin-top:6px">+ ' + others + ' alert(s) on other symbols.</div>' : '') +
+    '<div class="muted small" style="margin-top:6px">' + notifTxt + '</div>';
+  $$('#alList [data-del-alert]').forEach(function (btn) {
+    btn.addEventListener('click', function () { S.alerts.splice(+btn.getAttribute('data-del-alert'), 1); saveAlerts(); renderAlerts(); toast('Alert deleted'); });
+  });
   var b = $('alClear');
   if (b) b.addEventListener('click', function () { S.alerts = S.alerts.filter(function (a) { return !(a.mode === S.mode && a.symbol === S.symbol); }); saveAlerts(); renderAlerts(); toast('Alerts cleared'); });
 }
@@ -7337,7 +7380,9 @@ function updateDecisionStrip() {
   var panel = $('intradayPanel');
   var panelVisible = false;
   try {
-    if (panel && panel.getBoundingClientRect) { var r = panel.getBoundingClientRect(); panelVisible = r.top < window.innerHeight && r.bottom > 0; }
+    var sp = $('simplePanel');
+    var watchEl = (S.simpleView && sp && !sp.hidden) ? sp : panel;
+    if (watchEl && watchEl.getBoundingClientRect) { var r = watchEl.getBoundingClientRect(); panelVisible = r.top < window.innerHeight && r.bottom > 0; }
   } catch (e) {}
   if ((banner && !banner.hidden) || panelVisible || !S.symbol) { el.hidden = true; return; }
   var price = S.meta && S.meta.price;
@@ -7646,7 +7691,10 @@ function applyTheme(t) {
   S.settings.theme = t; save('mp_theme', t);
   if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
   else document.documentElement.removeAttribute('data-theme');
-  $('themeBtn').textContent = t === 'light' ? '🌙' : '☀️';
+  var tb = $('themeBtn'); tb.textContent = t === 'light' ? '🌙' : '☀️';
+  tb.setAttribute('aria-pressed', String(t === 'light'));
+  tb.setAttribute('aria-label', t === 'light' ? 'Light mode on — tap for dark mode' : 'Dark mode on — tap for light mode');
+  tb.title = t === 'light' ? 'Light mode ON — tap for dark' : 'Dark mode ON — tap for light';
   drawChart();
 }
 function applyBrand() {
@@ -7689,6 +7737,13 @@ function init() {
   if (soundBtn) soundBtn.addEventListener('click', function () { var on = storage('mp_sound', true) !== false; save('mp_sound', !on); paintSound(); toast(!on ? '🔊 Alert sound ON' : '🔇 Alert sound OFF'); if (!on) beep(false); });
   var params = new URLSearchParams(location.search);
   if (params.get('embed') === '1') document.body.classList.add('embed');
+  if (!params.get('symbol') && !params.get('type')) {
+    var lastView = storage('mp_lastView', null);
+    if (lastView && ['stock', 'crypto', 'mcom'].indexOf(lastView.mode) >= 0 && lastView.symbol) {
+      S.mode = lastView.mode; S.symbol = lastView.symbol;
+      if (lastView.tf) S.tf = normalizeTf(lastView.tf) || S.tf;
+    }
+  }
   if (['stock', 'crypto', 'mcom'].indexOf(params.get('type')) >= 0) S.mode = params.get('type');
   if (params.get('symbol')) S.symbol = params.get('symbol');
   var canon = canonicalDeepLink(S.mode, S.symbol);
@@ -7705,7 +7760,8 @@ function init() {
     }
     // Switching asset class must load a valid default for that class so live
     // polling never keeps a symbol from the previous market type.
-    var sym = mode === 'stock' ? '^NSEI' : mode === 'crypto' ? 'BTCUSDT' : 'GC=F';
+    var byMode0 = storage('mp_lastByMode', {});
+    var sym = (byMode0 && byMode0[mode]) || (mode === 'stock' ? '^NSEI' : mode === 'crypto' ? 'BTCUSDT' : 'GC=F');
     S.mode = mode;
     if (mode === 'mcom' && MCX_CONVERSION[S.symbol]) sym = S.symbol; // keep a valid MCX contract if one is loaded
     setModeUI();
@@ -7776,7 +7832,20 @@ function init() {
       drawChart();
     });
   });
-  ['tgSMA', 'tgEMA', 'tgBB', 'tgVWAP', 'tgLevels'].forEach(function (id) { var el = $(id); if (el) el.addEventListener('change', drawChart); });
+  function paintLegend() {
+    var map = { sma: 'tgSMA', ema: 'tgEMA', bb: 'tgBB', vwap: 'tgVWAP', levels: 'tgLevels' };
+    $$('.chartlegend [data-lg]').forEach(function (el) {
+      var cb = $(map[el.getAttribute('data-lg')]);
+      el.style.display = (!cb || cb.checked) ? '' : 'none';
+    });
+  }
+  ['tgSMA', 'tgEMA', 'tgBB', 'tgVWAP', 'tgLevels'].forEach(function (id) {
+    var el = $(id); if (!el) return;
+    var savedTg = storage('mp_tg_' + id, null);
+    if (savedTg != null) el.checked = !!savedTg;
+    el.addEventListener('change', function () { save('mp_tg_' + id, el.checked); paintLegend(); drawChart(); });
+  });
+  paintLegend();
   // pivot method switcher + level alert bells
   $$('#pivotSeg button').forEach(function (b) {
     b.addEventListener('click', function () { S.pivotMethod = b.getAttribute('data-pm'); save('mp_pivotMethod', S.pivotMethod); renderLevels(); });
@@ -7847,6 +7916,7 @@ function init() {
   $('pauseBtn').addEventListener('click', function () {
     S.paused = !S.paused;
     $('pauseBtn').textContent = S.paused ? '▶ Resume' : '⏸ Pause';
+    var spb = $('simplePause'); if (spb) { spb.textContent = S.paused ? '▶ Resume live' : '⏸ Pause'; spb.setAttribute('aria-pressed', String(S.paused)); }
     $('liveDot').parentNode.classList.toggle('paused', S.paused);
     $('liveTxt').textContent = S.paused ? 'PAUSED' : 'CHECKING…'; // resume: LIVE only after fresh tick
     if (S.paused) { if (S._liveRecomputeTimer) { clearTimeout(S._liveRecomputeTimer); S._liveRecomputeTimer = null; } }
@@ -7856,7 +7926,7 @@ function init() {
   // sub-tabs
   $$('#subTabs button').forEach(function (b) {
     b.addEventListener('click', function () {
-      $$('#subTabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $$('#subTabs button').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
       ['patterns', 'levels', 'backtest', 'risk', 'compare', 'picks', 'news', 'plan', 'tm', 'checklist'].forEach(function (p) { $('pane-' + p).hidden = p !== b.getAttribute('data-pane'); });
       if (b.getAttribute('data-pane') === 'levels') renderLevels();
       if (b.getAttribute('data-pane') === 'compare') renderCompare();
@@ -7992,9 +8062,19 @@ function init() {
   });
   applySimpleMode();
   // plain-English help, bigger text, first-visit strip (normal-human personas)
-  if ($('helpBtn')) $('helpBtn').addEventListener('click', function () { $('helpModal').hidden = false; });
-  if ($('closeHelp')) $('closeHelp').addEventListener('click', function () { $('helpModal').hidden = true; });
-  if ($('helpModal')) $('helpModal').addEventListener('click', function (ev) { if (ev.target === $('helpModal')) $('helpModal').hidden = true; });
+  var lastFocus = null;
+  function openModal(id, focusId) {
+    lastFocus = document.activeElement;
+    $(id).hidden = false;
+    var f = $(focusId); if (f) f.focus();
+  }
+  function closeModal(id) {
+    $(id).hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  if ($('helpBtn')) $('helpBtn').addEventListener('click', function () { openModal('helpModal', 'closeHelp'); });
+  if ($('closeHelp')) $('closeHelp').addEventListener('click', function () { closeModal('helpModal'); });
+  if ($('helpModal')) $('helpModal').addEventListener('click', function (ev) { if (ev.target === $('helpModal')) closeModal('helpModal'); });
   var bigText = storage('mp_bigText', false);
   function applyBigText() { document.body.classList.toggle('bigtext', !!bigText); if ($('bigTextBtn')) $('bigTextBtn').setAttribute('aria-pressed', String(!!bigText)); }
   if ($('bigTextBtn')) $('bigTextBtn').addEventListener('click', function () { bigText = !bigText; save('mp_bigText', bigText); applyBigText(); toast(bigText ? 'Bigger text ON' : 'Bigger text OFF'); });
@@ -8003,11 +8083,12 @@ function init() {
   if ($('firstHelpClose')) $('firstHelpClose').addEventListener('click', function () { $('firstHelp').hidden = true; save('mp_firstHelpSeen', true); });
   $('settingsBtn').addEventListener('click', function () {
     $('brandInput').value = S.settings.brand; $('proxyInput').value = S.settings.proxy; $('refreshSel').value = String(S.settings.refresh);
-    $('settingsModal').hidden = false;
+    if (typeof paintSettingsControls === 'function') paintSettingsControls();
+    openModal('settingsModal', 'closeSettings');
   });
-  $('closeSettings').addEventListener('click', function () { $('settingsModal').hidden = true; });
-  $('settingsModal').addEventListener('click', function (ev) { if (ev.target === $('settingsModal')) $('settingsModal').hidden = true; });
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { if ($('helpModal')) $('helpModal').hidden = true; if ($('settingsModal')) $('settingsModal').hidden = true; } });
+  $('closeSettings').addEventListener('click', function () { closeModal('settingsModal'); });
+  $('settingsModal').addEventListener('click', function (ev) { if (ev.target === $('settingsModal')) closeModal('settingsModal'); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { if ($('helpModal') && !$('helpModal').hidden) closeModal('helpModal'); if ($('settingsModal') && !$('settingsModal').hidden) closeModal('settingsModal'); } });
   $('saveSettings').addEventListener('click', function () {
     S.settings.brand = $('brandInput').value.trim() || 'MarketPulse';
     S.settings.proxy = $('proxyInput').value.trim();
@@ -8017,6 +8098,78 @@ function init() {
     startPolling();
     toast('Settings saved');
   });
+
+  /* Simple quick controls: popular symbols, chart time, copy plan,
+     test alert, pause — most-needed actions without scrolling. */
+  $$('[data-quick-sym]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var parts = b.getAttribute('data-quick-sym').split('|');
+      loadSymbol(parts[0], parts[1]);
+      var sp = $('simplePanel'); if (sp) sp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  $$('[data-quick-tf]').forEach(function (b) {
+    b.addEventListener('click', function () { loadSymbol(S.mode, S.symbol, b.getAttribute('data-quick-tf')); });
+  });
+  if ($('simplePause')) $('simplePause').addEventListener('click', function () { $('pauseBtn').click(); });
+  if ($('simpleTestAlert')) $('simpleTestAlert').addEventListener('click', function () {
+    toast('🔔 Testing alert…');
+    var showTest = function (perm) {
+      var note = perm === 'granted' ? 'Browser notifications are ON.'
+        : perm === 'denied' ? 'Browser notifications are BLOCKED in site settings — the on-screen banner and sound will still work.'
+        : 'Browser notifications are not enabled — the on-screen banner and sound will still work.';
+      exitAlert('🔔 Test alert — exit alerts will look like this on screen. ' + note, true);
+      if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
+    };
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().then(showTest).catch(function () { showTest(Notification.permission); });
+    } else showTest(('Notification' in window) ? Notification.permission : 'unsupported');
+  });
+  if ($('simpleCopyPlan')) $('simpleCopyPlan').addEventListener('click', function () {
+    var txt = planCopyText({
+      symbol: ($('simpleSym') || {}).textContent || S.symbol,
+      price: ($('simplePrice') || {}).textContent || '',
+      verdict: ($('simpleSignalText') || {}).textContent || '',
+      entry: ($('simpleEntry') || {}).textContent || '',
+      stop: ($('simpleStop') || {}).textContent || '',
+      target: ($('simpleTarget') || {}).textContent || '',
+      next: ($('simpleNext') || {}).textContent || ''
+    });
+    function done() { toast('Plan copied — paste it anywhere'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done).catch(function () { toast(txt); });
+    } else toast(txt);
+  });
+
+  /* Real user controls inside Settings (mirrors header toggles). */
+  function paintSettingsControls() {
+    var light = S.settings.theme === 'light';
+    var soundOn = storage('mp_sound', true) !== false;
+    if ($('setTheme')) { $('setTheme').textContent = light ? '☀️ Light mode ON' : '🌙 Dark mode ON'; $('setTheme').setAttribute('aria-pressed', String(light)); }
+    if ($('setSound')) { $('setSound').textContent = soundOn ? '🔊 Alert sound ON' : '🔇 Alert sound OFF'; $('setSound').setAttribute('aria-pressed', String(soundOn)); }
+    if ($('setBigText')) { $('setBigText').textContent = bigText ? 'A+ Bigger text ON' : 'A+ Bigger text OFF'; $('setBigText').setAttribute('aria-pressed', String(!!bigText)); }
+    if ($('setSimple')) { $('setSimple').textContent = S.simpleView ? '✓ Simple view ON' : '📊 Simple view OFF'; $('setSimple').setAttribute('aria-pressed', String(!!S.simpleView)); }
+    if ($('notifStatus')) {
+      var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      $('notifStatus').textContent = perm === 'granted'
+        ? 'Browser notifications: ON. Exit alerts show on screen with sound while this tab is open.'
+        : perm === 'denied'
+          ? 'Browser notifications: BLOCKED in site settings. Exit alerts still show on screen with sound while this tab is open.'
+          : 'Browser notifications: not enabled yet — set a price alert or tap Test exit alert to allow. On-screen banner + sound work while this tab is open.';
+    }
+  }
+  if ($('setTheme')) $('setTheme').addEventListener('click', function () { applyTheme(S.settings.theme === 'light' ? 'dark' : 'light'); paintSettingsControls(); });
+  if ($('setSound')) $('setSound').addEventListener('click', function () { $('soundBtn').click(); paintSettingsControls(); });
+  if ($('setBigText')) $('setBigText').addEventListener('click', function () { $('bigTextBtn').click(); paintSettingsControls(); });
+  if ($('setSimple')) $('setSimple').addEventListener('click', function () { $('simpleBtn').click(); paintSettingsControls(); });
+  if ($('setResetView')) $('setResetView').addEventListener('click', function () {
+    applyTheme('dark');
+    if (storage('mp_sound', true) === false) $('soundBtn').click();
+    if (bigText) $('bigTextBtn').click();
+    if (!S.simpleView) $('simpleBtn').click();
+    paintSettingsControls(); toast('View settings reset — dark mode, sound on, simple view on');
+  });
+  paintSettingsControls();
 
   // progress bar on scroll (subtle)
   window.addEventListener('scroll', function () {
@@ -8069,7 +8222,7 @@ window.MP = {
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S,
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
-  intradayDecision: intradayDecision, hitRateLine: hitRateLine, whatIfText: whatIfText, simpleNextAction: simpleNextAction, simpleFreshText: simpleFreshText, simpleSourceText: simpleSourceText, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, marketSessionOpen: marketSessionOpen, freshnessBucket: freshnessBucket, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
+  intradayDecision: intradayDecision, hitRateLine: hitRateLine, whatIfText: whatIfText, simpleNextAction: simpleNextAction, simpleFreshText: simpleFreshText, planCopyText: planCopyText, currencyTotals: currencyTotals, simpleSourceText: simpleSourceText, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, marketSessionOpen: marketSessionOpen, freshnessBucket: freshnessBucket, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
   checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
   wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote, loadCandles: loadCandles, verdictTakeAllowed: verdictTakeAllowed, optionsSymbolFor: optionsSymbolFor, optionsNudgePp: optionsNudgePp, applyOptionsNudge: applyOptionsNudge, activeOptionsEod: activeOptionsEod, refreshOptionsEod: refreshOptionsEod, canonicalDeepLink: canonicalDeepLink, addPriceAlert: addPriceAlert, cachedBinanceKlines: cachedBinanceKlines, updateDecisionStrip: updateDecisionStrip,
   tvStockQuote: tvStockQuote, tvTickerFor: tvTickerFor, marketBadgeText: marketBadgeText, fmtPrice: fmtPrice, STOCK_UNIVERSE: STOCK_UNIVERSE, RENAMED_TICKERS: RENAMED_TICKERS, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose

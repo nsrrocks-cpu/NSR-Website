@@ -51,6 +51,30 @@ card("check","✅ Pre-trade checklist",
 function card(id,title,body){return '<div class="mppro-card" id="mppro-'+id+'"><h3>'+title+'</h3>'+body+'</div>'}
 function inp(id,label,val){var t=typeof val==="string"?"text":"number";return '<label>'+label+'<input id="'+id+'" type="'+t+'" value="'+esc(val)+'" '+(t==="number"?'step="any" inputmode="decimal"':'')+'></label>'}
 var main=$("main")||document.body;main.appendChild(host);
+/* UX review fix: Pro Desk watchlist/alerts used separate storage from the
+   main panel, so items looked lost. Merge once into the canonical main
+   stores (mp_watch2 / mp_alerts2) and keep new adds synced both ways. */
+function mainStore(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function setMainStore(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+(function mergeDuplicates(){
+  try{
+    var mw=mainStore("mp_watch2",[]); if(!Array.isArray(mw))mw=[];
+    (store.get("watch",[])||[]).forEach(function(sym){
+      sym=String(sym||"").toUpperCase().trim(); if(!sym)return;
+      var mode=/USDT$/.test(sym)?"crypto":(/=F$/.test(sym)?"mcom":"stock");
+      if(!mw.some(function(w){return w&&w.symbol===sym&&w.mode===mode}))mw.push({mode:mode,symbol:sym,qty:0,buyPrice:0});
+    });
+    setMainStore("mp_watch2",mw);
+    var ma=mainStore("mp_alerts2",[]); if(!Array.isArray(ma))ma=[];
+    (store.get("alerts",[])||[]).forEach(function(a){
+      if(!a||!a.sym||!isFinite(+a.price))return;
+      var sym=String(a.sym).toUpperCase(),mode=/USDT$/.test(sym)?"crypto":"stock";
+      if(!ma.some(function(x){return x.mode===mode&&x.symbol===sym&&x.side===a.dir&&Math.abs(x.price-a.price)<1e-6}))
+        ma.push({mode:mode,symbol:sym,side:a.dir,price:+a.price});
+    });
+    setMainStore("mp_alerts2",ma);
+  }catch(e){}
+})();
 function val(id){return parseFloat(($("#"+id)||{}).value)||0}
 
 /* Risk */
@@ -91,7 +115,7 @@ function renderAlerts(){$("#aList").innerHTML=alerts().map(function(a,i){return 
 $("#aAdd").onclick=function(){var p=val("aprice"),s=($("#asym").value||"").toUpperCase().trim();
  if(!s||!p){toast("Enter symbol and price");return}
  if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
- var a=alerts(),dir=$("#aDir").value;if(a.some(function(x){return x.sym===s&&x.dir===dir&&Math.abs(x.price-p)<1e-6})){toast("Alert already set for "+s);return}a.push({sym:s,price:p,dir:dir});store.set("alerts",a);renderAlerts();toast("Alert set for "+s)};
+ var a=alerts(),dir=$("#aDir").value;if(a.some(function(x){return x.sym===s&&x.dir===dir&&Math.abs(x.price-p)<1e-6})){toast("Alert already set for "+s);return}a.push({sym:s,price:p,dir:dir});store.set("alerts",a);renderAlerts();try{var ma=mainStore("mp_alerts2",[]);var mode=/USDT$/.test(s)?"crypto":"stock";if(!ma.some(function(x){return x.mode===mode&&x.symbol===s&&x.side===dir&&Math.abs(x.price-p)<1e-6})){ma.push({mode:mode,symbol:s,side:dir,price:p});setMainStore("mp_alerts2",ma)}}catch(e){}toast("Alert set for "+s)};
 function alertPrice(s){if(!/USDT$/.test(s)&&window.MP&&MP.fetchQuoteFor){var sym=(MP.resolveStockLocal&&MP.resolveStockLocal(s))||s;return MP.fetchQuoteFor("stock",sym).then(function(v){if(!v)throw new Error("empty");return v})}return fetch("https://api.binance.com/api/v3/ticker/price?symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var v=parseFloat(j.price);if(!v)throw new Error("empty");return v}).catch(function(){return fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var t=j&&j.result&&j.result.list&&j.result.list[0];var v=t?parseFloat(t.lastPrice):0;if(!v)throw new Error("empty");return v})})}
 setInterval(function(){if(document.hidden)return;var a=alerts();if(!a.length)return;
  var syms={};a.forEach(function(x){syms[x.sym]=1});
@@ -111,7 +135,7 @@ renderAlerts();
 function watch(){var w=store.get("watch",[]);return Array.isArray(w)?w.filter(function(x){return typeof x==="string"&&x}):[]}
 function renderWatch(){$("#wList").innerHTML=watch().map(function(s,i){return '<div><a href="?symbol='+encodeURIComponent(s)+'&type='+(/(USDT|BTC|ETH)$/.test(s)?"crypto":"stock")+'">'+esc(s)+'</a> <button data-del-watch="'+i+'" aria-label="Remove">✕</button></div>'}).join("")||"Watchlist is empty.";
  Array.prototype.forEach.call(document.querySelectorAll("[data-del-watch]"),function(b){b.onclick=function(){var w=watch();w.splice(+b.dataset.delWatch,1);store.set("watch",w);renderWatch()}})}
-function addWatch(s){s=(s||"").toUpperCase().trim();if(!s)return;var w=watch();if(w.indexOf(s)<0)w.push(s);store.set("watch",w);renderWatch()}
+function addWatch(s){s=(s||"").toUpperCase().trim();if(!s)return;var w=watch();if(w.indexOf(s)<0)w.push(s);store.set("watch",w);renderWatch();try{var mw=mainStore("mp_watch2",[]);var mode=/USDT$/.test(s)?"crypto":(/=F$/.test(s)?"mcom":"stock");if(!mw.some(function(x){return x.symbol===s&&x.mode===mode})){mw.push({mode:mode,symbol:s,qty:0,buyPrice:0});setMainStore("mp_watch2",mw)}}catch(e){}}
 $("#wAdd").onclick=function(){addWatch($("#wSym").value);$("#wSym").value=""};
 $("#wCurrent").onclick=function(){addWatch(symbol())};renderWatch();
 var notes=store.get("notes",{});if(!notes||typeof notes!=="object"||Array.isArray(notes))notes={};
