@@ -98,6 +98,8 @@ await t('participant OI nets (all indices pooled)', () => {
   assert.strictEqual(p.groups.client.indexFutNet, 70000);
   assert.strictEqual(p.groups.fii.indexPutNet, -300000);
   assert.strictEqual(parseParticipantOi('garbage'), null);
+  const p2 = parseParticipantOi(csv.replace('as on 01-Jan-2027', 'as on January 01, 2027'));
+  assert.strictEqual(p2.date, '2027-01-01');
 });
 
 /* Minimal ZIP builder (deflate) to prototype-test unzipFirstCsv. */
