@@ -3870,6 +3870,13 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
       applied = true;
       parts.push(gateNote);
     }
+    // Precision calibration: server walk-forward validated shrink factor
+    // for odds deviation (Brier-proven out-of-sample) — honest confidence.
+    if (mem.calib && mem.calib.factor && mem.calib.factor !== 1) {
+      pOut = clamp(0.5 + (pOut - 0.5) * mem.calib.factor, 0.03, 0.97);
+      applied = true;
+      parts.push('precision calibration x' + mem.calib.factor + ' (Brier ' + mem.calib.brierBefore + ' -> ' + mem.calib.brierAfter + ')');
+    }
   } catch (e) {}
   var adjPp = Math.round((pOut - base) * 1000) / 10;
   return {

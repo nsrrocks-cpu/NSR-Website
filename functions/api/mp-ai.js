@@ -493,6 +493,27 @@ function strongStats(sorted) {
   return { best, candidates, eligible };
 }
 
+/* Precision/calibration: are the odds over- or under-confident?
+ * Chronological split — choose a shrink multiplier for the odds
+ * deviation on the first half (min Brier), validate on the second
+ * half vs no change. Exposed only if Brier improves >=1% relative
+ * out-of-sample with n>=200; page then scales odds deviation by it.
+ * Direction/hit-rate unchanged; probability precision improves. */
+function calibStats(sorted) {
+  const n = sorted.length;
+  if (n < 200) return null;
+  const half = Math.floor(n / 2);
+  const mults = [0.3, 0.5, 0.7, 0.85, 1, 1.15];
+  const brier = (recs, m) => recs.reduce((a, r) => { const q = 0.5 + (r.p - 0.5) * m; return a + (q - r.y) * (q - r.y); }, 0) / recs.length;
+  const train = sorted.slice(0, half), test = sorted.slice(half);
+  let best = 1, bestB = Infinity;
+  for (const m of mults) { const b = brier(train, m); if (b < bestB) { bestB = b; best = m; } }
+  if (best === 1) return null;
+  const before = brier(test, 1), after = brier(test, best);
+  if (!(after < before * 0.99)) return null;
+  return { factor: best, brierBefore: round3(before), brierAfter: round3(after), n: test.length };
+}
+
 function calcStats(records, symbol, mode, tf) {
   const n = records.length;
   if (!n) {
@@ -503,7 +524,7 @@ function calcStats(records, symbol, mode, tf) {
       proven: false, recent: { n: 0, acc: null },
       selective: null, blend: null, interBlend: null, phaseBlend: null, phaseStats: {},
       prevBlend: null, prevStats: {}, weekdayBlend: null, weekdayStats: {},
-      bandBlend: null, bandStats: {}, strong: null, strongCandidates: {},
+      bandBlend: null, bandStats: {}, calib: null, strong: null, strongCandidates: {},
       patternStats: {}, regimeStats: {}, interStats: {},
       lastT: null, oldestT: null,
       lessons: ["Server memory is ready — no resolved forecasts stored yet for " + (symbol || "this symbol") + ". Memory learns as candles close."]
@@ -630,6 +651,8 @@ function calcStats(records, symbol, mode, tf) {
   if (weekdayBlend) lessons.push("Weekday blend (checked on old data): " + weekdayBlend.acc + "% hit vs " + weekdayBlend.ungatedAcc + "% ungated on " + weekdayBlend.n + " eligible calls (walk-forward).");
   const bandBlend = bandBlendStats(sorted);
   if (bandBlend) lessons.push("Confidence-band calibration (checked on old data): " + bandBlend.acc + "% hit vs " + bandBlend.ungatedAcc + "% ungated on " + bandBlend.n + " eligible calls (walk-forward).");
+  const calib = calibStats(sorted);
+  if (calib) lessons.push("Precision calibration (walk-forward): odds scaled x" + calib.factor + " toward 50% improves Brier " + calib.brierBefore + " -> " + calib.brierAfter + " on " + calib.n + " later calls.");
   const strongAll = strongStats(sorted);
   const strong = (strongAll.best && strongAll.best.acc > acc + 2) ? strongAll.best : null;
   if (strong) lessons.push("Strong setups only (" + strong.label + "): " + strong.acc + "% right (" + strong.hits + " of " + strong.n + " calls, " + strong.coverage + "% of setups, walk-forward) vs " + acc + "% on all calls.");
@@ -637,7 +660,7 @@ function calcStats(records, symbol, mode, tf) {
   return {
     selective, blend, interBlend, phaseBlend, phaseStats: phStats,
     prevBlend, prevStats: pvStats, weekdayBlend, weekdayStats: wdStats,
-    bandBlend, bandStats: bdStats, strong, strongCandidates: strongAll.candidates,
+    bandBlend, bandStats: bdStats, calib, strong, strongCandidates: strongAll.candidates,
     n, hits, acc, baseAcc,
     liveN: liveRecs.length,
     liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,
