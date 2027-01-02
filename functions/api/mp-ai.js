@@ -17,7 +17,7 @@
 
 const PREFIX = "mp-ai:v2:";
 const GLOBAL_KEY = PREFIX + "global";
-const MAX_RECORDS = 2400; // fast learner: match Worker memory depth
+const MAX_RECORDS = 4000; // speed round: match Worker deeper memory (59d intraday / 2y hourly)
 const MAX_POST_RECORDS = 80;
 const MAX_BODY = 48000;
 const MAX_SYMBOLS = 160;
@@ -125,6 +125,8 @@ function cleanRecord(raw, trusted) {
   if (opt) out.opt = opt; // preserve options-EOD bucket (rec.opt, worker-written)
   const sent = String(raw.sent || "").toLowerCase();
   if (sent === "sent-pos" || sent === "sent-neg" || sent === "sent-mixed") out.sent = sent; // news-sentiment bucket
+  const vol = String(raw.vol || "").toLowerCase();
+  if (vol === "vol-hi" || vol === "vol-med" || vol === "vol-lo") out.vol = vol; // volatility bucket
   // Provenance: live-forward (issued before outcome) vs replay/worker-replay.
   // Existing records without src stay unknown — never relabelled as live.
   const src = String(raw.src || "").toLowerCase();
@@ -519,7 +521,9 @@ const PAT_FAMILY = { "breakout20": "bull", "bullish-engulfing": "bull", "hammer"
   "strong-bull": "bull", "breakdown20": "bear", "bearish-engulfing": "bear",
   "shooting-star": "bear", "strong-bear": "bear", "doji": "neutral", "inside-bar": "neutral", "none": "neutral" };
 function specKeysOf(r, i, sorted, mode, tf) {
-  const pat = r.pat || null, reg = r.reg || null, ctx = r.ctx || null, sent = r.sent || null;
+  const pat = r.pat || null, reg = r.reg || null, ctx = r.ctx || null, sent = r.sent || null, vol = r.vol || null;
+  const prev2 = i >= 2 && sorted[i - 1] && sorted[i - 2]
+    ? "streak-" + (sorted[i - 1].y ? "u" : "d") + (sorted[i - 2].y ? "u" : "d") : null;
   const phase = phaseOf(r.t, mode);
   const wd = weekdayKeyOf(r.t, mode);
   const prev = prevKeyOf(sorted, i, tf);
@@ -545,7 +549,8 @@ function specKeysOf(r, i, sorted, mode, tf) {
     bandPhase: J(band, phase), weekdayPhase: J(wd, phase), ctxReg: J(ctx, reg),
     ctxPat: J(ctx, pat), prevWeekday: J(prev, wd), bandWeekday: J(band, wd),
     famReg: J(fam, reg), famPhase: J(fam, phase), prevBand: J(prev, band),
-    ctxPhase: J(ctx, phase), ctxWeekday: J(ctx, wd), famBand: J(fam, band)
+    ctxPhase: J(ctx, phase), ctxWeekday: J(ctx, wd), famBand: J(fam, band),
+    vol, volReg: J(vol, reg), volPat: J(vol, pat), prev2
   };
 }
 function ensembleStats(sorted, mode, tf) {
@@ -598,7 +603,7 @@ function ensembleStats(sorted, mode, tf) {
       if (Object.keys(out).length) specStats[name] = out;
     }
   }
-  const LABELS = { pattern:'Candle pattern', regime:'Market type', phase:'Session phase', weekday:'Weekday', prev:'Previous candle', inter:'Pattern × market type', band:'Confidence band', ctx:'Market context', sent:'News sentiment', hour2:'Time of day', patFamily:'Pattern family', regFamily:'Trend/range', strength:'Signal strength' };
+  const LABELS = { pattern:'Candle pattern', regime:'Market type', phase:'Session phase', weekday:'Weekday', prev:'Previous candle', inter:'Pattern × market type', band:'Confidence band', ctx:'Market context', sent:'News sentiment', vol:'Volatility', volReg:'Volatility x market type', volPat:'Volatility x pattern', prev2:'Two-candle streak', hour2:'Time of day', patFamily:'Pattern family', regFamily:'Trend/range', strength:'Signal strength' };
   const topSpecialists = names.map((name) => { const sh = specHit[name];
       return { name, label: LABELS[name] || name, weight: weights[name] || 0,
         acc: sh.n ? round1(sh.hits / sh.n * 100) : null, n: sh.n }; })

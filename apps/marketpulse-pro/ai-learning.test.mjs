@@ -16,10 +16,40 @@ t('MAX_BATCH fills MAX_RECORDS memory cap', () => {
 });
 
 // 6. Deeper history ranges
-t('deeper Yahoo ranges', () => {
-  assert.ok(['3mo','6mo'].includes(W.TF_RANGE['5m']));
-  assert.ok(['3mo','6mo'].includes(W.TF_RANGE['15m']));
-  assert.ok(['1y','2y'].includes(W.TF_RANGE['1h']));
+t('deeper Yahoo ranges at measured caps (no failing 6mo/3mo intraday)', () => {
+  assert.strictEqual(W.TF_PERIOD_DAYS['5m'], 59);   // Yahoo 60-day cap, measured live
+  assert.strictEqual(W.TF_PERIOD_DAYS['15m'], 59);
+  assert.strictEqual(W.TF_PERIOD_DAYS['1m'], 7);
+  assert.strictEqual(W.TF_PERIOD_DAYS['1h'], 729);
+  assert.strictEqual(W.MAX_RECORDS, 4000);
+});
+
+t('speed lanes: 153 lanes, 52 symbols, ~2533 unique lessons/hour steady', () => {
+  const w = W.parseWatchlist({});
+  assert.strictEqual(w.length, 153);
+  assert.strictEqual(new Set(w.map((x) => x.symbol)).size, 52);
+  const c = {};
+  w.forEach((x) => { c[x.tf] = (c[x.tf] || 0) + 1; });
+  assert.deepStrictEqual(c, { '1m': 28, '5m': 52, '15m': 52, '1h': 21 });
+  assert.strictEqual(c['1m'] * 60 + c['5m'] * 12 + c['15m'] * 4 + c['1h'], 2533);
+  // no duplicate lane = no recounted candle
+  assert.strictEqual(new Set(w.map((x) => x.mode + ':' + x.symbol + ':' + x.tf)).size, 153);
+});
+
+t('stale dashboard watchlist var cannot shrink lanes (union)', () => {
+  const w = W.parseWatchlist({ MP_WATCHLIST: JSON.stringify([{ mode: 'stock', symbol: '^NSEI', yahoo: '^NSEI', tf: '5m' }]) });
+  assert.strictEqual(w.length, 153);
+});
+
+t('bucket prefix index: ctx bias uses earlier records only, no mutation', () => {
+  const candles = [];
+  let price = 100;
+  for (let i = 0; i < 300; i++) { price *= 1.001; candles.push({ t: i * 900000, o: price, h: price * 1.002, l: price * 0.998, c: price, v: 1 }); }
+  const prior = candles.slice(0, 200).map((c) => ({ t: c.t, p: 0.5, y: 1, b: 0.5, ctx: 'extreme-fear' }));
+  const ctxHist = [{ at: 0, fearGreed: 10, vix: null, funding: null }];
+  const recs = W.resolvedRecords(candles, '15m', Date.now() + 1e13, ctxHist, prior, '^NSEI');
+  assert.ok(recs.length > 200);
+  assert.ok(!('_upPrefix' in prior[0]), 'stored records never mutated');
 });
 
 // 3. Pattern slug normalization (page name == worker name)
@@ -481,15 +511,15 @@ t('strongStats: small sample never surfaces a best', () => {
   const recs = Array.from({length: 120}, (_, i) => ({ t: i * 300000, p: 0.6, y: 1, pat: 'none', reg: 'bulltrend' }));
   assert.strictEqual(F.strongStats(recs).best, null);
 });
-t('worker watchlist not truncated at 24 lanes', () => {
+t('worker watchlist not truncated; env lanes union with expanded default', () => {
   const wl = Array.from({length: 29}, (_, i) => ({ mode: 'crypto', symbol: 'S' + i + 'USDT', tf: '15m' }));
-  assert.strictEqual(W.parseWatchlist({ MP_WATCHLIST: JSON.stringify(wl) }).length, 29);
+  assert.strictEqual(W.parseWatchlist({ MP_WATCHLIST: JSON.stringify(wl) }).length, 153 + 29);
 });
 
 // Ensemble v2: 37 specialists, walk-forward, ON only if >1pp better
-t('ensemble: 38 specialists defined (37 + sentiment)', () => {
+t('ensemble: 42 specialists defined (38 + vol/volReg/volPat/prev2)', () => {
   const keys = F.specKeysOf({ t: Date.UTC(2027,0,4,4,0), p: 0.56, pat: 'hammer', reg: 'bulltrend', ctx: 'neutral' }, 0, [], 'stock', '5m');
-  assert.strictEqual(Object.keys(keys).length, 38);
+  assert.strictEqual(Object.keys(keys).length, 42);
   assert.strictEqual(keys.patFamily, 'bull');
   assert.strictEqual(keys.inter, 'hammer|bulltrend');
 });
@@ -504,7 +534,7 @@ t('ensemble: pattern signal team beats champion and turns ON', () => {
   const out = F.ensembleStats(recs, 'stock', '5m');
   assert.ok(out.info.acc > out.info.ungatedAcc + 1, JSON.stringify(out.info));
   assert.ok(out.ensemble && out.ensemble.specStats.pattern, 'specStats shipped');
-  assert.strictEqual(out.info.specialists, 38);
+  assert.strictEqual(out.info.specialists, 42);
 });
 t('ensemble: noise stays OFF but info reports honestly', () => {
   const recs = []; let seed = 123456789;

@@ -1151,7 +1151,17 @@ function computeChances(candles, ind, scores, ai) {
         var regNow = workerRegimeAt(candles, lastIdx);
         var prevUpNow = (lastIdx > 0 && candles[lastIdx] && candles[lastIdx - 1])
           ? (candles[lastIdx].c > candles[lastIdx - 1].c ? true : (candles[lastIdx].c < candles[lastIdx - 1].c ? false : null)) : null;
-        serverAdj = aiMemoryAdjust(finalP / 100, mem, patNow, regNow, prevUpNow);
+        var volNow = null;
+        try {
+          var rangeSum = 0, rangeN = 0;
+          for (var vk = Math.max(0, lastIdx - 19); vk <= lastIdx; vk++) {
+            if (candles[vk] && candles[vk].c > 0) { rangeSum += (candles[vk].h - candles[vk].l) / candles[vk].c; rangeN += 1; }
+          }
+          var avgRange = rangeN ? rangeSum / rangeN : 0;
+          var curRange = candles[lastIdx] && candles[lastIdx].c > 0 ? (candles[lastIdx].h - candles[lastIdx].l) / candles[lastIdx].c : 0;
+          if (avgRange > 0) volNow = curRange > avgRange * 1.4 ? 'vol-hi' : curRange < avgRange * 0.7 ? 'vol-lo' : 'vol-med';
+        } catch (e) {}
+        serverAdj = aiMemoryAdjust(finalP / 100, mem, patNow, regNow, prevUpNow, volNow);
         if (serverAdj.applied) finalP = serverAdj.p * 100;
         out.memory = {
           n: mem.n || 0, applied: !!serverAdj.applied, adjPp: serverAdj.adjPp || 0,
@@ -3673,7 +3683,7 @@ function workerPatternAt(candles, i) {
   if (c.c < c.o && body / range > 0.7) return 'strong-bear';
   return 'none';
 }
-function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
+function aiMemoryAdjust(p, mem, pattern, regime, prevUp, volNow) {
   var base = clamp(p == null ? 0.5 : p, 0.02, 0.98);
   if (!mem || !(mem.n >= 16)) return { p: base, applied: false, adjPp: 0, note: '', bucket: null, gateBlocked: false, blendApplied: false, interApplied: false };
   var n = mem.n | 0, adj = 0, parts = [];
@@ -3855,7 +3865,7 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
       bandPhase: JE(bandKeyE, phKeyE), weekdayPhase: JE(wdKeyE, phKeyE), ctxReg: null, ctxPat: null,
       prevWeekday: JE(prevKeyE, wdKeyE), bandWeekday: JE(bandKeyE, wdKeyE), famReg: JE(famE, regKeyE),
       famPhase: JE(famE, phKeyE), prevBand: JE(prevKeyE, bandKeyE), ctxPhase: null, ctxWeekday: null,
-      famBand: JE(famE, bandKeyE)
+      famBand: JE(famE, bandKeyE), vol: volNow || null, volReg: JE(volNow, regKeyE), volPat: JE(volNow, patKeyE), prev2: null
     };
     var wSumE = 0, pSumE = 0, votersE = 0;
     var specVotesE = [];

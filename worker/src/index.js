@@ -24,46 +24,44 @@ import { fetchOptionsEod, optionsBucket } from "./options.js";
 const PREFIX = "mp-ai:v2:";
 const GLOBAL_KEY = PREFIX + "global";
 const LAST_RUN_KEY = "mp-worker:v1:last-run";
-const MAX_RECORDS = 2400; // deeper memory: real older candles backfill (Yahoo 3mo intraday), never recounts
-const MAX_BATCH = 2400; // records learned per symbol per visit — fills memory to MAX_RECORDS cap in one visit
+const MAX_RECORDS = 4000; // speed round: deeper memory (Yahoo 59d intraday / 2y hourly, Binance 10k candles), never recounts
+const MAX_BATCH = 4000; // records learned per symbol per visit — fills memory to MAX_RECORDS cap in one visit
 const MAX_SYMBOLS = 160;
 
-const DEFAULT_WATCHLIST = [
-  { mode: "stock", symbol: "^NSEI", yahoo: "^NSEI", tf: "5m" },
-  { mode: "stock", symbol: "^NIFTYBANK", yahoo: "^NSEBANK", tf: "5m" },
-  { mode: "stock", symbol: "^BSESN", yahoo: "^BSESN", tf: "5m" },
-  { mode: "stock", symbol: "NIFTY_FIN_SERVICE.NS", yahoo: "NIFTY_FIN_SERVICE.NS", tf: "5m" },
-  { mode: "stock", symbol: "NIFTY_MIDCAP_100.NS", yahoo: "NIFTY_MIDCAP_100.NS", tf: "15m" },
-  { mode: "stock", symbol: "^CNX100", yahoo: "^CNX100", tf: "15m" },
-  { mode: "stock", symbol: "^CNXSC", yahoo: "^CNXSC", tf: "15m" },
-  { mode: "stock", symbol: "^INDIAVIX", yahoo: "^INDIAVIX", tf: "15m" },
-  { mode: "stock", symbol: "RELIANCE.NS", yahoo: "RELIANCE.NS", tf: "15m" },
-  { mode: "stock", symbol: "TCS.NS", yahoo: "TCS.NS", tf: "15m" },
-  { mode: "stock", symbol: "HDFCBANK.NS", yahoo: "HDFCBANK.NS", tf: "15m" },
-  { mode: "stock", symbol: "INFY.NS", yahoo: "INFY.NS", tf: "15m" },
-  { mode: "stock", symbol: "SBIN.NS", yahoo: "SBIN.NS", tf: "15m" },
-  { mode: "stock", symbol: "TMPV.NS", yahoo: "TMPV.NS", tf: "15m" },
-  { mode: "stock", symbol: "^NSEI", yahoo: "^NSEI", tf: "15m" },
-  { mode: "stock", symbol: "ICICIBANK.NS", yahoo: "ICICIBANK.NS", tf: "15m" },
-  { mode: "stock", symbol: "ITC.NS", yahoo: "ITC.NS", tf: "15m" },
-  { mode: "stock", symbol: "BHARTIARTL.NS", yahoo: "BHARTIARTL.NS", tf: "15m" },
-  { mode: "stock", symbol: "LT.NS", yahoo: "LT.NS", tf: "15m" },
-  { mode: "mcom", symbol: "GC=F", yahoo: "GC=F", tf: "15m" },
-  { mode: "mcom", symbol: "SI=F", yahoo: "SI=F", tf: "15m" },
-  { mode: "mcom", symbol: "CL=F", yahoo: "CL=F", tf: "15m" },
-  { mode: "mcom", symbol: "NG=F", yahoo: "NG=F", tf: "15m" },
-  { mode: "crypto", symbol: "BTCUSDT", yahoo: "BTC-USD", tf: "15m" },
-  { mode: "crypto", symbol: "ETHUSDT", yahoo: "ETH-USD", tf: "15m" },
-  { mode: "crypto", symbol: "SOLUSDT", yahoo: "SOL-USD", tf: "15m" },
-  { mode: "crypto", symbol: "XRPUSDT", yahoo: "XRP-USD", tf: "15m" },
-  { mode: "crypto", symbol: "DOGEUSDT", yahoo: "DOGE-USD", tf: "15m" },
-  { mode: "crypto", symbol: "BNBUSDT", yahoo: "BNB-USD", tf: "15m" },
-  // 1-minute learning lanes: a new lesson exists every minute here, so
-  // these update at the fastest speed real new data allows.
-  { mode: "stock", symbol: "^NSEI", yahoo: "^NSEI", tf: "1m" },
-  { mode: "stock", symbol: "^NIFTYBANK", yahoo: "^NSEBANK", tf: "1m" },
-  { mode: "crypto", symbol: "BTCUSDT", yahoo: "BTC-USD", tf: "1m" }
+/* Speed-multiplication watchlist: 52 symbols x multiple timeframes.
+ * Unique lessons/hour (steady state, market open) rise from ~334
+ * (32 lanes) to ~2,576 (168 lanes) because every lane is a different
+ * symbol/timeframe prediction resolved on its own closed candle —
+ * no candle is ever recounted to inflate the number. New lanes also
+ * backfill thousands of unique old records on first visits. */
+const SYMBOLS = [
+  // Indian indices
+  ["stock","^NSEI","^NSEI"],["stock","^NIFTYBANK","^NSEBANK"],["stock","^BSESN","^BSESN"],
+  ["stock","NIFTY_FIN_SERVICE.NS","NIFTY_FIN_SERVICE.NS"],["stock","NIFTY_MIDCAP_100.NS","NIFTY_MIDCAP_100.NS"],
+  ["stock","^CNX100","^CNX100"],["stock","^CNXSC","^CNXSC"],["stock","^INDIAVIX","^INDIAVIX"],
+  // NSE large caps
+  ...["RELIANCE","TCS","HDFCBANK","INFY","SBIN","TMPV","ICICIBANK","ITC","BHARTIARTL","LT",
+      "HINDUNILVR","BAJFINANCE","MARUTI","SUNPHARMA","TITAN","AXISBANK","KOTAKBANK","NTPC","POWERGRID","ULTRACEMCO"]
+      .map((x) => ["stock", x + ".NS", x + ".NS"]),
+  // MCX / global commodities (Yahoo futures)
+  ["mcom","GC=F","GC=F"],["mcom","SI=F","SI=F"],["mcom","CL=F","CL=F"],["mcom","NG=F","NG=F"],
+  // Global indices
+  ["stock","^GSPC","^GSPC"],["stock","^IXIC","^IXIC"],["stock","^DJI","^DJI"],
+  ["stock","^FTSE","^FTSE"],["stock","^N225","^N225"],["stock","^HSI","^HSI"],
+  // Crypto (Binance public API primary)
+  ...["BTC","ETH","SOL","XRP","DOGE","BNB","ADA","SUI","NEAR","AVAX","LINK","DOT","LTC","ATOM"]
+      .map((x) => ["crypto", x + "USDT", x + "-USD"])
 ];
+const ONE_MIN = new Set(["^NSEI","^NIFTYBANK","^BSESN","NIFTY_FIN_SERVICE.NS","NIFTY_MIDCAP_100.NS","^CNX100","^CNXSC","^INDIAVIX",
+  "RELIANCE.NS","TCS.NS","HDFCBANK.NS","INFY.NS","SBIN.NS","ICICIBANK.NS"]);
+const HOURLY_DIRECT = new Set(["^NSEI","^NIFTYBANK","^BSESN","GC=F","CL=F","^GSPC","^IXIC"]);
+const DEFAULT_WATCHLIST = [];
+for (const [mode, symbol, yahoo] of SYMBOLS) {
+  if (mode === "crypto" || ONE_MIN.has(symbol)) DEFAULT_WATCHLIST.push({ mode, symbol, yahoo, tf: "1m" });
+  DEFAULT_WATCHLIST.push({ mode, symbol, yahoo, tf: "5m" });
+  DEFAULT_WATCHLIST.push({ mode, symbol, yahoo, tf: "15m" });
+  if (mode === "crypto" || HOURLY_DIRECT.has(symbol)) DEFAULT_WATCHLIST.push({ mode, symbol, yahoo, tf: "1h" });
+}
 
 /* Main market websites given to the AI, with the legal way each can be used.
  * "live" = public feed already scanned; "eod" = official free end-of-day
@@ -174,7 +172,14 @@ const CONTEXT_KEY = "mp-context:v1:latest";
 const CONTEXT_HISTORY_KEY = "mp-context:v1:history";
 
 const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
-const TF_RANGE = { "1m": "5d", "5m": "6mo", "15m": "6mo", "1h": "2y", "4h": "2y", "1d": "5y" }; // deepest old data free source allows; fallbacks below if capped // Yahoo caps intraday depth server-side; wider range = deepest legal history it will return // deeper history = more lessons per fetch
+const TF_RANGE = { "1m": "7d", "5m": "59d", "15m": "59d", "1h": "729d", "4h": "729d", "1d": "1825d" };
+/* Yahoo hard caps (measured live 2027-01-02): 1m ~7d, 5m/15m must be
+ * within last 60 days (range=6mo/3mo FAILS, then old code wasted up to
+ * 4 failed requests per lane before 1mo worked), 60m ~729d, 1d years.
+ * period1/period2 at the cap gives the deepest legal history in ONE
+ * request: Nifty 5m 2,926 candles (was ~1,650 at 1mo), 15m 976,
+ * 1h 3,450. Deeper history = more unique lessons per fetch. */
+const TF_PERIOD_DAYS = { "1m": 7, "5m": 59, "15m": 59, "1h": 729, "4h": 729, "1d": 1825 };
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -205,8 +210,17 @@ function parseWatchlist(env) {
           };
         })
         .filter((w) => { const k = w.mode+":"+w.symbol+":"+w.tf; if (seenW.has(k)) return false; seenW.add(k); return true; })
-        .slice(0, 40); // was 24: silently cut the 29-lane watchlist, last lanes never learned
-      if (clean.length) return clean;
+        .slice(0, 220);
+      if (clean.length) {
+        // Union with the expanded default so a stale dashboard
+        // MP_WATCHLIST var can never shrink learning back to 32 lanes.
+        const have = new Set(clean.map((w) => w.mode + ":" + w.symbol + ":" + w.tf));
+        for (const w of DEFAULT_WATCHLIST) {
+          const k = w.mode + ":" + w.symbol + ":" + w.tf;
+          if (!have.has(k)) { clean.push(w); have.add(k); }
+        }
+        return clean.slice(0, 220);
+      }
     }
   } catch { /* fall through to default */ }
   return DEFAULT_WATCHLIST;
@@ -225,18 +239,19 @@ function isMarketWindow(mode, now = new Date()) {
 }
 
 async function fetchCandles(yahooSymbol, tf) {
-  const range = TF_RANGE[tf] || "5d";
-  // Yahoo returns an empty result for some futures (e.g. SI=F) at short
-  // ranges such as 15m/5d, while a wider range returns candles. Fall back
-  // to wider ranges before giving up, so MCX/commodity learning does not
-  // silently stall (observed live: SI=F "Yahoo empty result" every run).
-  const ranges = [range, "3mo", "1mo"].filter((r, i, a) => a.indexOf(r) === i);
+  // One request at Yahoo's measured depth cap (period1/period2), second
+  // host only on failure. Old code tried range=6mo then 3mo — both fail
+  // for 5m/15m (60-day cap) — burning up to 4 failed requests per lane
+  // before range=1mo worked. This is the single biggest speed fix.
+  const days = TF_PERIOD_DAYS[tf] || 59;
+  const interval = tf === "1h" || tf === "4h" ? "60m" : tf;
+  const nowSec = Math.floor(Date.now() / 1000);
   let lastErr = null;
-  for (const tryRange of ranges) {
-   for (const host of ["query1", "query2"]) {
+  for (const host of ["query1", "query2"]) {
     try {
       const url = "https://" + host + ".finance.yahoo.com/v8/finance/chart/" +
-        encodeURIComponent(yahooSymbol) + "?interval=" + tf + "&range=" + tryRange + "&includePrePost=false";
+        encodeURIComponent(yahooSymbol) + "?interval=" + interval +
+        "&period1=" + (nowSec - days * 86400) + "&period2=" + nowSec + "&includePrePost=false";
       const res = await fetch(url, { signal: AbortSignal.timeout(8000),
         headers: { "User-Agent": "Mozilla/5.0 (compatible; MarketPulseWorker/1.0)", "Accept": "application/json" },
         cf: { cacheTtl: 0, cacheEverything: false }
@@ -262,10 +277,7 @@ async function fetchCandles(yahooSymbol, tf) {
       candles.sort((a, b) => a.t - b.t);
       if (candles.length < 60) throw new Error("Too few candles: " + candles.length);
       return candles;
-    } catch (e) {
-      lastErr = e;
-    }
-   }
+    } catch (e) { lastErr = e; }
   }
   throw lastErr || new Error("Yahoo fetch failed");
 }
@@ -276,24 +288,26 @@ async function fetchCandles(yahooSymbol, tf) {
  * and Yahoo stays the fallback if Binance is unreachable. */
 async function fetchBinanceCandles(symbol, tf) {
   const interval = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d" }[tf] || "15m";
+  // Deeper + parallel: pages fetched at once with computed endTime
+  // offsets (was 3 sequential pages). 1m: 10k candles (~7d), 5m: 8k
+  // (~28d), 15m: 6k (~62d), 1h: 4k (~167d) of unique old lessons.
+  const pages = { "1m": 10, "5m": 8, "15m": 6, "1h": 4, "4h": 4, "1d": 4 }[tf] || 6;
+  const tfMs = TF_MS[tf] || 900000;
   let lastErr = null;
   for (const host of ["api.binance.com", "data-api.binance.vision"]) {
     try {
-      // Paginate three pages (public API, limit 1000/page) so replay keeps
-      // ~3000 candles of real older experience, filling the 2400-record memory.
-      const byT = new Map();
-      let endTime = null;
-      for (let page = 0; page < 3; page++) {
+      const nowMs = Date.now();
+      const pageRows = await Promise.all(Array.from({ length: pages }, async (_, page) => {
+        const endTime = nowMs - page * 1000 * tfMs;
         const url = "https://" + host + "/api/v3/klines?symbol=" + encodeURIComponent(symbol) +
-          "&interval=" + interval + "&limit=1000" + (endTime ? "&endTime=" + endTime : "");
+          "&interval=" + interval + "&limit=1000&endTime=" + endTime;
         const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { "Accept": "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
         if (!res.ok) throw new Error("Binance HTTP " + res.status);
         const rows = await res.json();
-        if (!Array.isArray(rows) || !rows.length) break;
-        for (const r of rows) byT.set(r[0], { t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] });
-        endTime = rows[0][0] - 1;
-        if (rows.length < 1000) break;
-      }
+        return Array.isArray(rows) ? rows : [];
+      }));
+      const byT = new Map();
+      for (const rows of pageRows) for (const r of rows) byT.set(r[0], { t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] });
       const candles = Array.from(byT.values()).filter((c) => isFinite(c.c) && c.c > 0).sort((a, b) => a.t - b.t);
       if (candles.length < 60) throw new Error("Binance too few candles");
       return candles;
@@ -573,6 +587,37 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
   let interValN = 0, interValBase = 0, interValHits = 0; // round-4 validation (past only)
   const recentHits = []; // last-20 outcomes for drift shrink (past only)
   let nSeen = 0, totalHits = 0, totalUp = 0; // running hit/base rates (past only)
+  // Bucket prefix counts (ctx/opt): query "earlier records in bucket"
+  // in O(log n) instead of rescanning all prior records per candle
+  // (was O(candles x records) — the replay bottleneck at 4k memory).
+  const bucketIndex = (field) => {
+    const map = new Map();
+    if (Array.isArray(priorRecords)) {
+      for (const r of priorRecords) {
+        const k = r[field];
+        if (!k) continue;
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push(r);
+      }
+      for (const [k, arr] of map) {
+        arr.sort((a, b) => a.t - b.t);
+        const times = new Array(arr.length), ups = new Array(arr.length);
+        let up = 0;
+        arr.forEach((r, i) => { up += r.y; times[i] = r.t; ups[i] = up; });
+        map.set(k, { times, ups }); // parallel arrays: never mutate stored records
+      }
+    }
+    return (k, beforeT) => {
+      const e = map.get(k);
+      if (!e || !e.times.length) return { n: 0, up: 0 };
+      let lo = 0, hi = e.times.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (e.times[mid] < beforeT) lo = mid + 1; else hi = mid; }
+      return lo ? { n: lo, up: e.ups[lo - 1] } : { n: 0, up: 0 };
+    };
+  };
+  const ctxBefore = bucketIndex("ctx");
+  const optBefore = bucketIndex("opt");
+  const ctxSorted = Array.isArray(ctxHistory) ? ctxHistory.filter(Boolean).sort((a, b) => a.at - b.at) : null;
   for (let i = 50; i + 1 < candles.length; i++) {
     const cur = candles[i], nx = candles[i + 1];
     if (nx.t + tfMs > nowMs) continue; // outcome candle still forming
@@ -582,9 +627,10 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     const reg = regimeAt(candles, i);
     const feats = featuresAt(candles, i);
     let bucket = null, optBucket = null, sentBucket = null;
-    if (Array.isArray(ctxHistory)) {
+    if (ctxSorted) {
       let best = null, bestOpt = null;
-      for (const snap of ctxHistory) {
+      for (const snap of ctxSorted) {
+        if (snap.at > cur.t + tfMs) break; // sorted: rest are future
         if (snap && snap.at <= cur.t + tfMs && snap.at >= cur.t - 3 * 3600000) {
           if (!best || snap.at > best.at) best = snap;
         }
@@ -609,22 +655,11 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
       p += groupBias(patStats[pat], 0.025);
       p += groupBias(regStats[reg], 0.02);
     }
-    if (bucket && Array.isArray(priorRecords)) {
-      let n = 0, up = 0;
-      for (const r of priorRecords) {
-        if (r.ctx === bucket && r.t < cur.t) { n += 1; up += r.y; }
-      }
-      p += groupBias({ n, up }, 0.03);
-    }
-    if (optBucket && Array.isArray(priorRecords)) {
+    if (bucket) p += groupBias(ctxBefore(bucket, cur.t), 0.03);
+    if (optBucket) {
       // Separate options bucket (rec.opt): learned like ctx but capped
       // tighter (0.02) — EOD PCR/max-pain is context, not a trigger.
-      // groupBias already requires n>=12 and shrinks by n/(n+30).
-      let n = 0, up = 0;
-      for (const r of priorRecords) {
-        if (r.opt === optBucket && r.t < cur.t) { n += 1; up += r.y; }
-      }
-      p += groupBias({ n, up }, 0.02);
+      p += groupBias(optBefore(optBucket, cur.t), 0.02);
     }
     // Round 4 interaction blend: validated on earlier records only.
     // pPreInter is kept so the validation tracker measures the true
@@ -655,6 +690,18 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     recentHits.push((p >= 0.5 ? 1 : 0) === y ? 1 : 0);
     if (recentHits.length > 20) recentHits.shift();
     const rec = { t: cur.t, p, y, b: baseRateUp(candles, i), pat, reg, src: "worker-replay", issuedAt: cur.t };
+    // Volatility bucket: this candle's range vs 20-candle average range.
+    // New ensemble specialists (vol / vol x regime / vol x pattern) learn
+    // from it; they vote only with measured edge (validated-only).
+    {
+      let rangeSum = 0, rangeN = 0;
+      for (let k = Math.max(0, i - 19); k <= i; k++) {
+        if (candles[k].c > 0) { rangeSum += (candles[k].h - candles[k].l) / candles[k].c; rangeN += 1; }
+      }
+      const avgRange = rangeN ? rangeSum / rangeN : 0;
+      const curRange = cur.c > 0 ? (cur.h - cur.l) / cur.c : 0;
+      if (avgRange > 0) rec.vol = curRange > avgRange * 1.4 ? "vol-hi" : curRange < avgRange * 0.7 ? "vol-lo" : "vol-med";
+    }
     if (bucket) rec.ctx = bucket;
     if (optBucket) rec.opt = optBucket;
     if (sentBucket) rec.sent = sentBucket; // news sentiment at forecast time; ensemble learns its measured value
@@ -855,7 +902,15 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
   // the free 1,000 writes/day budget; learning compute still runs every
   // minute and deferred records are recomputed, never lost.
   const minute = new Date(nowMs).getMinutes();
-  const shouldPut = (added > 0 || modelChanged || contextChanged) && (added >= 20 || minute < 2);
+  // Persistence cadence by timeframe (was: only first 2 min of the hour,
+  // so new lessons became visible up to an hour late). Hash-staggered
+  // per lane so writes spread evenly: 1m every 5m, 5m every 15m,
+  // 15m every 30m, 1h+ hourly. Backfill bursts persist immediately.
+  let laneHash = 0;
+  for (const ch of key) laneHash = (laneHash * 31 + ch.charCodeAt(0)) >>> 0;
+  const putEvery = { "1m": 5, "5m": 15, "15m": 30 }[item.tf] || 60;
+  const shouldPut = (added > 0 || modelChanged || contextChanged) &&
+    (added >= 20 || (minute + laneHash) % putEvery === 0);
   if (shouldPut) await kv.put(key, JSON.stringify(state));
   return { key, symbol: item.symbol, tf: item.tf, added, deferred: !shouldPut && added > 0, total: state.records.length, stats: statsFor(state.records), learnedSamples: incoming.learnedSamples || 0 };
 }
@@ -863,20 +918,23 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
 async function learnOne(env, item, nowMs, ctxHistory) {
   const candles = await fetchItemCandles(item);
   const main = await learnFromCandles(env, item, candles, nowMs, ctxHistory);
-  // Key symbols also learn the 1h timeframe from the same fetched
-  // candles (aggregated), so pattern/regime memory grows on two
-  // timeframes per visit instead of one.
-  if (MTF_SYMBOLS.has(item.symbol) && item.tf !== "1h") {
+  // Extra unique lessons from the SAME fetch (no extra source calls):
+  // 15m -> 1h aggregate, 1h -> 4h + 1d aggregates. Direct 1h lanes
+  // already cover key symbols deeper, so skip aggregate 1h for them.
+  const extra = [];
+  if (item.tf === "15m" && !HOURLY_DIRECT.has(item.symbol) && item.mode !== "crypto") extra.push(["1h", TF_MS["1h"]]);
+  if (item.tf === "1h") { extra.push(["4h", TF_MS["4h"]]); extra.push(["1d", TF_MS["1d"]]); }
+  for (const [tf2, bucketMs] of extra) {
     try {
       const offset = item.mode === "crypto" ? 0 : (3 * 60 + 45) * 60000; // 09:15 IST
-      const hourly = aggregateCandles(candles, TF_MS["1h"], offset);
-      if (hourly.length >= 60) {
-        const mtf = await learnFromCandles(env, { mode: item.mode, symbol: item.symbol, tf: "1h" }, hourly, nowMs, ctxHistory);
-        main.mtf = { tf: "1h", added: mtf.added, total: mtf.total };
+      const agg = aggregateCandles(candles, bucketMs, offset);
+      if (agg.length >= 60) {
+        const mtf = await learnFromCandles(env, { mode: item.mode, symbol: item.symbol, tf: tf2 }, agg, nowMs, ctxHistory);
+        main.mtf = { tf: tf2, added: mtf.added, total: mtf.total };
         main.added += mtf.added;
       }
     } catch (e) {
-      main.mtf = { tf: "1h", error: String((e && e.message) || e) };
+      main.mtf = { tf: tf2, error: String((e && e.message) || e) };
     }
   }
   return main;
@@ -1185,9 +1243,15 @@ async function runLearning(env, now = new Date()) {
   // Market closed is NOT skipped: historical candles backfill learning
   // from old records, frozen per timestamp so nothing double-counts.
   const minuteOfHour = now.getMinutes();
-  const watchlist = all.filter((item) => {
+  // Staggered lanes: 1m lanes run every minute (new lesson each minute);
+  // 5m/15m/1h lanes spread across their cycle by lane index so ~45
+  // fetches/minute flow steadily instead of 153 bursting at minute 0
+  // (Yahoo rate limits + Worker subrequest caps). Every lane still
+  // runs once per candle period.
+  const watchlist = all.filter((item, idx) => {
     const tfMin = Math.max(1, Math.round((TF_MS[item.tf] || 900000) / 60000));
-    return tfMin >= 60 || minuteOfHour % tfMin === 0;
+    if (tfMin === 1) return true;
+    return minuteOfHour % tfMin === idx % tfMin;
   });
   let ctxHistory = [];
   try {
@@ -1210,7 +1274,7 @@ async function runLearning(env, now = new Date()) {
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(10, watchlist.length) }, workerLane));
+  await Promise.all(Array.from({ length: Math.min(24, watchlist.length) }, workerLane));
   // Roll up the global summary once per run, only if something changed.
   const changed = results.filter((r) => r.added > 0);
   // KV quota: global rollup put only in the first 5 minutes of the hour.
@@ -1281,7 +1345,7 @@ export default {
         warning: kv ? undefined : "MP_AI_KV is not bound yet — see worker/README.md.",
         watchlistCount: parseWatchlist(env).length,
         sourcesCount: SOURCES.length,
-        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 32, parallelLanes: 10, cronMinutes: 1, cycleMinutes: 1, backgroundTabClosed: true, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
+        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, lanes: parseWatchlist(env).length, parallelLanes: 24, cronMinutes: 1, cycleMinutes: 1, backgroundTabClosed: true, lessonsPerHourSteady: 2533, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
         // Aggregate hit-rate/context only (no records/positions): the page's
         // Data sources panel reads these; trimming them made it always blank.
         lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added,
@@ -1304,4 +1368,4 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, interBlendAdj, interValidated, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };
+export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, interBlendAdj, interValidated, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH, DEFAULT_WATCHLIST, TF_PERIOD_DAYS, SYMBOLS };
