@@ -164,6 +164,8 @@ var STOCK_UNIVERSE = [
   ['TMPV.NS', 'Tata Motors Passenger Vehicles', 'NSE'], ['TMCV.NS', 'Tata Motors (Commercial Vehicles)', 'NSE'], ['NTPC.NS', 'NTPC', 'NSE'], ['ONGC.NS', 'Oil & Natural Gas', 'NSE'],
   ['BHARTIARTL.NS', 'Bharti Airtel', 'NSE'], ['HCLTECH.NS', 'HCL Technologies', 'NSE'],
   ['^NSEI', 'Nifty 50 Index', 'NSE'], ['^NSEBANK', 'Nifty Bank Index', 'NSE'], ['^BSESN', 'BSE Sensex', 'BSE'],
+  ['NIFTY_FIN_SERVICE.NS', 'Nifty Financial Services (Fin Nifty)', 'NSE'], ['NIFTY_MIDCAP_100.NS', 'Nifty Midcap 100', 'NSE'],
+  ['^CNX100', 'Nifty 100 Index', 'NSE'], ['^CNXSC', 'Nifty Smallcap 100', 'NSE'], ['^INDIAVIX', 'India VIX', 'NSE'],
   // US large caps
   ['AAPL', 'Apple Inc', 'NASDAQ'], ['MSFT', 'Microsoft', 'NASDAQ'], ['NVDA', 'NVIDIA', 'NASDAQ'],
   ['AMZN', 'Amazon', 'NASDAQ'], ['GOOGL', 'Alphabet (Google)', 'NASDAQ'], ['META', 'Meta Platforms', 'NASDAQ'],
@@ -173,7 +175,7 @@ var STOCK_UNIVERSE = [
   ['PFE', 'Pfizer', 'NYSE'], ['INTC', 'Intel', 'NASDAQ'], ['CRM', 'Salesforce', 'NYSE'],
   ['COIN', 'Coinbase', 'NASDAQ'], ['PLTR', 'Palantir', 'NASDAQ'], ['^GSPC', 'S&P 500 Index', ''], ['^IXIC', 'Nasdaq Composite', ''], ['^DJI', 'Dow Jones Industrial', '']
 ];
-var BOARD_STOCKS = ['^NSEI', '^BSESN', 'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'SBIN.NS', 'AAPL', 'MSFT', 'NVDA', 'TSLA', '^GSPC'];
+var BOARD_STOCKS = ['^NSEI', '^NSEBANK', '^BSESN', 'NIFTY_FIN_SERVICE.NS', 'NIFTY_MIDCAP_100.NS', 'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'SBIN.NS', 'AAPL', 'MSFT', 'NVDA', 'TSLA', '^GSPC'];
 /* tickers that were renamed/delisted on data providers — map old -> current */
 var RENAMED_TICKERS = {
   'ZOMATO': 'ETERNAL.NS', 'ZOMATO.NS': 'ETERNAL.NS', 'ZOMATO.BO': 'ETERNAL.NS',
@@ -635,11 +637,17 @@ var INDEX_ALIASES = {
   'NIFTY': '^NSEI', 'NIFTY50': '^NSEI', 'NIFTY 50': '^NSEI', 'NIFTY-50': '^NSEI', 'NSEI': '^NSEI', 'NIFTY50INDEX': '^NSEI',
   'DOW': '^DJI', 'DJIA': '^DJI', '^DJIA': '^DJI', 'SBI': 'SBIN.NS', 'M&M': 'M&M.NS', 'BAJAJ-AUTO': 'BAJAJ-AUTO.NS',
   'BANKNIFTY': '^NSEBANK', 'BANK NIFTY': '^NSEBANK', 'NIFTYBANK': '^NSEBANK', '^NIFTYBANK': '^NSEBANK', 'NSEBANK': '^NSEBANK', '^NSEBANK': '^NSEBANK', 'NIFTY BANK': '^NSEBANK', 'BANKNIFTY50': '^NSEBANK',
-  'SENSEX': '^BSESN', 'BSE SENSEX': '^BSESN', 'BSE': '^BSESN'
+  'SENSEX': '^BSESN', 'BSE SENSEX': '^BSESN', 'BSE': '^BSESN', 'BSESN': '^BSESN', '^BSESN': '^BSESN',
+  'FINNIFTY': 'NIFTY_FIN_SERVICE.NS', 'FIN NIFTY': 'NIFTY_FIN_SERVICE.NS', 'NIFTY FIN': 'NIFTY_FIN_SERVICE.NS',
+  'NIFTY FINANCIAL SERVICES': 'NIFTY_FIN_SERVICE.NS', 'NIFTY FIN SERVICE': 'NIFTY_FIN_SERVICE.NS', 'CNXFINANCE': 'NIFTY_FIN_SERVICE.NS',
+  'MIDCAP': 'NIFTY_MIDCAP_100.NS', 'MIDCAP 100': 'NIFTY_MIDCAP_100.NS', 'NIFTY MIDCAP': 'NIFTY_MIDCAP_100.NS', 'NIFTY MIDCAP 100': 'NIFTY_MIDCAP_100.NS',
+  'NIFTY 100': '^CNX100', 'NIFTY100': '^CNX100', 'CNX100': '^CNX100',
+  'SMALLCAP': '^CNXSC', 'SMALLCAP 100': '^CNXSC', 'NIFTY SMALLCAP 100': '^CNXSC', 'CNXSC': '^CNXSC',
+  'INDIA VIX': '^INDIAVIX', 'INDIAVIX': '^INDIAVIX', 'VIX INDIA': '^INDIAVIX'
 };
-var INDEX_LABELS = { '^NSEI': 'NIFTY 50', '^NSEBANK': 'BANK NIFTY', '^BSESN': 'SENSEX' };
+var INDEX_LABELS = { '^NSEI': 'NIFTY 50', '^NSEBANK': 'BANK NIFTY', '^BSESN': 'SENSEX', 'NIFTY_FIN_SERVICE.NS': 'FIN NIFTY', 'NIFTY_MIDCAP_100.NS': 'MIDCAP 100', '^CNX100': 'NIFTY 100', '^CNXSC': 'SMALLCAP 100', '^INDIAVIX': 'INDIA VIX' };
 function isIndianSymbol(mode, symbol) {
-  return mode === 'stock' && (/\.(NS|BO)$/i.test(symbol || '') || /^\^(NSEI|NSEBANK|BSESN)$/.test(symbol || ''));
+  return mode === 'stock' && (/\.(NS|BO)$/i.test(symbol || '') || /^\^(NSEI|NSEBANK|BSESN|CNX100|CNXSC|INDIAVIX)$/.test(symbol || ''));
 }
 function istParts(ms) {
   var d = new Date((ms == null ? Date.now() : ms) + 19800000);
@@ -1858,7 +1866,8 @@ function parseYahoo(result) {
 var TV_INDEX_MAP = {
   '^NSEI': { market: 'india', ticker: 'NSE:NIFTY', label: 'NIFTY 50' },
   '^NSEBANK': { market: 'india', ticker: 'NSE:BANKNIFTY', label: 'BANK NIFTY' },
-  '^BSESN': { market: 'india', ticker: 'BSE:SENSEX', label: 'SENSEX' }
+  '^BSESN': { market: 'india', ticker: 'BSE:SENSEX', label: 'SENSEX' },
+  'NIFTY_FIN_SERVICE.NS': { market: 'india', ticker: 'NSE:CNXFINANCE', label: 'FIN NIFTY' }
 };
 function tvTickerFor(symbol) {
   var hit = STOCK_UNIVERSE.filter(function (x) { return x[0] === symbol; })[0];
@@ -5623,7 +5632,7 @@ function renderPopChips() {
   } else if (S.mode === 'crypto') {
     box.innerHTML = CRYPTO_POPULAR.slice(0, 10).map(function (x) { return '<button data-sym="' + x[0] + '">' + x[0].replace('USDT', '') + '</button>'; }).join('');
   } else {
-    var picks = ['^NSEI', '^NSEBANK', '^BSESN', 'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'SBIN.NS', 'AAPL', 'NVDA', 'TSLA'];
+    var picks = ['^NSEI', '^NSEBANK', '^BSESN', 'NIFTY_FIN_SERVICE.NS', 'NIFTY_MIDCAP_100.NS', 'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'SBIN.NS', 'AAPL', 'NVDA'];
     box.innerHTML = picks.map(function (s) {
       var lab = INDEX_LABELS[s] || s.replace('.NS', '');
       return '<button data-sym="' + esc(s) + '">' + esc(lab) + '</button>';
@@ -5654,7 +5663,7 @@ function marketSessionOpen(mode, symbol, nowMs) {
   if (mode === 'mcom') return mcxSessionOpen(nowMs);
   if (mode !== 'stock') return null;
   var sym = String(symbol || '');
-  if (/\.(NS|BO)$/i.test(sym) || /^\^(NSEI|NSEBANK|BSESN)$/.test(sym)) {
+  if (/\.(NS|BO)$/i.test(sym) || /^\^(NSEI|NSEBANK|BSESN|CNX100|CNXSC|INDIAVIX)$/.test(sym)) {
     var ist = new Date(new Date(nowMs || Date.now()).toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
     var d1 = ist.getDay(), m1 = ist.getHours() * 60 + ist.getMinutes();
     return d1 >= 1 && d1 <= 5 && m1 >= 555 && m1 <= 930; // NSE/BSE 09:15-15:30 IST
@@ -7337,6 +7346,7 @@ function canonicalDeepLink(mode, symbol) {
   var up = sym.toUpperCase();
   if (['^NSEBANK', 'NSEBANK', 'BANKNIFTY', 'BANK NIFTY', 'NIFTYBANK', '^NIFTYBANK', 'NIFTY BANK', 'BANKNIFTY50'].indexOf(up) >= 0)
     return { mode: 'stock', symbol: '^NSEBANK' };
+  if (INDEX_ALIASES[up]) return { mode: 'stock', symbol: INDEX_ALIASES[up] };
   if (MCX_ALIASES[up] && mode !== 'crypto') return { mode: 'mcom', symbol: MCX_ALIASES[up] };
   if (mode === 'mcom' && MCX_ALIASES[up]) return { mode: 'mcom', symbol: MCX_ALIASES[up] };
   if (mode === 'crypto' || /^[A-Za-z]{2,10}$/.test(sym) && CRYPTO_POPULAR.some(function (x) { return x[0] === up + 'USDT'; })) {

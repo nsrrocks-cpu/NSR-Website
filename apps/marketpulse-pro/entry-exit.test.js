@@ -555,3 +555,18 @@ t('simpleSourceText: relay labelled honestly, never direct NSE/MCX', () => {
   assert.match(MP.simpleSourceText('crypto'), /Binance/);
 });
 console.log('Source-label test done. Total tests:', n);
+t('all major Indian indices: aliases + deep links + Saturday closed', () => {
+  const cases = [['NIFTY','^NSEI'],['BANKNIFTY','^NSEBANK'],['SENSEX','^BSESN'],
+    ['FINNIFTY','NIFTY_FIN_SERVICE.NS'],['MIDCAP 100','NIFTY_MIDCAP_100.NS'],
+    ['NIFTY 100','^CNX100'],['SMALLCAP 100','^CNXSC'],['INDIA VIX','^INDIAVIX']];
+  for (const [alias, sym] of cases) {
+    assert.strictEqual(MP.INDEX_ALIASES[alias], sym, alias);
+    const dl = MP.canonicalDeepLink('crypto', alias); assert.strictEqual(dl.mode + '|' + dl.symbol, 'stock|' + sym, alias + ' deep link');
+    assert.strictEqual(MP.isIndianSymbol('stock', sym), true, sym + ' Indian session');
+    // Saturday 2027-01-02 12:00 IST = 06:30 UTC: every index closed, honestly
+    assert.strictEqual(MP.marketSessionOpen('stock', sym, Date.UTC(2027, 0, 2, 6, 30)), false, sym + ' Saturday closed');
+    // Monday 2027-01-04 10:00 IST = 04:30 UTC: session open
+    assert.strictEqual(MP.marketSessionOpen('stock', sym, Date.UTC(2027, 0, 4, 4, 30)), true, sym + ' Monday open');
+  }
+});
+console.log('Indian indices test done. Total tests:', n);
