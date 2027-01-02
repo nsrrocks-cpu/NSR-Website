@@ -16,17 +16,24 @@ function jsonNoStore(body, status = 200) {
   });
 }
 
+const ALLOWED_ORIGINS = new Set(["natwarrathore.in", "www.natwarrathore.in", "natwar-creative-world.pages.dev"]);
+const ALLOWED_FIELDS = new Set(["close","change","high","low","volume","name","description","exchange","update_mode","open","prev_close_price"]);
+function originOk(request) {
+  const o = request.headers.get("origin") || request.headers.get("referer") || "";
+  try { return ALLOWED_ORIGINS.has(new URL(o).hostname); } catch { return false; }
+}
 export async function onRequestGet({ request }) {
+  if (!originOk(request)) return jsonNoStore(JSON.stringify({ error: "Forbidden origin" }), 403);
   const sp = new URL(request.url).searchParams;
   const symbol = (sp.get("symbol") || "").trim();
   const fields = (sp.get("fields") || "close,change,high,low,volume").trim();
   if (!symbol || !/^[A-Z0-9_.:!-]{2,32}$/i.test(symbol)) {
     return jsonNoStore(JSON.stringify({ error: "Invalid symbol" }), 400);
   }
-  const safeFields = fields.split(",").map((f) => f.trim()).filter((f) => /^[a-z_]+$/i.test(f)).slice(0, 12).join(",") || "close";
+  const safeFields = fields.split(",").map((f) => f.trim()).filter((f) => ALLOWED_FIELDS.has(f)).slice(0, 12).join(",") || "close";
   const url = `https://scanner.tradingview.com/symbol?symbol=${encodeURIComponent(symbol)}&fields=${encodeURIComponent(safeFields)}`;
   try {
-    const upstream = await fetch(url, {
+    const upstream = await fetch(url, { signal: AbortSignal.timeout(8000),
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
         "Accept": "application/json",
@@ -42,6 +49,7 @@ export async function onRequestGet({ request }) {
 }
 
 export async function onRequestPost({ request }) {
+  if (!originOk(request)) return jsonNoStore(JSON.stringify({ error: "Forbidden origin" }), 403);
   const market = (new URL(request.url).searchParams.get("market") || "india").toLowerCase();
   if (!ALLOWED_MARKETS.has(market)) {
     return jsonNoStore(JSON.stringify({ error: "Market not allowed" }), 403);
@@ -53,7 +61,7 @@ export async function onRequestPost({ request }) {
     return jsonNoStore(JSON.stringify({ error: "Invalid payload" }), 400);
   }
   try {
-    const upstream = await fetch(`https://scanner.tradingview.com/${market}/scan`, {
+    const upstream = await fetch(`https://scanner.tradingview.com/${market}/scan`, { signal: AbortSignal.timeout(8000),
       method: "POST",
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",

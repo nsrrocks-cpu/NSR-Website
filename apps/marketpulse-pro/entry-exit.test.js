@@ -240,3 +240,18 @@ t('dow and sbi aliases', () => {
   assert(/^STALE/.test(MP.marketBadgeText('stock', 0, 'NSE')));
 });
 console.log('Stock round2 tests done. Total tests:', n);
+// 29 experts: refresh "Could not load" transient retry classification
+t('transient load error retry classification', () => {
+  assert.strictEqual(MP.isTransientLoadError(new Error('All stock data routes failed')), true);
+  assert.strictEqual(MP.isTransientLoadError(new Error('HTTP 429: slow down')), true);
+  assert.strictEqual(MP.isTransientLoadError(new Error('The operation was aborted')), true);
+  assert.strictEqual(MP.isTransientLoadError(new Error('HTTP 404: not found')), false);
+  assert.strictEqual(MP.isTransientLoadError(new Error('Invalid symbol')), false);
+});
+// 30 experts: MCX session gate (Sat closed, Mon 10:00 IST open)
+t('mcx session open gate', () => {
+  assert.strictEqual(MP.mcxSessionOpen(Date.UTC(2027, 0, 2, 5, 0)), false); // Sat 10:30 IST
+  assert.strictEqual(MP.mcxSessionOpen(Date.UTC(2027, 0, 4, 4, 30)), true); // Mon 10:00 IST
+  assert.strictEqual(MP.mcxSessionOpen(Date.UTC(2027, 0, 4, 19, 0)), false); // Tue 00:30 IST
+});
+console.log('Expert tests done. Total tests:', n);

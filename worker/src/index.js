@@ -630,7 +630,7 @@ function statsFor(records) {
   };
   return {
     n, acc, baseAcc, brierSkill,
-    proven: n >= 30 && brierSkill != null && brierSkill >= 0.02 && acc >= baseAcc + 1,
+    proven: n >= 300 && brierSkill != null && brierSkill >= 0.02 && acc >= baseAcc + 1,
     lastT: records[n - 1].t,
     byPattern: group((r) => r.pat),
     byRegime: group((r) => r.reg),
@@ -668,7 +668,10 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
       model.brierSkill = st.brierSkill; model.nVal = st.n;
       model.validationSource = "worker-replay";
     }
-    if (JSON.stringify(model) !== JSON.stringify(state.model || null)) {
+    // Compare excluding updatedAt: timestamp alone must not burn a KV
+    // write every visit (23 lanes x 96 visits/day >> free write budget).
+    const stripTs = (m) => { const c = Object.assign({}, m || {}); delete c.updatedAt; return JSON.stringify(c); };
+    if (stripTs(model) !== stripTs(state.model)) {
       state.model = model;
       modelChanged = true;
     }
@@ -1021,7 +1024,7 @@ async function runLearning(env, now = new Date()) {
       learnedSamples: r.learnedSamples || null, mtf: r.mtf || null
     }))
   };
-  try { await kv.put(LAST_RUN_KEY, JSON.stringify(summary)); } catch { /* best-effort */ }
+  try { if (summary.added > 0 || now.getMinutes() < 5) await kv.put(LAST_RUN_KEY, JSON.stringify(summary)); } catch { /* best-effort; hourly heartbeat only */ }
   return summary;
 }
 
@@ -1046,12 +1049,10 @@ export default {
         service: "marketpulse-background-learning",
         configured: !!kv,
         warning: kv ? undefined : "MP_AI_KV is not bound yet — see worker/README.md.",
-        watchlist: parseWatchlist(env).map((w) => w.mode + ":" + w.symbol + ":" + w.tf),
-        sources: SOURCES,
+        watchlistCount: parseWatchlist(env).length,
         sourcesCount: SOURCES.length,
-        discoveryCandidates: DISCOVERY_CANDIDATES.map((c) => c.name),
         fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 9, parallelLanes: 6, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 25 },
-        lastRun
+        lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added } : null // trimmed: full run detail is private state
       });
     }
     if (request.method === "POST" && url.pathname === "/run") {

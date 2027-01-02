@@ -80,7 +80,7 @@
     var ok = true;
     /* Buyer-first nav: logo/packages/cards/brochures, video demoted */
     var nav = document.querySelector(".nav");
-    if (nav && !nav.dataset.buyerNav) {
+    if (nav && (!nav.dataset.buyerNav || !nav.querySelector('a[href="/logo-design/"]') || !nav.querySelector('a[href="/business-card/"]'))) {
       nav.dataset.buyerNav = "1";
       nav.innerHTML =
         '<a href="#work" class="nav__link">Work</a>' +
@@ -91,7 +91,7 @@
         '<a href="#faq" class="nav__link">FAQ</a>';
     }
     var mnav = document.querySelector(".mobile-nav");
-    if (mnav && !mnav.dataset.buyerNav) {
+    if (mnav && (!mnav.dataset.buyerNav || !mnav.querySelector('a[href="/logo-design/"]') || !mnav.querySelector('a[href="/brochure/"]'))) {
       mnav.dataset.buyerNav = "1";
       var cta = mnav.querySelector(".btn");
       mnav.innerHTML =
@@ -152,8 +152,8 @@
     return document.querySelector(".top-gateway") &&
       document.querySelector(".top-ctaband") &&
       document.querySelector(".cta__row .top-btn--primary") &&
-      (!nav || nav.dataset.buyerNav) &&
-      (!mnav || mnav.dataset.buyerNav);
+      (!nav || (nav.dataset.buyerNav && nav.querySelector('a[href="/logo-design/"]') && nav.querySelector('a[href="/business-card/"]'))) &&
+      (!mnav || (mnav.dataset.buyerNav && mnav.querySelector('a[href="/logo-design/"]') && mnav.querySelector('a[href="/brochure/"]')));
   }
 
   function boot() {

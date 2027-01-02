@@ -1124,7 +1124,7 @@ function makeSuggestions(candles, ind, scores, chances, plan) {
     lv['Stop-loss (2×ATR)'] = fmtPriceTxt(pl.stop, cur);
     lv['Target 1 (1.5R)'] = fmtPriceTxt(pl.target1, cur);
     lv['Target 2 (2R)'] = fmtPriceTxt(pl.target2, cur);
-    lv['Chance target before stop (past setups)'] = pl.chance != null ? pl.chance + '%' : '—';
+    lv['Chance target before stop (past brackets, unconditional)'] = pl.chance != null ? pl.chance + '%' : '—';
     return lv;
   }
   if (plan && plan.dir > 0) {
@@ -1135,9 +1135,9 @@ function makeSuggestions(candles, ind, scores, chances, plan) {
       planLevels(plan.main));
   } else {
     var triggerLv = {};
-    if (plan && plan.bull) triggerLv['Bullish trigger — close above resistance'] = fmtPriceTxt(plan.bull.trigger, cur) + ' · stop ' + fmtPriceTxt(plan.bull.stop, cur) + ' · target ' + fmtPriceTxt(plan.bull.target1, cur) + (plan.bull.chance != null ? ' · past hit ' + plan.bull.chance + '%' : '');
+    if (plan && plan.bull) triggerLv['Bullish trigger — close above resistance'] = fmtPriceTxt(plan.bull.trigger, cur) + ' · stop ' + fmtPriceTxt(plan.bull.stop, cur) + ' · target ' + fmtPriceTxt(plan.bull.target1, cur) + (plan.bull.chance != null ? ' · past bracket hit ' + plan.bull.chance + '%' : '');
     else if (res) triggerLv['Bullish trigger — close above resistance'] = fmtPriceTxt(res.price, cur);
-    if (plan && plan.bear) triggerLv['Bearish trigger — close below support'] = fmtPriceTxt(plan.bear.trigger, cur) + ' · stop ' + fmtPriceTxt(plan.bear.stop, cur) + ' · target ' + fmtPriceTxt(plan.bear.target1, cur) + (plan.bear.chance != null ? ' · past hit ' + plan.bear.chance + '%' : '');
+    if (plan && plan.bear) triggerLv['Bearish trigger — close below support'] = fmtPriceTxt(plan.bear.trigger, cur) + ' · stop ' + fmtPriceTxt(plan.bear.stop, cur) + ' · target ' + fmtPriceTxt(plan.bear.target1, cur) + (plan.bear.chance != null ? ' · past bracket hit ' + plan.bear.chance + '%' : '');
     else if (sup) triggerLv['Bearish trigger — close below support'] = fmtPriceTxt(sup.price, cur);
     if (last(ind.sma20) != null && price < last(ind.sma20)) triggerLv['Trend repair — close above SMA20'] = fmtPriceTxt(last(ind.sma20), cur);
     if (last(ind.sma200) != null && price < last(ind.sma200)) triggerLv['Long-term repair — close above SMA200'] = fmtPriceTxt(last(ind.sma200), cur);
@@ -1958,7 +1958,7 @@ function bybitTicker(symbol) {
   return fetchJSON('https://api.bybit.com/v5/market/tickers?category=spot&symbol=' + encodeURIComponent(symbol)).then(function (j) {
     if (!j || j.retCode !== 0 || !j.result || !j.result.list || !j.result.list.length) return null;
     var t = j.result.list[0];
-    return { price: +t.lastPrice, prevClose: +t.prevPrice24h, high: +t.highPrice24h, low: +t.lowPrice24h, vol: +t.turnover24h };
+    return { price: +t.lastPrice, time: j.time ? +j.time : null, prevClose: +t.prevPrice24h, high: +t.highPrice24h, low: +t.lowPrice24h, vol: +t.turnover24h };
   }).catch(function () { return null; });
 }
 function cryptoData(symbol, tf, onPrice) {
@@ -4398,7 +4398,7 @@ function renderLevels() {
       '<div class="kv"><span>Suggested stop (2×ATR)</span><b class="dn">' + fmtPriceInr(stop, cur) + '</b></div>' +
       '<div class="kv"><span>Target 1 (1.5R)</span><b class="up">' + fmtPriceInr(t1, cur) + '</b></div>' +
       '<div class="kv"><span>Target 2 (2R)</span><b class="up">' + fmtPriceInr(t2, cur) + '</b></div>' +
-      '<div class="kv"><span>Chance target before stop (past setups)</span><b>' + (pl && pl.chance != null ? pl.chance + '%' : '—') + '</b></div>' +
+      '<div class="kv"><span>Chance target before stop (past brackets, unconditional)</span><b>' + (pl && pl.chance != null ? pl.chance + '%' : '—') + '</b></div>' +
       '<p class="muted small">Aligned with Suggestions, Simple view and Entry &amp; Exit. Auto-filled into the Risk Calculator. Check nearby swing levels before placing stops exactly on round ATR distances.</p>';
     // Auto-fill risk inputs from the plan only while the user hasn't edited
     // them on this symbol; manual values must survive live ticks / polls.
@@ -4540,7 +4540,7 @@ function renderChances() {
   if (plan && plan.main) {
     var curP = (S.meta && S.meta.currency) || '', pm = plan.main;
     if (plan.dir !== 0) {
-      planHtml = '<div class="muted small" style="margin-top:8px">🎯 <b>Trade plan (' + (plan.dir > 0 ? 'LONG' : 'SHORT') + '):</b> entry trigger <b>close ' + (pm.dir > 0 ? 'above' : 'below') + ' ' + fmtPriceInr(pm.trigger, curP) + '</b> · stop-loss <b>' + fmtPriceInr(pm.stop, curP) + '</b> · target <b>' + fmtPriceInr(pm.target1, curP) + '</b>' + (pm.chance != null ? ' · target hit before stop in <b>' + pm.chance + '%</b> of similar past setups' : '') + '</div>';
+      planHtml = '<div class="muted small" style="margin-top:8px">🎯 <b>Trade plan (' + (plan.dir > 0 ? 'LONG' : 'SHORT') + '):</b> entry trigger <b>close ' + (pm.dir > 0 ? 'above' : 'below') + ' ' + fmtPriceInr(pm.trigger, curP) + '</b> · stop-loss <b>' + fmtPriceInr(pm.stop, curP) + '</b> · target <b>' + fmtPriceInr(pm.target1, curP) + '</b>' + (pm.chance != null ? ' · target hit before stop in <b>' + pm.chance + '%</b> of past brackets (unconditional, not setup-matched)' : '') + '</div>';
     } else {
       planHtml = '<div class="muted small" style="margin-top:8px">🎯 <b>Trade plans (waiting for direction):</b> Long: close above <b>' + fmtPriceInr(plan.bull.trigger, curP) + '</b> · stop <b>' + fmtPriceInr(plan.bull.stop, curP) + '</b> · target <b>' + fmtPriceInr(plan.bull.target1, curP) + '</b>' + (plan.bull.chance != null ? ' (' + plan.bull.chance + '% hit rate)' : '') + ' — Short: close below <b>' + fmtPriceInr(plan.bear.trigger, curP) + '</b> · stop <b>' + fmtPriceInr(plan.bear.stop, curP) + '</b> · target <b>' + fmtPriceInr(plan.bear.target1, curP) + '</b>' + (plan.bear.chance != null ? ' (' + plan.bear.chance + '% hit rate)' : '') + '</div>';
     }
@@ -4618,7 +4618,7 @@ function investorChecklist(st) {
   else {
     var dirW = plan.biased ? (plan.dir > 0 ? 'long' : 'short') : 'conditional ' + (pm.dir > 0 ? 'long' : 'short');
     var rr = pm.stopDist > 0 ? (pm.tgtDist / pm.stopDist) : (pm.rr || 1.5);
-    var chanceTxt = pm.chance != null ? ' Target-before-stop hit ' + pm.chance + '% of similar past setups.' : '';
+    var chanceTxt = pm.chance != null ? ' Target-before-stop hit ' + pm.chance + '% of past brackets (unconditional, not setup-matched).' : '';
     var planTxt = 'Plan (' + dirW + '): trigger close ' + (pm.dir > 0 ? 'above ' : 'below ') + fmtPriceTxt(pm.trigger, cur) + ', stop-loss ' + fmtPriceTxt(pm.stop, cur) + ', target ' + fmtPriceTxt(pm.target1, cur) + ', reward:risk 1:' + Number(rr).toFixed(1) + '.' + chanceTxt;
     if (plan.biased && (pm.chance == null || pm.chance >= 45)) add('plan', 'Entry, stop-loss & reward:risk', 'pass', planTxt + ' Never enter without the stop and position size.');
     else if (!plan.biased) add('plan', 'Entry, stop-loss & reward:risk', 'warn', 'No confirmed direction — ' + planTxt + ' Wait for the breakout trigger (or no trade).');
@@ -5212,7 +5212,17 @@ function showChartMsg(msg) {
   if (!msg) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false; el.innerHTML = msg;
 }
-function loadSymbol(mode, symbol, tf, silent, retryStage) {
+function isTransientLoadError(err) {
+  var m = String((err && err.message) || err || '');
+  if (/invalid symbol|HTTP 400|HTTP 404|not found|unsupported symbol/i.test(m)) return false;
+  return /HTTP (429|5\d\d)|abort|timeout|timed out|network|failed to fetch|all routes failed|all stock data routes|unavailable|not enough candles|load failed/i.test(m);
+}
+function mcxSessionOpen(nowMs) {
+  var ist = new Date(new Date(nowMs || Date.now()).toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  var dow = ist.getDay(), mins = ist.getHours() * 60 + ist.getMinutes();
+  return dow >= 1 && dow <= 5 && mins >= 540 && mins <= 1410; // 09:00-23:30 IST, holidays excepted
+}
+function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
   symbol = normalizeSymbol(mode, symbol);
   var prevKey = S.mode + '|' + S.symbol + '|' + S.tf;
   // close crypto WS stream when switching away from crypto or to another coin
@@ -5272,7 +5282,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     }
     if (data.meta.tfNotice) toast(data.meta.tfNotice);
     showChartMsg(null);
-    renderAll();
+    try { renderAll(); } catch (re) { console.error('render', re); toast('Data loaded — display refresh issue, tap Refresh if panels look stale.'); }
     // Pull persistent server memory, re-apply context once it arrives, then
     // push newly resolved closed-candle forecasts (deduped by signoff/model).
     refreshAiMemory().then(function (mem) {
@@ -5324,6 +5334,15 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
       var suffix = stage === 0 ? '.NS' : stage === 1 ? '.BO' : null;
       if (suffix) { toast('Trying ' + symbol + suffix + '…'); loadSymbol('stock', symbol + suffix, tf, false, stage + 1); return; }
     }
+    // Refresh/deep-link transient failure (proxy busy, 429, timeout, weekend
+    // empty window): symbol exists but first fetch died — auto-retry twice
+    // with backoff instead of a dead "Could not load" on page refresh.
+    if ((attempt || 0) < 2 && isTransientLoadError(err)) {
+      var wait = 1500 * ((attempt || 0) + 1);
+      showChartMsg('⏳ Data source busy — retrying ' + esc(symbol) + ' (' + ((attempt || 0) + 2) + '/3)…');
+      setTimeout(function () { if (loadId === S._loadId) loadSymbol(mode, symbol, tf, silent, retryStage, (attempt || 0) + 1); }, wait);
+      return;
+    }
     S._loading = false;
     console.error(err);
     showSymbolNotFound(mode, symbol, err && err.message);
@@ -5347,7 +5366,7 @@ function syncLiveQuote() {
       });
     var restBybit = bybitTicker(sym).then(function (t) {
       if (!t || !t.price) throw new Error('empty');
-      return { price: t.price, time: Date.now(), prevClose: t.prevClose, high: t.high, low: t.low, vol: t.vol, source: 'Bybit 1s' };
+      return { price: t.price, time: t.time || Date.now(), prevClose: t.prevClose, high: t.high, low: t.low, vol: t.vol, source: 'Bybit 1s' };
     });
     return raceFirst([function () { return restBinance; }, function () { return restBybit; }])
       .then(function (q) {
@@ -5358,10 +5377,12 @@ function syncLiveQuote() {
   if (mode === 'mcom') {
     S._quoteInFlight = true;
     return fetchMcomQuote(sym).then(function (tv) {
-      if (tv && tv.close != null && isFinite(+tv.close) && S.mode === mode && S.symbol === sym) {
-        var prevClose = (tv.change != null && isFinite(+tv.change)) ? (+tv.close / (1 + (+tv.change) / 100)) : null;
-        applyLiveTick(+tv.close, Date.now(), { source: 'TV MCX 1s', prevClose: prevClose, high: tv.high, low: tv.low });
-      }
+      if (!(tv && tv.close != null && isFinite(+tv.close) && S.mode === mode && S.symbol === sym)) return;
+      // Never fabricate freshness: delayed TV quote or closed MCX session
+      // (weekend/holiday) must not re-stamp Friday close as a live tick.
+      if (tv.delayed || !mcxSessionOpen()) { setLiveBadge(mcxSessionOpen() ? 'DELAYED · MCX' : 'CLOSED / STALE · MCX'); return; }
+      var prevClose = (tv.change != null && isFinite(+tv.change)) ? (+tv.close / (1 + (+tv.change) / 100)) : null;
+      applyLiveTick(+tv.close, Date.now(), { source: 'TV MCX 1s', prevClose: prevClose, high: tv.high, low: tv.low });
     }).catch(function () {}).then(finishQuote);
   }
   // Stocks & Indices: sync from Yahoo's live exchange quote first (it carries the
@@ -5727,6 +5748,8 @@ function renderAlerts() {
 }
 function checkAlerts(price, mode, symbol, currency) {
   if (price == null) return;
+  // Stale/closed-market price must not fire AND delete a price alert.
+  if ((!mode || mode === S.mode) && (!symbol || symbol === S.symbol) && S.mode !== 'crypto' && S.lastTickAt && Date.now() - S.lastTickAt > 15 * 60 * 1000) return;
   mode = mode || S.mode; symbol = symbol || S.symbol;
   var fired = [];
   S.alerts = S.alerts.filter(function (a) {
@@ -6239,13 +6262,15 @@ function fetchQuoteFor(mode, symbol) {
     ]).catch(function () { return null; });
   }
   if (mode === 'mcom') {
+    if (!mcxSessionOpen()) return Promise.resolve(null); // closed MCX: Friday close must not fire alerts
     return fetchMcomQuote(symbol).then(function (tv) {
+      if (tv && tv.delayed) return null;
       var v = tv && +tv.close; return isFinite(v) && v > 0 ? v : null;
     }).catch(function () { return null; });
   }
   return raceFirst([
     function () { return yahooQuote(symbol).then(function (q) { if (!q || !isFinite(q.price)) throw new Error('empty'); return { price: q.price, time: q.time || null }; }); },
-    function () { return tvStockQuote(symbol).then(function (tv) { if (!tv || tv.delayed || !isFinite(tv.price)) throw new Error('delayed/empty'); return { price: tv.price, time: Date.now() }; }); }
+    function () { return tvStockQuote(symbol).then(function (tv) { if (!tv || tv.delayed || !isFinite(tv.price)) throw new Error('delayed/empty'); return { price: tv.price, time: null }; }); } // scanner has no tick time; never fabricate
   ]).then(function (r) {
     // Closed market / dead feed: a Friday-close price must not fire
     // stop/target/price alerts all weekend. Fresh ticks on reopen will.
@@ -6265,8 +6290,12 @@ function watcherTargets() {
 }
 function runPositionWatcher() {
   if (S._watcherInFlight) return Promise.resolve();
+  // Include the on-screen symbol too: with refresh 60s/Off the main poll
+  // may not check a marked position for a minute (or never). Skip only
+  // when a fresh tick (<6s) just covered it.
   var targets = watcherTargets().filter(function (t) {
-    return !(t.mode === S.mode && t.symbol === S.symbol && !document.hidden && !S.paused);
+    var onScreen = t.mode === S.mode && t.symbol === S.symbol && !document.hidden && !S.paused;
+    return !(onScreen && S.lastTickAt && Date.now() - S.lastTickAt < 6000);
   });
   if (!targets.length) return Promise.resolve();
   S._watcherInFlight = true;
@@ -6348,7 +6377,7 @@ function renderVerdict(state, dir, why) {
   var lowConf = S.chances && /low/i.test(String(S.chances.confidence || ''));
   var verdict, cls;
   if (/data stale/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — stale data'; cls = 'notrade'; }
-  else if (/TRIGGERED/.test(state) && conf != null && conf >= 53 && !lowConf) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
+  else if (/TRIGGERED/.test(state) && conf != null && conf >= 53 && !lowConf && (!(S.tradePlan && S.tradePlan.main) || S.tradePlan.main.chance == null || S.tradePlan.main.chance >= 45)) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
   else { verdict = '⏳ AI VERDICT: WAIT' + (dir ? ' — watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
   el.className = 'aipill ' + cls;
   var short = cls.indexOf('take') === 0 ? '✅ TAKE ' + (dir > 0 ? 'BUY' : 'SELL')
@@ -6419,7 +6448,7 @@ function renderIntradayCard() {
     row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', '<span id="mpTrigVal">' + fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away</span> · now <span id="mpNowPrice">' + fmtPriceTxt(price, cur) + '</span>') +
     row(hasPos ? 'Your stop-loss (' + posSide + ' position, exit if hit)' : 'Stop-loss (exit if hit)', fmtPriceTxt(dispStop, cur)) +
     row(hasPos ? 'Your Target 1 / Target 2 (' + posSide + ')' : 'Target 1 / Target 2', fmtPriceTxt(dispT1, cur) + ' / ' + fmtPriceTxt(dispT2, cur)) +
-    row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · past similar setups hit target ' + main.chance + '%' : '')) +
+    row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · unconditional past bracket hit-rate (not setup-matched) ' + main.chance + '%' : '')) +
     (vwap ? row('VWAP', fmtPriceTxt(vwap, cur) + (price >= vwap ? ' · price above (buyers intraday)' : ' · price below (sellers intraday)')) : '') +
     (cpr ? row('CPR (TC / Pivot / BC)', fmtPriceTxt(cpr.TC, cur) + ' / ' + fmtPriceTxt(cpr.P, cur) + ' / ' + fmtPriceTxt(cpr.BC, cur) + (price > cpr.TC ? ' · above CPR' : price < cpr.BC ? ' · below CPR' : ' · inside CPR = range, avoid breakout entries')) : '') +
     (function () {
@@ -6911,7 +6940,7 @@ window.MP = {
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S,
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
-  intradayDecision: intradayDecision, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
+  intradayDecision: intradayDecision, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
   checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
   wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote,
   tvStockQuote: tvStockQuote, tvTickerFor: tvTickerFor, marketBadgeText: marketBadgeText, fmtPrice: fmtPrice, STOCK_UNIVERSE: STOCK_UNIVERSE, RENAMED_TICKERS: RENAMED_TICKERS, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose

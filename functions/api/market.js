@@ -6,19 +6,25 @@
 
 const YAHOO_HOSTS = /^(query1|query2)\.finance\.yahoo\.com$/;
 
+const ALLOWED_ORIGINS = new Set(["natwarrathore.in", "www.natwarrathore.in", "natwar-creative-world.pages.dev"]);
+function originOk(request) {
+  const o = request.headers.get("origin") || request.headers.get("referer") || "";
+  try { return ALLOWED_ORIGINS.has(new URL(o).hostname); } catch { return false; }
+}
 export async function onRequestGet({ request }) {
+  if (!originOk(request)) return new Response("Forbidden origin", { status: 403 });
   const target = new URL(request.url).searchParams.get("url");
   if (!target) return new Response("Missing url", { status: 400 });
 
   let parsed;
   try { parsed = new URL(target); } catch { return new Response("Invalid url", { status: 400 }); }
-  if (parsed.protocol !== "https:" || !YAHOO_HOSTS.test(parsed.hostname) || parsed.port || parsed.username || parsed.password || !/^\/v[0-9]+\/finance\//.test(parsed.pathname)) {
+  if (parsed.protocol !== "https:" || !YAHOO_HOSTS.test(parsed.hostname) || parsed.port || parsed.username || parsed.password || !/^\/(v8\/finance\/chart\/|v1\/finance\/search$)/.test(parsed.pathname)) {
     return new Response("Only Yahoo Finance hosts are allowed", { status: 403 });
   }
 
   let upstream;
   try {
-    upstream = await fetch(parsed.toString(), {
+    upstream = await fetch(parsed.toString(), { signal: AbortSignal.timeout(8000),
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
         "Accept": "application/json,text/plain,*/*",
