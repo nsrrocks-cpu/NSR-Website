@@ -6,6 +6,8 @@
  * keyword sentiment only — labelled as such, never a trading signal
  * on its own; the AI learns its measured value via the `sent`
  * specialist bucket before it can move odds. */
+import { rateLimit } from "./_guard.js";
+
 const POS = ['surge','rally','jump','gain','rise','bullish','beat','record','profit','growth','soar','climb','upbeat','upgrade','buyback','dividend','approve','win','strong','boost','high','optimis'];
 const NEG = ['fall','drop','plunge','loss','selloff','bearish','miss','warning','slump','cut','downgrade','lawsuit','fraud','crash','decline','weak','risk','debt','fine','probe','low','pessimis'];
 export function sentimentOf(text) {
@@ -35,7 +37,9 @@ export function parseRss(xml) {
     const b = m[1];
     const get = (tag) => { const x = b.match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>')); return x ? decode(x[1]) : ''; };
     const title = get('title'); if (!title) continue;
-    out.push({ title, link: get('link') || '#', date: get('pubDate'), source: get('source'), sent: sentimentOf(title) });
+    const rawLink = get('link') || '#';
+    out.push({ title: title.slice(0, 300), link: /^https:\/\//i.test(rawLink) ? rawLink.slice(0, 500) : '#',
+      date: get('pubDate').slice(0, 64), source: get('source').slice(0, 80), sent: sentimentOf(title) });
   }
   return out;
 }
@@ -74,7 +78,8 @@ async function fetchGdelt(q) {
   if (!r.ok) throw new Error('GDELT HTTP ' + r.status);
   const j = await r.json();
   const items = (j.articles || []).slice(0, 14).map(a => ({
-    title: a.title || '', link: a.url || '#', date: a.seendate || '', source: a.domain || '',
+    title: String(a.title || '').slice(0, 300), link: /^https:\/\//i.test(a.url || '') ? String(a.url).slice(0, 500) : '#',
+    date: String(a.seendate || '').slice(0, 64), source: String(a.domain || '').slice(0, 80),
     sent: sentimentOf(a.title) })).filter(a => a.title);
   if (!items.length) throw new Error('GDELT empty');
   return { items, source: 'GDELT' };
@@ -83,7 +88,9 @@ export async function onRequestGet(context) { try { return await handleNews(cont
 async function handleNews(context) {
   const { request } = context;
   if (!originAllowed(request)) return json({ ok: false, error: 'origin not allowed' }, 403);
-  const q = (new URL(request.url).searchParams.get('q') || '').trim().slice(0, 80);
+  const limited = rateLimit(request, 'mp-news', 60, 60000);
+  if (limited) return limited;
+  const q = (new URL(request.url).searchParams.get('q') || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
   if (!q) return json({ ok: false, error: 'missing q' }, 400);
   const cache = (typeof caches !== 'undefined' && caches.default) ? caches.default : null;
   const cacheKey = new Request('https://natwarrathore.in/api/mp-news?q=' + encodeURIComponent(q.toLowerCase()));

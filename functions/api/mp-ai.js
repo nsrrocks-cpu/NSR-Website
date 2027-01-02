@@ -14,6 +14,8 @@
 
    Predictions are frozen when first stored for a candle timestamp — a later
    reload can never rewrite a past forecast after seeing its outcome. */
+import { rateLimit } from "./_guard.js";
+
 
 const PREFIX = "mp-ai:v2:";
 const GLOBAL_KEY = PREFIX + "global";
@@ -1278,6 +1280,8 @@ async function readSpeedState(kv, mode, symbol, tf) {
 }
 
 export async function onRequestGet({ request, env }) {
+  const limitedGet = rateLimit(request, "mp-ai-get", 180, 60000);
+  if (limitedGet) return limitedGet;
   const sp = new URL(request.url).searchParams;
   const mode = normMode(sp.get("mode"));
   const symbol = normSymbol(sp.get("symbol"), mode);
@@ -1325,6 +1329,8 @@ function sameOrigin(request) {
 }
 
 export async function onRequestPost({ request, env }) {
+  const limitedPost = rateLimit(request, "mp-ai-post", 30, 60000);
+  if (limitedPost) return limitedPost;
   if (!sameOrigin(request)) return json({ ok: false, error: "Forbidden origin" }, 403);
   const kv = getKV(env);
   const declared = Number(request.headers.get("content-length") || 0);

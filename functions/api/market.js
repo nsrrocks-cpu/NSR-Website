@@ -4,6 +4,8 @@
    it server-side. Only query1/query2.finance.yahoo.com may be proxied.
    No edge or browser caching so 1-second live sync always receives fresh quotes. */
 
+import { rateLimit } from "./_guard.js";
+
 const YAHOO_HOSTS = /^(query1|query2)\.finance\.yahoo\.com$/;
 
 const ALLOWED_ORIGINS = new Set(["natwarrathore.in", "www.natwarrathore.in", "natwar-creative-world.pages.dev"]);
@@ -13,6 +15,8 @@ function originOk(request) {
 }
 export async function onRequestGet({ request }) {
   if (!originOk(request)) return new Response("Forbidden origin", { status: 403 });
+  const limited = rateLimit(request, "mp-market", 240, 60000);
+  if (limited) return limited;
   const target = new URL(request.url).searchParams.get("url");
   if (!target) return new Response("Missing url", { status: 400 });
 
@@ -33,7 +37,7 @@ export async function onRequestGet({ request }) {
       cf: { cacheTtl: 0, cacheEverything: false }
     });
   } catch (err) {
-    return new Response("Upstream fetch failed: " + (err?.message || "unknown"), { status: 502 });
+    return new Response("Upstream fetch failed", { status: 502 });
   }
 
   const buf = await upstream.arrayBuffer();
@@ -41,7 +45,8 @@ export async function onRequestGet({ request }) {
   return new Response(buf, {
     status: upstream.status,
     headers: {
-      "content-type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+      "content-type": "application/json; charset=utf-8",
+      "x-content-type-options": "nosniff",
       "cache-control": "no-store, no-cache, must-revalidate",
       "pragma": "no-cache"
     }

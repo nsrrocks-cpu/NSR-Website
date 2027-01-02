@@ -404,7 +404,7 @@ var S = {
   simpleView: storage('mp_simpleView2', true), /* Simple first by default; new key so an old OFF does not hide it */
   settings: {
     brand: (function () { var v = storage('mp_brand', ''); return typeof v === 'string' && v ? v : 'MarketPulse'; })(),
-    proxy: (function () { var v = storage('mp_proxy', ''); return typeof v === 'string' ? v : ''; })(),
+    proxy: (function () { var v = storage('mp_proxy', ''); return (typeof v === 'string' && /^https:\/\//i.test(v)) ? v.slice(0, 300) : ''; })(),
     refresh: storage('mp_refresh4', 1),
     theme: storage('mp_theme', 'dark')
   }
@@ -8090,8 +8090,10 @@ function init() {
   $('settingsModal').addEventListener('click', function (ev) { if (ev.target === $('settingsModal')) closeModal('settingsModal'); });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { if ($('helpModal') && !$('helpModal').hidden) closeModal('helpModal'); if ($('settingsModal') && !$('settingsModal').hidden) closeModal('settingsModal'); } });
   $('saveSettings').addEventListener('click', function () {
-    S.settings.brand = $('brandInput').value.trim() || 'MarketPulse';
-    S.settings.proxy = $('proxyInput').value.trim();
+    S.settings.brand = $('brandInput').value.trim().slice(0, 60) || 'MarketPulse';
+    var proxyVal = $('proxyInput').value.trim();
+    if (proxyVal && !/^https:\/\//i.test(proxyVal)) { toast('Proxy URL must start with https:// — not saved'); return; }
+    S.settings.proxy = proxyVal.slice(0, 300);
     S.settings.refresh = +$('refreshSel').value;
     save('mp_brand', S.settings.brand); save('mp_proxy', S.settings.proxy); save('mp_refresh4', S.settings.refresh);
     applyBrand(); $('settingsModal').hidden = true;

@@ -15,6 +15,7 @@
  * otherwise the Cache API + a short browser cache. The archive file is
  * fetched at most a few times a day per symbol, never per page view. */
 
+import { rateLimit } from "./_guard.js";
 import { fetchOptionsEod, optionsFreshness, istTodayIso, OPTIONS_SYMBOLS } from "../../worker/src/options.js";
 
 const KV_PREFIX = "mp-options:v1:";
@@ -65,6 +66,8 @@ function payload(symbol, bundle, fetchedAt, servedFrom) {
 
 export async function onRequestGet({ request, env }) {
   if (!originAllowed(request)) return json({ ok: false, error: "Forbidden origin" }, 403);
+  const limited = rateLimit(request, "mp-options", 120, 60000);
+  if (limited) return limited;
   const sp = new URL(request.url).searchParams;
   const symbol = String(sp.get("symbol") || "").trim().toUpperCase();
   if (!OPTIONS_SYMBOLS.includes(symbol)) {

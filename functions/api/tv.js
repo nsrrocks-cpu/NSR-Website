@@ -3,6 +3,8 @@
    quotes (GET) from scanner.tradingview.com with zero caching so the browser
    gets fresh exchange ticks every second without CORS or Origin header issues. */
 
+import { rateLimit } from "./_guard.js";
+
 const ALLOWED_MARKETS = new Set(["india", "america"]);
 
 function jsonNoStore(body, status = 200) {
@@ -24,6 +26,8 @@ function originOk(request) {
 }
 export async function onRequestGet({ request }) {
   if (!originOk(request)) return jsonNoStore(JSON.stringify({ error: "Forbidden origin" }), 403);
+  const limited = rateLimit(request, "mp-tv", 240, 60000);
+  if (limited) return limited;
   const sp = new URL(request.url).searchParams;
   const symbol = (sp.get("symbol") || "").trim();
   const fields = (sp.get("fields") || "close,change,high,low,volume").trim();
@@ -42,14 +46,18 @@ export async function onRequestGet({ request }) {
       },
       cf: { cacheTtl: 0, cacheEverything: false }
     });
-    return jsonNoStore(await upstream.text(), upstream.status);
+    const text = await upstream.text();
+    if (text.length > 1024 * 1024) return jsonNoStore(JSON.stringify({ error: "Upstream response too large" }), 502);
+    return jsonNoStore(text, upstream.status);
   } catch (err) {
-    return jsonNoStore(JSON.stringify({ error: err?.message || "Upstream failed" }), 502);
+    return jsonNoStore(JSON.stringify({ error: "Upstream failed" }), 502);
   }
 }
 
 export async function onRequestPost({ request }) {
   if (!originOk(request)) return jsonNoStore(JSON.stringify({ error: "Forbidden origin" }), 403);
+  const limited = rateLimit(request, "mp-tv", 240, 60000);
+  if (limited) return limited;
   const market = (new URL(request.url).searchParams.get("market") || "india").toLowerCase();
   if (!ALLOWED_MARKETS.has(market)) {
     return jsonNoStore(JSON.stringify({ error: "Market not allowed" }), 403);
@@ -78,8 +86,10 @@ export async function onRequestPost({ request }) {
       body: safeBody,
       cf: { cacheTtl: 0, cacheEverything: false }
     });
-    return jsonNoStore(await upstream.text(), upstream.status);
+    const text = await upstream.text();
+    if (text.length > 1024 * 1024) return jsonNoStore(JSON.stringify({ error: "Upstream response too large" }), 502);
+    return jsonNoStore(text, upstream.status);
   } catch (err) {
-    return jsonNoStore(JSON.stringify({ error: err?.message || "Upstream failed" }), 502);
+    return jsonNoStore(JSON.stringify({ error: "Upstream failed" }), 502);
   }
 }
