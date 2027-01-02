@@ -1371,8 +1371,8 @@ async function runSpeedShard(env, now) {
   // 144 minutes and resolves every closed candle since its last visit,
   // so unique lessons/hour is unchanged — only latency grows.
   const half = Math.floor(minuteIdx / SPEED_SHARDS) % 2;
-  const symbols = SPEED_SYMBOLS.filter((s) => speedShardOf(s) === shardIdx &&
-    (Array.from(s).reduce((a, ch) => a + ch.charCodeAt(0), 0) % 2) === half);
+  const symbols = SPEED_SYMBOLS.filter((s) => speedShardOf(s) === shardIdx)
+    .filter((s, i) => i % 2 === half);
   const key = "mp-speed:v1:shard:" + shardIdx;
   let state = { v: 1, updatedAt: 0, symbols: {} };
   const raw = await kv.get(key);
