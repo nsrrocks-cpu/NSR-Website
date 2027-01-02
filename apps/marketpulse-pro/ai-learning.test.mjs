@@ -405,6 +405,25 @@ t('taxonomy bucket match: worker pattern name hits patternStats directly', () =>
 });
 
 // async: POST caps/validation + worker corrupt-KV lane abort (no put)
+
+// Round 5 session-phase blend: validated only, no lookahead
+t('phaseOf: India open/mid/close + crypto blocks', () => {
+  const ist=(h,m)=>Date.UTC(2027,0,4,h-5,m-30);
+  assert.strictEqual(F.phaseOf(ist(9,30),'stock'),'open');
+  assert.strictEqual(F.phaseOf(ist(12,0),'stock'),'mid');
+  assert.strictEqual(F.phaseOf(ist(15,0),'stock'),'close');
+  assert.strictEqual(F.phaseOf(ist(20,0),'stock'),'off');
+  assert.strictEqual(F.phaseOf(Date.UTC(2027,0,4,13,0),'crypto'),'utc2');
+});
+t('phaseBlendStats: enables only when walk-forward beats ungated >1pp', () => {
+  const recs=[]; let t0=Date.UTC(2026,11,1,4,0); // 09:30 IST open phase
+  for(let d=0;d<40;d++){ for(let i=0;i<10;i++){ recs.push({t:t0+d*86400000+i*300000,p:0.45,y:1}); recs.push({t:t0+d*86400000+3*3600000+i*300000,p:0.55,y:0}); } }
+  const r=F.phaseBlendStats(recs,'stock');
+  assert(r && r.acc>r.ungatedAcc+1, JSON.stringify(r));
+  const flat=[]; for(let d=0;d<40;d++){ for(let i=0;i<10;i++){ flat.push({t:t0+d*86400000+i*300000,p:0.55,y:i%2}); } }
+  assert.strictEqual(F.phaseBlendStats(flat,'stock'),null);
+});
+
 (async () => {
   const mkReq = (body, headers) => ({
     headers: { get: (h) => (headers || {})[h.toLowerCase()] || null },

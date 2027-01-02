@@ -690,6 +690,15 @@ function fullSessionView(candles, mode, symbol, tf) {
     postClose: indian && lp.min >= 930
   };
 }
+function sessionPhase(t, mode) {
+  if (mode === 'crypto') return 'utc' + Math.floor(new Date(t).getUTCHours() / 6);
+  var min = istParts(t).min;
+  if (mode === 'mcom') return min < 1020 ? 'mcx-morning' : 'mcx-evening';
+  if (min >= 555 && min < 615) return 'open';
+  if (min >= 615 && min < 870) return 'mid';
+  if (min >= 870 && min <= 930) return 'close';
+  return 'off';
+}
 function sessionCoverageText(v, tf) {
   if (!v || !v.count) return '';
   var hm = function (min) { var h = Math.floor(min / 60), m = min % 60; return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; };
@@ -3740,7 +3749,21 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
       }
     }
   }
-  adj = clamp(adj, (blendApplied || interApplied) ? -0.13 : -0.05, (blendApplied || interApplied) ? 0.13 : 0.05);
+  // Round 5 session-phase blend: applied ONLY when server walk-forward
+  // validation on this symbol beat ungated by >1pp (mem.phaseBlend).
+  var phaseApplied = false;
+  if (mem.phaseBlend && mem.phaseStats && mem.baseUp != null && isFinite(mem.baseUp)) {
+    var phKey = sessionPhase(Date.now(), S.mode);
+    var phStat = phKey !== 'off' ? mem.phaseStats[phKey] : null;
+    if (phStat && phStat.n >= 30 && phStat.upPct != null) {
+      var phAdj = clamp(((phStat.upPct - mem.baseUp) / 100) * 0.6 * (phStat.n / (phStat.n + 30)), -0.05, 0.05);
+      if (Math.abs(phAdj) >= 0.001) {
+        adj += phAdj; phaseApplied = true;
+        parts.push('session-time lean from past results, checked on old data (' + (phAdj >= 0 ? '+' : '') + (phAdj * 100).toFixed(1) + ' points)');
+      }
+    }
+  }
+  adj = clamp(adj, (blendApplied || interApplied || phaseApplied) ? -0.13 : -0.05, (blendApplied || interApplied || phaseApplied) ? 0.13 : 0.05);
   var applied = Math.abs(adj) >= 0.002;
   var pOut = clamp(base + (applied ? adj : 0), 0.03, 0.97);
   // Recent-drift shrink: poor last-20 form (<45%) means regime may have
@@ -7798,7 +7821,7 @@ window.MP = {
   cprPivots: cprPivots, camarillaPivots: camarillaPivots, fibPivots: fibPivots,
   roundStep: roundStep, roundNumberLevels: roundNumberLevels, buildConfluence: buildConfluence,
   aggregatePeriods: aggregatePeriods, previousDayFromDaily: previousDayFromDaily, previousPeriodFromDaily: previousPeriodFromDaily,
-  isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, fullSessionView: fullSessionView, sessionCoverageText: sessionCoverageText, INDEX_ALIASES: INDEX_ALIASES,
+  isIndianSymbol: isIndianSymbol, istDayKey: istDayKey, fullSessionView: fullSessionView, sessionPhase: sessionPhase, sessionCoverageText: sessionCoverageText, INDEX_ALIASES: INDEX_ALIASES,
   normalizeTf: normalizeTf, parseYahoo: parseYahoo, fmtPriceTxt: fmtPriceTxt, chances: computeChances, suggestions: makeSuggestions,
   aiModel: trainAiModel, getAiModel: getAiModel, aiFeatures: aiFeatureAt, aiFeatureNames: AI_FEATURE_NAMES, aiHasEdge: aiHasEdge, aiGateProb: aiGateProb, tradePlan: buildTradePlan, pricePrediction: pricePrediction, predictCandleAt: predictCandleAt,
   aiMemoryAdjust: aiMemoryAdjust, aiMemoryPlainText: aiMemoryPlainText, aiMemoryKeyFor: aiMemoryKeyFor, collectResolvedAiRecords: collectResolvedAiRecords, aiRegimeAt: aiRegimeAt, workerPatternAt: workerPatternAt, workerRegimeAt: workerRegimeAt, normalizeSymbol: normalizeSymbol, bybitTicker: bybitTicker, bybitAllTickers: bybitAllTickers, liveTakeOk: liveTakeOk, renderVerdict: renderVerdict,
