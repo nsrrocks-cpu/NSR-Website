@@ -1322,17 +1322,21 @@ function parseBinanceKlines(rows) {
 }
 async function fetchSpeedCandles(symbol) {
   const gatePair = symbol.replace(/(USDT|USDC|TRY)$/, "_$1");
+  // Gate first: measured 2027-01-02 it answers where Bybit (403) and
+  // Binance (451/403) block this region, and every failed source burns
+  // one of the Worker's ~50 subrequests per invocation — trying blocked
+  // venues first starved the shard before Gate was reached.
   const sources = [
-    ["Bybit", "https://api.bybit.com/v5/market/kline?category=spot&symbol=" +
-      encodeURIComponent(symbol) + "&interval=1&limit=1000", parseBybitKlines],
     ["Gate", "https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=" +
       encodeURIComponent(gatePair) + "&interval=1m&limit=1000", parseGateKlines],
     ["MEXC", "https://api.mexc.com/api/v3/klines?symbol=" +
       encodeURIComponent(symbol) + "&interval=1m&limit=1000", parseBinanceKlines],
+    ["Bybit", "https://api.bybit.com/v5/market/kline?category=spot&symbol=" +
+      encodeURIComponent(symbol) + "&interval=1&limit=1000", parseBybitKlines],
     ["Binance", "https://data-api.binance.vision/api/v3/klines?symbol=" +
       encodeURIComponent(symbol) + "&interval=1m&limit=1000", parseBinanceKlines]
   ];
-  let lastErr = null;
+  const errs = [];
   for (const [name, url, parse] of sources) {
     try {
       const res = await fetch(url,
@@ -1344,9 +1348,9 @@ async function fetchSpeedCandles(symbol) {
         .sort((a, b) => a.t - b.t);
       if (candles.length < 120) throw new Error(name + " too few candles: " + candles.length);
       return candles;
-    } catch (e) { lastErr = e; }
+    } catch (e) { errs.push(String((e && e.message) || e)); }
   }
-  throw lastErr || new Error("speed candle fetch failed");
+  throw new Error(errs.join("; ") || "speed candle fetch failed");
 }
 /* Learn one shard: fetch each symbol once, derive all its timeframes,
  * merge frozen records into packed state, one KV put for the shard.
