@@ -454,6 +454,16 @@ function patternGateBlocked(patPrior, overallAcc) {
   return shrunkAcc < 0.48;
 }
 
+/* Round 3 losing-symbol conditional blend (same rule as page): when the
+ * running hit rate on 200+ earlier records is under 49%, correct the lean
+ * toward measured pattern/regime up-rates vs the running base up-rate.
+ * Simulation: helps losers (BTC 46.8->50.0), hurts winners — losers only. */
+function losingBlendAdj(stat, baseUp, k, cap) {
+  if (!stat || stat.n < 12 || baseUp == null || !isFinite(baseUp)) return 0;
+  const edge = stat.up / stat.n - baseUp;
+  return Math.max(-cap, Math.min(cap, edge * k * (stat.n / (stat.n + 30))));
+}
+
 function baseRateUp(candles, i, lookback = 60) {
   let up = 0, n = 0;
   for (let k = Math.max(1, i - lookback + 1); k <= i; k++) {
@@ -526,7 +536,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
   const weights = PRIOR_WEIGHTS.slice();
   const patStats = {}, regStats = {};
   const recentHits = []; // last-20 outcomes for drift shrink (past only)
-  let nSeen = 0, totalHits = 0; // running symbol hit rate (past only, pattern-gate prior)
+  let nSeen = 0, totalHits = 0, totalUp = 0; // running hit/base rates (past only)
   for (let i = 50; i + 1 < candles.length; i++) {
     const cur = candles[i], nx = candles[i + 1];
     if (nx.t + tfMs > nowMs) continue; // outcome candle still forming
@@ -553,8 +563,15 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     }
     // Predict FIRST with everything learned so far (out-of-sample).
     let p = predictUp(candles, i, weights);
-    p += groupBias(patStats[pat], 0.025);
-    p += groupBias(regStats[reg], 0.02);
+    const losingSymbol = nSeen >= 200 && totalHits / nSeen < 0.49;
+    if (losingSymbol) {
+      const baseUpRun = totalUp / nSeen;
+      p += losingBlendAdj(patStats[pat], baseUpRun, 0.8, 0.08);
+      p += losingBlendAdj(regStats[reg], baseUpRun, 0.4, 0.05);
+    } else {
+      p += groupBias(patStats[pat], 0.025);
+      p += groupBias(regStats[reg], 0.02);
+    }
     if (bucket && Array.isArray(priorRecords)) {
       let n = 0, up = 0;
       for (const r of priorRecords) {
@@ -582,7 +599,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     const regPrior = regStats[reg];
     const regGate = !!(regPrior && regPrior.n >= 100 && regPrior.hits / regPrior.n < 0.48);
     const patGate = patternGateBlocked(patStats[pat], nSeen ? totalHits / nSeen : null);
-    if (regGate || patGate) {
+    if ((regGate || patGate) && !losingSymbol) { // blend already corrected the lean; don't shrink it away
       p = 0.5 + (p - 0.5) * 0.35;
     }
     p = Math.round(Math.max(0.35, Math.min(0.65, p)) * 10000) / 10000;
@@ -602,6 +619,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     // immediately improves (or corrects) the next prediction.
     learnStep(weights, feats, y, nSeen);
     nSeen += 1;
+    totalUp += y;
     if ((p >= 0.5 ? 1 : 0) === y) totalHits += 1;
     const ps = patStats[pat] || (patStats[pat] = { n: 0, up: 0, hits: 0 });
     ps.n += 1; ps.up += y; if ((p >= 0.5 ? 1 : 0) === y) ps.hits += 1;
@@ -1218,4 +1236,4 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { learnFromCandles, driftShrink, patternGateBlocked, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };
+export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };

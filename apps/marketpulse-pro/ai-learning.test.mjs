@@ -267,6 +267,48 @@ t('selective stats: coverage floor rejects abstention gaming', () => {
   assert.strictEqual(st.selective, null);
 });
 
+// ---- hit-ratio round 3: losing-symbol conditional blend ----
+t('blend: losing symbol lean flips toward measured up-rate, TAKE blocked', () => {
+  // BTC-like: acc 47%, strong-bear next candle up 63.6% while model leans down.
+  const mem = { n: 1200, acc: 47, calBias: 0, baseUp: 48.9, auc: 0.462, recent: { n: 20, acc: 55 },
+    patternStats: { 'strong-bear': { n: 110, up: 70, upPct: 63.6, hits: 40, acc: 36.4 } },
+    regimeStats: { range: { n: 300, up: 129, upPct: 43, hits: 129, acc: 43 } } };
+  const out = MP.aiMemoryAdjust(0.45, mem, 'Strong Bear', 'range');
+  assert.strictEqual(out.blendApplied, true);
+  assert.ok(out.p > 0.5, 'lean corrected up: ' + out.p);
+  assert.strictEqual(out.gateBlocked, true, 'TAKE still blocked');
+});
+t('blend: winning symbol keeps weak nudge, no blend, not blocked', () => {
+  const mem = { n: 1200, acc: 51.2, calBias: 0, baseUp: 49.7, auc: 0.501, recent: { n: 20, acc: 55 },
+    patternStats: { 'strong-bear': { n: 110, up: 70, upPct: 63.6, hits: 40, acc: 36.4 } },
+    regimeStats: { bullTrend: { n: 404, up: 210, upPct: 52, hits: 213, acc: 52.7 } } };
+  const out = MP.aiMemoryAdjust(0.44, mem, 'Strong Bear', 'bullTrend');
+  assert.strictEqual(out.blendApplied, false);
+  assert.ok(out.p < 0.5, 'lean not flipped by blend: ' + out.p);
+});
+t('blend: worker helper caps + min sample', () => {
+  assert.ok(W.losingBlendAdj({ n: 110, up: 70 }, 0.489, 0.8, 0.08) > 0.05);
+  assert.strictEqual(W.losingBlendAdj({ n: 11, up: 11 }, 0.5, 0.8, 0.08), 0, 'n<12');
+  assert.ok(W.losingBlendAdj({ n: 10000, up: 10000 }, 0, 0.8, 0.08) <= 0.08, 'cap');
+});
+t('blend stats: walk-forward beats ungated on losing symbol, no lookahead', () => {
+  // Model always calls down (p=0.44) after strong-bear, but next candle is
+  // up 2 of 3 times -> losing symbol; blend should flip lean and win.
+  const recs = [];
+  for (let i = 0; i < 900; i++) {
+    if (i % 2 === 0) recs.push({ t: 1700000000000 + i * 900000, p: 0.44, y: i % 6 === 0 ? 0 : 1, b: 0.5, pat: 'strong-bear', reg: 'range' });
+    else recs.push({ t: 1700000000000 + i * 900000, p: 0.56, y: 0, b: 0.5, pat: 'inside-bar', reg: 'range' });
+  }
+  const st = F.calcStats(recs, 'BTCUSDT', 'crypto', '15m');
+  assert.ok(st.blend, 'blend reported');
+  assert.ok(st.blend.acc > st.blend.ungatedAcc + 1, st.blend.acc + ' > ' + st.blend.ungatedAcc);
+  assert.ok(st.blend.n >= 100 && st.blend.n < 900, 'only post-warmup eligible: ' + st.blend.n);
+});
+t('blend stats: winning symbol reports null (no fake number)', () => {
+  const st = F.calcStats(goodRecs(600).map(r => ({ ...r, pat: 'breakout20', reg: 'bullTrend' })), '^NSEI', 'stock', '5m');
+  assert.strictEqual(st.blend, null);
+});
+
 // async: POST caps/validation + worker corrupt-KV lane abort (no put)
 (async () => {
   const mkReq = (body, headers) => ({

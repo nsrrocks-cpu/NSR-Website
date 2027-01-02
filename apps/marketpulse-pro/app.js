@@ -3501,15 +3501,17 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
       parts.push('calibration trim ' + (calAdj >= 0 ? '+' : '') + (calAdj * 100).toFixed(1) + ' pp');
     }
   }
-  var bucket = null;
+  var bucket = null, patStatAll = null, regStatAll = null;
   try {
     // Server stores pattern buckets as slugs ("bullish-engulfing");
     // page pattern names are display form ("Bullish Engulfing").
     var patKey = pattern ? String(pattern).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : '';
     var patStat = mem.patternStats ? (mem.patternStats[patKey] || mem.patternStats[pattern] || null) : null;
+    patStatAll = patStat;
     if (pattern && patStat && patStat.n >= 20) {
       bucket = { type: 'pattern', name: pattern, s: patStat };
-    } else if (regime && mem.regimeStats) {
+    }
+    if (regime && mem.regimeStats) {
       var regKey = regime;
       var regStat = mem.regimeStats[regKey] || mem.regimeStats[String(regime).toLowerCase()] || null;
       if (!regStat) {
@@ -3519,10 +3521,30 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
           if (rKeys[rk].toLowerCase() === lowReg) { regStat = mem.regimeStats[rKeys[rk]]; break; }
         }
       }
-      if (regStat && regStat.n >= 20) bucket = { type: 'regime', name: regime, s: regStat };
+      regStatAll = regStat;
+      if (!bucket && regStat && regStat.n >= 20) bucket = { type: 'regime', name: regime, s: regStat };
     }
   } catch (e) { bucket = null; }
-  if (bucket && mem.baseUp != null && isFinite(mem.baseUp)) {
+  // Round 3 losing-symbol conditional blend: simulation showed a stronger
+  // pattern+regime empirical up-rate correction helps measured-losing
+  // symbols (BTC 46.8->50.0) but hurts winners, so it applies ONLY when
+  // n>=200 and (acc<49% or AUC<0.48). Winners keep the weak nudge below.
+  var losingSymbol = n >= 200 && ((mem.acc != null && isFinite(mem.acc) && mem.acc < 49) || (mem.auc != null && mem.auc < 0.48));
+  var blendApplied = false;
+  if (losingSymbol && mem.baseUp != null && isFinite(mem.baseUp)) {
+    var blendAdj = 0;
+    if (patStatAll && patStatAll.n >= 12 && patStatAll.upPct != null) {
+      blendAdj += clamp(((patStatAll.upPct - mem.baseUp) / 100) * 0.8 * (patStatAll.n / (patStatAll.n + 30)), -0.08, 0.08);
+    }
+    if (regStatAll && regStatAll.n >= 12 && regStatAll.upPct != null) {
+      blendAdj += clamp(((regStatAll.upPct - mem.baseUp) / 100) * 0.4 * (regStatAll.n / (regStatAll.n + 30)), -0.05, 0.05);
+    }
+    if (Math.abs(blendAdj) >= 0.001) {
+      adj += blendAdj;
+      blendApplied = true;
+      parts.push('losing-symbol blend: lean corrected toward measured pattern/regime up-rates (' + (blendAdj >= 0 ? '+' : '') + (blendAdj * 100).toFixed(1) + ' pp)');
+    }
+  } else if (bucket && mem.baseUp != null && isFinite(mem.baseUp)) {
     var edgeBucket = (bucket.s.upPct - mem.baseUp) / 100;
     var bw = Math.min(1, bucket.s.n / (bucket.s.n + 30));
     var condAdj = clamp(edgeBucket * 0.15 * bw, -0.02, 0.02);
@@ -3531,7 +3553,7 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
       parts.push(bucket.type + ' history (' + bucket.s.n + ' cases) ' + (condAdj >= 0 ? 'up' : 'down') + ' nudge');
     }
   }
-  adj = clamp(adj, -0.05, 0.05);
+  adj = clamp(adj, blendApplied ? -0.13 : -0.05, blendApplied ? 0.13 : 0.05);
   var applied = Math.abs(adj) >= 0.002;
   var pOut = clamp(base + (applied ? adj : 0), 0.03, 0.97);
   // Recent-drift shrink: poor last-20 form (<45%) means regime may have
@@ -3582,9 +3604,12 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
       gateNote = pattern + ' pattern hit only ' + (Math.round(patAcc * 10) / 10) + '% in ' + patStat2.n + ' past calls — TAKE blocked, odds pulled toward 50%';
     } else if (mem.auc != null && mem.auc < 0.48 && n >= 300) {
       gateBlocked = true;
-      gateNote = 'model is anti-predictive here (AUC ' + mem.auc + ', n=' + n + ') — TAKE blocked, odds pulled toward 50%';
+      gateNote = 'model is anti-predictive here (AUC ' + mem.auc + ', n=' + n + ') — TAKE blocked until it proves itself' + (blendApplied ? ', watch lean corrected by measured up-rates' : ', odds pulled toward 50%');
+    } else if (losingSymbol) {
+      gateBlocked = true;
+      gateNote = 'model is losing here (' + mem.acc + '% hit, n=' + n + ') — TAKE blocked until it proves itself' + (blendApplied ? ', watch lean corrected by measured up-rates' : ', odds pulled toward 50%');
     }
-    if (gateBlocked) {
+    if (gateBlocked && !blendApplied) {
       pOut = clamp(0.5 + (pOut - 0.5) * 0.35, 0.03, 0.97);
       applied = true;
       parts.push(gateNote);
@@ -3592,7 +3617,7 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
   } catch (e) {}
   var adjPp = Math.round((pOut - base) * 1000) / 10;
   return {
-    p: pOut, applied: applied, adjPp: adjPp, gateBlocked: gateBlocked, gateNote: gateNote,
+    p: pOut, applied: applied, adjPp: adjPp, gateBlocked: gateBlocked, gateNote: gateNote, blendApplied: blendApplied, losingSymbol: losingSymbol,
     note: applied ? ('Server memory (' + n + ' resolved forecasts): ' + parts.join(' + ') + ' = ' + (adjPp >= 0 ? '+' : '') + adjPp + ' pp.') : '',
     bucket: bucket ? { type: bucket.type, name: bucket.name, n: bucket.s.n, upPct: bucket.s.upPct, adjPp: adjPp } : null
   };
