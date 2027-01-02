@@ -52,17 +52,25 @@ function originAllowed(request) {
 }
 async function fetchGoogle(q) {
   const rss = 'https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' stock OR crypto OR market') + '&hl=en&gl=US&ceid=US:en';
-  const r = await fetch(rss, { signal: AbortSignal.timeout(7000),
+  const r = await fetch(rss, { signal: AbortSignal.timeout(5000),
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MarketPulseNews/1.0)', Accept: 'application/rss+xml,text/xml' } });
   if (!r.ok) throw new Error('Google News HTTP ' + r.status);
   const items = parseRss(await r.text());
   if (!items.length) throw new Error('Google News empty');
   return { items, source: 'Google News RSS' };
 }
+async function fetchBing(q) {
+  const r = await fetch('https://www.bing.com/news/search?q=' + encodeURIComponent(q + ' market') + '&format=rss',
+    { signal: AbortSignal.timeout(5000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MarketPulseNews/1.0)', Accept: 'application/rss+xml,text/xml' } });
+  if (!r.ok) throw new Error('Bing News HTTP ' + r.status);
+  const items = parseRss(await r.text());
+  if (!items.length) throw new Error('Bing News empty');
+  return { items, source: 'Bing News RSS' };
+}
 async function fetchGdelt(q) {
   const url = 'https://api.gdeltproject.org/api/v2/doc/doc?query=' + encodeURIComponent(q) +
     '&mode=artlist&format=json&maxrecords=14&timespan=3d&sort=datedesc';
-  const r = await fetch(url, { signal: AbortSignal.timeout(7000), headers: { Accept: 'application/json' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(5000), headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error('GDELT HTTP ' + r.status);
   const j = await r.json();
   const items = (j.articles || []).slice(0, 14).map(a => ({
@@ -83,7 +91,7 @@ async function handleNews(context) {
   let result = null, err = '';
   // Race both sources in parallel: sequential 6s+6s hit Cloudflare's
   // gateway timeout (plain 502) when Google was slow from the edge.
-  try { result = await Promise.any([fetchGoogle(q), fetchGdelt(q)]); }
+  try { result = await Promise.any([fetchGoogle(q), fetchBing(q), fetchGdelt(q)]); }
   catch (e) { err = (e.errors || [e]).map(x => String(x.message || x)).join('; '); }
   if (!result) return json({ ok: false, error: 'News sources unavailable right now (' + err + '). Tap Retry in a minute.' }, 502);
   const payload = { ok: true, q, source: result.source, fetchedAt: Date.now(),
