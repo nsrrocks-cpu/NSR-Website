@@ -369,6 +369,73 @@ function phaseBlendStats(sorted, mode) {
   return { acc, ungatedAcc, n: eligN };
 }
 
+/* Round 6 challengers (2027-01-02): three signals the model did not use —
+ * previous-candle outcome (momentum vs mean-reversion), weekday, and
+ * confidence-band calibration (does a 55-65% call really close up that
+ * often?). Each is validated exactly like rounds 3-5: walk-forward on
+ * earlier records only (200 warm-up, no lookahead), reported/applied
+ * only if it beats ungated by >1pp on n>=100, else null and the page
+ * ignores it. Honest context: global hit rate is still ~49.4% and no
+ * symbol has a proven edge, so these are small measured corrections,
+ * never a confidence promise. */
+function bucketBlendStats(sorted, keyFn, adjFn) {
+  const buckets = {};
+  let seenN = 0, seenUp = 0, eligN = 0, eligHits = 0, blendHits = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const r = sorted[i];
+    const key = keyFn(r, i, sorted);
+    if (seenN >= 200 && key) {
+      const st = buckets[key];
+      let adj = 0;
+      if (st && st.n >= 30) adj = adjFn(st, seenUp / seenN);
+      const bp = Math.max(0.03, Math.min(0.97, r.p + adj));
+      eligN += 1;
+      if ((r.p >= 0.5 ? 1 : 0) === r.y) eligHits += 1;
+      if ((bp >= 0.5 ? 1 : 0) === r.y) blendHits += 1;
+    }
+    if (key) {
+      const x = buckets[key] || (buckets[key] = { n: 0, up: 0, sumP: 0 });
+      x.n += 1; x.up += r.y; x.sumP += r.p;
+    }
+    seenN += 1; seenUp += r.y;
+  }
+  if (eligN < 100) return null;
+  const acc = round1(blendHits / eligN * 100);
+  const ungatedAcc = round1(eligHits / eligN * 100);
+  if (!(acc > ungatedAcc + 1)) return null;
+  return { acc, ungatedAcc, n: eligN };
+}
+function upRateAdj(st, baseUp) {
+  return Math.max(-0.05, Math.min(0.05, (st.up / st.n - baseUp) * 0.6 * (st.n / (st.n + 30))));
+}
+function prevKeyOf(sorted, i, tf) {
+  if (i <= 0) return null;
+  const gap = sorted[i].t - sorted[i - 1].t;
+  const tfMs = TF_MS[tf] || 300000;
+  if (!(gap > 0 && gap <= tfMs * 1.5)) return null; // session gap: prev outcome is stale
+  return sorted[i - 1].y === 1 ? "prev-up" : "prev-down";
+}
+function prevBlendStats(sorted, tf) {
+  return bucketBlendStats(sorted, (r, i, s) => prevKeyOf(s, i, tf), upRateAdj);
+}
+function weekdayKeyOf(t, mode) {
+  const d = mode === "crypto" ? new Date(t) : new Date(t + 19800000);
+  return "wd" + d.getUTCDay();
+}
+function weekdayBlendStats(sorted, mode) {
+  return bucketBlendStats(sorted, (r) => weekdayKeyOf(r.t, mode), upRateAdj);
+}
+function bandKeyOf(p) {
+  if (p < 0.45) return "b35";
+  if (p < 0.5) return "b45";
+  if (p < 0.55) return "b50";
+  return "b55";
+}
+function bandBlendStats(sorted) {
+  return bucketBlendStats(sorted, (r) => bandKeyOf(r.p), (st) =>
+    Math.max(-0.05, Math.min(0.05, (st.up / st.n - st.sumP / st.n) * 0.6 * (st.n / (st.n + 30)))));
+}
+
 function calcStats(records, symbol, mode, tf) {
   const n = records.length;
   if (!n) {
@@ -378,6 +445,8 @@ function calcStats(records, symbol, mode, tf) {
       avgP: null, baseUp: null, calBias: null,
       proven: false, recent: { n: 0, acc: null },
       selective: null, blend: null, interBlend: null, phaseBlend: null, phaseStats: {},
+      prevBlend: null, prevStats: {}, weekdayBlend: null, weekdayStats: {},
+      bandBlend: null, bandStats: {},
       patternStats: {}, regimeStats: {}, interStats: {},
       lastT: null, oldestT: null,
       lessons: ["Server memory is ready — no resolved forecasts stored yet for " + (symbol || "this symbol") + ". Memory learns as candles close."]
@@ -387,6 +456,7 @@ function calcStats(records, symbol, mode, tf) {
   const sorted = records.slice().sort((a, b) => a.t - b.t);
   let hits = 0, baseHits = 0, brier = 0, brierBase = 0, sumP = 0, sumY = 0;
   const patternStats = {}, regimeStats = {}, interStats = {}, phaseStats = {};
+  const prevStats = {}, weekdayStats = {}, bandStats = {};
   for (let i = 0; i < n; i++) {
     const r = sorted[i];
     const dirHit = (r.p >= 0.5 ? 1 : 0) === r.y;
@@ -412,6 +482,17 @@ function calcStats(records, symbol, mode, tf) {
     const phk = phaseOf(r.t, mode);
     const phs = phaseStats[phk] || (phaseStats[phk] = { n: 0, up: 0, hits: 0 });
     phs.n += 1; phs.up += r.y; if (dirHit) phs.hits += 1;
+    const pvk = prevKeyOf(sorted, i, tf);
+    if (pvk) {
+      const pvs = prevStats[pvk] || (prevStats[pvk] = { n: 0, up: 0, hits: 0 });
+      pvs.n += 1; pvs.up += r.y; if (dirHit) pvs.hits += 1;
+    }
+    const wdk = weekdayKeyOf(r.t, mode);
+    const wds = weekdayStats[wdk] || (weekdayStats[wdk] = { n: 0, up: 0, hits: 0 });
+    wds.n += 1; wds.up += r.y; if (dirHit) wds.hits += 1;
+    const bdk = bandKeyOf(r.p);
+    const bds = bandStats[bdk] || (bandStats[bdk] = { n: 0, up: 0, hits: 0, sumP: 0 });
+    bds.n += 1; bds.up += r.y; bds.sumP += r.p; if (dirHit) bds.hits += 1;
   }
   const acc = round1(hits / n * 100);
   const baseAcc = round1(baseHits / n * 100);
@@ -445,6 +526,7 @@ function calcStats(records, symbol, mode, tf) {
         hits: g.hits,
         acc: round1(g.hits / g.n * 100)
       };
+      if (g.sumP != null) out[k].avgP = round1(g.sumP / g.n * 100);
     });
     return out;
   }
@@ -452,6 +534,9 @@ function calcStats(records, symbol, mode, tf) {
   const rStats = finishGroup(regimeStats);
   const iStats = finishGroup(interStats, 200);
   const phStats = finishGroup(phaseStats, 10); // pattern x regime pairs: top-30 starved the blend
+  const pvStats = finishGroup(prevStats, 4);
+  const wdStats = finishGroup(weekdayStats, 7);
+  const bdStats = finishGroup(bandStats, 4);
 
   const lessons = [];
   if (n < 8) {
@@ -482,9 +567,17 @@ function calcStats(records, symbol, mode, tf) {
   const phaseBlend = phaseBlendStats(sorted, mode);
   if (phaseBlend) lessons.push("Session-phase blend (open/mid/close checked on old data): " + phaseBlend.acc + "% hit vs " + phaseBlend.ungatedAcc + "% ungated on " + phaseBlend.n + " eligible calls (walk-forward).");
   if (interBlend) lessons.push("Pattern x regime blend (validated on this symbol): " + interBlend.acc + "% hit vs " + interBlend.ungatedAcc + "% ungated on " + interBlend.n + " eligible calls (walk-forward).");
+  const prevBlend = prevBlendStats(sorted, tf);
+  if (prevBlend) lessons.push("Previous-candle blend (checked on old data): " + prevBlend.acc + "% hit vs " + prevBlend.ungatedAcc + "% ungated on " + prevBlend.n + " eligible calls (walk-forward).");
+  const weekdayBlend = weekdayBlendStats(sorted, mode);
+  if (weekdayBlend) lessons.push("Weekday blend (checked on old data): " + weekdayBlend.acc + "% hit vs " + weekdayBlend.ungatedAcc + "% ungated on " + weekdayBlend.n + " eligible calls (walk-forward).");
+  const bandBlend = bandBlendStats(sorted);
+  if (bandBlend) lessons.push("Confidence-band calibration (checked on old data): " + bandBlend.acc + "% hit vs " + bandBlend.ungatedAcc + "% ungated on " + bandBlend.n + " eligible calls (walk-forward).");
   if (selective) lessons.push("Selective gate (skip " + (selective.mode === "regime+pattern" ? "regimes/patterns" : "regimes") + " under " + selective.gateAcc + "% past accuracy): " + selective.acc + "% hit on " + selective.coverage + "% of setups (n=" + selective.n + ", walk-forward) vs " + acc + "% ungated.");
   return {
     selective, blend, interBlend, phaseBlend, phaseStats: phStats,
+    prevBlend, prevStats: pvStats, weekdayBlend, weekdayStats: wdStats,
+    bandBlend, bandStats: bdStats,
     n, hits, acc, baseAcc,
     liveN: liveRecs.length,
     liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,
@@ -954,4 +1047,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, phaseBlendStats, phaseOf, sameOrigin, cleanRecord, sanitizeState, normSymbol, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, phaseBlendStats, phaseOf, prevBlendStats, weekdayBlendStats, bandBlendStats, prevKeyOf, weekdayKeyOf, bandKeyOf, sameOrigin, cleanRecord, sanitizeState, normSymbol, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
