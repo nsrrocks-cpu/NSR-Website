@@ -570,3 +570,25 @@ t('all major Indian indices: aliases + deep links + Saturday closed', () => {
   }
 });
 console.log('Indian indices test done. Total tests:', n);
+
+t('full session view: 1m Nifty shows whole 09:15-15:30 session, not 200', () => {
+  const mk=(day,h,m)=>({t:Date.UTC(2027,0,day,h-5,m-30),o:100,h:101,l:99,c:100,v:1}); // IST = UTC+5:30
+  const cs=[];
+  for(let m=0;m<375;m+=5) cs.push(mk(1,9,15+m)); // Thu 5m full session 75
+  for(let m=0;m<375;m++) cs.push(mk(4,9,15+m));  // Mon 1m full session 375
+  cs.push(mk(4,15,35)); // post-close print
+  const v=MP.fullSessionView(cs,'stock','^NSEI','1m');
+  assert.strictEqual(v.count,376); assert.strictEqual(v.firstMin,555); assert.strictEqual(v.postClose,true);
+  assert.match(MP.sessionCoverageText(v,'1m'),/Full session.*09:15.*post-close/);
+  const v5=MP.fullSessionView(cs.slice(0,75),'stock','^BSESN','5m');
+  assert.strictEqual(v5.count,75); assert.strictEqual(v5.openMissing,false);
+});
+t('full session view: missing open is flagged, crypto is 24h', () => {
+  const mk=(h,m)=>({t:Date.UTC(2027,0,4,h-5,m-30),o:1,h:1,l:1,c:1,v:1});
+  const v=MP.fullSessionView([mk(9,30),mk(15,25)],'stock','NIFTY_FIN_SERVICE.NS','5m');
+  assert.strictEqual(v.openMissing,true);
+  const now=Date.UTC(2027,0,2,12,0), cc=[];
+  for(let i=0;i<200;i++) cc.push({t:now-(199-i)*900000,o:1,h:1,l:1,c:1,v:1});
+  assert.strictEqual(MP.fullSessionView(cc,'crypto','BTCUSDT','15m').count,97);
+});
+console.log('Full-session tests done. Total tests:', n);

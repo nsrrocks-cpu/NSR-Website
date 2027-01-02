@@ -161,10 +161,11 @@
         <label class="tgl"><input type="checkbox" id="tgLevels" checked> Key levels</label>
         <span class="spacer"></span>
         <div class="seg" id="viewSeg">
-          <button data-view="50">50</button><button data-view="100">100</button><button data-view="200" class="on">200</button><button data-view="0">All</button>
+          <button data-view="-1" class="on" title="Whole latest session, 9:15 to close">Session</button><button data-view="50">50</button><button data-view="100">100</button><button data-view="200">200</button><button data-view="0">All</button>
         </div>
       </div>
 
+      <div id="sessionCoverage" class="ohlc" aria-live="polite"></div>
       <div id="ohlcReadout" class="ohlc">Touch or hover the chart to see open / high / low / close prices · Pinch or scroll to zoom · Drag to move</div>
       <div class="chartwrap" id="chartWrap">
         <canvas id="chartCanvas" role="img" aria-label="Price chart. Use the levels and entry exit sections below for the same information in text."></canvas>
@@ -456,7 +457,7 @@
 
 <a id="mpDecisionStrip" href="#intradayPanel" hidden aria-label="Current decision — tap for entry and exit plan"></a>
 <div id="toastBox" aria-live="polite"></div>
-<script src="app.js?v=20270102simple2" defer></script>
+<script src="app.js?v=20270102fullsession1" defer></script>
 <script src="volatile.js?v=20270102novol1" defer></script>
 <script src="sources.js?v=20270102livewait1" defer></script>
 <script src="pro.js?v=20270102fullaudit1" defer></script>

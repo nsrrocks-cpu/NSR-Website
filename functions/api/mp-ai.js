@@ -328,6 +328,47 @@ function interBlendStats(sorted) {
   return { acc, ungatedAcc, n: eligN };
 }
 
+/* Round 5 session-phase blend: markets behave differently at the open,
+ * mid-session and close (India 09:15-10:15 / 10:15-14:30 / 14:30-15:30
+ * IST; crypto = 6h UTC blocks; MCX = IST morning/evening). Same
+ * champion/challenger rule as rounds 3-4: walk-forward on earlier
+ * records only (200 warm-up, no lookahead), reported/applied only if it
+ * beats ungated by >1pp on n>=100, else null and the page ignores it. */
+function phaseOf(t, mode) {
+  if (mode === "crypto") return "utc" + Math.floor(new Date(t).getUTCHours() / 6);
+  const ist = new Date(t + 19800000);
+  const min = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  if (mode === "mcom") return min < 1020 ? "mcx-morning" : "mcx-evening";
+  if (min >= 555 && min < 615) return "open";
+  if (min >= 615 && min < 870) return "mid";
+  if (min >= 870 && min <= 930) return "close";
+  return "off";
+}
+function phaseBlendStats(sorted, mode) {
+  const ph = {};
+  let seenN = 0, seenUp = 0, eligN = 0, eligHits = 0, blendHits = 0;
+  for (const r of sorted) {
+    const key = phaseOf(r.t, mode);
+    if (seenN >= 200 && key !== "off") {
+      const baseUp = seenUp / seenN;
+      const st = ph[key];
+      let adj = 0;
+      if (st && st.n >= 30) adj = Math.max(-0.05, Math.min(0.05, (st.up / st.n - baseUp) * 0.6 * (st.n / (st.n + 30))));
+      const bp = Math.max(0.03, Math.min(0.97, r.p + adj));
+      eligN += 1;
+      if ((r.p >= 0.5 ? 1 : 0) === r.y) eligHits += 1;
+      if ((bp >= 0.5 ? 1 : 0) === r.y) blendHits += 1;
+    }
+    const x = ph[key] || (ph[key] = { n: 0, up: 0 }); x.n += 1; x.up += r.y;
+    seenN += 1; seenUp += r.y;
+  }
+  if (eligN < 100) return null;
+  const acc = round1(blendHits / eligN * 100);
+  const ungatedAcc = round1(eligHits / eligN * 100);
+  if (!(acc > ungatedAcc + 1)) return null;
+  return { acc, ungatedAcc, n: eligN };
+}
+
 function calcStats(records, symbol, mode, tf) {
   const n = records.length;
   if (!n) {
@@ -336,7 +377,7 @@ function calcStats(records, symbol, mode, tf) {
       brier: null, brierSkill: null, auc: null,
       avgP: null, baseUp: null, calBias: null,
       proven: false, recent: { n: 0, acc: null },
-      selective: null, blend: null, interBlend: null,
+      selective: null, blend: null, interBlend: null, phaseBlend: null, phaseStats: {},
       patternStats: {}, regimeStats: {}, interStats: {},
       lastT: null, oldestT: null,
       lessons: ["Server memory is ready — no resolved forecasts stored yet for " + (symbol || "this symbol") + ". Memory learns as candles close."]
@@ -345,7 +386,7 @@ function calcStats(records, symbol, mode, tf) {
 
   const sorted = records.slice().sort((a, b) => a.t - b.t);
   let hits = 0, baseHits = 0, brier = 0, brierBase = 0, sumP = 0, sumY = 0;
-  const patternStats = {}, regimeStats = {}, interStats = {};
+  const patternStats = {}, regimeStats = {}, interStats = {}, phaseStats = {};
   for (let i = 0; i < n; i++) {
     const r = sorted[i];
     const dirHit = (r.p >= 0.5 ? 1 : 0) === r.y;
@@ -368,6 +409,9 @@ function calcStats(records, symbol, mode, tf) {
       const is = interStats[r.pat + "|" + r.reg] || (interStats[r.pat + "|" + r.reg] = { n: 0, up: 0, hits: 0 });
       is.n += 1; is.up += r.y; if (dirHit) is.hits += 1;
     }
+    const phk = phaseOf(r.t, mode);
+    const phs = phaseStats[phk] || (phaseStats[phk] = { n: 0, up: 0, hits: 0 });
+    phs.n += 1; phs.up += r.y; if (dirHit) phs.hits += 1;
   }
   const acc = round1(hits / n * 100);
   const baseAcc = round1(baseHits / n * 100);
@@ -406,7 +450,8 @@ function calcStats(records, symbol, mode, tf) {
   }
   const pStats = finishGroup(patternStats);
   const rStats = finishGroup(regimeStats);
-  const iStats = finishGroup(interStats, 200); // pattern x regime pairs: top-30 starved the blend
+  const iStats = finishGroup(interStats, 200);
+  const phStats = finishGroup(phaseStats, 10); // pattern x regime pairs: top-30 starved the blend
 
   const lessons = [];
   if (n < 8) {
@@ -434,10 +479,12 @@ function calcStats(records, symbol, mode, tf) {
   const blend = blendStats(sorted);
   if (blend) lessons.push("Losing-symbol blend (measured pattern/regime up-rates): " + blend.acc + "% hit vs " + blend.ungatedAcc + "% ungated on " + blend.n + " eligible calls (walk-forward).");
   const interBlend = interBlendStats(sorted);
+  const phaseBlend = phaseBlendStats(sorted, mode);
+  if (phaseBlend) lessons.push("Session-phase blend (open/mid/close checked on old data): " + phaseBlend.acc + "% hit vs " + phaseBlend.ungatedAcc + "% ungated on " + phaseBlend.n + " eligible calls (walk-forward).");
   if (interBlend) lessons.push("Pattern x regime blend (validated on this symbol): " + interBlend.acc + "% hit vs " + interBlend.ungatedAcc + "% ungated on " + interBlend.n + " eligible calls (walk-forward).");
   if (selective) lessons.push("Selective gate (skip " + (selective.mode === "regime+pattern" ? "regimes/patterns" : "regimes") + " under " + selective.gateAcc + "% past accuracy): " + selective.acc + "% hit on " + selective.coverage + "% of setups (n=" + selective.n + ", walk-forward) vs " + acc + "% ungated.");
   return {
-    selective, blend, interBlend,
+    selective, blend, interBlend, phaseBlend, phaseStats: phStats,
     n, hits, acc, baseAcc,
     liveN: liveRecs.length,
     liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,
@@ -907,4 +954,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, sameOrigin, cleanRecord, sanitizeState, normSymbol, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, phaseBlendStats, phaseOf, sameOrigin, cleanRecord, sanitizeState, normSymbol, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
