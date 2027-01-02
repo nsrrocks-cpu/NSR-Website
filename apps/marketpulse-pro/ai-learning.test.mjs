@@ -648,3 +648,11 @@ t('speed pack/unpack roundtrip', () => {
     n++; console.log('PASS', n, 'speed shard sim: backfill, no recount, api packed read');
   } finally { globalThis.fetch = realFetch; }
 })().catch((e) => { console.error('SPEED SHARD FAIL', e); process.exit(1); });
+t('speed candle parsers: Bybit/Gate/Binance formats', () => {
+  const b = W.parseBybitKlines({ result: { list: [['1700000000000', '10', '12', '9', '11', '5']] } });
+  assert.deepStrictEqual(b, [{ t: 1700000000000, o: 10, h: 12, l: 9, c: 11, v: 5 }]);
+  const g = W.parseGateKlines([['1700000000', '100', '11', '12', '9', '10', '5', 'true']]);
+  assert.deepStrictEqual(g, [{ t: 1700000000000, o: 10, h: 12, l: 9, c: 11, v: 5 }]);
+  const m = W.parseBinanceKlines([[1700000000000, '10', '12', '9', '11', '5']]);
+  assert.deepStrictEqual(m, [{ t: 1700000000000, o: 10, h: 12, l: 9, c: 11, v: 5 }]);
+});
