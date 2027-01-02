@@ -1010,7 +1010,7 @@ function computeChances(candles, ind, scores, ai) {
         aiP = (h === 1 ? aiModel.current.p1 : aiModel.current.p5) * 100;
         var aSkill = v.brierSkill != null ? v.brierSkill : 0;
         var aAuc = v.auc != null ? v.auc : 0.5;
-        aiProven = aiHasEdge(aSkill, aAuc, v.acc, v.baseAcc);
+        aiProven = aiHasEdge(aSkill, aAuc, v.acc, v.baseAcc, v.nVal);
         // Only meaningful out-of-sample skill earns weight; unproven models stay a tiny nudge.
         aiW = aiProven ? clamp(0.16 + aSkill * 8, 0.16, 0.40) : 0.05;
         var aiUse = aiProven ? aiP : 50 + (aiP - 50) * 0.4;
@@ -1330,7 +1330,9 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
     var target2 = trigger + d * 2 * stopDist;
     var sim = simulateHold(candles, stopDist, tgtDist, d, 120);
     var chance = sim && sim.winProb != null ? Math.round(sim.winProb) : null;
-    return { dir: d, trigger: trigger, stop: stop, target1: target1, target2: target2, stopDist: stopDist, tgtDist: tgtDist, chance: chance, rr: 1.5 };
+    // chance counts RESOLVED brackets only (unresolved excluded) — carry n so
+    // the UI labels it honestly instead of implying every past setup resolved.
+    return { dir: d, trigger: trigger, stop: stop, target1: target1, target2: target2, stopDist: stopDist, tgtDist: tgtDist, chance: chance, chanceN: sim ? sim.wins + sim.losses : 0, chanceOpen: sim ? sim.open : 0, rr: 1.5 };
   }
   // Only use a swing level as a trigger when it is close enough to be actionable;
   // otherwise use a 0.25–0.75 ATR breakout trigger near price.
@@ -1501,7 +1503,15 @@ function fetchJSON(url, ms) { return fetchTimeout(url, ms).then(function (r) { r
    tick re-fetches and the forming candle (and its patterns) update in real
    time. The cache only dedupes simultaneous calls and backs up network errors. */
 var LIVE_CACHE_MS = 800;
-function binanceKlines(symbol, interval, limit) {
+var BINANCE_CACHE_MAX_AGE_MS = 15 * 60000; // stale-cache fallback cap: older = dead, never beats a fresh source
+function cachedBinanceKlines(symbol, interval) {
+  try {
+    var c = JSON.parse(localStorage.getItem('mp_kl_' + symbol + '_' + interval) || 'null');
+    if (c && c.rows && c.rows.length && c.at && Date.now() - c.at <= BINANCE_CACHE_MAX_AGE_MS) return c;
+  } catch (e) {}
+  return null;
+}
+function binanceKlines(symbol, interval, limit, opts) {
   var key = 'mp_kl_' + symbol + '_' + interval;
   var cached = null;
   try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { cached = null; }
@@ -1519,7 +1529,10 @@ function binanceKlines(symbol, interval, limit) {
       return out;
     })
     .catch(function (e) {
-      if (cached && cached.rows) return cached.rows;
+      // Stale cache must never win the Binance-vs-Bybit race: when the caller
+      // races sources (opts.noStaleCache) it falls back to cache only after
+      // BOTH fail. Direct callers get cache only within the age cap.
+      if (!(opts && opts.noStaleCache) && cached && cached.rows && cached.at && Date.now() - cached.at <= BINANCE_CACHE_MAX_AGE_MS) return cached.rows;
       var x = new Error(e.message || 'Load failed');
       x.notFound = /invalid symbol/i.test(e.message || '');
       throw x;
@@ -1976,7 +1989,7 @@ function cryptoData(symbol, tf, onPrice) {
     };
   }
   var binance = function () {
-    return binanceKlines(symbol, tf, 500).then(function (candles) {
+    return binanceKlines(symbol, tf, 500, { noStaleCache: true }).then(function (candles) {
       var last = candles[candles.length - 1];
       return finish(candles, { price: last ? last.c : null, prevClose: null, high: null, low: null, vol: null }, 'Binance');
     });
@@ -1987,10 +2000,22 @@ function cryptoData(symbol, tf, onPrice) {
       return finish(candles, { price: last ? last.c : null, prevClose: null, high: null, low: null, vol: null }, 'Bybit');
     });
   };
-  // multi-source: race both exchanges for candles, first valid payload wins
-  var p = raceFirst([binance, bybit], new Error('Crypto data unavailable for ' + symbol));
-  // Binance/Bybit WebSocket: true sub-second exchange push (fixed arg order)
-  if (onPrice) wsConnect('crypto', symbol, onPrice);
+  // multi-source: race both exchanges for candles, first valid payload wins.
+  // Age-capped Binance cache is used ONLY if both live sources fail, and is
+  // tagged stale so the UI never presents it as live.
+  var p = raceFirst([binance, bybit], new Error('Crypto data unavailable for ' + symbol)).catch(function (err) {
+    var c = cachedBinanceKlines(symbol, tf);
+    if (!c) throw err;
+    var lastC = c.rows[c.rows.length - 1];
+    var out = finish(c.rows, { price: lastC ? lastC.c : null, prevClose: null, high: null, low: null, vol: null }, 'Binance cached');
+    out.meta.staleCacheAt = c.at;
+    out.meta.tfNotice = 'Showing cached candles from ' + new Date(c.at).toLocaleString('en-GB') + ' — live crypto sources failed, treat levels as stale.';
+    return out;
+  });
+  // Binance/Bybit WebSocket: true sub-second exchange push. ONLY the symbol
+  // on screen may own the socket — background loads (picks/compare/MTF/daily)
+  // pass no onPrice and must never hijack the main stream.
+  if (onPrice && S.mode === 'crypto' && S.symbol === symbol) wsConnect('crypto', symbol, onPrice);
   return p;
 }
 function coinGeckoSearchSymbol(q) {
@@ -2121,8 +2146,9 @@ function raceFirst(fns, err) {
     });
   });
 }
-function loadCandles(mode, symbol, tf) {
-  var p = mode === 'crypto' ? cryptoData(symbol, tf, function (price, time) {
+function loadCandles(mode, symbol, tf, opts) {
+  var background = !!(opts && opts.background);
+  var p = mode === 'crypto' ? cryptoData(symbol, tf, background ? null : function (price, time) {
     wsTick(price, time); // WebSocket push: re-renders quote + chart instantly
   }) : stockData(symbol, tf);
   if (mode !== 'mcom') return p.then(function (d) {
@@ -2136,7 +2162,7 @@ function loadCandles(mode, symbol, tf) {
     // (faster than any poll - chart updates the millisecond a tick arrives).
     // Guard against a stale load finishing after the user switched symbols.
     if (mode === 'crypto') {
-      if (S.mode === 'crypto' && S.symbol === symbol) {
+      if (!background && S.mode === 'crypto' && S.symbol === symbol) {
         wsConnect('crypto', symbol, function (price, time) {
           wsTick(price, time);
         });
@@ -2153,7 +2179,14 @@ function loadCandles(mode, symbol, tf) {
   // then the live edge is pinned to the freshest tick so the chart never lags
   return Promise.all([p, fetchMcomQuote(symbol)]).then(function (r) {
     var d = anchorMcomToTv(applyMcomUnits(r[0], symbol), r[1]);
-    patchLiveEdge(d.candles, d.meta.price, r[1] ? Date.now() : d.meta.liveTime, tf);
+    // MCX initial load: pin the live edge to "now" ONLY when the session is
+    // open and the quote is real-time. Weekend/delayed = no fabricated
+    // candles, no LIVE badge — the last close stays visibly stale.
+    var mcxLive = !!(r[1] && !r[1].delayed && mcxSessionOpen());
+    d.meta.mcxLive = mcxLive;
+    d.meta.mcxDelayed = !!(r[1] && r[1].delayed);
+    if (mcxLive) { patchLiveEdge(d.candles, d.meta.price, Date.now(), tf); d.meta.liveTime = Date.now(); }
+    else d.meta.liveTime = null; // unknown/closed exchange time = stale for alerts/TAKE
     return d;
   });
 }
@@ -2288,7 +2321,17 @@ function applyLiveTick(price, time, extras) {
     var refPx = (S.meta && S.meta.price) || (S.candles.length && S.candles[S.candles.length - 1].c);
     if (refPx > 0 && Math.abs(price - refPx) / refPx > 0.12) return; // bad/wrong-symbol tick: never patch candle or fire exits
   }
-  var ts = (time && isFinite(time)) ? time : Date.now();
+  // Unknown exchange time = stale: never fabricate Date.now() as tick time
+  // (a timestamp-less quote would look fresh and could fire alerts/TAKE).
+  // Sole exception: MCX session-verified real-time quote (extras.sessionVerified).
+  var ts = (time && isFinite(time) && time > 0) ? time : null;
+  if (ts == null) {
+    if (extras && extras.sessionVerified) ts = Date.now();
+    else {
+      if (S.mode !== 'crypto') setLiveBadge(S.mode === 'mcom' ? 'STALE · MCX (no tick time)' : 'STALE · no exchange tick time');
+      return;
+    }
+  }
   var tf = S.tf;
   var ms = tfMsFor(tf);
   var prevLen = S.candles.length;
@@ -2363,6 +2406,9 @@ function applyLiveTick(price, time, extras) {
   }
 }
 function wsTick(price, time, extras) {
+  // A tick for any symbol other than the one on screen is dropped outright —
+  // background streams must never paint another coin's price on this chart.
+  if (S.mode !== 'crypto' || !WS.sym || WS.sym !== S.symbol) return;
   S.liveWs = { price: price, time: time };
   applyLiveTick(price, time, extras || { source: WS.provider === 'bybit' ? 'Bybit WS' : 'Binance WS' });
 }
@@ -3006,17 +3052,20 @@ function aiCalibrate(rawP) {
    not merely positive: Brier skill >= 2%, AUC >= 0.54 and accuracy at least
    1 point above the baseline. Tiny positive noise (skill 0.001-0.01) is
    common on noisy price series and must never be sold as a proven edge. */
-function aiHasEdge(skill, auc, acc, baseAcc) {
+function aiHasEdge(skill, auc, acc, baseAcc, nVal) {
   if (!(skill >= 0.02 && auc >= 0.54)) return false;
   if (acc != null && baseAcc != null && acc < baseAcc + 1) return false;
+  // Consistent with server/worker proven gate: when the validation sample
+  // size is known it must be >=300 — a lucky 40-candle fold is not proven.
+  if (nVal != null && isFinite(nVal) && nVal < 300) return false;
   return true;
 }
-function aiGateProb(p, baseUp, skill, auc, acc, baseAcc) {
+function aiGateProb(p, baseUp, skill, auc, acc, baseAcc, nVal) {
   // Empirical base-rate prior: unproven models are heavily shrunk toward the
   // historical up-rate so weak/noisy signals do not dominate the call. A
   // proven edge keeps most of its own probability with a modest boost.
   var base = clamp(baseUp != null ? baseUp : 0.5, 0.15, 0.85);
-  var k = aiHasEdge(skill, auc, acc, baseAcc) ? clamp(0.5 + skill * 10, 0.5, 0.85) : 0.2;
+  var k = aiHasEdge(skill, auc, acc, baseAcc, nVal) ? clamp(0.5 + skill * 10, 0.5, 0.85) : 0.2;
   return clamp(aiSigmoid(aiLogit(base) + k * (aiLogit(p) - aiLogit(base))), 0.02, 0.98);
 }
 function aiEvalPredictions(pairs) {
@@ -3172,12 +3221,12 @@ function aiCurrentPrediction(model, candles, ind, patMap) {
   var v1 = model.validation.h1 || {}, v5 = model.validation.h5 || {};
   var rawP1 = aiPredictRaw(model.final.h1, x);
   var calP1 = aiCalibrate(rawP1);
-  var p1 = aiGateProb(calP1, model.baseUp1 != null ? model.baseUp1 : 0.5, v1.brierSkill, v1.auc, v1.acc, v1.baseAcc);
+  var p1 = aiGateProb(calP1, model.baseUp1 != null ? model.baseUp1 : 0.5, v1.brierSkill, v1.auc, v1.acc, v1.baseAcc, v1.nVal);
   var rawP5 = rawP1, calP5, p5;
   if (model.final.h5) {
     rawP5 = aiPredictRaw(model.final.h5, x);
     calP5 = aiCalibrate(rawP5);
-    p5 = aiGateProb(calP5, model.baseUp5 != null ? model.baseUp5 : 0.5, v5.brierSkill, v5.auc, v5.acc, v5.baseAcc);
+    p5 = aiGateProb(calP5, model.baseUp5 != null ? model.baseUp5 : 0.5, v5.brierSkill, v5.auc, v5.acc, v5.baseAcc, v5.nVal);
   } else {
     calP5 = calP1;
     p5 = clamp(0.5 + (p1 - 0.5) * 0.78, 0.05, 0.95);
@@ -3202,8 +3251,8 @@ function aiCurrentPrediction(model, candles, ind, patMap) {
     skill5: v5.brierSkill != null ? v5.brierSkill : 0,
     auc1: v1.auc != null ? v1.auc : 0.5,
     auc5: v5.auc != null ? v5.auc : 0.5,
-    edge1: aiHasEdge(v1.brierSkill, v1.auc, v1.acc, v1.baseAcc),
-    edge5: aiHasEdge(v5.brierSkill, v5.auc, v5.acc, v5.baseAcc),
+    edge1: aiHasEdge(v1.brierSkill, v1.auc, v1.acc, v1.baseAcc, v1.nVal),
+    edge5: aiHasEdge(v5.brierSkill, v5.auc, v5.acc, v5.baseAcc, v5.nVal),
     swingAtr1: swingAtr1, swingAtr5: swingAtr5,
     expPct1: atrPct != null ? swingAtr1 * atrPct * 100 : null,
     expPct5: atrPct != null ? swingAtr5 * atrPct * 100 : null,
@@ -3436,6 +3485,7 @@ function collectResolvedAiRecords(ai, max) {
     var tfMs = tfMsFor(S.tf);
     if (tfMs && nx.t - c.t > tfMs * 1.5) return; // overnight/weekend gap is not a next-candle move
     out.push({
+      src: 'replay', issuedAt: c.t, // walk-forward replay, not a live-issued forecast
       t: c.t,
       p: Math.round(p * 10000) / 10000,
       y: nx.c > c.c ? 1 : 0,
@@ -4248,7 +4298,7 @@ function ensureDailyContext() {
   if (dc && dc.key === key && dc.candles && dc.candles.length && Date.now() - (dc.at || 0) < 5 * 60 * 1000) return;
   if (S._dailyLoading === key) return;
   S._dailyLoading = key;
-  loadCandles(S.mode, S.symbol, '1d').then(function (d) {
+  loadCandles(S.mode, S.symbol, '1d', { background: true }).then(function (d) {
     if (S._dailyLoading === key) S._dailyLoading = null;
     if (!d || !d.candles || d.candles.length < 2) return;
     if ((S.mode + '|' + S.symbol) !== key) return;
@@ -4620,7 +4670,7 @@ function investorChecklist(st) {
     var rr = pm.stopDist > 0 ? (pm.tgtDist / pm.stopDist) : (pm.rr || 1.5);
     var chanceTxt = pm.chance != null ? ' Target-before-stop hit ' + pm.chance + '% of past brackets (unconditional, not setup-matched).' : '';
     var planTxt = 'Plan (' + dirW + '): trigger close ' + (pm.dir > 0 ? 'above ' : 'below ') + fmtPriceTxt(pm.trigger, cur) + ', stop-loss ' + fmtPriceTxt(pm.stop, cur) + ', target ' + fmtPriceTxt(pm.target1, cur) + ', reward:risk 1:' + Number(rr).toFixed(1) + '.' + chanceTxt;
-    if (plan.biased && (pm.chance == null || pm.chance >= 45)) add('plan', 'Entry, stop-loss & reward:risk', 'pass', planTxt + ' Never enter without the stop and position size.');
+    if (plan.biased && pm.chance != null && pm.chance >= 45) add('plan', 'Entry, stop-loss & reward:risk', 'pass', planTxt + ' Never enter without the stop and position size.');
     else if (!plan.biased) add('plan', 'Entry, stop-loss & reward:risk', 'warn', 'No confirmed direction — ' + planTxt + ' Wait for the breakout trigger (or no trade).');
     else add('plan', 'Entry, stop-loss & reward:risk', 'warn', planTxt + ' Historical hit-rate is below half — the odds are not in your favour yet.');
   }
@@ -5263,7 +5313,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
     showChartMsg('⏳ Loading ' + esc(symbol) + ' (' + S.tf.toUpperCase() + ')…');
   }
   if (!S.paused) {
-    setLiveBadge(mode === 'mcom' ? 'LIVE · MCX' : mode === 'crypto' ? 'LIVE · CRYPTO' : 'LIVE');
+    setLiveBadge(mode === 'mcom' ? (mcxSessionOpen() ? 'MCX · checking…' : 'CLOSED / STALE · MCX') : mode === 'crypto' ? 'LIVE · CRYPTO' : 'LIVE');
     var liveElReset = $('liveTxt'); if (liveElReset) liveElReset.title = '';
   }
   S._quoteId = (S._quoteId || 0) + 1; // invalidate an in-flight quote from the previous symbol
@@ -5295,7 +5345,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
         setLiveBadge(marketBadgeText('stock', S.meta.liveTime, S.meta.exchange || 'EXCHANGE'));
         var liveEl0 = $('liveTxt');
         if (liveEl0) liveEl0.title = S.meta.priceSource === 'Yahoo live' ? 'Real-time exchange quote via Yahoo Finance' : 'Live quote via ' + (S.meta.priceSource || 'market feed');
-      } else if (mode === 'mcom') setLiveBadge('LIVE · MCX');
+      } else if (mode === 'mcom') setLiveBadge(S.meta.mcxLive ? 'LIVE · MCX' : mcxSessionOpen() ? 'DELAYED · MCX' : 'CLOSED / STALE · MCX');
     }
     ensureDailyContext();
     S.lastUpdate = Date.now();
@@ -5362,11 +5412,11 @@ function syncLiveQuote() {
     var restBinance = fetchJSON('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym), 2000)
       .then(function (j) {
         if (!j || j.lastPrice == null) throw new Error('empty');
-        return { price: +j.lastPrice, time: j.closeTime ? +j.closeTime : Date.now(), prevClose: j.openPrice != null ? +j.openPrice : null, high: +j.highPrice, low: +j.lowPrice, vol: +j.quoteVolume, source: 'Binance 1s' };
+        return { price: +j.lastPrice, time: j.closeTime ? +j.closeTime : null, prevClose: j.openPrice != null ? +j.openPrice : null, high: +j.highPrice, low: +j.lowPrice, vol: +j.quoteVolume, source: 'Binance 1s' };
       });
     var restBybit = bybitTicker(sym).then(function (t) {
       if (!t || !t.price) throw new Error('empty');
-      return { price: t.price, time: t.time || Date.now(), prevClose: t.prevClose, high: t.high, low: t.low, vol: t.vol, source: 'Bybit 1s' };
+      return { price: t.price, time: t.time || null, prevClose: t.prevClose, high: t.high, low: t.low, vol: t.vol, source: 'Bybit 1s' };
     });
     return raceFirst([function () { return restBinance; }, function () { return restBybit; }])
       .then(function (q) {
@@ -5382,7 +5432,7 @@ function syncLiveQuote() {
       // (weekend/holiday) must not re-stamp Friday close as a live tick.
       if (tv.delayed || !mcxSessionOpen()) { setLiveBadge(mcxSessionOpen() ? 'DELAYED · MCX' : 'CLOSED / STALE · MCX'); return; }
       var prevClose = (tv.change != null && isFinite(+tv.change)) ? (+tv.close / (1 + (+tv.change) / 100)) : null;
-      applyLiveTick(+tv.close, Date.now(), { source: 'TV MCX 1s', prevClose: prevClose, high: tv.high, low: tv.low });
+      applyLiveTick(+tv.close, null, { source: 'TV MCX 1s', sessionVerified: true, prevClose: prevClose, high: tv.high, low: tv.low });
     }).catch(function () {}).then(finishQuote);
   }
   // Stocks & Indices: sync from Yahoo's live exchange quote first (it carries the
@@ -5397,18 +5447,14 @@ function syncLiveQuote() {
   // cookies and blocks datacenter relays, so it is not a usable free feed.
   var yahooAttempt = function () {
     return yahooQuote(sym).then(function (q) {
-      if (!q || q.price == null || !isFinite(q.price)) throw new Error('empty');
-      return { price: q.price, time: q.time || Date.now(), prevClose: q.prevClose, high: q.high, low: q.low, source: q.source };
+      if (!q || q.price == null || !isFinite(q.price) || !q.time) throw new Error('empty/no exchange time');
+      return { price: q.price, time: q.time, prevClose: q.prevClose, high: q.high, low: q.low, source: q.source };
     });
   };
-  var tvAttempt = function () {
-    return tvStockQuote(sym).then(function (tv) {
-      if (!tv || tv.delayed || tv.price == null || !isFinite(tv.price)) throw new Error('delayed/empty');
-      var prevClose = (tv.change != null && isFinite(tv.change)) ? (tv.price / (1 + tv.change / 100)) : null;
-      return { price: tv.price, time: (S.meta && S.meta.liveTime) || 0, prevClose: prevClose, high: tv.high, low: tv.low, source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s' };
-    });
-  };
-  return raceFirst([yahooAttempt, tvAttempt]).then(function (q) {
+  // TradingView scanner quotes carry NO tick timestamp: unknown time = stale,
+  // so TV can never win this sync, stamp freshness, or fire alerts/TAKE.
+  // Yahoo (real exchange timestamp) is the only live stock tick source here.
+  return yahooAttempt().then(function (q) {
     if (S.mode !== mode || S.symbol !== sym || !q) return;
     if (S.meta && S.meta.price != null && q.price === S.meta.price && q.time <= (S.meta.liveTime || 0)) {
       setLiveBadge(marketBadgeText('stock', S.meta.liveTime, S.meta.exchange || 'EXCHANGE'));
@@ -5437,7 +5483,7 @@ function startPolling() {
       try {
         // Anchor forming candle to latest known live price before recomputing.
         if (S.meta && S.meta.price != null) {
-          patchLiveEdge(S.candles, S.meta.price, S.meta.liveTime || Date.now(), S.tf);
+          if (S.meta.liveTime) patchLiveEdge(S.candles, S.meta.price, S.meta.liveTime, S.tf);
         }
         S.ind = computeIndicators(S.candles);
         S.ai = getAiModel(S.candles, S.ind);
@@ -5746,10 +5792,19 @@ function renderAlerts() {
   var b = $('alClear');
   if (b) b.addEventListener('click', function () { S.alerts = S.alerts.filter(function (a) { return !(a.mode === S.mode && a.symbol === S.symbol); }); saveAlerts(); renderAlerts(); toast('Alerts cleared'); });
 }
+/* One alert per mode+symbol+side+price across every add path
+   (main card, levels bell, manual form) — duplicates double-fired. */
+function addPriceAlert(mode, symbol, side, price) {
+  var dup = S.alerts.some(function (a) { return a.mode === mode && a.symbol === symbol && a.side === side && Math.abs(a.price - price) < 1e-6; });
+  if (dup) return false;
+  S.alerts.push({ mode: mode, symbol: symbol, side: side, price: price });
+  saveAlerts(); renderAlerts();
+  return true;
+}
 function checkAlerts(price, mode, symbol, currency) {
   if (price == null) return;
   // Stale/closed-market price must not fire AND delete a price alert.
-  if ((!mode || mode === S.mode) && (!symbol || symbol === S.symbol) && S.mode !== 'crypto' && S.lastTickAt && Date.now() - S.lastTickAt > 15 * 60 * 1000) return;
+  if ((!mode || mode === S.mode) && (!symbol || symbol === S.symbol) && S.mode !== 'crypto' && (!S.lastTickAt || Date.now() - S.lastTickAt > 15 * 60 * 1000)) return;
   mode = mode || S.mode; symbol = symbol || S.symbol;
   var fired = [];
   S.alerts = S.alerts.filter(function (a) {
@@ -5843,7 +5898,7 @@ var PICKS_UNIVERSE = {
 var picksState = { mode: 'stocks', busy: false, results: [], saved: {}, scanned: {} };
 
 function pickOf(mode, symbol) {
-  return loadCandles(mode, symbol, '1d').then(function (d) {
+  return loadCandles(mode, symbol, '1d', { background: true }).then(function (d) {
     if (!d || !d.candles || d.candles.length < 60) throw new Error('Not enough candles');
     var ind = computeIndicators(d.candles);
     var sc = scoreAll(d.candles, ind, '1d');
@@ -6004,7 +6059,7 @@ function refreshMtf() {
   var key = S.mode + '|' + S.symbol + '|' + htf;
   if (S._mtfKey === key && Date.now() - (S._mtfAt || 0) < 60000) return;
   S._mtfKey = key; S._mtfAt = Date.now();
-  loadCandles(S.mode, S.symbol, htf).then(function (d) {
+  loadCandles(S.mode, S.symbol, htf, { background: true }).then(function (d) {
     if (!d || !d.candles || d.candles.length < 55 || S._mtfKey !== key) return;
     var hClosed = lastClosedIdx(d.candles, htf);
     var closes = d.candles.slice(0, hClosed + 1).map(function (c) { return c.c; });
@@ -6070,6 +6125,10 @@ function recordLocalPred() {
         rec.n++; if (hit) rec.hits++;
         if (rec.n > 300) { rec.hits = Math.round(rec.hits * 300 / rec.n); rec.n = 300; }
         all[key] = rec; save('mp_local_acc', all);
+        if (pend.src === 'live-forward') { // separate live-forward score, never mixed into replay
+          var lf = storage('mp_local_acc_live', {}); var lrec = lf[key] || { n: 0, hits: 0 };
+          lrec.n++; if (hit) lrec.hits++; lf[key] = lrec; save('mp_local_acc_live', lf);
+        }
         var calib = storage('mp_calib2', {});
         var bk = Math.floor(pend.p / 10) * 10;
         var crec = calib[bk] || { n: 0, up: 0 };
@@ -6083,7 +6142,7 @@ function recordLocalPred() {
   if (!S._pendPred) {
     var curs2 = storage('mp_learn_cursor', {});
     if ((curs2[key] || 0) < cur.t) {
-      S._pendPred = { key: key, t: cur.t, p: S.chances.ai.p1, price: cur.c };
+      S._pendPred = { key: key, t: cur.t, p: S.chances.ai.p1, price: cur.c, src: 'live-forward', issuedAt: Date.now() };
       save('mp_pend_pred', S._pendPred);
     }
   }
@@ -6274,8 +6333,8 @@ function fetchQuoteFor(mode, symbol) {
   ]).then(function (r) {
     // Closed market / dead feed: a Friday-close price must not fire
     // stop/target/price alerts all weekend. Fresh ticks on reopen will.
-    if (r && r.time && Date.now() - r.time > 15 * 60 * 1000) return null;
-    return r ? r.price : null;
+    if (!r || !r.time || Date.now() - r.time > 15 * 60 * 1000) return null; // unknown exchange time = stale
+    return r.price;
   }).catch(function () { return null; });
 }
 function watcherTargets() {
@@ -6368,16 +6427,48 @@ function maybeRenderIntradayCard(force) {
    TAKE POSITION only on a confirmed candle close with agreeing signals;
    otherwise WAIT or NO TRADE. Confidence is the calibrated odds (capped),
    shown with the honest local hit-rate — never an overconfident %. */
+/* TAKE gate: chance=null (no resolved bracket history) must NEVER pass —
+   unknown odds are a WAIT, not a free pass. */
+function verdictTakeAllowed(state, conf, lowConf, chance) {
+  return /TRIGGERED/.test(state || '') && conf != null && conf >= 53 && !lowConf && chance != null && chance >= 45;
+}
+/* Sticky mobile decision strip: symbol + price + verdict + position P/L,
+   always reachable with the thumb; tap jumps to the Entry/Exit panel.
+   Hidden while the exit banner or the panel itself is on screen. */
+function updateDecisionStrip() {
+  var el = $('mpDecisionStrip'); if (!el) return;
+  var banner = $('exitBanner');
+  var panel = $('intradayPanel');
+  var panelVisible = false;
+  try {
+    if (panel && panel.getBoundingClientRect) { var r = panel.getBoundingClientRect(); panelVisible = r.top < window.innerHeight && r.bottom > 0; }
+  } catch (e) {}
+  if ((banner && !banner.hidden) || panelVisible || !S.symbol) { el.hidden = true; return; }
+  var price = S.meta && S.meta.price;
+  var cur = (S.meta && S.meta.currency) || '';
+  var verdictEl = $('aiVerdict');
+  var verdict = verdictEl ? verdictEl.textContent.replace(/^🤖\s*/, '') : 'WAIT';
+  var pos = getPosition(), plTxt = '';
+  if (pos && pos.mode === S.mode && pos.symbol === S.symbol && price) {
+    var pl = (price - pos.entry) * pos.dir;
+    plTxt = ' · ' + (pl >= 0 ? '🟢 +' : '🔴 −') + fmtPriceTxt(Math.abs(pl), cur) + '/qty';
+  }
+  el.textContent = S.symbol + ' · ' + (price ? fmtPriceTxt(price, cur) : '—') + ' · ' + verdict + plTxt + ' ›';
+  el.hidden = false;
+}
 function renderVerdict(state, dir, why) {
   var el = $('aiVerdict'); if (!el) return;
   var odds = S.chances && S.chances.horizons && S.chances.horizons[1] ? S.chances.horizons[1].p : null;
   var conf = odds == null ? null : (dir > 0 ? odds : 100 - odds);
   var la = null; try { la = localAcc(); } catch (e) {}
-  var hitTxt = la && la.n >= 10 ? ' · local hit-rate ' + Math.round(la.hits / la.n * 100) + '% (' + la.n + ' predictions)' : ' · local hit-rate still building';
+  var hitTxt = la && la.n >= 10 ? ' · local hit-rate ' + Math.round(la.hits / la.n * 100) + '% (' + la.n + ' predictions, mostly replay)' : ' · local hit-rate still building';
+  try { var lfAll = storage('mp_local_acc_live', {}); var lfRec = lfAll[S.mode + '|' + S.symbol + '|' + S.tf];
+    hitTxt += lfRec && lfRec.n >= 5 ? ' · live-forward ' + Math.round(lfRec.hits / lfRec.n * 100) + '% (n=' + lfRec.n + ')' : ' · live-forward record still building (existing history = replay/unknown)';
+  } catch (e) {}
   var lowConf = S.chances && /low/i.test(String(S.chances.confidence || ''));
   var verdict, cls;
   if (/data stale/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — stale data'; cls = 'notrade'; }
-  else if (/TRIGGERED/.test(state) && conf != null && conf >= 53 && !lowConf && (!(S.tradePlan && S.tradePlan.main) || S.tradePlan.main.chance == null || S.tradePlan.main.chance >= 45)) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
+  else if (verdictTakeAllowed(state, conf, lowConf, S.tradePlan && S.tradePlan.main ? S.tradePlan.main.chance : null)) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
   else { verdict = '⏳ AI VERDICT: WAIT' + (dir ? ' — watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
   el.className = 'aipill ' + cls;
   var short = cls.indexOf('take') === 0 ? '✅ TAKE ' + (dir > 0 ? 'BUY' : 'SELL')
@@ -6397,6 +6488,7 @@ function renderVerdict(state, dir, why) {
   }
 }
 function renderIntradayCard() {
+  try { updateDecisionStrip(); } catch (e) {}
   var box = $('intradayCard'); if (!box) return;
   if (!S.candles || S.candles.length < 5 || !S.tradePlan) { box.innerHTML = '<b>Intraday Entry / Exit</b><div class="muted small">Load a symbol…</div>'; return; }
   var plan = S.tradePlan, main = plan.main, price = (S.meta && S.meta.price) || last(S.candles).c;
@@ -6448,7 +6540,7 @@ function renderIntradayCard() {
     row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', '<span id="mpTrigVal">' + fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away</span> · now <span id="mpNowPrice">' + fmtPriceTxt(price, cur) + '</span>') +
     row(hasPos ? 'Your stop-loss (' + posSide + ' position, exit if hit)' : 'Stop-loss (exit if hit)', fmtPriceTxt(dispStop, cur)) +
     row(hasPos ? 'Your Target 1 / Target 2 (' + posSide + ')' : 'Target 1 / Target 2', fmtPriceTxt(dispT1, cur) + ' / ' + fmtPriceTxt(dispT2, cur)) +
-    row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · unconditional past bracket hit-rate (not setup-matched) ' + main.chance + '%' : '')) +
+    row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · unconditional past bracket hit-rate (not setup-matched) ' + main.chance + '% (n=' + (main.chanceN || 0) + ' resolved, ' + (main.chanceOpen || 0) + ' unresolved excluded)' : ' · bracket hit-rate unknown (no resolved history) — WAIT, not TAKE')) +
     (vwap ? row('VWAP', fmtPriceTxt(vwap, cur) + (price >= vwap ? ' · price above (buyers intraday)' : ' · price below (sellers intraday)')) : '') +
     (cpr ? row('CPR (TC / Pivot / BC)', fmtPriceTxt(cpr.TC, cur) + ' / ' + fmtPriceTxt(cpr.P, cur) + ' / ' + fmtPriceTxt(cpr.BC, cur) + (price > cpr.TC ? ' · above CPR' : price < cpr.BC ? ' · below CPR' : ' · inside CPR = range, avoid breakout entries')) : '') +
     (function () {
@@ -6573,6 +6665,21 @@ function applyBrand() {
   var f = $('footBrand'); if (f) f.textContent = b + ' Pro';
 }
 
+/* Deep-link canonicalisation: ?symbol=btc -> BTCUSDT crypto,
+   ?symbol=SILVER -> MCX SI=F, ?symbol=^NSEBANK -> ^NIFTYBANK stock. */
+function canonicalDeepLink(mode, symbol) {
+  var sym = String(symbol || '').trim();
+  var up = sym.toUpperCase();
+  if (up === '^NSEBANK' || up === 'NSEBANK') return { mode: 'stock', symbol: '^NIFTYBANK' };
+  if (MCX_ALIASES[up] && mode !== 'crypto') return { mode: 'mcom', symbol: MCX_ALIASES[up] };
+  if (mode === 'mcom' && MCX_ALIASES[up]) return { mode: 'mcom', symbol: MCX_ALIASES[up] };
+  if (mode === 'crypto' || /^[A-Za-z]{2,10}$/.test(sym) && CRYPTO_POPULAR.some(function (x) { return x[0] === up + 'USDT'; })) {
+    var base = up.replace(/USDT$/, '');
+    if (/^[A-Z0-9]{2,15}$/.test(base)) return { mode: 'crypto', symbol: base + 'USDT' };
+  }
+  if (mode === 'stock' && INDEX_ALIASES[up]) return { mode: 'stock', symbol: INDEX_ALIASES[up] };
+  return { mode: mode, symbol: sym };
+}
 /* ---------- init ---------- */
 function init() {
   applyBrand();
@@ -6585,6 +6692,8 @@ function init() {
   if (params.get('embed') === '1') document.body.classList.add('embed');
   if (['stock', 'crypto', 'mcom'].indexOf(params.get('type')) >= 0) S.mode = params.get('type');
   if (params.get('symbol')) S.symbol = params.get('symbol');
+  var canon = canonicalDeepLink(S.mode, S.symbol);
+  S.mode = canon.mode; S.symbol = canon.symbol;
   if (S.mode === 'mcom' && !MCX_CONVERSION[S.symbol]) S.symbol = 'GC=F'; // MCX deep links open on Gold
   if (params.get('tf')) S.tf = normalizeTf(params.get('tf')) || S.tf;
 
@@ -6680,11 +6789,8 @@ function init() {
     var level = parseFloat(btn.getAttribute('data-alert'));
     var side = btn.getAttribute('data-side') || 'above';
     if (!isFinite(level) || level <= 0) return;
-    var dup = S.alerts.some(function (a) { return a.mode === S.mode && a.symbol === S.symbol && a.side === side && Math.abs(a.price - level) < 1e-6; });
-    if (dup) { toast('Alert already set at ' + fmtPrice(level, S.meta.currency || '')); return; }
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
-    S.alerts.push({ mode: S.mode, symbol: S.symbol, side: side, price: level });
-    saveAlerts(); renderAlerts();
+    if (!addPriceAlert(S.mode, S.symbol, side, level)) { toast('Alert already set at ' + fmtPrice(level, S.meta.currency || '')); return; }
     toast('🔔 Alert set: ' + S.symbol + ' ' + side + ' ' + fmtPrice(level, S.meta.currency || ''));
   });
   bindChart();
@@ -6736,8 +6842,7 @@ function init() {
     var level = parseFloat(b.getAttribute('data-mp-alert')), side = b.getAttribute('data-mp-side') || 'above';
     if (!isFinite(level) || level <= 0) return;
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
-    S.alerts.push({ mode: S.mode, symbol: S.symbol, side: side, price: level });
-    saveAlerts(); renderAlerts();
+    if (!addPriceAlert(S.mode, S.symbol, side, level)) { toast('Alert already set at ' + fmtPrice(level, S.meta.currency || '')); return; }
     toast('🔔 Alert set: ' + S.symbol + ' ' + side + ' ' + fmtPrice(level, S.meta.currency || ''));
   });
   $('pauseBtn').addEventListener('click', function () {
@@ -6819,7 +6924,7 @@ function init() {
     var sym = isCrypto ? raw.toUpperCase().replace(/USDT$/, '') + 'USDT' : raw.toUpperCase();
     if (S.compare.some(function (c) { return c.symbol === sym; })) { toast(sym + ' already in compare'); return; }
     toast('Loading ' + sym + '…');
-    loadCandles(mode, sym, '1d').then(function (d) {
+    loadCandles(mode, sym, '1d', { background: true }).then(function (d) {
       S.compare.push({ mode: mode, symbol: sym, meta: d.meta, candles: d.candles.slice(-120) });
       $('cmpInput').value = '';
       renderCompare();
@@ -6845,8 +6950,7 @@ function init() {
     var price = parseFloat($('alPrice').value);
     if (!price || price <= 0) { toast('Enter an alert price'); return; }
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
-    S.alerts.push({ mode: S.mode, symbol: S.symbol, side: $('alSide').value, price: price });
-    saveAlerts(); renderAlerts();
+    if (!addPriceAlert(S.mode, S.symbol, $('alSide').value, price)) { toast('Alert already set at ' + price); return; }
     toast('Alert set: ' + S.symbol + ' ' + $('alSide').value + ' ' + price);
     $('alPrice').value = '';
   });
@@ -6898,6 +7002,7 @@ function init() {
   window.addEventListener('scroll', function () {
     var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
     $('fx-prog').style.width = (max > 0 ? h.scrollTop / max * 100 : 0) + '%';
+    try { updateDecisionStrip(); } catch (e) {}
   }, { passive: true });
 
   // clocks + initial loads
@@ -6942,7 +7047,7 @@ window.MP = {
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
   intradayDecision: intradayDecision, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
   checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
-  wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote,
+  wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote, loadCandles: loadCandles, verdictTakeAllowed: verdictTakeAllowed, canonicalDeepLink: canonicalDeepLink, addPriceAlert: addPriceAlert, cachedBinanceKlines: cachedBinanceKlines, updateDecisionStrip: updateDecisionStrip,
   tvStockQuote: tvStockQuote, tvTickerFor: tvTickerFor, marketBadgeText: marketBadgeText, fmtPrice: fmtPrice, STOCK_UNIVERSE: STOCK_UNIVERSE, RENAMED_TICKERS: RENAMED_TICKERS, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
 };
 if (typeof document !== 'undefined' && document.getElementById('chartCanvas')) init();

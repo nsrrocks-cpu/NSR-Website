@@ -155,11 +155,13 @@ html[data-theme="dark"] .plate:hover .plate__action{color:#c94bb8}
 .footer__links a:hover{color:var(--aw-magenta)}
 
 /* ---------- floating elements: appear after scroll, never overlap ---------- */
-.mem-sticky-cta{opacity:0;pointer-events:none;transform:translateY(14px);
+.mem-sticky-cta{opacity:0;pointer-events:none;visibility:hidden;transform:translateY(14px);
   transition:opacity .45s var(--aw-ease),transform .45s var(--aw-ease)!important;
   box-shadow:0 20px 42px -16px rgba(106,24,246,.6)!important}
-html.aw-scrolled .mem-sticky-cta{opacity:1;pointer-events:auto;transform:none}
-html.aw-near-end .mem-sticky-cta{opacity:0;pointer-events:none}
+html.aw-scrolled .mem-sticky-cta{opacity:1;pointer-events:auto;visibility:visible;transform:none}
+html.aw-near-end .mem-sticky-cta{opacity:0;pointer-events:none;visibility:hidden}
+/* invisible focusables must not take keyboard focus or sit over the open menu */
+html.aw-menu-open .home-theme-toggle,html.aw-menu-open .mem-sticky-cta{visibility:hidden!important;pointer-events:none!important}
 .home-theme-toggle{box-shadow:0 14px 30px -14px rgba(16,12,50,.45)!important;
   transition:transform .35s var(--aw-ease)}
 .home-theme-toggle:hover{transform:translateY(-2px) rotate(12deg)}
