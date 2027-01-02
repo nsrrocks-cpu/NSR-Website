@@ -3390,7 +3390,7 @@ function applyOptionsNudge(finalP, nudgePp) {
   if (nudgePp < 0 && finalP > 47) p = Math.max(p, 47.1);
   return p;
 }
-function refreshOptionsEod() {
+function refreshOptionsEod(attempt) {
   var sym = optionsSymbolFor(S.mode, S.symbol);
   if (!sym || typeof fetch !== 'function') return Promise.resolve(null);
   if (S._optionsReqKey === sym && S.optionsEod && S.optionsEod.symbol === sym) return Promise.resolve(S.optionsEod);
@@ -3402,12 +3402,32 @@ function refreshOptionsEod() {
       S.optionsEod = (j && j.ok) ? j : null;
       S._optionsKey = sym;
       if (S.optionsEod && !S._loading && S.candles && S.candles.length && S.ind) applyAiMemoryToState();
+      // The entry/exit card rendered before this fetch resolved (showing
+      // "could not be loaded"); on a closed/stale market nothing else in the
+      // card signature changes, so force the re-render that paints the
+      // PCR / max-pain row (or the honest failure note after retry).
+      if (typeof maybeRenderIntradayCard === 'function') maybeRenderIntradayCard(true);
+      if (!S.optionsEod && !attempt) return retryOptionsEod(sym);
       return S.optionsEod;
     })
     .catch(function () {
-      if (optionsSymbolFor(S.mode, S.symbol) === sym) { S.optionsEod = null; S._optionsReqKey = null; }
+      if (optionsSymbolFor(S.mode, S.symbol) !== sym) return null;
+      S.optionsEod = null;
+      if (!attempt) return retryOptionsEod(sym); // _optionsReqKey stays: note reads "loading…"
+      S._optionsReqKey = null;
+      if (typeof maybeRenderIntradayCard === 'function') maybeRenderIntradayCard(true);
       return null;
     });
+}
+function retryOptionsEod(sym) {
+  // One graceful retry for a transient source/proxy hiccup; the row keeps
+  // its honest note meanwhile and re-renders when the retry settles.
+  return new Promise(function (resolve) {
+    setTimeout(function () {
+      if (optionsSymbolFor(S.mode, S.symbol) !== sym) { resolve(null); return; }
+      resolve(refreshOptionsEod(1));
+    }, 3000);
+  });
 }
 function aiMemoryKeyFor(mode, symbol, tf) { return mode + '|' + symbol + '|' + tf; }
 function activeAiMemory() {
@@ -6496,7 +6516,10 @@ function maybeRenderIntradayCard(force) {
     Math.round((plan.score || 0) / 5), plan.oddsUp,
     age > 300 ? 'closed' : age > 25 ? 'stale' : 'live',
     price && main.trigger ? (main.dir > 0 ? price > main.trigger : price < main.trigger) ? 1 : 0 : 0,
-    pos ? pos.mode + pos.symbol + pos.dir + pos.entry : ''].join('|');
+    pos ? pos.mode + pos.symbol + pos.dir + pos.entry : '',
+    // Options EOD row state: without this, a fetch resolving after the first
+    // render never repainted the card on a closed market (signature unchanged).
+    S.optionsEod && S.optionsEod.ok ? 'opt:' + S.optionsEod.symbol + '@' + S.optionsEod.asOf : 'opt:x'].join('|');
   var now = Date.now();
   if (!force && sig === S._icSig) return;
   if (!force && now - (S._icRenderedAt || 0) < 1200) {
@@ -6667,7 +6690,9 @@ function renderIntradayCard() {
       if (optNow) {
         notes.push('PCR / max-pain above are previous-session EOD (NSE F&O bhavcopy, ' + optNow.asOf + '), not live intraday chain data — positions change intraday, so verify the live chain on your broker before option trades. Educational only, not financial advice.');
       } else if (optionsSymbolFor(S.mode, S.symbol)) {
-        notes.push('PCR / max-pain (previous-session EOD) could not be loaded right now — check the live NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.');
+        notes.push(S._optionsReqKey === optionsSymbolFor(S.mode, S.symbol)
+          ? 'PCR / max-pain (previous-session EOD) loading…'
+          : 'PCR / max-pain (previous-session EOD) could not be loaded right now — check the live NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.');
       } else {
         notes.push('PCR / max-pain need live option-chain data, which this feed does not provide — check NSE option chain before option trades. Educational only, not financial advice; verify price on your broker.');
       }
@@ -7152,7 +7177,7 @@ window.MP = {
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
   intradayDecision: intradayDecision, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
   checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
-  wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote, loadCandles: loadCandles, verdictTakeAllowed: verdictTakeAllowed, optionsSymbolFor: optionsSymbolFor, optionsNudgePp: optionsNudgePp, applyOptionsNudge: applyOptionsNudge, activeOptionsEod: activeOptionsEod, canonicalDeepLink: canonicalDeepLink, addPriceAlert: addPriceAlert, cachedBinanceKlines: cachedBinanceKlines, updateDecisionStrip: updateDecisionStrip,
+  wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote, loadCandles: loadCandles, verdictTakeAllowed: verdictTakeAllowed, optionsSymbolFor: optionsSymbolFor, optionsNudgePp: optionsNudgePp, applyOptionsNudge: applyOptionsNudge, activeOptionsEod: activeOptionsEod, refreshOptionsEod: refreshOptionsEod, canonicalDeepLink: canonicalDeepLink, addPriceAlert: addPriceAlert, cachedBinanceKlines: cachedBinanceKlines, updateDecisionStrip: updateDecisionStrip,
   tvStockQuote: tvStockQuote, tvTickerFor: tvTickerFor, marketBadgeText: marketBadgeText, fmtPrice: fmtPrice, STOCK_UNIVERSE: STOCK_UNIVERSE, RENAMED_TICKERS: RENAMED_TICKERS, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
 };
 if (typeof document !== 'undefined' && document.getElementById('chartCanvas')) init();
