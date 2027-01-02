@@ -528,3 +528,30 @@ console.log('Live/wait round tests done. Total tests:', n);
   n++; console.log('PASS', n, 'watcher fetchQuoteFor Yahoo-only, no TV race');
   console.log('All audit async tests passed. Total tests:', n);
 })().catch((e) => { console.error('AUDIT ASYNC FAIL', e); process.exit(1); });
+
+// Simple-first round: plain next action + honest freshness badge
+t('simpleNextAction: closed/take/notrade/get-ready/wait wording', () => {
+  assert.match(MP.simpleNextAction('notrade', '🔒 MARKET CLOSED — no trade until reopen'), /do nothing.*reopen/i);
+  assert.match(MP.simpleNextAction('take', 'TAKE POSITION'), /stop-loss.*mark your position/i);
+  assert.match(MP.simpleNextAction('notrade', 'NO-TRADE — price not updating'), /do not enter/i);
+  assert.match(MP.simpleNextAction('wait', '🟠 GET READY — wait for candle close'), /only if this candle closes beyond/i);
+  assert.match(MP.simpleNextAction('wait', 'WAIT — no clear move yet'), /do nothing now/i);
+});
+t('simpleFreshText: live/closed/stale/delayed never fake-live', () => {
+  const ts = Date.now();
+  assert.match(MP.simpleFreshText('live', ts, 1), /LIVE.*IST/);
+  assert.match(MP.simpleFreshText('closed', ts, 9999), /MARKET CLOSED.*last price/);
+  assert.match(MP.simpleFreshText('stale', ts, 300), /NOT UPDATING/);
+  assert.match(MP.simpleFreshText('delayed', ts, 40), /DELAYED 40s/);
+  assert.doesNotMatch(MP.simpleFreshText('closed', ts, 9999), /🟢 LIVE/);
+});
+t('simple view is ON by default (new storage key)', () => {
+  assert.strictEqual(MP.state.simpleView, true);
+});
+console.log('Simple-first tests done. Total tests:', n);
+t('simpleSourceText: relay labelled honestly, never direct NSE/MCX', () => {
+  assert.match(MP.simpleSourceText('stock'), /Yahoo relay — not direct NSE/);
+  assert.match(MP.simpleSourceText('mcom'), /not direct MCX/);
+  assert.match(MP.simpleSourceText('crypto'), /Binance/);
+});
+console.log('Source-label test done. Total tests:', n);

@@ -15,7 +15,7 @@
 <link rel="icon" href="/favicon.ico?v=20261217b" sizes="16x16 32x32 48x48" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217b" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest?v=20261217b" />
-<link rel="stylesheet" href="style.css?v=20270102novol1">
+<link rel="stylesheet" href="style.css?v=20270102simple1">
 <link rel="stylesheet" href="luxury.css?v=20270102fullaudit1">
 </head>
 <body>
@@ -31,7 +31,7 @@
     </div>
     <div class="topbtns">
       <button id="fgChip" class="fgchip" title="Crypto Fear & Greed Index">Fear &amp; Greed: …</button>
-      <button id="simpleBtn" class="iconbtn simplebtn" title="Simple view for beginners / busy use" aria-pressed="false">📊 Simple view</button>
+      <button id="simpleBtn" class="iconbtn simplebtn" title="Simple view for beginners / busy use" aria-pressed="true">✓ Simple view ON</button>
       <button id="helpBtn" class="iconbtn" title="Help — words explained in simple English" aria-label="Help, words explained in simple English">❓ Help</button>
       <button id="bigTextBtn" class="iconbtn" title="Bigger text on/off" aria-label="Bigger text on or off" aria-pressed="false">A+</button>
       <button id="themeBtn" class="iconbtn" title="Light / dark" aria-label="Light or dark mode">☀️</button>
@@ -44,8 +44,53 @@
 
 <main class="wrap">
 <h1 class="visually-hidden">MarketPulse Pro — free stock and crypto market analyzer</h1>
+
+  <!-- SIMPLE VIEW FIRST — one decision, plain English, capital protection first -->
+  <section class="panel simplepanel" id="simplePanel" aria-label="Simple view — what to do now">
+    <div class="simple-eyebrow"><span>Simple view · Start here</span><span id="simpleFresh" class="simple-fresh">Loading price…</span></div>
+    <div class="simplehead">
+      <h2 id="simpleSym">—</h2>
+      <div id="simplePrice" class="simpleprice">—</div>
+      <div id="simpleChange" class="simplechange">—</div>
+      <a class="simple-change-sym" href="#searchPanel">Change symbol ↓</a>
+    </div>
+    <div class="simplebody">
+      <div class="simplesignal wait" id="simpleSignal" role="status">
+        <span id="simpleSignalIcon">⏳</span>
+        <span id="simpleSignalText">WAIT — loading fresh price…</span>
+      </div>
+      <div class="simpleadvice" id="simpleAdvice">
+        <p id="simpleAdviceText">Analyzing market data…</p>
+        <p id="simpleNext" class="simple-next">Next: do nothing until the verdict above is clear.</p>
+      </div>
+      <div class="simple-main-levels">
+        <div class="simpletarget simple-entry"><span id="simpleEntryLab">Entry trigger</span><b id="simpleEntry">—</b><small>Wait for a candle close beyond this price. Do not enter early.</small></div>
+        <div class="simpletarget simple-stop"><span id="simpleStopLab">Stop-loss · exit if hit</span><b id="simpleStop">—</b><small>Capital protection first. Decide this before entry.</small></div>
+        <div class="simpletarget simple-target"><span id="simpleTargetLab">Target</span><b id="simpleTarget">—</b><small>Book profit here. Past results are not a guarantee.</small></div>
+      </div>
+      <div id="simpleHit" class="simple-hit">Past calls right: still building — past results, not a guarantee</div>
+      <details class="simple-more">
+        <summary>More detail — chance, AI and news (tap to open)</summary>
+        <div class="simpletargets">
+          <div class="simpletarget"><span>Chance target before stop</span><b id="simpleChance">—</b></div>
+          <div class="simpletarget"><span>Next move (up/down)</span><b id="simplePred">—</b></div>
+          <div class="simpletarget"><span>AI next candle</span><b id="simpleAiPred">—</b></div>
+          <div class="simpletarget"><span>AI expected move</span><b id="simpleAiMove">—</b></div>
+          <div class="simpletarget"><span>AI validation (past data)</span><b id="simpleAiAcc">—</b></div>
+        </div>
+        <div id="simpleLevels" class="simpletargets" hidden></div>
+        <div class="simpletarget" id="simpleNextRow" hidden><span>Next candle timing</span><b id="simpleNextTime">—</b></div>
+        <div class="simplenews">
+          <h3>Latest news</h3>
+          <div id="simpleNews">Loading news…</div>
+        </div>
+      </details>
+    </div>
+  </section>
+
   <!-- SEARCH -->
-  <section class="panel searchpanel">
+  <section class="panel searchpanel" id="searchPanel">
+    <div class="search-label">Change symbol or market</div>
     <div class="modebar" role="group" aria-label="Market mode">
       <button id="tabStock" data-mode="stock" aria-pressed="false">📈 Stocks</button>
       <button id="tabCrypto" data-mode="crypto" class="on" aria-pressed="true">🪙 Crypto</button>
@@ -65,7 +110,7 @@
     <div id="firstHelp" class="firsthelp" hidden>
       <b>👋 New here? Start simple:</b>
       <span>1) Type a name above — like <b>Gold</b>, <b>Nifty</b> or <b>Bitcoin</b>.</span>
-      <span>2) Tap <b>📊 Simple view</b> (top) for plain words.</span>
+      <span>2) <b>Simple view is already ON</b> at the top — read the big verdict first.</span>
       <span>3) <b>WAIT</b> means do nothing. <b>BUY watch</b> = price may go up. <b>SELL watch</b> = price may go down. Nothing here is a guarantee.</span>
       <span>⚠️ Only use money you can afford to lose. Never borrow money to trade.</span>
       <button id="firstHelpClose" class="ghost" aria-label="Close this help">Got it ✕</button>
@@ -85,41 +130,10 @@
     </div>
   </section>
 
-  <!-- SIMPLE VIEW — plain-English signal for quick decisions -->
-  <section class="panel simplepanel" id="simplePanel" hidden>
-    <div class="simplehead">
-      <h2 id="simpleSym">—</h2>
-      <div id="simplePrice" class="simpleprice">—</div>
-      <div id="simpleChange" class="simplechange">—</div>
-    </div>
-    <div class="simplebody">
-      <div class="simplesignal" id="simpleSignal">
-        <span id="simpleSignalIcon">⏳</span>
-        <span id="simpleSignalText">Loading…</span>
-      </div>
-      <div class="simpleadvice" id="simpleAdvice">
-        <p id="simpleAdviceText">Analyzing market data…</p>
-      </div>
-      <div class="simpletargets">
-        <div class="simpletarget"><span id="simpleTargetLab">Next target</span><b id="simpleTarget">—</b></div>
-        <div class="simpletarget"><span id="simpleStopLab">Stop loss</span><b id="simpleStop">—</b></div>
-        <div class="simpletarget"><span>Chance target before stop</span><b id="simpleChance">—</b></div>
-        <div class="simpletarget"><span>Next move (up/down)</span><b id="simplePred">—</b></div>
-        <div class="simpletarget"><span>🤖 AI next candle</span><b id="simpleAiPred">—</b></div>
-        <div class="simpletarget"><span>AI expected move</span><b id="simpleAiMove">—</b></div>
-        <div class="simpletarget"><span>AI validation (past data)</span><b id="simpleAiAcc">—</b></div>
-      </div>
-      <div id="simpleLevels" class="simpletargets" hidden></div>
-      <div class="simpletarget" id="simpleNextRow" hidden><span>Next candle timing</span><b id="simpleNextTime">—</b></div>
-      <div class="simplenews">
-        <h3 style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.1em">Latest news</h3>
-        <div id="simpleNews">Loading news…</div>
-      </div>
-    </div>
-  </section>
 
   <div id="exitBanner" role="alert" hidden></div>
   <section class="panel" id="intradayPanel"><div id="intradayCard"><b>Intraday Entry / Exit</b><div class="muted small">Load a symbol…</div></div></section>
+  <button id="fullToggle" class="fulltoggle" type="button" aria-expanded="false">Show chart &amp; full analysis ↓</button>
 
   <div class="maingrid">
     <!-- CHART COLUMN -->
@@ -442,7 +456,7 @@
 
 <a id="mpDecisionStrip" href="#intradayPanel" hidden aria-label="Current decision — tap for entry and exit plan"></a>
 <div id="toastBox" aria-live="polite"></div>
-<script src="app.js?v=20270102livewait1" defer></script>
+<script src="app.js?v=20270102simple1" defer></script>
 <script src="volatile.js?v=20270102novol1" defer></script>
 <script src="sources.js?v=20270102livewait1" defer></script>
 <script src="pro.js?v=20270102fullaudit1" defer></script>
