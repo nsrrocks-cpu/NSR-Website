@@ -1316,6 +1316,12 @@ function parseGateKlines(rows) {
   // [tsSec, quoteVolume, close, high, low, open, baseVolume, closed]
   return rows.map((r) => ({ t: +r[0] * 1000, o: +r[5], h: +r[3], l: +r[4], c: +r[2], v: +r[6] }));
 }
+function parseOkxKlines(j) {
+  const list = j && j.data;
+  if (!Array.isArray(list)) return [];
+  // [tsMs, open, high, low, close, baseVolume, ...]
+  return list.map((r) => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
+}
 function parseBinanceKlines(rows) {
   if (!Array.isArray(rows)) return [];
   return rows.map((r) => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
@@ -1331,6 +1337,8 @@ async function fetchSpeedCandles(symbol) {
       encodeURIComponent(gatePair) + "&interval=1m&limit=1000", parseGateKlines],
     ["MEXC", "https://api.mexc.com/api/v3/klines?symbol=" +
       encodeURIComponent(symbol) + "&interval=1m&limit=1000", parseBinanceKlines],
+    ["OKX", "https://www.okx.com/api/v5/market/candles?instId=" +
+      encodeURIComponent(gatePair.replace("_", "-")) + "&bar=1m&limit=300", parseOkxKlines],
     ["Bybit", "https://api.bybit.com/v5/market/kline?category=spot&symbol=" +
       encodeURIComponent(symbol) + "&interval=1&limit=1000", parseBybitKlines],
     ["Binance", "https://data-api.binance.vision/api/v3/klines?symbol=" +
