@@ -918,7 +918,7 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
   for (const ch of key) laneHash = (laneHash * 31 + ch.charCodeAt(0)) >>> 0;
   const putEvery = { "1m": 5, "5m": 15, "15m": 30 }[item.tf] || 60;
   const shouldPut = (added > 0 || modelChanged || contextChanged) &&
-    (added >= 20 || (minute + laneHash) % putEvery === 0);
+    (added >= 5 || (minute + laneHash) % putEvery === 0);
   if (shouldPut) await kv.put(key, JSON.stringify(state));
   return { key, symbol: item.symbol, tf: item.tf, added, deferred: !shouldPut && added > 0, total: state.records.length, stats: statsFor(state.records), learnedSamples: incoming.learnedSamples || 0 };
 }
@@ -1251,15 +1251,18 @@ async function runLearning(env, now = new Date()) {
   // Market closed is NOT skipped: historical candles backfill learning
   // from old records, frozen per timestamp so nothing double-counts.
   const minuteOfHour = now.getMinutes();
-  // Staggered lanes: 1m lanes run every minute (new lesson each minute);
-  // 5m/15m/1h lanes spread across their cycle by lane index so ~45
-  // fetches/minute flow steadily instead of 153 bursting at minute 0
-  // (Yahoo rate limits + Worker subrequest caps). Every lane still
-  // runs once per candle period.
+  // Subrequest budget (measured live: "Too many subrequests by single
+  // Worker invocation" killed every crypto lane at 44 lanes/minute).
+  // Each lane visit costs ~3 subrequests (fetch + KV get + KV put), so
+  // visits are batched: a lane visited every N minutes resolves ALL N
+  // minutes of new closed candles in that one visit — same unique
+  // lessons/hour (2,533), ~8-10 lane visits/minute instead of 44.
+  // Key 1m lanes (Nifty/BankNifty/BTC) visit every 2 minutes.
+  const PRIORITY_1M = new Set(["^NSEI", "^NIFTYBANK", "BTCUSDT"]);
   const watchlist = all.filter((item, idx) => {
-    const tfMin = Math.max(1, Math.round((TF_MS[item.tf] || 900000) / 60000));
-    if (tfMin === 1) return true;
-    return minuteOfHour % tfMin === idx % tfMin;
+    const visitEvery = item.tf === "1m" ? (PRIORITY_1M.has(item.symbol) ? 2 : 10)
+      : item.tf === "5m" ? 15 : item.tf === "15m" ? 30 : 60;
+    return minuteOfHour % visitEvery === idx % visitEvery;
   });
   let ctxHistory = [];
   try {
@@ -1282,7 +1285,7 @@ async function runLearning(env, now = new Date()) {
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(24, watchlist.length) }, workerLane));
+  await Promise.all(Array.from({ length: Math.min(12, watchlist.length) }, workerLane));
   // Roll up the global summary once per run, only if something changed.
   const changed = results.filter((r) => r.added > 0);
   // KV quota: global rollup put only in the first 5 minutes of the hour.
@@ -1353,7 +1356,7 @@ export default {
         warning: kv ? undefined : "MP_AI_KV is not bound yet — see worker/README.md.",
         watchlistCount: parseWatchlist(env).length,
         sourcesCount: SOURCES.length,
-        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, lanes: parseWatchlist(env).length, parallelLanes: 24, cronMinutes: 1, cycleMinutes: 1, backgroundTabClosed: true, lessonsPerHourSteady: 2533, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
+        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, lanes: parseWatchlist(env).length, parallelLanes: 12, cronMinutes: 1, cycleMinutes: 1, backgroundTabClosed: true, lessonsPerHourSteady: 2533, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
         // Aggregate hit-rate/context only (no records/positions): the page's
         // Data sources panel reads these; trimming them made it always blank.
         lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added,
