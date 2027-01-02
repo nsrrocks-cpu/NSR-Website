@@ -1,0 +1,147 @@
+/* Regression tests for AI entry/exit decision logic. Run: node entry-exit.test.js */
+'use strict';
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+
+const store = { mp_sound: 'false' };
+const els = {};
+function fakeEl(id){ if(!els[id]) els[id]={id,hidden:id==='exitBanner',innerHTML:'',textContent:'',className:'',style:{},dataset:{},addEventListener(){},appendChild(){},scrollIntoView(){},remove(){}}; return els[id]; }
+const sandbox = {
+  console, setTimeout, clearTimeout, setInterval, clearInterval,
+  localStorage: {
+    getItem: k => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: k => { delete store[k]; },
+    key: i => Object.keys(store)[i] || null,
+    get length() { return Object.keys(store).length; },
+  },
+  document: { getElementById: id => id === 'chartCanvas' ? null : fakeEl(id), createElement: () => fakeEl('tmp'+Math.random()), querySelectorAll: () => [], documentElement: {}, hidden: false },
+  navigator: {},
+  location: { search: '' },
+  URLSearchParams,
+  fetch: () => Promise.reject(new Error('offline in tests')),
+};
+sandbox.window = sandbox;
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(__dirname + '/app.js', 'utf8'), sandbox, { filename: 'app.js' });
+
+const MP = sandbox.window.MP;
+assert(MP && MP.intradayDecision, 'MP.intradayDecision exported');
+const D = MP.intradayDecision;
+let n = 0;
+function t(name, fn) { fn(); n++; console.log('PASS', n, name); }
+
+// 1 stale >25s blocks even a confirmed trigger
+t('stale feed blocks confirmed trigger', () =>
+  assert.strictEqual(D({ dir: 1, age: 60, confirmed: true }).kind, 'stale'));
+// 2 dead feed >300s (market closed) is NO-TRADE, never TAKE POSITION
+t('dead feed >300s is stale NO-TRADE', () => {
+  const r = D({ dir: 1, age: 3600, confirmed: true });
+  assert.strictEqual(r.kind, 'stale'); assert.match(r.state, /NO-TRADE/);
+});
+// 3 unknown age is stale
+t('unknown tick age is stale', () =>
+  assert.strictEqual(D({ dir: -1, age: 9999, confirmed: true }).kind, 'stale'));
+// 4 confirmed close beats conditional WAIT
+t('confirmed close beats conditional WAIT', () =>
+  assert.strictEqual(D({ dir: 1, age: 2, confirmed: true, conditional: true }).kind, 'triggered'));
+// 5 conditional without confirmation stays WAIT watch
+t('conditional stays WAIT watch', () =>
+  assert.strictEqual(D({ dir: -1, age: 2, conditional: true }).kind, 'conditional'));
+// 6 intra-candle cross is GET READY, not triggered
+t('crossed unconfirmed is GET READY', () =>
+  assert.strictEqual(D({ dir: 1, age: 2, crossed: true }).kind, 'ready'));
+// 7 plain wait long / short wording
+t('plain WAIT wording both sides', () => {
+  assert.match(D({ dir: 1, age: 1 }).state, /long trigger above/);
+  assert.match(D({ dir: -1, age: 1 }).state, /short trigger below/);
+});
+// 8 fresh boundary: 25s ok, 26s stale
+t('stale boundary 25s/26s', () => {
+  assert.notStrictEqual(D({ dir: 1, age: 25 }).kind, 'stale');
+  assert.strictEqual(D({ dir: 1, age: 26 }).kind, 'stale');
+});
+// 9 alert priority ordering urgent/stop > warn > good
+t('alert priority ordering', () => {
+  assert(MP.alertPriority('urgent') > MP.alertPriority('warn'));
+  assert.strictEqual(MP.alertPriority(false), MP.alertPriority('urgent'));
+  assert(MP.alertPriority('warn') > MP.alertPriority(true));
+});
+// 10 plan freeze: same candle + same direction reuses levels within cap
+function candles(base, step, count) {
+  const out = []; let p = base;
+  for (let i = 0; i < count; i++) { p += step; out.push({ t: 1700000000000 + i * 900000, o: p - step, h: p + 2, l: p - 3, c: p, v: 1000 }); }
+  return out;
+}
+t('trade plan builds and freezes levels briefly', () => {
+  const c = candles(100, 1, 80);
+  const ind = MP.indicators(c);
+  const scores = { overall: 60 };
+  const chances = { horizons: [null, { p: 60 }] };
+  MP.state.mode = 'crypto'; MP.state.symbol = 'TESTUSDT'; MP.state.tf = '15m';
+  const a = MP.tradePlan(c, ind, scores, chances, null);
+  assert(a && a.main && a.main.trigger > 0, 'plan built');
+  const b = MP.tradePlan(c, ind, scores, chances, null);
+  assert.strictEqual(b.main.trigger, a.main.trigger, 'levels frozen within cap');
+});
+// 11 direction flip re-plans immediately (no frozen WAIT/direction)
+t('direction flip re-plans immediately', () => {
+  const c = candles(100, 1, 80);
+  const ind = MP.indicators(c);
+  const up = MP.tradePlan(c, ind, { overall: 60 }, { horizons: [null, { p: 60 }] }, null);
+  const down = MP.tradePlan(c, ind, { overall: -60 }, { horizons: [null, { p: 40 }] }, null);
+  assert.notStrictEqual(down.dir, up.dir, 'direction updated live');
+});
+// 12 conditional plan never claims biased direction
+t('mixed signals are conditional', () => {
+  const c = candles(100, 0.1, 80);
+  const ind = MP.indicators(c);
+  const p = MP.tradePlan(c, ind, { overall: 0 }, { horizons: [null, { p: 50 }] }, null);
+  assert.strictEqual(p.main.conditional, true);
+  assert.strictEqual(D({ dir: p.main.dir, age: 1, conditional: p.main.conditional }).kind, 'conditional');
+});
+
+
+
+// 13 BUY stop-loss fires urgent banner; lower-priority alert queues, not overwrites
+t('stop-loss banner not overwritten by good alert', () => {
+  MP.state.mode = 'crypto'; MP.state.symbol = 'TESTUSDT'; MP.state.tf = '15m';
+  MP.state.meta = { currency: '$' }; MP.state.tradePlan = null; MP.state._exitQueue = []; MP.state._exitPrio = 0;
+  fakeEl('exitBanner').hidden = true;
+  MP.setPosition({ mode:'crypto', symbol:'TESTUSDT', tf:'15m', dir:1, entry:100, stop:90, target1:115, target2:120, at:Date.now(), peak:0, fired:{} });
+  MP.checkPosition(89);
+  assert.match(fakeEl('exitBanner').innerHTML, /Stop-loss hit/);
+  MP.exitAlert('good news', true);
+  assert.match(fakeEl('exitBanner').innerHTML, /Stop-loss hit/, 'urgent banner kept');
+  assert.strictEqual(MP.state._exitQueue.length, 1, 'good alert queued');
+});
+// 14 stop re-arms after recovery and fires again on second hit
+t('stop alert re-arms after recovery', () => {
+  fakeEl('exitBanner').hidden = true; MP.state._exitPrio = 0; MP.state._exitQueue = [];
+  MP.checkPosition(95); // recover >0.25R above stop -> re-arm
+  MP.checkPosition(89); // second hit
+  assert.match(fakeEl('exitBanner').innerHTML, /Stop-loss hit/);
+});
+// 15 SHORT target fires; trend flip on wrong timeframe does not
+t('short target fires, wrong-TF flip ignored', () => {
+  fakeEl('exitBanner').hidden = true; MP.state._exitPrio = 0; MP.state._exitQueue = [];
+  MP.setPosition({ mode:'crypto', symbol:'TESTUSDT', tf:'15m', dir:-1, entry:100, stop:110, target1:85, target2:80, at:Date.now(), peak:0, fired:{} });
+  MP.state.tf = '1d';
+  MP.state.tradePlan = { dir: 1, score: 60, oddsUp: 70, main: {} };
+  MP.checkPosition(99); // flip signal but TF mismatch + no price alert
+  assert.strictEqual(fakeEl('exitBanner').hidden, true, 'no flip alert from other TF');
+  MP.checkPosition(84); // target hit (price-based, always applies)
+  assert.match(fakeEl('exitBanner').innerHTML, /Target 1/);
+});
+// 16 flip on matching TF fires urgent exit
+t('trend flip on matching TF fires urgent', () => {
+  fakeEl('exitBanner').hidden = true; MP.state._exitPrio = 0; MP.state._exitQueue = [];
+  MP.state.tf = '15m';
+  MP.setPosition({ mode:'crypto', symbol:'TESTUSDT', tf:'15m', dir:1, entry:100, stop:90, target1:115, target2:120, at:Date.now(), peak:5, fired:{} });
+  MP.state.tradePlan = { dir: -1, score: -60, oddsUp: 30, main: {} };
+  MP.checkPosition(104);
+  assert.match(fakeEl('exitBanner').innerHTML, /Trend reversed/);
+});
+console.log('Scenario tests done. Total tests:', n);
