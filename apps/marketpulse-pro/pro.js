@@ -54,7 +54,7 @@ var main=$("main")||document.body;main.appendChild(host);
 function val(id){return parseFloat(($("#"+id)||{}).value)||0}
 
 /* Risk */
-function risk(){var cap=val("cap"),rp=val("riskp"),e=val("entry"),sl=val("sl"),per=Math.abs(e-sl);
+function risk(){var cap=Math.max(0,val("cap")),rp=Math.min(100,Math.max(0,val("riskp"))),e=val("entry"),sl=val("sl"),per=Math.abs(e-sl);
  var out=$("#riskOut");if(!cap||!e||!per){out.textContent="Enter capital, entry and stop-loss.";return}
  var riskAmt=cap*rp/100,qty=Math.floor(riskAmt/per),dir=e>sl?1:-1;
  var t=function(r){return fmt(e+dir*per*r)};
@@ -67,13 +67,13 @@ function risk(){var cap=val("cap"),rp=val("riskp"),e=val("entry"),sl=val("sl"),p
 var sr=store.get("risk",null);if(sr){$("#cap").value=sr.cap;$("#riskp").value=sr.rp;$("#entry").value=sr.e;$("#sl").value=sr.sl}risk();
 
 /* Journal */
-function journal(){return store.get("journal",[])}
+function journal(){var j=store.get("journal",[]);return Array.isArray(j)?j.filter(function(x){return x&&isFinite(+x.pnl)}):[]}
 function renderJournal(){var j=journal(),wins=j.filter(function(x){return x.pnl>0}),tot=j.reduce(function(a,x){return a+x.pnl},0);
  var wr=j.length?Math.round(wins.length/j.length*100):0;
  var avgW=wins.length?wins.reduce(function(a,x){return a+x.pnl},0)/wins.length:0;
  var losses=j.filter(function(x){return x.pnl<0}),avgL=losses.length?Math.abs(losses.reduce(function(a,x){return a+x.pnl},0)/losses.length):0;
  $("#jStats").innerHTML=j.length?("Trades <b>"+j.length+"</b> · Win rate <b>"+wr+"%</b> · Net P/L <b>₹"+fmt(tot,0)+"</b><br>Avg win ₹"+fmt(avgW,0)+" · Avg loss ₹"+fmt(avgL,0)+" · Expectancy ₹"+fmt(tot/j.length,0)+"/trade"):"No trades yet. Log every trade — winners and losers.";
- $("#jList").innerHTML=j.slice(-8).reverse().map(function(x,i){return '<div>'+esc(x.date)+' '+esc(x.sym)+' '+x.side+' '+x.qty+' · <b style="color:'+(x.pnl>=0?"#22c55e":"#ef4444")+'">₹'+fmt(x.pnl,0)+'</b> '+esc(x.note||"")+'</div>'}).join("");}
+ $("#jList").innerHTML=j.slice(-8).reverse().map(function(x,i){return '<div>'+esc(x.date)+' '+esc(x.sym)+' '+esc(x.side)+' '+esc(x.qty)+' · <b style="color:'+(x.pnl>=0?"#22c55e":"#ef4444")+'">₹'+fmt(x.pnl,0)+'</b> '+esc(x.note||"")+'</div>'}).join("");}
 $("#jSym")&&0;$("#jsym").value=symbol();
 $("#jAdd").onclick=function(){var e=val("jentry"),x=val("jexit"),q=val("jqty"),side=$("#jSide").value;
  if(!e||!x||!q){toast("Enter entry, exit and qty");return}
@@ -85,15 +85,15 @@ $("#jCsv").onclick=function(){var rows=[["date","symbol","side","entry","exit","
 renderJournal();
 
 /* Alerts (crypto via Binance public API) */
-function alerts(){return store.get("alerts",[])}
-function renderAlerts(){$("#aList").innerHTML=alerts().map(function(a,i){return '<div>'+esc(a.sym)+' '+a.dir+' '+fmt(a.price)+' <button data-del-alert="'+i+'" aria-label="Delete alert">✕</button></div>'}).join("")||"No alerts set.";
+function alerts(){var a=store.get("alerts",[]);return Array.isArray(a)?a.filter(function(x){return x&&x.sym&&isFinite(+x.price)&&(x.dir==="above"||x.dir==="below")}):[]}
+function renderAlerts(){$("#aList").innerHTML=alerts().map(function(a,i){return '<div>'+esc(a.sym)+' '+esc(a.dir)+' '+fmt(a.price)+' <button data-del-alert="'+i+'" aria-label="Delete alert">✕</button></div>'}).join("")||"No alerts set.";
  Array.prototype.forEach.call(document.querySelectorAll("[data-del-alert]"),function(b){b.onclick=function(){var a=alerts();a.splice(+b.dataset.delAlert,1);store.set("alerts",a);renderAlerts()}})}
 $("#aAdd").onclick=function(){var p=val("aprice"),s=($("#asym").value||"").toUpperCase().trim();
  if(!s||!p){toast("Enter symbol and price");return}
  if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
  var a=alerts(),dir=$("#aDir").value;if(a.some(function(x){return x.sym===s&&x.dir===dir&&Math.abs(x.price-p)<1e-6})){toast("Alert already set for "+s);return}a.push({sym:s,price:p,dir:dir});store.set("alerts",a);renderAlerts();toast("Alert set for "+s)};
 function alertPrice(s){if(!/USDT$/.test(s)&&window.MP&&MP.fetchQuoteFor){var sym=(MP.resolveStockLocal&&MP.resolveStockLocal(s))||s;return MP.fetchQuoteFor("stock",sym).then(function(v){if(!v)throw new Error("empty");return v})}return fetch("https://api.binance.com/api/v3/ticker/price?symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var v=parseFloat(j.price);if(!v)throw new Error("empty");return v}).catch(function(){return fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var t=j&&j.result&&j.result.list&&j.result.list[0];var v=t?parseFloat(t.lastPrice):0;if(!v)throw new Error("empty");return v})})}
-setInterval(function(){var a=alerts();if(!a.length)return;
+setInterval(function(){if(document.hidden)return;var a=alerts();if(!a.length)return;
  var syms={};a.forEach(function(x){syms[x.sym]=1});
  Object.keys(syms).forEach(function(s){alertPrice(s).then(function(price){
   /* Re-read alerts at fire time: the old code filtered a stale copy per
@@ -108,19 +108,24 @@ setInterval(function(){var a=alerts();if(!a.length)return;
 renderAlerts();
 
 /* Watchlist + notes */
-function watch(){return store.get("watch",[])}
+function watch(){var w=store.get("watch",[]);return Array.isArray(w)?w.filter(function(x){return typeof x==="string"&&x}):[]}
 function renderWatch(){$("#wList").innerHTML=watch().map(function(s,i){return '<div><a href="?symbol='+encodeURIComponent(s)+'&type='+(/(USDT|BTC|ETH)$/.test(s)?"crypto":"stock")+'">'+esc(s)+'</a> <button data-del-watch="'+i+'" aria-label="Remove">✕</button></div>'}).join("")||"Watchlist is empty.";
  Array.prototype.forEach.call(document.querySelectorAll("[data-del-watch]"),function(b){b.onclick=function(){var w=watch();w.splice(+b.dataset.delWatch,1);store.set("watch",w);renderWatch()}})}
 function addWatch(s){s=(s||"").toUpperCase().trim();if(!s)return;var w=watch();if(w.indexOf(s)<0)w.push(s);store.set("watch",w);renderWatch()}
 $("#wAdd").onclick=function(){addWatch($("#wSym").value);$("#wSym").value=""};
 $("#wCurrent").onclick=function(){addWatch(symbol())};renderWatch();
-var notes=store.get("notes",{});$("#symNote").value=notes[symbol()]||"";
-$("#symNote").addEventListener("input",function(){notes[symbol()]=this.value;store.set("notes",notes)});
+var notes=store.get("notes",{});if(!notes||typeof notes!=="object"||Array.isArray(notes))notes={};
+var noteSym=symbol();$("#symNote").value=notes[noteSym]||"";
+$("#symNote").addEventListener("input",function(){notes[noteSym]=this.value;store.set("notes",notes)});
+setInterval(function(){var s=symbol();if(s===noteSym)return;
+ notes[noteSym]=$("#symNote").value;store.set("notes",notes);
+ if($("#jsym").value===noteSym)$("#jsym").value=s;
+ noteSym=s;$("#symNote").value=notes[s]||"";},2000);
 
 /* Calculators */
-function calcs(){var prem=val("optPrem"),lot=val("optLot"),lots=val("optLots");
+function calcs(){var prem=Math.max(0,val("optPrem")),lot=Math.max(0,val("optLot")),lots=Math.max(0,val("optLots"));
  $("#optOut").innerHTML="Option cost / max loss (buyer) <b>₹"+fmt(prem*lot*lots,0)+"</b> · Breakeven move needed ≈ premium "+fmt(prem)+" points from strike.";
- var a=val("cmpAmt"),r=val("cmpRate")/100,y=val("cmpYrs");
+ var a=Math.max(0,val("cmpAmt")),r=Math.max(-0.99,val("cmpRate")/100),y=Math.min(100,Math.max(0,val("cmpYrs")));
  $("#cmpOut").innerHTML="Compound value <b>₹"+fmt(a*Math.pow(1+r,y),0)+"</b> (illustration, not a promise).";
  var dd=Math.min(99,Math.max(0,val("dd")));
  $("#ddOut").innerHTML="After "+fmt(dd,0)+"% drawdown you need <b>+"+fmt(dd/(100-dd)*100,1)+"%</b> just to recover. Protect capital first.";}
@@ -139,7 +144,11 @@ function download(name,text,type){var a=document.createElement("a");a.href=URL.c
 $("#backupBtn").onclick=function(){var data={};["journal","alerts","watch","notes","checks","risk"].forEach(function(k){data[k]=store.get(k,null)});
  download("marketpulse-backup.json",JSON.stringify(data,null,2),"application/json")};
 $("#restoreFile").addEventListener("change",function(){var f=this.files[0];if(!f)return;
- f.text().then(function(t){try{var d=JSON.parse(t);Object.keys(d).forEach(function(k){if(d[k]!=null)store.set(k,d[k])});toast("Restored — reloading");setTimeout(function(){location.reload()},800)}catch(e){toast("Invalid backup file")}})});
+ if(f.size>1048576){toast("Backup file too large");return}
+ f.text().then(function(t){try{var d=JSON.parse(t);if(!d||typeof d!=="object"||Array.isArray(d))throw 0;
+  ["journal","alerts","watch"].forEach(function(k){if(Array.isArray(d[k]))store.set(k,d[k].slice(0,500))});
+  ["notes","checks","risk"].forEach(function(k){if(d[k]&&typeof d[k]==="object"&&!Array.isArray(d[k]))store.set(k,d[k])});
+  toast("Restored — reloading");setTimeout(function(){location.reload()},800)}catch(e){toast("Invalid backup file")}})});
 
 /* Command palette: Ctrl/Cmd+K quick jump */
 document.addEventListener("keydown",function(e){

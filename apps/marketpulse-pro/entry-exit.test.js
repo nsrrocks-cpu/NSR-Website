@@ -373,11 +373,16 @@ console.log('Live IST/1s tests done. Total tests:', n);
 // 45 what-if buy/sell now: up/down chances mirror, levels correct side
 t('whatIfText buy/sell now chances and levels', () => {
   const buy = MP.whatIfText(1, 100, 2, 54, 48, '$');
-  assert.match(buy, /BUY now @ \$100\.00 — up chance 54% next candle · target-before-stop 48% · stop \$96\.00 \/ target \$106\.00/);
+  assert.match(buy, /BUY now @ \$100\.00 — chance this candle closes above previous close 54% \(not profit chance from here\) · target-before-stop 48% · stop \$96\.00 \/ target \$106\.00/);
   const sell = MP.whatIfText(-1, 100, 2, 54, 44, '$');
-  assert.match(sell, /SELL now @ \$100\.00 — down chance 46% next candle · target-before-stop 44% · stop \$104\.00 \/ target \$94\.00/);
-  assert.match(MP.whatIfText(1, 100, 2, null, null, '$'), /up chance building · target-before-stop building/);
+  assert.match(sell, /SELL now @ \$100\.00 — chance this candle closes below previous close 46% \(not profit chance from here\) · target-before-stop 44% · stop \$104\.00 \/ target \$94\.00/);
+  assert.match(MP.whatIfText(1, 100, 2, null, null, '$'), /closes above previous close building · target-before-stop building/);
 });
+
+t('full-audit: whatIf stop never negative on huge ATR', () => {
+  assert.doesNotMatch(MP.whatIfText(1, 10, 8, 54, 48, '$'), /stop \$-/);
+});
+console.log('Full-audit tests done. Total tests:', n);
 
 // 38 audit async: background crypto load must not hijack main WS; main load does connect
 (async () => {

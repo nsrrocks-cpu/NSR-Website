@@ -179,20 +179,22 @@ function parseWatchlist(env) {
   try {
     const raw = env && env.MP_WATCHLIST ? JSON.parse(env.MP_WATCHLIST) : null;
     if (Array.isArray(raw) && raw.length) {
+      const seenW = new Set();
       const clean = raw
-        .filter((w) => w && w.mode && w.symbol && TF_MS[w.tf])
-        .slice(0, 24)
+        .filter((w) => w && ["stock","crypto","mcom"].includes(String(w.mode).toLowerCase()) && w.symbol && TF_MS[w.tf])
         .map((w) => {
           // TATAMOTORS was renamed TMPV on NSE (Oct 2025 demerger); remap
           // legacy watchlist config so that lane stops 404-ing.
           const fix = (v) => String(v).toUpperCase() === "TATAMOTORS.NS" ? "TMPV.NS" : String(v);
           return {
-            mode: String(w.mode),
+            mode: String(w.mode).toLowerCase(),
             symbol: fix(w.symbol).toUpperCase(),
             yahoo: fix(w.yahoo || w.symbol),
             tf: String(w.tf)
           };
-        });
+        })
+        .filter((w) => { const k = w.mode+":"+w.symbol+":"+w.tf; if (seenW.has(k)) return false; seenW.add(k); return true; })
+        .slice(0, 24);
       if (clean.length) return clean;
     }
   } catch { /* fall through to default */ }
@@ -224,7 +226,7 @@ async function fetchCandles(yahooSymbol, tf) {
     try {
       const url = "https://" + host + ".finance.yahoo.com/v8/finance/chart/" +
         encodeURIComponent(yahooSymbol) + "?interval=" + tf + "&range=" + tryRange + "&includePrePost=false";
-      const res = await fetch(url, {
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000),
         headers: { "User-Agent": "Mozilla/5.0 (compatible; MarketPulseWorker/1.0)", "Accept": "application/json" },
         cf: { cacheTtl: 0, cacheEverything: false }
       });
@@ -273,7 +275,7 @@ async function fetchBinanceCandles(symbol, tf) {
       for (let page = 0; page < 2; page++) {
         const url = "https://" + host + "/api/v3/klines?symbol=" + encodeURIComponent(symbol) +
           "&interval=" + interval + "&limit=1000" + (endTime ? "&endTime=" + endTime : "");
-        const res = await fetch(url, { headers: { "Accept": "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+        const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { "Accept": "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
         if (!res.ok) throw new Error("Binance HTTP " + res.status);
         const rows = await res.json();
         if (!Array.isArray(rows) || !rows.length) break;
@@ -596,10 +598,14 @@ function aggregateCandles(candles, bucketMs, offsetMs) {
   for (const c of candles) {
     const start = Math.floor((c.t - offsetMs) / bucketMs) * bucketMs + offsetMs;
     const b = buckets.get(start);
-    if (!b) buckets.set(start, { t: start, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v || 0 });
-    else { b.h = Math.max(b.h, c.h); b.l = Math.min(b.l, c.l); b.c = c.c; b.v += c.v || 0; }
+    if (!b) buckets.set(start, { t: start, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v || 0, _n: 1, _lastT: c.t });
+    else { b.h = Math.max(b.h, c.h); b.l = Math.min(b.l, c.l); b.c = c.c; b.v += c.v || 0; b._n++; b._lastT = c.t; }
   }
-  return Array.from(buckets.values()).sort((a, b) => a.t - b.t);
+  const arr = Array.from(buckets.values()).sort((a, b) => a.t - b.t);
+  // Drop partial session-tail bucket (e.g. NSE 15:15 single 15m bar labelled 1h)
+  if (arr.length > 2) { const counts = arr.slice(0,-1).map((b)=>b._n).sort((a,b)=>a-b); const med = counts[Math.floor(counts.length/2)]; if (arr[arr.length-1]._n < med) arr.pop(); }
+  arr.forEach((b)=>{ delete b._n; delete b._lastT; });
+  return arr;
 }
 const MTF_SYMBOLS = new Set(["^NSEI", "^NIFTYBANK", "GC=F", "CL=F", "BTCUSDT", "ETHUSDT"]);
 
@@ -694,7 +700,7 @@ function statsFor(records) {
 }
 
 async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
-  const kv = env.MP_AI_KV || env.SITE_KV;
+  const kv = env.MP_AI_KV;
   const key = PREFIX + item.mode + ":" + item.symbol + ":" + item.tf;
   let state = sanitizeState(null);
   // KV read/parse failure aborts this lane with NO put — starting fresh here
@@ -781,7 +787,7 @@ async function learnOne(env, item, nowMs, ctxHistory) {
  * cross-checking the live feed. Any source that fails is reported as an
  * error in the snapshot — never replaced with invented numbers. */
 async function scanContext(env, now) {
-  const kv = env.MP_AI_KV || env.SITE_KV;
+  const kv = env.MP_AI_KV;
   {
     const raw = await kv.get(CONTEXT_KEY); // read failure propagates: no overwrite
     if (raw) {
@@ -795,7 +801,7 @@ async function scanContext(env, now) {
     catch (e) { ctx.sources[name] = { error: String((e && e.message) || e) }; }
   };
   await grab("fearGreed", async () => {
-    const r = await fetch("https://api.alternative.me/fng/?limit=1", { headers: { "Accept": "application/json" } });
+    const r = await fetch("https://api.alternative.me/fng/?limit=1", { signal: AbortSignal.timeout(6000), headers: { "Accept": "application/json" } });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
     const d = j && j.data && j.data[0];
@@ -1042,6 +1048,7 @@ async function scanContext(env, now) {
       probed
     };
   } catch { /* discovery is best-effort */ }
+  ctx.fetchedAt = Date.now(); ctx.completedAt = ctx.fetchedAt; // observation time = completion, no leakage
   try { await kv.put(CONTEXT_KEY, JSON.stringify(ctx)); } catch { /* best-effort */ }
   // Append features to the timestamped history used for context learning.
   try {
@@ -1056,7 +1063,7 @@ async function scanContext(env, now) {
 }
 
 async function runLearning(env, now = new Date()) {
-  const kv = env && (env.MP_AI_KV || env.SITE_KV);
+  const kv = env && env.MP_AI_KV;
   if (!kv) {
     return { ok: false, configured: false, warning: "MP_AI_KV is not bound to this Worker — background learning is prepared but not active. See worker/README.md." };
   }
@@ -1135,7 +1142,7 @@ async function runLearning(env, now = new Date()) {
       learnedSamples: r.learnedSamples || null, mtf: r.mtf || null
     }))
   };
-  try { if (now.getMinutes() < 5) await kv.put(LAST_RUN_KEY, JSON.stringify(summary)); } catch { /* best-effort; hourly heartbeat only */ }
+  try { await kv.put(LAST_RUN_KEY, JSON.stringify(summary)); } catch { /* best-effort heartbeat */ }
   return summary;
 }
 
@@ -1147,7 +1154,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-      const kv = env && (env.MP_AI_KV || env.SITE_KV);
+      const kv = env && (env.MP_AI_KV);
       let lastRun = null;
       if (kv) {
         try {
@@ -1163,7 +1170,13 @@ export default {
         watchlistCount: parseWatchlist(env).length,
         sourcesCount: SOURCES.length,
         fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 9, parallelLanes: 6, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
-        lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added } : null // trimmed: full run detail is private state
+        // Aggregate hit-rate/context only (no records/positions): the page's
+        // Data sources panel reads these; trimming them made it always blank.
+        lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added,
+          results: Array.isArray(lastRun.results) ? lastRun.results.map((r) => ({
+            symbol: r.symbol, tf: r.tf, total: r.total || null,
+            hitRate: r.hitRate != null ? r.hitRate : null, byPattern: r.byPattern || null })) : [],
+          context: lastRun.context || null } : null
       });
     }
     if (request.method === "POST" && url.pathname === "/run") {

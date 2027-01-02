@@ -129,9 +129,10 @@ const goodRecs = (count) => Array.from({ length: count }, (_, i) => {
   const y = i % 2;
   return { t: 1700000000000 + i * 300000, p: y ? 0.62 : 0.42, y, b: 0.5, pat: '', reg: 'range' };
 });
-t('audit: server proven needs n>=300 (100 perfect records not proven)', () => {
-  assert.strictEqual(F.calcStats(goodRecs(100), 'BTCUSDT', 'crypto', '5m').proven, false);
-  assert.strictEqual(F.calcStats(goodRecs(300), 'BTCUSDT', 'crypto', '5m').proven, true);
+t('audit: server proven needs live-forward n>=100 + n>=300 (replay alone never proven)', () => {
+  assert.strictEqual(F.calcStats(goodRecs(300), 'BTCUSDT', 'crypto', '5m').proven, false);
+  const live = goodRecs(300).map((r,i)=> i<150 ? {...r, src:'live-forward'} : r);
+  assert.strictEqual(F.calcStats(live, 'BTCUSDT', 'crypto', '5m').proven, true);
 });
 t('audit: worker proven needs AUC>=0.54 + n>=300', () => {
   const st = W.statsFor(goodRecs(300));
@@ -163,7 +164,7 @@ t('audit: live-forward stats kept separate from replay', () => {
   const st = F.calcStats(recs, 'BTCUSDT', 'crypto', '5m');
   assert.strictEqual(st.liveN, 10);
   assert.strictEqual(st.replayN, 10);
-  assert.strictEqual(F.cleanRecord({ t: Date.now() - 3600000, p: 0.55, y: 1, src: 'live-forward', issuedAt: Date.now() - 3600000 }).src, 'live-forward');
+  assert.strictEqual(F.cleanRecord({ t: Date.now() - 3600000, p: 0.55, y: 1, src: 'live-forward', issuedAt: Date.now() - 3600000 }).src, undefined, 'client cannot claim live-forward provenance');
   assert.strictEqual(F.cleanRecord({ t: Date.now() - 3600000, p: 0.55, y: 1, src: 'forged' }).src, undefined);
 });
 console.log('Audit backend tests done. Total:', n);

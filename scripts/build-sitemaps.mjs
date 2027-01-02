@@ -30,7 +30,6 @@ const STATIC_PAGES = [
   "/",
   "/tools/",
   "/tools/video-editor/",
-  "/apps/marketpulse-pro/",
   "/blog/",
   "/logo-design/",
   "/frames/",

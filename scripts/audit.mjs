@@ -134,7 +134,7 @@ check("BlogPosting JSON-LD on article open", blogsSrc.includes('"@type": "BlogPo
 
 /* MarketPulse Pro */
 check("MarketPulse Pro app files hosted", exists("apps/marketpulse-pro/index.html") && exists("apps/marketpulse-pro/app.js") && exists("apps/marketpulse-pro/style.css"));
-check("MarketPulse Pro embedded as a tool", toolsSrc.includes("/apps/marketpulse-pro/index.html?embed=1") && toolsSrc.includes("app: true"));
+check("MarketPulse Pro stays private (not a public tool)", !toolsSrc.includes("/apps/marketpulse-pro/"));
 check("Yahoo market relay function", exists("functions/api/market.js") && read("functions/api/market.js").includes("onRequestGet") && read("functions/api/market.js").includes("finance.yahoo.com"));
 check("app uses same-origin relay + chart cache", read("apps/marketpulse-pro/app.js").includes("/api/market?url=") && read("apps/marketpulse-pro/app.js").includes("mp_chart_"));
 check("MarketPulse top-picks scanner", read("apps/marketpulse-pro/index.html").includes('id="pane-picks"') && read("apps/marketpulse-pro/app.js").includes("function scanPicks") && read("apps/marketpulse-pro/app.js").includes("PICKS_UNIVERSE"));
@@ -451,9 +451,7 @@ check("every tool has an SVG icon", toolIcons.every((svg) => svg.includes("<svg"
 const normalizedIcons = toolIcons.map((svg) => svg.replace(/tg\d+/g, "tg"));
 check("tool icons are visually distinct", new Set(normalizedIcons).size >= 95, `${new Set(normalizedIcons).size} unique`);
 check("tool icon gradient ids are unique", new Set(toolIcons.map((svg) => (svg.match(/id="(tg\d+)"/) || [])[1])).size === tools.length);
-const marketPulse = tools.find((t) => t.id === "marketpulse-pro");
-const mpOut = marketPulse?.run?.({}, { root: document.body, outputEl: new El("div"), values: () => ({}), cleanup: [], run: () => {} });
-check("MarketPulse Pro embedded app tool present", Boolean(marketPulse) && marketPulse.app === true && String(mpOut?.html || "").includes("<iframe"));
+check("MarketPulse Pro absent from public tools (private direct link only)", !tools.some((t) => t.id === "marketpulse-pro"));
 
 // New Creator Lab suite checks (Diagram Design, Humanizer, Ollama, OpenMontage Studio)
 const diagTool = tools.find((t) => t.id === "editorial-diagram-generator");

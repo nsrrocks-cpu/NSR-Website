@@ -3,8 +3,9 @@
    capped honestly (50-65%). Not financial advice, no guarantee. */
 (function () {
 'use strict';
-var STABLE = { USDC:1, FDUSD:1, TUSD:1, DAI:1, USDP:1, BUSD:1, EUR:1, GBP:1, AEUR:1, XUSD:1 };
-var tickers = {}, lastFetch = 0, fetching = null;
+var STABLE = { USDC:1, FDUSD:1, TUSD:1, DAI:1, USDP:1, BUSD:1, EUR:1, GBP:1, AEUR:1, XUSD:1, USDE:1, PYUSD:1, USD1:1, RLUSD:1, USDT:1 };
+var tickers = {}, lastFetch = 0, fetching = null, attemptedSuggest = {}, renderSeq = 0;
+function fetchT(url, ms) { var c = new AbortController(); var t = setTimeout(function(){c.abort();}, ms||8000); return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t);return r;},function(e){clearTimeout(t);throw e;}); }
 
 function fmtPrice(v) {
   v = +v; if (!isFinite(v)) return '—';
@@ -13,17 +14,17 @@ function fmtPrice(v) {
   if (v >= 0.01) return '$' + v.toFixed(4);
   return '$' + Number(v.toPrecision(4)).toString();
 }
-function fmtPct(v) { v = +v; return (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; }
+function fmtPct(v) { v = +v; if (!isFinite(v)) return '—'; return (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
 
 function fetchTickers(force) {
   if (!force && Date.now() - lastFetch < 20000 && Object.keys(tickers).length) return Promise.resolve(tickers);
   if (fetching) return fetching;
-  fetching = fetch('https://api.binance.com/api/v3/ticker/24hr')
+  fetching = fetchT('https://api.binance.com/api/v3/ticker/24hr', 8000)
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (arr) { if (!Array.isArray(arr)) throw new Error('binance restricted'); return arr; })
     .catch(function () { /* Binance blocked in some regions — Bybit fallback, same shape */
-      return fetch('https://api.bybit.com/v5/market/tickers?category=spot')
+      return fetchT('https://api.bybit.com/v5/market/tickers?category=spot', 8000)
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (j) {
           return ((j.result && j.result.list) || []).map(function (t) {
@@ -49,7 +50,7 @@ function verdict(t, chg1h) {
   var score = chg * 1.6 + (pos - 0.5) * 22 + (isFinite(chg1h) ? chg1h * 6 : 0);
   if (score >= 7) return { label: 'BUY watch', cls: 'buy', chance: Math.min(65, Math.round(52 + score * 0.55)) };
   if (score <= -7) return { label: 'SELL watch', cls: 'sell', chance: Math.min(65, Math.round(52 - score * 0.55)) };
-  return { label: 'WAIT', cls: 'wait', chance: Math.max(50, Math.round(58 - Math.abs(score))) };
+  return { label: 'WAIT', cls: 'wait', chance: 50 };
 }
 
 function loadCoin(sym) {
@@ -67,7 +68,7 @@ function candidates() {
     .filter(function (t) {
       if (!/USDT$/.test(t.symbol)) return false;
       var base = t.symbol.replace(/USDT$/, '');
-      if (STABLE[base] || /UP$|DOWN$|BULL$|BEAR$/.test(base)) return false;
+      if (STABLE[base] || /^(BTC|ETH|BNB|XRP|ADA|DOT|LINK|LTC|SOL|DOGE|TRX|EOS|BCH|XTZ|ATOM)(UP|DOWN)$/.test(base) || /(BULL|BEAR)$/.test(base)) return false;
       return +t.quoteVolume > 10000000 && +t.lowPrice > 0;
     })
     .map(function (t) {
@@ -91,7 +92,7 @@ function fetch1h(rows) {
   if (!syms.length) return Promise.resolve(rows);
   var url = 'https://api.binance.com/api/v3/ticker?windowSize=1h&symbols=' +
     encodeURIComponent(JSON.stringify(syms));
-  return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+  return fetchT(url, 6000).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (arr) {
       if (!Array.isArray(arr)) throw new Error('restricted');
       var by = {}; arr.forEach(function (x) { by[x.symbol] = +x.priceChangePercent; });
@@ -121,8 +122,10 @@ function fillRow(id, rows, metaFn, emptyMsg) {
 
 function renderVolatile() {
   if (!document.getElementById('volatileList')) return;
+  var seq = ++renderSeq;
   var rows = candidates();
   fetch1h(rows).then(function (rows) {
+    if (seq !== renderSeq) return; // older slow render must not overwrite newer
     /* Row 1 — Volatile (24h range): only the top few, slow ones already removed */
     var volatile = rows.slice().sort(function (a, b) { return b.volScore - a.volScore; }).slice(0, 6);
     var inVol = {}; volatile.forEach(function (r) { inVol[r.t.symbol] = 1; });
@@ -141,12 +144,12 @@ function renderVolatile() {
       return '1h <b class="' + (r.chg1h >= 0 ? 'up' : 'dn') + '">' + fmtPct(r.chg1h) + '</b> · 24h range ' + r.range.toFixed(1) + '%';
     }, 'No fast movers right now.');
     var upd = document.getElementById('volatileUpdated');
-    if (upd) upd.textContent = 'Updated ' + new Date(lastFetch).toLocaleTimeString('en-IN', { hour12: false }) + ' IST · refreshes every 30s';
+    if (upd) upd.textContent = 'Updated ' + new Date(lastFetch).toLocaleTimeString('en-IN', { hour12: false, timeZone: 'Asia/Kolkata' }) + ' IST · refreshes every 30s';
   });
 }
 
 function injectSection() {
-  var search = document.querySelector('.searchpanel');
+  var search = document.getElementById('intradayPanel') || document.querySelector('.searchpanel');
   if (!search || document.getElementById('volatilePanel')) return;
   var sec = document.createElement('section');
   sec.className = 'panel volatilepanel'; sec.id = 'volatilePanel';
@@ -176,7 +179,7 @@ function decorateSuggest() {
       if (base && tickers[base + 'USDT']) sym = base + 'USDT'; else return;
     }
     var t = tickers[sym];
-    if (!t) { need = true; return; }
+    if (!t) { if (!attemptedSuggest[sym]) need = true; return; }
     var chg = +t.priceChangePercent;
     var span = document.createElement('span');
     span.className = 'sugprice';
@@ -184,7 +187,7 @@ function decorateSuggest() {
     if (right) right.parentNode.insertBefore(span, right);
     else b.appendChild(span);
   });
-  if (need) fetchTickers(false).then(decorateSuggest).catch(function () {});
+  if (need && Date.now() - lastFetch >= 20000) { Array.prototype.forEach.call(btns, function(b){ var r=b.querySelector('small:last-child'); if(r) attemptedSuggest[r.textContent.trim().toUpperCase()]=1; }); fetchTickers(true).then(decorateSuggest).catch(function () {}); }
 }
 
 function init() {

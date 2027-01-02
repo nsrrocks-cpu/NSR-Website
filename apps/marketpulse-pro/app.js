@@ -397,13 +397,13 @@ var S = {
   _riskManual: false, _rkCurManual: false, _planManual: false, _loading: false,
   dailyContext: null, _dailyLoading: null, levelData: null,
   pivotMethod: storage('mp_pivotMethod', 'classic'),
-  watch: (function () { var v = storage('mp_watch2', []); return Array.isArray(v) ? v : []; })(),
+  watch: (function () { var v = storage('mp_watch2', []); return Array.isArray(v) ? v.filter(function (w) { return w && typeof w.symbol === 'string' && w.symbol && typeof w.mode === 'string'; }) : []; })(),
   alerts: (function () { var v = storage('mp_alerts2', []); return Array.isArray(v) ? v.filter(function (a) { return a && a.symbol && isFinite(+a.price); }) : []; })(),
   checklist: (function () { var v = storage('mp_checklist1', {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })(),
   simpleView: storage('mp_simpleView', false),
   settings: {
-    brand: storage('mp_brand', '') || 'MarketPulse',
-    proxy: storage('mp_proxy', '') || '',
+    brand: (function () { var v = storage('mp_brand', ''); return typeof v === 'string' && v ? v : 'MarketPulse'; })(),
+    proxy: (function () { var v = storage('mp_proxy', ''); return typeof v === 'string' ? v : ''; })(),
     refresh: storage('mp_refresh4', 1),
     theme: storage('mp_theme', 'dark')
   }
@@ -1355,7 +1355,7 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
   // Neutral lean (used only for the conditional bracket shown in Simple view)
   var comp = (odds - 50) * 0.5 + sc * 0.25 + (aiP != null ? (aiP - 50) * 0.15 : 0);
   var leanDir = comp >= 1 ? 1 : comp <= -1 ? -1 : (sc < 0 || (sc === 0 && aiP != null && aiP < 50) ? -1 : 1);
-  var stopDist = 2 * atr, tgtDist = 3 * atr; // stop 2×ATR, target 1.5R
+  var stopDist = Math.min(2 * atr, price * 0.25), tgtDist = stopDist * 1.5; // cap risk distance: negative stops never
   /* Trigger anchor: the close BEFORE the last closed candle. The old trigger
      was live-price ±0.25/0.75×ATR, so it chased every tick/replan (always the
      same distance away, never a real level) and the "confirmed" check then
@@ -1381,11 +1381,14 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
   // close to be actionable; otherwise a fixed 0.5×ATR breakout level from the
   // anchor close (same rule for directional and conditional plans — the old
   // 0.25 vs 0.75 split made the main trigger jump when direction flipped).
-  var maxTrigDist = Math.max(1.5 * atrRef, refClose * 0.015);
+  var maxTrigDist = Math.min(Math.max(1.5 * atrRef, refClose * 0.002), 2 * atrRef); // swing trigger must stay actionable (was 375pts on Nifty)
   function nearRes(l) { return l && l.price > refClose && l.price - refClose <= maxTrigDist; }
   function nearSup(l) { return l && l.price < refClose && refClose - l.price <= maxTrigDist; }
-  var bull = bracket(1, nearRes(res) ? res.price : refClose + 0.5 * atrRef, nearRes(res) ? 'swing resistance' : '0.5×ATR breakout level');
-  var bear = bracket(-1, nearSup(sup) ? sup.price : refClose - 0.5 * atrRef, nearSup(sup) ? 'swing support' : '0.5×ATR breakdown level');
+  var grindIdx = Math.max(0, refIdx - 5); var grindClose = candles[grindIdx].c;
+  var bullTrig = Math.min(refClose + 0.5 * atrRef, Math.max(grindClose + 0.5 * atrRef, refClose + 0.1 * atrRef));
+  var bearTrig = Math.max(refClose - 0.5 * atrRef, Math.min(grindClose - 0.5 * atrRef, refClose - 0.1 * atrRef));
+  var bull = bracket(1, nearRes(res) ? res.price : bullTrig, nearRes(res) ? 'swing resistance' : 'breakout level (steady-trend anchor)');
+  var bear = bracket(-1, nearSup(sup) ? sup.price : bearTrig, nearSup(sup) ? 'swing support' : 'breakdown level (steady-trend anchor)');
   var main = dir > 0 ? bull : dir < 0 ? bear : (leanDir > 0 ? bull : bear);
   main.dir = dir !== 0 ? dir : leanDir;
   main.conditional = dir === 0;
@@ -1526,7 +1529,7 @@ function fetchTimeout(url, ms, opts) {
   var to = setTimeout(function () { ctrl.abort(); }, ms || 12000);
   var init = Object.assign({ signal: ctrl.signal, cache: 'no-store' }, opts || {});
   return fetch(url, init).then(function (r) {
-    clearTimeout(to);
+    /* keep timer running until body consumed: headers-only timeout let r.json() hang forever */
     if (!r.ok) {
       return r.text().catch(function () { return ''; }).then(function (t) {
         throw new Error('HTTP ' + r.status + (t ? ': ' + t.slice(0, 160) : ''));
@@ -1789,12 +1792,14 @@ function yahooChart(symbol, interval, range) {
         localStorage.setItem(key, JSON.stringify({ at: Date.now(), result: result }));
         var keys = [];
         for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('mp_chart_') === 0) keys.push(k); }
+        keys.sort(function(a,b){ try{return (JSON.parse(localStorage.getItem(a)||'{}').at||0)-(JSON.parse(localStorage.getItem(b)||'{}').at||0);}catch(e){return 0;} });
         while (keys.length > 24) localStorage.removeItem(keys.shift());
       } catch (e) { /* cache is optional */ }
       return result;
     })
     .catch(function (e) {
-      if (cached && cached.result) { cached.result._staleCacheAt = cached.at; return cached.result; }
+      var maxAge = (interval === '1d' || interval === '1wk' || interval === '1mo') ? 4*86400000 : 15*60000;
+      if (cached && cached.result && cached.at && Date.now() - cached.at <= maxAge) { cached.result._staleCacheAt = cached.at; return cached.result; }
       var x = new Error('All stock data routes failed');
       x.cause = e;
       throw x;
@@ -1994,7 +1999,7 @@ function stockData(symbol, tf) {
         high52: m.fiftyTwoWeekHigh, low52: m.fiftyTwoWeekLow,
         exchange: m.exchange,
         priceSource: tvLive ? 'TradingView' : 'Yahoo live',
-        tfNotice: r[0]._tfNotice || (r[0]._staleCacheAt ? 'Showing cached candles from ' + new Date(r[0]._staleCacheAt).toLocaleString('en-GB') + ' — live fetch failed, treat levels as stale.' : null), tfFallback: r[0]._tfFallback || null
+        tfNotice: r[0]._tfNotice || (r[0]._staleCacheAt ? 'Showing cached candles from ' + new Date(r[0]._staleCacheAt).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' }) + ' IST — live fetch failed, treat levels as stale.' : null), tfFallback: r[0]._tfFallback || null
       }
     };
   });
@@ -2005,7 +2010,7 @@ function bybitInterval(tf) {
 function bybitKlines(symbol, tf) {
   return fetchJSON('https://api.bybit.com/v5/market/kline?category=spot&symbol=' + encodeURIComponent(symbol) + '&interval=' + bybitInterval(tf) + '&limit=500').then(function (j) {
     if (!j || j.retCode !== 0 || !j.result || !j.result.list || !j.result.list.length) throw new Error('Bybit: unsupported symbol');
-    return j.result.list.slice().reverse().map(function (k) { return { t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[6] || +k[5] }; });
+    return j.result.list.slice().reverse().map(function (k) { return { t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] || 0 }; });
   });
 }
 function bybitTicker(symbol) {
@@ -2025,7 +2030,8 @@ function cryptoData(symbol, tf, onPrice) {
         price: tick ? tick.price : null,
         prevClose: tick ? tick.prevClose : null,
         high52: tick ? tick.high : null, low52: tick ? tick.low : null,
-        exchange: source + ' · 24h', vol: tick ? tick.vol : null, volBase: null
+        exchange: source + ' · 24h', vol: tick ? tick.vol : null, volBase: null,
+        liveTime: candles.length ? candles[candles.length-1].t : null
       }
     };
   }
@@ -2050,7 +2056,7 @@ function cryptoData(symbol, tf, onPrice) {
     var lastC = c.rows[c.rows.length - 1];
     var out = finish(c.rows, { price: lastC ? lastC.c : null, prevClose: null, high: null, low: null, vol: null }, 'Binance cached');
     out.meta.staleCacheAt = c.at;
-    out.meta.tfNotice = 'Showing cached candles from ' + new Date(c.at).toLocaleString('en-GB') + ' — live crypto sources failed, treat levels as stale.';
+    out.meta.tfNotice = 'Showing cached candles from ' + new Date(c.at).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' }) + ' IST — live crypto sources failed, treat levels as stale.';
     return out;
   });
   // Binance/Bybit WebSocket: true sub-second exchange push. ONLY the symbol
@@ -2166,7 +2172,7 @@ function patchLiveEdge(candles, price, refTime, tf) {
     var nt = t + i * ms;
     var isFinal = (i === k);
     var cp = isFinal ? price : last.c;
-    candles.push({ t: nt, o: last.c, h: Math.max(last.c, cp), l: Math.min(last.c, cp), c: cp, v: 0 });
+    candles.push({ t: nt, o: last.c, h: Math.max(last.c, cp), l: Math.min(last.c, cp), c: cp, v: 0, synthetic: !isFinal });
     last = candles[candles.length - 1];
   }
   return candles;
@@ -4402,7 +4408,7 @@ function updateLiveCountdowns() {
     var openTxt = fmtHms(nOpen), closeTxt = fmtHms(nClose);
     // daily/weekly candles close on a different date at the same clock time — show the date so it is not "05:30 → 05:30"
     if (new Date(nOpen).toDateString() !== new Date(nClose).toDateString()) {
-      closeTxt = new Date(nClose).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      closeTxt = new Date(nClose).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }) + ' IST';
     }
     sNext.textContent = openTxt + ' → ' + closeTxt + ' · ' + dirArrow + ' (' + data.nextCandle.confidence + '%) · ' + (rem > 0 ? label + ' left' : 'closing now');
   }
@@ -4513,6 +4519,8 @@ function renderLevels() {
     ['pivotBox', 'cprBox', 'swingBox', 'periodBox', 'roundBox', 'atrBox', 'confluenceBox', 'lvSummary'].forEach(function (id) { var el = $(id); if (el) el.innerHTML = ''; });
     return;
   }
+  var pane = $('pane-levels');
+  if (pane && pane.hidden) return; // data computed for chart; skip DOM rebuild while tab closed
   var price = d.price, cur = d.cur;
   var method = S.pivotMethod || 'classic';
   $$('#pivotSeg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-pm') === method); });
@@ -4676,9 +4684,9 @@ function renderNews(items) {
   $('newsSent').innerHTML = '<b>' + mood + '</b> <span class="muted small">(keyword count: ' + pos + ' positive · ' + neg + ' negative · ' + neu + ' neutral)</span>' +
     '<div class="sentbar"><span class="p" style="width:' + (pos / total * 100) + '%"></span><span class="u" style="width:' + (neu / total * 100) + '%"></span><span class="n" style="width:' + (neg / total * 100) + '%"></span></div>';
   $('newsList').innerHTML = items.map(function (it) {
-    var when = it.date ? new Date(it.date).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    var when = it.date ? new Date(it.date).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST' : '';
     var sentLab = it.sent > 0 ? '<span class="up">▲ +</span>' : it.sent < 0 ? '<span class="dn">▼ −</span>' : '<span class="muted">●</span>';
-    return '<a class="newsitem" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + esc(it.title) + ' ' + sentLab + '<small>' + esc(it.source) + (when ? ' · ' + when : '') + '</small></a>';
+    return '<a class="newsitem" href="' + esc(/^https?:\/\//i.test(it.link || '') ? it.link : '#') + '" target="_blank" rel="noopener noreferrer">' + esc(it.title) + ' ' + sentLab + '<small>' + esc(it.source) + (when ? ' · ' + when : '') + '</small></a>';
   }).join('');
   S.newsListHtml = $('newsList').innerHTML;
   if (S.simpleView) renderSimpleView();
@@ -5482,7 +5490,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
     }
     ensureDailyContext();
     S.lastUpdate = Date.now();
-    $('updatedAt').textContent = 'Updated ' + new Date(S.lastUpdate).toLocaleTimeString('en-GB');
+    $('updatedAt').textContent = 'Updated ' + fmtIstHms(S.lastUpdate) + ' IST';
     try { var u = new URL(location.href); u.searchParams.set('symbol', symbol); u.searchParams.set('type', mode); u.searchParams.set('tf', S.tf); history.replaceState(null, '', u.toString()); } catch (e) {}
     if (!silent) {
       var q = (S.meta.name || symbol) + (mode === 'crypto' ? ' crypto' : mode === 'mcom' ? ' MCX commodity' : '');
@@ -5536,7 +5544,7 @@ function syncLiveQuote() {
   // A slow quote fetch (>900ms) must not block the next second's sync —
   // allow one parallel attempt; applyLiveTick's monotonic guard drops any
   // older tick that resolves late.
-  if (S._quoteInFlight && Date.now() - (S._quoteStartedAt || 0) < 900) return Promise.resolve();
+  if (S._quoteInFlight && Date.now() - (S._quoteStartedAt || 0) < 4000) return Promise.resolve(); // hard cap: max ~1 in-flight, no 18-way pileup/429
   var mode = S.mode, sym = S.symbol;
   var qid = (S._quoteId = (S._quoteId || 0) + 1);
   S._quoteStartedAt = Date.now();
@@ -5558,14 +5566,14 @@ function syncLiveQuote() {
     });
     return raceFirst([function () { return restBinance; }, function () { return restBybit; }])
       .then(function (q) {
-        if (q && S.mode === mode && S.symbol === sym) applyLiveTick(q.price, q.time, q);
+        if (q && S._quoteId === qid && S.mode === mode && S.symbol === sym) applyLiveTick(q.price, q.time, q);
       }).catch(function () {}).then(finishQuote);
   }
   // MCX Commodities: real-time TradingView MCX quote every second
   if (mode === 'mcom') {
     S._quoteInFlight = true;
     return fetchMcomQuote(sym).then(function (tv) {
-      if (!(tv && tv.close != null && isFinite(+tv.close) && S.mode === mode && S.symbol === sym)) return;
+      if (!(tv && tv.close != null && isFinite(+tv.close) && S._quoteId === qid && S.mode === mode && S.symbol === sym)) return;
       // Never fabricate freshness: delayed TV quote or closed MCX session
       // (weekend/holiday) must not re-stamp Friday close as a live tick.
       if (tv.delayed || !mcxSessionOpen()) { setLiveBadge(mcxSessionOpen() ? 'DELAYED · MCX' : 'CLOSED / STALE · MCX'); return; }
@@ -5593,7 +5601,7 @@ function syncLiveQuote() {
   // so TV can never win this sync, stamp freshness, or fire alerts/TAKE.
   // Yahoo (real exchange timestamp) is the only live stock tick source here.
   return yahooAttempt().then(function (q) {
-    if (S.mode !== mode || S.symbol !== sym || !q) return;
+    if (S._quoteId !== qid || S.mode !== mode || S.symbol !== sym || !q) return;
     if (S.meta && S.meta.price != null && q.price === S.meta.price && q.time <= (S.meta.liveTime || 0)) {
       setLiveBadge(marketBadgeText('stock', S.meta.liveTime, S.meta.exchange || 'EXCHANGE'));
       return;
@@ -5660,6 +5668,7 @@ function startPolling() {
         if (S.paused || S.mode !== mode || S.symbol !== sym || S.tf !== tf) return;
         if (!data.candles.length) return;
         S.candles = data.candles; S.meta = data.meta;
+        if (data.meta && data.meta.liveTime) S.lastTickAt = Math.max(S.lastTickAt || 0, data.meta.liveTime);
         var wasAtEnd = keepEnd === -1 || keepEnd >= S.candles.length;
         renderAll();
         ensureDailyContext();
@@ -5686,7 +5695,7 @@ function renderSuggest(items) {
   }).join('');
   box.hidden = false;
   $$('#suggestBox button').forEach(function (b) {
-    b.addEventListener('mousedown', function (ev) { ev.preventDefault(); pickSuggest(+b.getAttribute('data-i')); });
+    b.addEventListener('mousedown', function (ev) { ev.preventDefault(); pickSuggest(+b.getAttribute('data-i')); }); b.addEventListener('click', function () { pickSuggest(+b.getAttribute('data-i')); });
   });
 }
 function pickSuggest(i) {
@@ -5927,7 +5936,7 @@ function saveAlerts() { save('mp_alerts2', S.alerts); }
 function renderAlerts() {
   var mine = S.alerts.filter(function (a) { return a.mode === S.mode && a.symbol === S.symbol; });
   $('alList').innerHTML = mine.length ? mine.map(function (a, i) {
-    return '🔔 ' + esc(a.symbol) + ' ' + a.side + ' <b>' + fmtPriceInr(a.price, S.meta.currency || '') + '</b> ';
+    return '🔔 ' + esc(a.symbol) + ' ' + esc(a.side) + ' <b>' + fmtPriceInr(a.price, S.meta.currency || '') + '</b> ';
   }).join('<br>') + (mine.length ? '<br><button class="ghost" id="alClear" style="margin-top:6px">Clear alerts for this symbol</button>' : '')
     : 'No alerts for this symbol yet.';
   var b = $('alClear');
@@ -5998,7 +6007,7 @@ function renderCryptoBoard(mode) {
   $('boardTitle').textContent = mode === 'gainers' ? 'Crypto — Top Gainers (24h)' : mode === 'losers' ? 'Crypto — Top Losers (24h)' : 'Crypto — Highest Volume (24h)';
   $('boardBody').innerHTML = sorted.map(function (t, i) {
     var chg = +t.priceChangePercent;
-    return '<tr data-sym="' + t.symbol + '" data-mode="crypto"><td>' + (i + 1) + '</td><td><b>' + t.symbol.replace('USDT', '') + '</b> <small class="muted">/USDT</small></td><td>' + fmtPriceInr(+t.lastPrice, '$') + '</td><td class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg, true) + '</td><td>' + fmtNum(+t.quoteVolume) + '</td><td>' + badgeHTML(chg > 5 ? 70 : chg > 0 ? 40 : chg < -5 ? -70 : chg < 0 ? -40 : 0) + '</td></tr>';
+    return '<tr data-sym="' + esc(t.symbol) + '" data-mode="crypto"><td>' + (i + 1) + '</td><td><b>' + esc(t.symbol.replace('USDT', '')) + '</b> <small class="muted">/USDT</small></td><td>' + fmtPriceInr(+t.lastPrice, '$') + '</td><td class="' + (chg >= 0 ? 'up' : 'dn') + '">' + fmtPct(chg, true) + '</td><td>' + fmtNum(+t.quoteVolume) + '</td><td>' + badgeHTML(chg > 5 ? 70 : chg > 0 ? 40 : chg < -5 ? -70 : chg < 0 ? -40 : 0) + '</td></tr>';
   }).join('');
   bindBoardRows();
 }
@@ -6302,6 +6311,7 @@ function recordLocalPred() {
 function getPosition() {
   var pos = storage('mp_position', null);
   if (!pos || !pos.symbol || !isFinite(+pos.entry) || !isFinite(+pos.stop) || (pos.dir !== 1 && pos.dir !== -1)) return null;
+  if (!isFinite(+pos.target1)) pos.target1 = pos.entry + pos.dir * Math.abs(pos.entry - pos.stop) * 1.5;
   if (!isFinite(+pos.at)) pos.at = Date.now();
   return pos;
 }
@@ -6378,19 +6388,22 @@ function checkPosition(price, opts) {
   var rearmed = false;
   if (fired.stop && dir * (price - pos.stop) > 0.25 * risk) { delete fired.stop; rearmed = true; }
   if (fired.t1 && dir * (pos.target1 - price) > 0.25 * risk) { delete fired.t1; rearmed = true; }
+  if (fired.t2 && pos.target2 && dir * (pos.target2 - price) > 0.25 * risk) { delete fired.t2; rearmed = true; }
   if (fired.be && profit < 0.25 * risk) { delete fired.be; rearmed = true; }
   if (fired.giveback && pos.peak > 0 && profit > pos.peak * 0.85) { delete fired.giveback; rearmed = true; }
   if (rearmed) { pos.fired = fired; setPosition(pos); }
   function fire(kind, msg, good) {
     if (fired[kind]) return;
     fired[kind] = 1; pos.fired = fired; setPosition(pos);
-    var j = storage('mp_journal', []); j.unshift({ at: Date.now(), symbol: pos.symbol, kind: kind, msg: msg });
+    var j = storage('mp_journal', []); if (!Array.isArray(j)) j = []; j.unshift({ at: Date.now(), symbol: pos.symbol, kind: kind, msg: msg });
     save('mp_journal', j.slice(0, 20));
     exitAlert(msg, good);
   }
   var cur = pos.cur != null ? pos.cur : ((S.meta && S.meta.currency) || '');
   if ((dir > 0 && price <= pos.stop) || (dir < 0 && price >= pos.stop))
     fire('stop', '🛑 EXIT NOW — Stop-loss hit (' + fmtPriceTxt(pos.stop, cur) + '). Do not wait, the loss will grow.', 'urgent');
+  if (pos.target2 && ((dir > 0 && price >= pos.target2) || (dir < 0 && price <= pos.target2)))
+    fire('t2', '🎯🎯 Target 2 reached! Book remaining profit / exit now — do not give it back.', true);
   else if ((dir > 0 && price >= pos.target1) || (dir < 0 && price <= pos.target1))
     fire('t1', '🎯 Target 1 reached! Book half profit, move stop to entry (breakeven) for the rest.', true);
   if (profit >= 0.5 * risk)
@@ -6416,7 +6429,7 @@ function checkPosition(price, opts) {
     // plan.dir is frozen for the candle (anti-flapping), so also treat a
     // decisive live score+odds swing against the position as a reversal.
     var reversed = (plan.dir !== 0 && plan.dir !== dir) || (support <= -30 && oddsSupport <= 40);
-    var strongAgain = plan.dir === dir && support >= 25 && oddsSupport >= 50;
+    var strongAgain = plan.dir === dir && support >= 10 && oddsSupport >= 45;
     if (strongAgain && (fired.weakening || fired.flip || pos.weakSince)) {
       delete fired.weakening; delete fired.flip; pos.fired = fired; pos.weakSince = 0; setPosition(pos);
     }
@@ -6441,7 +6454,7 @@ function checkPosition(price, opts) {
   if (Date.now() - pos.at > 2 * 3600 * 1000 && ['1m', '5m', '15m'].indexOf(pos.tf || S.tf) >= 0
       && Date.now() - (pos.lastTimeAlert || 0) > 3600 * 1000) {
     pos.lastTimeAlert = Date.now(); setPosition(pos);
-    exitAlert('⏰ 2 hours in this intraday trade — consider a time exit, especially if in profit.', false);
+    exitAlert('⏰ 2 hours in this intraday trade — consider a time exit, especially if in profit.', 'warn');
   }
 }
 
@@ -6547,7 +6560,7 @@ function alertPriority(good) { return good === 'urgent' || good === false ? 3 : 
    ATR-scaled brackets; AI hit-rate = direction calls resolved locally. */
 function hitRateLine(main, la, lf) {
   var parts = [];
-  if (main && main.chance != null) parts.push('target-before-stop ' + main.chance + '% (n=' + (main.chanceN || 0) + ' past brackets)');
+  if (main && main.chance != null) parts.push('target-before-stop ' + main.chance + '% (n=' + (main.chanceN || 0) + ' overlapping past brackets, unresolved excluded' + (main.chanceOpen ? ', ' + main.chanceOpen + ' open' : '') + ')');
   else parts.push('target-before-stop still building (n=' + ((main && main.chanceN) || 0) + ' resolved brackets)');
   if (la && la.n >= 10) parts.push('AI direction ' + Math.round(la.hits / la.n * 100) + '% (n=' + la.n + ', mostly replay)');
   else parts.push('AI direction still building (n=' + ((la && la.n) || 0) + ')');
@@ -6562,10 +6575,11 @@ function whatIfText(side, price, atr, oddsUp, chance, cur) {
   if (!(price > 0) || !(atr > 0)) return '—';
   var buy = side > 0;
   var dirChance = oddsUp == null ? null : (buy ? oddsUp : 100 - oddsUp);
-  var stop = buy ? price - 2 * atr : price + 2 * atr;
-  var target = buy ? price + 3 * atr : price - 3 * atr;
+  var riskD = Math.min(2 * atr, price * 0.25);
+  var stop = Math.max(0.00000001, buy ? price - riskD : price + riskD);
+  var target = Math.max(0.00000001, buy ? price + riskD * 1.5 : price - riskD * 1.5);
   return (buy ? 'BUY' : 'SELL') + ' now @ ' + fmtPriceTxt(price, cur) +
-    ' — ' + (buy ? 'up' : 'down') + ' chance ' + (dirChance == null ? 'building' : dirChance + '% next candle') +
+    ' — chance this candle closes ' + (buy ? 'above' : 'below') + ' previous close ' + (dirChance == null ? 'building' : dirChance + '% (not profit chance from here)') +
     ' · target-before-stop ' + (chance == null ? 'building' : chance + '%') +
     ' · stop ' + fmtPriceTxt(stop, cur) + ' / target ' + fmtPriceTxt(target, cur);
 }
@@ -6638,6 +6652,19 @@ function updateDecisionStrip() {
   el.textContent = S.symbol + ' · ' + (price ? fmtPriceTxt(price, cur) : '—') + ' · ' + verdict + plTxt + ' ›';
   el.hidden = false;
 }
+function liveTakeOk(dir) {
+  try {
+    var plan = S.tradePlan, main = plan && plan.main;
+    var price = S.meta && S.meta.price;
+    if (!main || !price || !dir) return false;
+    var beyond = dir > 0 ? price - main.trigger : main.trigger - price;
+    if (beyond < 0) return false; // fell back through trigger
+    if (plan.atr && beyond > 0.35 * plan.atr) return false; // chasing: RR ruined
+    if (dir > 0 ? price <= main.stop || price >= main.target1 : price >= main.stop || price <= main.target1) return false;
+    var risk = Math.abs(price - main.stop), reward = Math.abs(main.target1 - price);
+    return risk > 0 && reward / risk >= 1.1;
+  } catch (e) { return false; }
+}
 function renderVerdict(state, dir, why) {
   var el = $('aiVerdict'); if (!el) return;
   var odds = S.chances && S.chances.horizons && S.chances.horizons[1] ? S.chances.horizons[1].p : null;
@@ -6650,14 +6677,14 @@ function renderVerdict(state, dir, why) {
   var lowConf = S.chances && /low/i.test(String(S.chances.confidence || ''));
   var verdict, cls;
   if (/data stale/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — stale data'; cls = 'notrade'; }
-  else if (verdictTakeAllowed(state, conf, lowConf, S.tradePlan && S.tradePlan.main ? S.tradePlan.main.chance : null)) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
+  else if (verdictTakeAllowed(state, conf, lowConf, S.tradePlan && S.tradePlan.main ? S.tradePlan.main.chance : null) && liveTakeOk(dir)) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
   else { verdict = '⏳ AI VERDICT: WAIT' + (dir ? ' — watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
   el.className = 'aipill ' + cls;
   var short = cls.indexOf('take') === 0 ? '✅ TAKE ' + (dir > 0 ? 'BUY' : 'SELL')
     : cls === 'notrade' ? '⛔ NO TRADE'
     : '⏳ WAIT' + (dir ? ' · ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch' : '');
   var confShown = conf != null && conf >= 50 ? conf : null; // never show <50% beside a BUY/SELL watch
-  var hitPill = la && la.n >= 10 ? ' · hit ' + Math.round(la.hits / la.n * 100) + '%' : '';
+  var hitPill = la && la.n >= 10 ? ' · hit ' + Math.round(la.hits / la.n * 100) + '% (mostly replay)' : '';
   el.textContent = '🤖 ' + short + (confShown != null ? ' ' + confShown + '%' : '') + hitPill;
   var det = $('aiVerdictDetail');
   if (det) det.innerHTML = '<b>' + esc(verdict) + '</b> — ' + esc(why) + (confShown != null ? ' Confidence ' + confShown + '% means roughly ' + confShown + ' of 100 similar past setups moved this way — it is not a guarantee, and ' + (100-confShown) + ' of 100 went the other way. Decide your stop-loss before entry.' : conf != null ? ' Next-candle odds (' + conf + '% for this lean) do not support entry yet — that is why this is WAIT.' : '') + esc(hitTxt) + '. Educational only, not financial advice.';
@@ -6682,7 +6709,9 @@ function renderIntradayCard() {
   var daily = (typeof getDailyContext === 'function') ? getDailyContext() : null;
   var prevDay = daily ? previousDayFromDaily(daily, S.mode, S.symbol, S.tf) : null;
   var cpr = prevDay ? cprPivots(prevDay) : null;
-  var closed = S.candles.length > 1 ? S.candles[S.candles.length - 2] : null;
+  var closedIdx = (typeof lastClosedIdx === 'function') ? lastClosedIdx(S.candles, S.tf) : S.candles.length - 2;
+  var closed = closedIdx >= 0 ? S.candles[closedIdx] : null;
+  if (closed && closed.synthetic) closed = null; // bridged flat bar is not confirmation
   var dir = main.dir;
   var confirmed = closed ? (dir > 0 ? closed.c > main.trigger : closed.c < main.trigger) : false;
   // Cross hysteresis: price must clear the trigger by a small buffer to enter
@@ -6845,7 +6874,7 @@ function tickClocks() {
   if ($('updatedAt') && S.lastUpdate) {
     // Freshness is judged by the EXCHANGE tick time, not when we last fetched:
     // a frozen feed keeps returning the same old tick and must look stale.
-    var tickAt = S.lastTickAt || (S.meta && S.meta.liveTime) || S.lastUpdate;
+    var tickAt = S.lastTickAt || (S.meta && S.meta.liveTime) || 0;
     var age = Math.max(0, Math.floor((Date.now() - tickAt) / 1000));
     var ageTxt = age < 60 ? age + 's old' : (Math.floor(age / 60) + 'm ' + (age % 60) + 's old');
     var stale = !S.paused && age > 20;
@@ -7095,6 +7124,7 @@ function init() {
     b.addEventListener('click', function () {
       $$('#subTabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
       ['patterns', 'levels', 'backtest', 'risk', 'compare', 'picks', 'news', 'plan', 'tm', 'checklist'].forEach(function (p) { $('pane-' + p).hidden = p !== b.getAttribute('data-pane'); });
+      if (b.getAttribute('data-pane') === 'levels') renderLevels();
       if (b.getAttribute('data-pane') === 'compare') renderCompare();
       if (b.getAttribute('data-pane') === 'picks') openPicks();
       if (b.getAttribute('data-pane') === 'plan') { if (!$('plEntry').value) autoPlan(); else recalcPlan(); }
@@ -7203,10 +7233,12 @@ function init() {
     S.simpleView = !S.simpleView;
     save('mp_simpleView', S.simpleView);
     $('simpleBtn').classList.toggle('active', S.simpleView);
+    $('simpleBtn').setAttribute('aria-pressed', String(!!S.simpleView));
     renderSimpleView();
   });
   // init simple view state
   $('simpleBtn').classList.toggle('active', S.simpleView);
+  $('simpleBtn').setAttribute('aria-pressed', String(!!S.simpleView));
   renderSimpleView();
   // plain-English help, bigger text, first-visit strip (normal-human personas)
   if ($('helpBtn')) $('helpBtn').addEventListener('click', function () { $('helpModal').hidden = false; });
@@ -7224,6 +7256,7 @@ function init() {
   });
   $('closeSettings').addEventListener('click', function () { $('settingsModal').hidden = true; });
   $('settingsModal').addEventListener('click', function (ev) { if (ev.target === $('settingsModal')) $('settingsModal').hidden = true; });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { if ($('helpModal')) $('helpModal').hidden = true; if ($('settingsModal')) $('settingsModal').hidden = true; } });
   $('saveSettings').addEventListener('click', function () {
     S.settings.brand = $('brandInput').value.trim() || 'MarketPulse';
     S.settings.proxy = $('proxyInput').value.trim();
