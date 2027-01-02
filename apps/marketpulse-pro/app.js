@@ -6554,6 +6554,21 @@ function hitRateLine(main, la, lf) {
   if (lf && lf.n >= 5) parts.push('live-forward ' + Math.round(lf.hits / lf.n * 100) + '% (n=' + lf.n + ')');
   return parts.join(' · ') + ' — past hit rate, not a guarantee';
 }
+/* "What if I buy/sell NOW?" — enter at the current price (not the trigger):
+   next-candle up/down chance + target-before-stop hit rate for that side,
+   with the 2×ATR stop / 3×ATR target levels from here. Honest labels only;
+   this does not override a WAIT/NO-TRADE verdict. */
+function whatIfText(side, price, atr, oddsUp, chance, cur) {
+  if (!(price > 0) || !(atr > 0)) return '—';
+  var buy = side > 0;
+  var dirChance = oddsUp == null ? null : (buy ? oddsUp : 100 - oddsUp);
+  var stop = buy ? price - 2 * atr : price + 2 * atr;
+  var target = buy ? price + 3 * atr : price - 3 * atr;
+  return (buy ? 'BUY' : 'SELL') + ' now @ ' + fmtPriceTxt(price, cur) +
+    ' — ' + (buy ? 'up' : 'down') + ' chance ' + (dirChance == null ? 'building' : dirChance + '% next candle') +
+    ' · target-before-stop ' + (chance == null ? 'building' : chance + '%') +
+    ' · stop ' + fmtPriceTxt(stop, cur) + ' / target ' + fmtPriceTxt(target, cur);
+}
 /* Re-render card + verdict when the decision actually changes (signature),
    throttled so buttons never rebuild under the finger every tick. */
 function maybeRenderIntradayCard(force) {
@@ -6683,6 +6698,7 @@ function renderIntradayCard() {
   var dec = intradayDecision({ dir: dir, age: age, confirmed: confirmed, conditional: !!(plan.main && plan.main.conditional), crossed: crossed });
   var state = dec.state, cls = dec.cls, why = dec.why;
   S._icCrossedShown = crossed; S._icTriggerShown = main.trigger; S._icDirShown = dir;
+  S._whatIf = { atr: plan.atr, oddsUp: plan.oddsUp, bullChance: plan.bull ? plan.bull.chance : null, bearChance: plan.bear ? plan.bear.chance : null };
   if (typeof renderVerdict === 'function') renderVerdict(state, dir, why);
   function row(k, v) { return '<div class="ic-row"><span>' + k + '</span><b>' + v + '</b></div>'; }
   var dist = Math.abs(main.trigger - price);
@@ -6713,6 +6729,7 @@ function renderIntradayCard() {
   box.innerHTML = '<div class="ic-head"><b>🎯 What to do now? (Entry / Exit)</b><span class="' + cls + '"><b>' + state + '</b></span></div>' + volWarn + posHtml +
     '<div class="ic-why"><b>Reason:</b> ' + why + '</div>' +
     row('🎯 Prediction hit rate', hitRateLine(main, laCard, lfCard)) +
+    row('🤔 What if I buy / sell now?', '<span id="mpWhatIfBuy">' + whatIfText(1, price, plan.atr, plan.oddsUp, plan.bull ? plan.bull.chance : null, cur) + '</span><br><span id="mpWhatIfSell">' + whatIfText(-1, price, plan.atr, plan.oddsUp, plan.bear ? plan.bear.chance : null, cur) + '</span>') +
     row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + (main.triggerSrc ? ' · ' + main.triggerSrc : '') + ')', '<span id="mpTrigVal">' + fmtPriceTxt(main.trigger, cur) + ' · ' + trigDistTxt + '</span> · now <span id="mpNowPrice">' + fmtPriceTxt(price, cur) + '</span>') +
     row(hasPos ? 'Your stop-loss (' + posSide + ' position, exit if hit)' : 'Stop-loss (exit if hit)', fmtPriceTxt(dispStop, cur)) +
     row(hasPos ? 'Your Target 1 / Target 2 (' + posSide + ')' : 'Target 1 / Target 2', fmtPriceTxt(dispT1, cur) + ' / ' + fmtPriceTxt(dispT2, cur)) +
@@ -6803,6 +6820,12 @@ function updateIntradayLive(price) {
       (beyond0 > 0 ? 'already beyond by ' : '') + Math.abs(S._icTriggerShown - price).toFixed(1) + ' pts' + (beyond0 > 0 ? '' : ' away');
   }
   if (nowEl) nowEl.textContent = fmtPriceTxt(price, cur);
+  // What-if buy/sell-now levels follow the live price every second.
+  if (S._whatIf) {
+    var wb = $('mpWhatIfBuy'), ws = $('mpWhatIfSell');
+    if (wb) wb.textContent = whatIfText(1, price, S._whatIf.atr, S._whatIf.oddsUp, S._whatIf.bullChance, cur);
+    if (ws) ws.textContent = whatIfText(-1, price, S._whatIf.atr, S._whatIf.oddsUp, S._whatIf.bearChance, cur);
+  }
   if (S._icTriggerShown != null && S._icDirShown) {
     var beyond = S._icDirShown > 0 ? price - S._icTriggerShown : S._icTriggerShown - price;
     // Same hysteresis buffer as the full render — crossing by a tick must not
@@ -7262,7 +7285,7 @@ window.MP = {
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S,
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
-  intradayDecision: intradayDecision, hitRateLine: hitRateLine, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
+  intradayDecision: intradayDecision, hitRateLine: hitRateLine, whatIfText: whatIfText, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
   checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
   wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote, loadCandles: loadCandles, verdictTakeAllowed: verdictTakeAllowed, optionsSymbolFor: optionsSymbolFor, optionsNudgePp: optionsNudgePp, applyOptionsNudge: applyOptionsNudge, activeOptionsEod: activeOptionsEod, refreshOptionsEod: refreshOptionsEod, canonicalDeepLink: canonicalDeepLink, addPriceAlert: addPriceAlert, cachedBinanceKlines: cachedBinanceKlines, updateDecisionStrip: updateDecisionStrip,
   tvStockQuote: tvStockQuote, tvTickerFor: tvTickerFor, marketBadgeText: marketBadgeText, fmtPrice: fmtPrice, STOCK_UNIVERSE: STOCK_UNIVERSE, RENAMED_TICKERS: RENAMED_TICKERS, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
