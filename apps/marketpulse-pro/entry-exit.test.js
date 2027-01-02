@@ -311,6 +311,46 @@ t('cachedBinanceKlines age cap', () => {
 });
 console.log('Audit tests done. Total tests:', n);
 
+// 39 hit-rate line always visible, even while building
+t('hitRateLine visible while building and when ready', () => {
+  assert.match(MP.hitRateLine({ chance: null, chanceN: 0 }, { n: 0, hits: 0 }, null), /still building/);
+  const ready = MP.hitRateLine({ chance: 54, chanceN: 120 }, { n: 50, hits: 27 }, { n: 10, hits: 6 });
+  assert.match(ready, /target-before-stop 54% \(n=120/);
+  assert.match(ready, /AI direction 54% \(n=50/);
+  assert.match(ready, /live-forward 60% \(n=10\)/);
+  assert.match(ready, /not a guarantee/);
+});
+// 40 trigger anchored to closed candle: forming-candle price move must not move it
+t('trigger does not chase live price', () => {
+  MP.state.mode = 'crypto'; MP.state.symbol = 'TESTUSDT'; MP.state.tf = '15m'; MP.state._stablePlan = null;
+  const c = candles(100, 1, 80);
+  const ind = MP.indicators(c);
+  const a = MP.tradePlan(c, ind, { overall: 60 }, { horizons: [null, { p: 60 }] }, null);
+  const c2 = c.map(x => ({ ...x })); c2[c2.length - 1].c += 10; c2[c2.length - 1].h += 10;
+  MP.state._stablePlan = null;
+  const b = MP.tradePlan(c2, MP.indicators(c2), { overall: 60 }, { horizons: [null, { p: 60 }] }, null);
+  assert.strictEqual(b.main.trigger, a.main.trigger, 'trigger fixed level, not price-chasing');
+  assert.ok(a.main.triggerSrc, 'trigger source labelled');
+  assert.strictEqual(a.triggerRefClose, c[c.length - 3].c, 'anchored before last closed candle');
+});
+// 41 directional and conditional use the same trigger rule (no jump on flip to conditional)
+t('bull/bear triggers consistent both plan kinds', () => {
+  MP.state._stablePlan = null;
+  const c = candles(100, 0.1, 80);
+  const p = MP.tradePlan(c, MP.indicators(c), { overall: 0 }, { horizons: [null, { p: 50 }] }, null);
+  assert.ok(p.bull.trigger > p.triggerRefClose && p.bear.trigger < p.triggerRefClose);
+  assert.strictEqual(p.main.trigger, p.main.dir > 0 ? p.bull.trigger : p.bear.trigger);
+});
+// 42 simulateHold ATR-scaling: wild-regime brackets use then-ATR, not today's
+t('simulateHold atr-scaled brackets', () => {
+  const c = candles(100, 0, 60).map((x, i) => ({ ...x, o: 100, h: 101, l: 99, c: 100 }));
+  const atrs = c.map(() => 1);
+  const sim = MP.simulateHold(c, 2, 3, 1, 120, atrs, 2, 3);
+  assert.ok(sim && sim.wins + sim.losses + sim.open > 0);
+  assert.strictEqual(sim.winProb, null, 'range-bound: neither 2ATR stop nor 3ATR target hit = unresolved, not fake hit-rate');
+});
+console.log('Hit-rate/trigger tests done. Total tests:', n);
+
 // 38 audit async: background crypto load must not hijack main WS; main load does connect
 (async () => {
   MP.state.mode = 'crypto'; MP.state.symbol = 'BTCUSDT';
