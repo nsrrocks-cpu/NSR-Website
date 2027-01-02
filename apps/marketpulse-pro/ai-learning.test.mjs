@@ -188,7 +188,7 @@ t('hit gate: anti-predictive AUC<0.48 n>=300 blocks', () => {
     patternStats: {}, regimeStats: {} };
   const out = MP.aiMemoryAdjust(0.60, mem, '', 'bullTrend');
   assert.strictEqual(out.gateBlocked, true);
-  assert.ok(/anti-predictive/.test(out.gateNote));
+  assert.ok(/past calls here were often wrong/.test(out.gateNote));
 });
 t('selective stats: gated hit beats ungated, coverage shown', () => {
   // 300 range records mostly wrong + 300 trend records mostly right.
@@ -216,7 +216,7 @@ t('pattern gate: losing pattern <48% shrunk n>=50 blocks + shrinks odds', () => 
     regimeStats: { bullTrend: { n: 404, up: 210, upPct: 52, hits: 213, acc: 52.7 } } };
   const out = MP.aiMemoryAdjust(0.60, mem, 'Strong Bull', 'bullTrend');
   assert.strictEqual(out.gateBlocked, true);
-  assert.ok(/pattern hit only/.test(out.gateNote), out.gateNote);
+  assert.ok(/past calls on this candle pattern were right only/.test(out.gateNote), out.gateNote);
   assert.ok(out.p < 0.56 && out.p > 0.5, 'shrunk toward 50: ' + out.p);
 });
 t('pattern gate: good pattern and small sample not blocked (shrinkage)', () => {
@@ -355,6 +355,53 @@ t('inter blend stats: walk-forward validated where pair signal is real', () => {
 t('inter blend stats: no pair signal reports null (no fake number)', () => {
   const st = F.calcStats(goodRecs(600).map(r => ({ ...r, pat: 'breakout20', reg: 'bullTrend' })), '^NSEI', 'stock', '5m');
   assert.strictEqual(st.interBlend, null);
+});
+
+
+// ---- live/wait round: canonical key, src preservation, interStats slice, soft gate ----
+t('mp-ai canonical key: ^NSEBANK/BANKNIFTY -> ^NIFTYBANK lane, BTC -> BTCUSDT', () => {
+  assert.strictEqual(F.normSymbol('^NSEBANK', 'stock'), '^NIFTYBANK');
+  assert.strictEqual(F.normSymbol('BANKNIFTY', 'stock'), '^NIFTYBANK');
+  assert.strictEqual(F.normSymbol('^NIFTYBANK', 'stock'), '^NIFTYBANK');
+  assert.strictEqual(F.normSymbol('BTC', 'crypto'), 'BTCUSDT');
+  assert.strictEqual(F.normSymbol('ETHBTC', 'crypto'), 'ETHBTC');
+  assert.strictEqual(F.normSymbol('^NSEI', 'stock'), '^NSEI');
+});
+t('src preservation: stored provenance kept, POST cannot claim it', () => {
+  const now = Date.now();
+  const stored = { records: [
+    { t: now - 7200000, p: 0.55, y: 1, src: 'live-forward', issuedAt: now - 7200000 },
+    { t: now - 3600000, p: 0.55, y: 0, src: 'worker-replay' },
+    { t: now - 1800000, p: 0.55, y: 1, src: 'replay' },
+    { t: now - 900000, p: 0.55, y: 1, src: 'forged' }
+  ], model: null, context: null, updatedAt: 1, createdAt: 1 };
+  const out = F.sanitizeState(stored);
+  assert.deepStrictEqual(out.records.map(r => r.src), ['live-forward', 'worker-replay', 'replay', undefined]);
+  assert.strictEqual(F.cleanRecord({ t: now - 3600000, p: 0.55, y: 1, src: 'live-forward' }).src, undefined, 'untrusted POST stripped');
+  assert.strictEqual(F.cleanRecord({ t: now - 3600000, p: 0.55, y: 1, src: 'worker-replay' }).src, undefined);
+});
+t('interStats slice top 200 (not 30)', () => {
+  const recs = [];
+  for (let i = 0; i < 300; i++)
+    recs.push({ t: 1700000000000 + i * 300000, p: 0.55, y: i % 2, b: 0.5, pat: 'pat' + (i % 60), reg: 'reg' + Math.floor(i / 60) });
+  const st = F.calcStats(recs, 'BTCUSDT', 'crypto', '5m');
+  assert.strictEqual(Object.keys(st.interStats).length, 200);
+});
+t('soft gate: gateAcc exposed, smaller-size note, odds shrunk not blocked', () => {
+  const mem = { n: 1200, acc: 47.2, calBias: 0, baseUp: 49.7, auc: 0.49, recent: { n: 20, acc: 55 },
+    patternStats: {}, regimeStats: { range: { n: 210, up: 100, upPct: 47.6, hits: 97, acc: 46.2 } } };
+  const out = MP.aiMemoryAdjust(0.60, mem, 'none', 'range');
+  assert.strictEqual(out.gateBlocked, true);
+  assert.strictEqual(out.gateAcc, 46.2);
+  assert.match(out.gateNote, /smaller size/);
+  assert.doesNotMatch(out.gateNote, /TAKE blocked/);
+  assert.ok(out.p < 0.60 && out.p > 0.52, 'shrunk but TAKE-able on clear move: ' + out.p);
+});
+t('taxonomy bucket match: worker pattern name hits patternStats directly', () => {
+  const mem = { n: 600, calBias: 0, baseUp: 50, recent: { n: 20, acc: 55 },
+    patternStats: { 'strong-bull': { n: 40, up: 28, upPct: 70, hits: 24, acc: 60 } }, regimeStats: {} };
+  const out = MP.aiMemoryAdjust(0.55, mem, 'strong-bull', 'bulltrend');
+  assert.ok(out.bucket && out.bucket.type === 'pattern' && out.bucket.name === 'strong-bull');
 });
 
 // async: POST caps/validation + worker corrupt-KV lane abort (no put)

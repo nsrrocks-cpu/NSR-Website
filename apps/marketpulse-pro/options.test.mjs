@@ -216,15 +216,15 @@ await t('app nudge: capped ±2pp, stale = 0, never crosses TAKE gate alone', () 
   vm.runInContext(fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8'), sandbox, { filename: 'app.js' });
   const MP = sandbox.window.MP;
   assert.strictEqual(MP.optionsSymbolFor('stock', '^NSEI'), 'NIFTY');
-  assert.strictEqual(MP.optionsSymbolFor('stock', '^NIFTYBANK'), 'BANKNIFTY');
+  assert.strictEqual(MP.optionsSymbolFor('stock', '^NSEBANK'), 'BANKNIFTY'); // page internal = Yahoo symbol
   assert.strictEqual(MP.optionsSymbolFor('crypto', 'BTCUSDT'), null);
   const hot = { ok: true, stale: false, signals: { pcrOi: 3, nearAtm: { pcrOi: 3 }, maxPainDistPct: 5, daysToExpiry: 3 } };
   assert.strictEqual(MP.optionsNudgePp(hot), 2); // capped
   const cold = { ok: true, stale: false, signals: { pcrOi: 0.1, nearAtm: { pcrOi: 0.1 }, maxPainDistPct: -5, daysToExpiry: 3 } };
   assert.strictEqual(MP.optionsNudgePp(cold), -2);
   assert.strictEqual(MP.optionsNudgePp(Object.assign({}, hot, { stale: true })), 0);
-  assert.strictEqual(MP.applyOptionsNudge(52, 2), 52.9); // cannot cross 53 TAKE gate
-  assert.strictEqual(MP.applyOptionsNudge(48, -2), 47.1);
+  assert.strictEqual(MP.applyOptionsNudge(51, 2), 51.9); // cannot cross 52 TAKE gate
+  assert.strictEqual(MP.applyOptionsNudge(49, -2), 48.1);
   assert.strictEqual(MP.applyOptionsNudge(55, 2), 57); // already past gate: full nudge
 });
 

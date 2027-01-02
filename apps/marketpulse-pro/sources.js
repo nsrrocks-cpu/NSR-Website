@@ -14,7 +14,7 @@
       ["Yahoo Finance", "NSE / BSE / MCX / global candles"],
       ["Binance", "Crypto candles + futures funding / open interest"],
       ["Bybit", "Crypto ticks + linear funding / open interest"],
-      ["Kraken · Coinbase · OKX · KuCoin · Gate.io · Bitstamp · Deribit", "BTC price cross-checked across 7 exchanges — spread shows stress"],
+      ["Kraken · Coinbase · OKX · KuCoin", "BTC price cross-checked across 4 exchanges — spread shows stress"],
       ["CoinGecko", "Crypto market cap + BTC dominance"],
       ["Alternative.me", "Crypto Fear & Greed"],
       ["mempool.space", "Bitcoin network fees / congestion"],
@@ -221,7 +221,9 @@
           if (ctx.nseEod && ctx.nseEod.date) ctxBits.push("NSE official EOD " + ctx.nseEod.date);
           if (ctx.optionsEod && ctx.optionsEod.asOf && ctx.optionsEod.nifty) ctxBits.push("Nifty options EOD " + ctx.optionsEod.asOf + " PCR " + ctx.optionsEod.nifty.pcrOi + " max pain " + ctx.optionsEod.nifty.maxPain + " (previous session)");
           if (ctx.btcCrossExchange && ctx.btcCrossExchange.spreadPct != null) ctxBits.push("BTC spread across " + ctx.btcCrossExchange.exchanges + " exchanges " + ctx.btcCrossExchange.spreadPct + "%");
-          if (ctx.binanceFunding && ctx.binanceFunding.fundingRate != null) ctxBits.push("BTC funding " + (ctx.binanceFunding.fundingRate * 100).toFixed(3) + "%");
+          var funding = (ctx.binanceFunding && ctx.binanceFunding.fundingRate != null) ? ctx.binanceFunding.fundingRate
+            : (ctx.bybitLinear && ctx.bybitLinear.fundingRate != null) ? ctx.bybitLinear.fundingRate : null;
+          if (funding != null) ctxBits.push("BTC funding " + (funding * 100).toFixed(3) + "%");
           if (ctx.coinGecko && ctx.coinGecko.btcDominance != null) ctxBits.push("BTC dominance " + ctx.coinGecko.btcDominance.toFixed(1) + "%");
           if (ctx.usdInr && ctx.usdInr.usdInr != null) ctxBits.push("USD/INR " + ctx.usdInr.usdInr);
           if (ctx.gdeltNews && ctx.gdeltNews.topDomains && ctx.gdeltNews.topDomains.length) ctxBits.push("News sites reporting: " + ctx.gdeltNews.topDomains.slice(0, 3).join(", "));
