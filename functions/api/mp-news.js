@@ -51,8 +51,8 @@ function originAllowed(request) {
   } catch { return false; }
 }
 async function fetchGoogle(q) {
-  const rss = 'https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' stock OR crypto OR market') + '&hl=en-IN&gl=IN&ceid=IN:en';
-  const r = await fetch(rss, { signal: AbortSignal.timeout(9000),
+  const rss = 'https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' stock OR crypto OR market') + '&hl=en&gl=US&ceid=US:en';
+  const r = await fetch(rss, { signal: AbortSignal.timeout(6000),
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MarketPulseNews/1.0)', Accept: 'application/rss+xml,text/xml' } });
   if (!r.ok) throw new Error('Google News HTTP ' + r.status);
   const items = parseRss(await r.text());
@@ -62,7 +62,7 @@ async function fetchGoogle(q) {
 async function fetchGdelt(q) {
   const url = 'https://api.gdeltproject.org/api/v2/doc/doc?query=' + encodeURIComponent(q) +
     '&mode=artlist&format=json&maxrecords=14&timespan=3d&sort=datedesc';
-  const r = await fetch(url, { signal: AbortSignal.timeout(9000), headers: { Accept: 'application/json' } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error('GDELT HTTP ' + r.status);
   const j = await r.json();
   const items = (j.articles || []).slice(0, 14).map(a => ({
@@ -71,7 +71,8 @@ async function fetchGdelt(q) {
   if (!items.length) throw new Error('GDELT empty');
   return { items, source: 'GDELT' };
 }
-export async function onRequestGet(context) {
+export async function onRequestGet(context) { try { return await handleNews(context); } catch (e) { return json({ ok: false, error: 'News unavailable right now (' + String(e && e.message || e) + '). Tap Retry in a minute.' }, 502); } }
+async function handleNews(context) {
   const { request } = context;
   if (!originAllowed(request)) return json({ ok: false, error: 'origin not allowed' }, 403);
   const q = (new URL(request.url).searchParams.get('q') || '').trim().slice(0, 80);
