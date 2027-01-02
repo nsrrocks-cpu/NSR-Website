@@ -3454,21 +3454,24 @@ function syncAiMemory() {
   var lastT = records.length ? records[records.length - 1].t : 0;
   var sig = key + '|' + records.length + '|' + lastT + '|' + (model ? JSON.stringify(model) : '') + '|' + (context ? JSON.stringify({ regime: context.regime, pattern: context.pattern }) : '');
   if (S._aiSyncSig === sig) {
-    if (Date.now() < (S._aiSyncNextAt || 0)) return Promise.resolve(activeAiMemory());
+    // Identical payload already synced (or failed and backing off):
+    // never re-POST — this loop burned 2 KV writes every poll per tab.
+    if (!S._aiSyncFailed || Date.now() < (S._aiSyncNextAt || 0)) return Promise.resolve(activeAiMemory());
   }
   S._aiSyncSig = sig;
+  S._aiSyncFailed = false;
   S._aiSyncNextAt = 0;
   var body = JSON.stringify({ mode: mode, symbol: symbol, tf: tf, records: records, model: model, context: context });
   return fetch('/api/mp-ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: body, cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) {
-      if (!j || !j.ok) { S._aiSyncNextAt = Date.now() + 45000; return null; }
+      if (!j || !j.ok) { S._aiSyncFailed = true; S._aiSyncNextAt = Date.now() + 45000; return null; }
       if (aiMemoryKeyFor(S.mode, S.symbol, S.tf) !== key) return null;
       S._aiMemoryState = { configured: !!j.configured, persisted: !!j.persisted, warning: j.warning || '', noKv: !j.configured };
       if (j.configured && j.memory) { S.aiMemory = j.memory; S._aiMemoryKey = key; return j.memory; }
       return null;
     })
-    .catch(function () { S._aiSyncNextAt = Date.now() + 45000; return null; })
+    .catch(function () { S._aiSyncFailed = true; S._aiSyncNextAt = Date.now() + 45000; return null; })
     .then(function (mem) {
       if (mem && aiMemoryKeyFor(S.mode, S.symbol, S.tf) === key) applyAiMemoryToState();
       return mem;
@@ -4848,6 +4851,10 @@ function resetPanels(title) {
   ['simpleTarget', 'simpleStop', 'simplePred', 'simpleChance', 'simpleAiPred', 'simpleAiMove', 'simpleAiAcc', 'simpleNextTime'].forEach(function (id) { var el = $(id); if (el) el.textContent = '—'; });
   var sAdvBox = $('simpleAdvice'); var sPat = sAdvBox && sAdvBox.querySelector ? sAdvBox.querySelector('.simplepattern') : null; if (sPat && sPat.parentNode) sPat.parentNode.removeChild(sPat);
   var sNews = $('simpleNews'); if (sNews) sNews.innerHTML = '<span class="muted small">Load a valid symbol to see news.</span>';
+  var av = $('aiVerdict'); if (av) { av.className = 'aipill wait'; av.textContent = '🤖 ⏳ NO VERDICT'; av.setAttribute('aria-expanded', 'false'); }
+  var avd = $('aiVerdictDetail'); if (avd) { avd.hidden = true; avd.innerHTML = ''; }
+  var ic = $('intradayCard'); if (ic) ic.innerHTML = '<b>Intraday Entry / Exit</b><div class="muted small">Load a symbol…</div>';
+  S._icSig = null;
   resetInvestorChecklist();
 }
 
@@ -5685,7 +5692,9 @@ function checkAlerts(price) {
     saveAlerts(); renderAlerts();
     var msg = '🔔 ' + S.symbol + ' hit ' + fmtPrice(price, S.meta.currency || '') + inrText(price, S.meta.currency || '') + ' (' + fired[0].side + ' alert)';
     toast(msg);
-    if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('MarketPulse Pro', { body: msg }); } catch (e) {} }
+    if (typeof beep === 'function') beep(true);
+    if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch (e) {} }
+    if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('MarketPulse Pro', { body: msg, requireInteraction: true }); } catch (e) {} }
   }
 }
 
@@ -6043,6 +6052,11 @@ function exitAlert(msg, good) {
   if (b0 && !b0.hidden && prio <= (S._exitPrio || 0)) {
     S._exitQueue = S._exitQueue || [];
     if (S._exitQueue.length < 5) S._exitQueue.push({ msg: msg, good: good });
+    if (prio >= 3) { // urgent must never queue silently behind a banner
+      beep(true);
+      if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200, 100, 300]); } catch (e) {} }
+      if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('MarketPulse — Exit Alert', { body: msg, requireInteraction: true }); } catch (e) {} }
+    }
     toast(msg);
     return;
   }
@@ -6095,7 +6109,7 @@ function checkPosition(price) {
   }
   var cur = (S.meta && S.meta.currency) || '';
   if ((dir > 0 && price <= pos.stop) || (dir < 0 && price >= pos.stop))
-    fire('stop', '🛑 EXIT NOW — Stop-loss hit (' + fmtPriceTxt(pos.stop, cur) + '). Do not wait, the loss will grow.', false);
+    fire('stop', '🛑 EXIT NOW — Stop-loss hit (' + fmtPriceTxt(pos.stop, cur) + '). Do not wait, the loss will grow.', 'urgent');
   else if ((dir > 0 && price >= pos.target1) || (dir < 0 && price <= pos.target1))
     fire('t1', '🎯 Target 1 reached! Book half profit, move stop to entry (breakeven) for the rest.', true);
   if (profit >= 0.5 * risk)
@@ -6159,6 +6173,9 @@ function intradayDecision(o) {
     state: '⛔ NO-TRADE — data stale',
     why: age > 300 ? 'Last tick is over 5 minutes old (market may be closed). Do not enter on this price; wait for fresh ticks.'
       : 'Last tick is ' + Math.round(age) + 's old. Do not enter on a frozen feed; wait for fresh ticks.' };
+  if (o.conditional && o.confirmed) return { kind: 'conditional', cls: '',
+    state: '🟡 WAIT — mixed signals, ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch (trigger closed, signals still mixed)',
+    why: 'Price closed beyond the trigger, but signals are still mixed, so this is not a TAKE POSITION. Wait for signals to agree on a fresh candle close.' };
   if (o.confirmed) return { kind: 'triggered', cls: dir > 0 ? 'up' : 'dn',
     state: dir > 0 ? '🟢 TRIGGERED — long plan active' : '🔴 TRIGGERED — short plan active',
     why: 'Last closed candle confirmed beyond the trigger. Manage with the stop below; exit if price closes back through it.' };
@@ -6210,7 +6227,7 @@ function renderVerdict(state, dir, why) {
   var lowConf = S.chances && /low/i.test(String(S.chances.confidence || ''));
   var verdict, cls;
   if (/data stale/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — stale data'; cls = 'notrade'; }
-  else if (/TRIGGERED/.test(state) && conf != null && conf >= 53) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
+  else if (/TRIGGERED/.test(state) && conf != null && conf >= 53 && !lowConf) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
   else { verdict = '⏳ AI VERDICT: WAIT' + (dir ? ' — watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
   el.className = 'aipill ' + cls;
   var short = cls.indexOf('take') === 0 ? '✅ TAKE ' + (dir > 0 ? 'BUY' : 'SELL')
@@ -6289,13 +6306,13 @@ function renderIntradayCard() {
       var risk = hasPos ? Math.abs(posNow.entry - posNow.stop) : Math.abs(main.trigger - main.stop);
       var zone = atr ? fmtPriceTxt(main.trigger - dir * 0.1 * atr, cur) + ' – ' + fmtPriceTxt(main.trigger + dir * 0.1 * atr, cur) : fmtPriceTxt(main.trigger, cur);
       var riskBudget = cur === '$' ? 100 : 1000; // 1% of $10,000 / ₹1,00,000 example
-      var qty = risk > 0 ? Math.max(1, Math.floor(riskBudget / risk)) : null;
+      var qty = risk > 0 ? Math.floor(riskBudget / risk) : null;
       var strength = main.chance != null ? (main.chance >= 60 ? '🟢 Strong' : main.chance >= 50 ? '🟡 Moderate' : '🔴 Weak') + ' · ' + main.chance + '% past hit-rate' : '⚪ Building (not enough history)';
       var mtfTxt = S.chances && S.chances.mtf ? ' · ' + S.chances.mtf.tf.toUpperCase() + ' trend ' + (S.chances.mtf.dir > 0 ? 'up' : 'down') + (S.chances.mtf.agree ? ' (agrees)' : ' (disagrees)') : '';
       var laTxt = S.chances && S.chances.localAcc ? ' · local accuracy ' + S.chances.localAcc.acc + '% (' + S.chances.localAcc.n + ' resolved)' : '';
       return row('Entry zone (after candle close)', zone) +
         row('Signal strength', strength + mtfTxt + laTxt) +
-        (qty ? row('Position size hint', 'Risk 1% of ' + (cur === '$' ? '$10,000 ($100)' : '₹1,00,000 (₹1,000)') + ' ≈ ' + qty + ' qty · risk/qty ' + fmtPriceTxt(risk, cur)) : '') +
+        (qty != null ? row('Position size hint', qty > 0 ? 'Risk 1% of ' + (cur === '$' ? '$10,000 ($100)' : '₹1,00,000 (₹1,000)') + ' ≈ ' + qty + ' qty · risk/qty ' + fmtPriceTxt(risk, cur) : '⚠️ Even 1 qty risks ' + fmtPriceTxt(risk, cur) + ', more than the 1% budget — skip or use a smaller instrument') : '') +
         row('Exit plan', 'At Target 1, book half profit and move stop to entry (breakeven), then ' + (atr ? fmtPriceTxt(atr, cur) + ' (1 ATR) trailing stop' : 'trailing stop') + '; stop hit = exit, no averaging') +
         '<div class="ic-row"><span>Exit / entry alerts</span><span><button class="ghost" data-mp-alert="' + main.trigger + '" data-mp-side="' + (dir > 0 ? 'above' : 'below') + '">🔔 Trigger alert</button> <button class="ghost" data-mp-alert="' + dispStop + '" data-mp-side="' + ((hasPos ? posNow.dir : dir) > 0 ? 'below' : 'above') + '">🔔 Stop alert</button> <button class="ghost" data-mp-test="1">🔔 Test alert</button></span></div>';
     })() +

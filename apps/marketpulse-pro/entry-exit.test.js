@@ -44,9 +44,11 @@ t('dead feed >300s is stale NO-TRADE', () => {
 // 3 unknown age is stale
 t('unknown tick age is stale', () =>
   assert.strictEqual(D({ dir: -1, age: 9999, confirmed: true }).kind, 'stale'));
-// 4 confirmed close beats conditional WAIT
-t('confirmed close beats conditional WAIT', () =>
-  assert.strictEqual(D({ dir: 1, age: 2, confirmed: true, conditional: true }).kind, 'triggered'));
+// 4 mixed signals NEVER become TAKE, even on a confirmed trigger close
+t('conditional + confirmed stays WAIT, never triggered', () =>
+  assert.strictEqual(D({ dir: 1, age: 2, confirmed: true, conditional: true }).kind, 'conditional'));
+t('conditional + confirmed short stays WAIT', () =>
+  assert.strictEqual(D({ dir: -1, age: 2, confirmed: true, conditional: true }).kind, 'conditional'));
 // 5 conditional without confirmation stays WAIT watch
 t('conditional stays WAIT watch', () =>
   assert.strictEqual(D({ dir: -1, age: 2, conditional: true }).kind, 'conditional'));

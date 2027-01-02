@@ -152,7 +152,7 @@ function injectSection() {
   sec.className = 'panel volatilepanel'; sec.id = 'volatilePanel';
   sec.innerHTML = '<div class="volhead"><h2>🔥 Volatile &amp; Fast Movers — live</h2>' +
     '<span id="volatileUpdated" class="muted small">Loading live Binance data…</span></div>' +
-    '<h3 class="volrowhead">⚡ Fast Movers <small>jaldi-jaldi badlav · 1h momentum</small></h3>' +
+    '<h3 class="volrowhead">⚡ Fast Movers <small>1h momentum</small></h3>' +
     '<div id="fastList" class="vollist fastlist"><span class="muted small">Loading…</span></div>' +
     '<h3 class="volrowhead">🔥 Volatile <small>24h range</small></h3>' +
     '<div id="volatileList" class="vollist"><span class="muted small">Loading…</span></div>' +
@@ -191,8 +191,8 @@ function init() {
   injectSection();
   fetchTickers(true).then(function () { renderVolatile(); decorateSuggest(); })
     .catch(function () {
-      var box = document.getElementById('volatileList');
-      if (box) box.innerHTML = '<span class="muted small">Live volatile list unavailable right now — check connection and refresh.</span>';
+      ['volatileList','fastList'].forEach(function(id){ var box = document.getElementById(id);
+        if (box) box.innerHTML = '<span class="muted small">Live list unavailable right now — check connection and refresh.</span>'; });
     });
   setInterval(function () {
     if (document.hidden) return;

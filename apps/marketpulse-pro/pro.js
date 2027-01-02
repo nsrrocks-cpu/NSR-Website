@@ -9,7 +9,7 @@ var fmt=function(n,d){if(!isFinite(n))return"—";return Number(n).toLocaleStrin
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
 function symbol(){var p=new URLSearchParams(location.search);return (p.get("symbol")||"BTCUSDT").toUpperCase()}
 function toast(m){var t=document.createElement("div");t.className="mppro-toast";t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},3500)}
-function beep(){try{var C=new(window.AudioContext||window.webkitAudioContext)(),o=C.createOscillator(),g=C.createGain();o.connect(g);g.connect(C.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(function(){o.stop();C.close()},400)}catch(e){} if(navigator.vibrate)navigator.vibrate([200,100,200])}
+function beep(){try{if(JSON.parse(localStorage.getItem("mp_sound"))===false)return}catch(e){} try{var C=new(window.AudioContext||window.webkitAudioContext)(),o=C.createOscillator(),g=C.createGain();o.connect(g);g.connect(C.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(function(){o.stop();C.close()},400)}catch(e){} if(navigator.vibrate)navigator.vibrate([200,100,200])}
 
 var host=document.createElement("section");host.className="panel mppro";host.id="proDesk";
 host.innerHTML=
