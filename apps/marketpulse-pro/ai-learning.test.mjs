@@ -1,0 +1,102 @@
+/* AI learning fixes regression tests. Run: node ai-learning.test.mjs */
+import assert from 'node:assert';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { _test as W } from '../../worker/src/index.js';
+import { _test as F } from '../../functions/api/mp-ai.js';
+
+let n = 0;
+const t = (name, fn) => { fn(); n++; console.log('PASS', n, name); };
+
+// 1. Worker batch fills memory to cap
+t('MAX_BATCH 1200 = MAX_RECORDS', () => {
+  assert.strictEqual(W.MAX_BATCH, 1200);
+  assert.strictEqual(W.MAX_BATCH, W.MAX_RECORDS);
+});
+
+// 6. Deeper history ranges
+t('deeper Yahoo ranges', () => {
+  assert.strictEqual(W.TF_RANGE['5m'], '3mo');
+  assert.strictEqual(W.TF_RANGE['15m'], '3mo');
+  assert.strictEqual(W.TF_RANGE['1h'], '1y');
+});
+
+// 3. Pattern slug normalization (page name == worker name)
+t('pattern slug matches worker bucket', () => {
+  assert.strictEqual(F.cleanPattern('Bullish Engulfing'), 'bullish-engulfing');
+  assert.strictEqual(F.cleanPattern('bearish-engulfing'), 'bearish-engulfing');
+  assert.strictEqual(F.cleanPattern(' Morning  Star '), 'morning-star');
+});
+
+// 2. Model merge: page validation must not erase worker weights and vice versa
+t('model merge preserves weights + validation', () => {
+  const state = { records: [], model: { weights: [0.1, 0.2], samples: 900, fastLearner: true }, context: null, updatedAt: 0, createdAt: 1 };
+  const pageModel = F.cleanModel({ acc: 54.2, baseAcc: 52.0, auc: 0.55, brierSkill: 0.01, nVal: 300, samples: 800, edge1: true });
+  F.mergeIncoming(state, [], pageModel, null);
+  assert.deepStrictEqual(state.model.weights, [0.1, 0.2], 'weights preserved');
+  assert.strictEqual(state.model.acc, 54.2);
+  assert.strictEqual(state.model.nVal, 300);
+  // worker-style weights-only update keeps validation
+  const workerModel = F.cleanModel({ weights: [0.3, 0.4], samples: 1500, fastLearner: true });
+  F.mergeIncoming(state, [], workerModel, null);
+  assert.deepStrictEqual(state.model.weights, [0.3, 0.4]);
+  assert.strictEqual(state.model.acc, 54.2, 'validation preserved');
+  assert.strictEqual(state.model.nVal, 300);
+});
+
+// 4. Context: Bybit funding fallback forms crowded buckets
+t('bybit funding fallback + crowded bucket', () => {
+  const snap = W.snapshotFeatures({ fetchedAt: 123, sources: {
+    binanceFunding: { error: 'HTTP 403' },
+    bybitLinear: { fundingRate: 0.0009 },
+    vix: { value: 31, source: 'Stooq ^VIX (FRED fallback)' },
+    fearGreed: { value: 50 }
+  }});
+  assert.strictEqual(snap.funding, 0.0009);
+  assert.strictEqual(snap.vix, 31);
+  assert.strictEqual(W.contextBucket(snap), 'crowded-long');
+  const snap2 = W.snapshotFeatures({ fetchedAt: 124, sources: { vix: { value: 31 }, fearGreed: { value: 50 } } });
+  assert.strictEqual(W.contextBucket(snap2), 'high-vix');
+});
+
+// 5. Drift shrink (worker)
+t('drift shrink pulls odds to 50% on poor recent form', () => {
+  assert.strictEqual(W.driftShrink(0.65, 30, 20), 0.59); // 40% shrink of 15pp
+  assert.strictEqual(W.driftShrink(0.65, 55, 20), 0.65); // good form: untouched
+  assert.strictEqual(W.driftShrink(0.65, 30, 5), 0.65);  // too few samples
+  assert.ok(W.driftShrink(0.35, 30, 20) > 0.35);          // bearish odds shrink too
+});
+
+// 3+5. Page side: slug pattern bucket applies + drift shrink in aiMemoryAdjust
+const store = { mp_sound: 'false' };
+const els = {};
+const fakeEl = (id) => els[id] || (els[id] = { id, hidden: true, innerHTML: '', textContent: '', className: '', style: {}, dataset: {}, addEventListener() {}, appendChild() {}, scrollIntoView() {}, remove() {} });
+const sandbox = {
+  console, setTimeout, clearTimeout, setInterval, clearInterval,
+  localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }, key: i => Object.keys(store)[i] || null, get length() { return Object.keys(store).length; } },
+  document: { getElementById: id => id === 'chartCanvas' ? null : fakeEl(id), createElement: () => fakeEl('tmp' + Math.random()), querySelectorAll: () => [], documentElement: {}, hidden: false },
+  navigator: {}, location: { search: '' }, URLSearchParams,
+  fetch: () => Promise.reject(new Error('offline in tests')),
+};
+sandbox.window = sandbox; sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8'), sandbox, { filename: 'app.js' });
+const MP = sandbox.window.MP;
+assert(MP && MP.aiMemoryAdjust, 'aiMemoryAdjust exported');
+
+t('page pattern nudge applies via slug bucket', () => {
+  const mem = { n: 600, calBias: 0, baseUp: 50, recent: { n: 20, acc: 55 },
+    patternStats: { 'bullish-engulfing': { n: 40, up: 28, upPct: 70 } }, regimeStats: {} };
+  const out = MP.aiMemoryAdjust(0.55, mem, 'Bullish Engulfing', 'range');
+  assert.ok(out.bucket && out.bucket.type === 'pattern', 'pattern bucket matched');
+  assert.ok(out.p > 0.55, 'up nudge applied');
+});
+
+t('page drift shrink on 30% recent form', () => {
+  const mem = { n: 639, calBias: 0, baseUp: 50, recent: { n: 20, acc: 30 }, patternStats: {}, regimeStats: {} };
+  const out = MP.aiMemoryAdjust(0.65, mem, '', 'range');
+  assert.ok(out.p < 0.65 && out.p > 0.5, 'odds pulled toward 50%: ' + out.p);
+  assert.ok(/recent form/.test(out.note));
+});
+
+console.log('\nAll ' + n + ' AI learning tests passed');
