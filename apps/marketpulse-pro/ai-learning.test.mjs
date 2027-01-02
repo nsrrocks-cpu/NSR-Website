@@ -209,6 +209,64 @@ t('selective stats: no fake improvement when uniform', () => {
   assert.strictEqual(st.selective, null);
 });
 
+// ---- hit-ratio round 2: pattern gate ----
+t('pattern gate: losing pattern <48% shrunk n>=50 blocks + shrinks odds', () => {
+  const mem = { n: 1200, acc: 51.2, calBias: 0, baseUp: 49.7, auc: 0.501, recent: { n: 20, acc: 55 },
+    patternStats: { 'strong-bull': { n: 59, up: 23, upPct: 39, hits: 27, acc: 45.8 } },
+    regimeStats: { bullTrend: { n: 404, up: 210, upPct: 52, hits: 213, acc: 52.7 } } };
+  const out = MP.aiMemoryAdjust(0.60, mem, 'Strong Bull', 'bullTrend');
+  assert.strictEqual(out.gateBlocked, true);
+  assert.ok(/pattern hit only/.test(out.gateNote), out.gateNote);
+  assert.ok(out.p < 0.56 && out.p > 0.5, 'shrunk toward 50: ' + out.p);
+});
+t('pattern gate: good pattern and small sample not blocked (shrinkage)', () => {
+  const good = { n: 1200, acc: 51.2, calBias: 0, baseUp: 49.7, auc: 0.501, recent: { n: 20, acc: 55 },
+    patternStats: { 'bullish-engulfing': { n: 66, up: 40, upPct: 60.6, hits: 38, acc: 57.6 } }, regimeStats: {} };
+  assert.strictEqual(MP.aiMemoryAdjust(0.60, good, 'Bullish Engulfing', 'bullTrend').gateBlocked, false);
+  const small = { n: 1200, acc: 51.2, calBias: 0, baseUp: 49.7, auc: 0.501, recent: { n: 20, acc: 55 },
+    patternStats: { 'strong-bull': { n: 49, up: 10, upPct: 20.4, hits: 10, acc: 20.4 } }, regimeStats: {} };
+  assert.strictEqual(MP.aiMemoryAdjust(0.60, small, 'Strong Bull', 'bullTrend').gateBlocked, false, 'n<50 never blocks');
+  // Borderline raw acc pulled above 48 by shrinkage toward symbol acc: no block.
+  const borderline = { n: 1200, acc: 55, calBias: 0, baseUp: 49.7, auc: 0.501, recent: { n: 20, acc: 55 },
+    patternStats: { 'inside-bar': { n: 50, up: 24, upPct: 48, hits: 23, acc: 46 } }, regimeStats: {} };
+  assert.strictEqual(MP.aiMemoryAdjust(0.60, borderline, 'Inside Bar', 'bullTrend').gateBlocked, false, 'shrunk (23+11)/70=48.6% not blocked');
+});
+t('pattern gate: worker helper same rule', () => {
+  assert.strictEqual(W.patternGateBlocked({ n: 59, hits: 27 }, 0.512), true);
+  assert.strictEqual(W.patternGateBlocked({ n: 52, hits: 24 }, 0.512), true, 'shooting-star-like');
+  assert.strictEqual(W.patternGateBlocked({ n: 66, hits: 38 }, 0.512), false);
+  assert.strictEqual(W.patternGateBlocked({ n: 49, hits: 0 }, 0.512), false, 'n<50');
+  assert.strictEqual(W.patternGateBlocked(null, 0.512), false);
+});
+t('selective stats: regime+pattern beats regime-only, walk-forward', () => {
+  // Same good regime; strong-bull calls always wrong, breakout always right.
+  const recs = [];
+  for (let i = 0; i < 600; i++) {
+    const bad = i % 2 === 0;
+    recs.push({ t: 1700000000000 + i * 300000, p: 0.6, y: bad ? 0 : 1, b: 0.5,
+      pat: bad ? 'strong-bull' : 'breakout20', reg: 'bullTrend' });
+  }
+  const st = F.calcStats(recs, '^NSEI', 'stock', '5m');
+  assert.ok(st.selective, 'selective reported');
+  assert.strictEqual(st.selective.mode, 'regime+pattern');
+  assert.ok(st.selective.acc > st.acc + 1, st.selective.acc + ' > ' + st.acc);
+  assert.ok(st.selective.coverage >= 30 && st.selective.coverage < 100);
+  // No lookahead: the first 50 bad-pattern records (before n>=50 evidence)
+  // are still counted in gated n, so coverage stays well above 50%.
+  assert.ok(st.selective.coverage > 55, 'early records not retro-blocked: ' + st.selective.coverage);
+});
+t('selective stats: coverage floor rejects abstention gaming', () => {
+  // 90% losing pattern: gating it would leave <30% coverage -> no report.
+  const recs = [];
+  for (let i = 0; i < 1000; i++) {
+    const bad = i % 10 !== 0;
+    recs.push({ t: 1700000000000 + i * 300000, p: 0.6, y: bad ? 0 : 1, b: 0.5,
+      pat: bad ? 'strong-bull' : 'breakout20', reg: 'bullTrend' });
+  }
+  const st = F.calcStats(recs, '^NSEI', 'stock', '5m');
+  assert.strictEqual(st.selective, null);
+});
+
 // async: POST caps/validation + worker corrupt-KV lane abort (no put)
 (async () => {
   const mkReq = (body, headers) => ({

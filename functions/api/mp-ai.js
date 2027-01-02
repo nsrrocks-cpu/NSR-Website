@@ -183,36 +183,62 @@ function calcAuc(records) {
 }
 
 /* Selective (gated) hit rate, walk-forward: each record is judged only by
- * regime accuracy from EARLIER records (no lookahead). Champion/challenger:
- * candidate gate thresholds are scored the same way; a challenger is only
- * reported when it beats the ungated hit rate by >1pp with >=30% coverage
- * and >=100 gated calls, so abstaining on everything cannot game it. This
- * recomputes on every read, so it keeps improving as records accumulate. */
+ * regime/pattern accuracy from EARLIER records (no lookahead).
+ * Champion/challenger: candidate gate thresholds (47/48/49) and modes
+ * (regime-only vs regime+pattern) are scored the same way; a challenger is
+ * only reported when it beats the ungated hit rate by >1pp with >=30%
+ * coverage and >=100 gated calls, so abstaining on everything cannot game
+ * it. Pattern accuracy is shrunk toward the running symbol hit rate with a
+ * 20-case prior (same rule as the page/worker pattern gate, n>=50), so a
+ * small pattern sample cannot block on noise. This recomputes on every
+ * read, so it keeps improving as records accumulate. */
 function selectiveStats(sorted) {
   const candidates = [47, 48, 49];
+  const modes = ["regime", "regime+pattern"];
   let best = null;
-  for (const gateAcc of candidates) {
-    const reg = {};
-    let gatedN = 0, gatedHits = 0, eligible = 0;
-    for (const r of sorted) {
-      const g = r.reg ? reg[r.reg] : null;
-      const blocked = !!(g && g.n >= 100 && (g.hits / g.n * 100) < gateAcc);
-      if (g && g.n >= 100) eligible += 1;
-      if (!blocked) {
-        gatedN += 1;
-        if ((r.p >= 0.5 ? 1 : 0) === r.y) gatedHits += 1;
+  for (const mode of modes) {
+    for (const gateAcc of candidates) {
+      const reg = {}, pat = {};
+      let gatedN = 0, gatedHits = 0, eligible = 0, seenN = 0, seenHits = 0;
+      for (const r of sorted) {
+        const hit = (r.p >= 0.5 ? 1 : 0) === r.y;
+        const g = r.reg ? reg[r.reg] : null;
+        const regBlocked = !!(g && g.n >= 100 && (g.hits / g.n * 100) < gateAcc);
+        let patBlocked = false, patEligible = false;
+        if (mode === "regime+pattern" && r.pat) {
+          const ps = pat[r.pat];
+          if (ps && ps.n >= 50) {
+            patEligible = true;
+            const priorAcc = seenN ? seenHits / seenN * 100 : 50;
+            const shrunkAcc = (ps.hits + priorAcc / 100 * 20) / (ps.n + 20) * 100;
+            patBlocked = shrunkAcc < gateAcc;
+          }
+        }
+        if ((g && g.n >= 100) || patEligible) eligible += 1;
+        if (!regBlocked && !patBlocked) {
+          gatedN += 1;
+          if (hit) gatedHits += 1;
+        }
+        if (r.reg) {
+          const s = reg[r.reg] || (reg[r.reg] = { n: 0, hits: 0 });
+          s.n += 1;
+          if (hit) s.hits += 1;
+        }
+        if (r.pat) {
+          const s = pat[r.pat] || (pat[r.pat] = { n: 0, hits: 0 });
+          s.n += 1;
+          if (hit) s.hits += 1;
+        }
+        seenN += 1;
+        if (hit) seenHits += 1;
       }
-      if (r.reg) {
-        const s = reg[r.reg] || (reg[r.reg] = { n: 0, hits: 0 });
-        s.n += 1;
-        if ((r.p >= 0.5 ? 1 : 0) === r.y) s.hits += 1;
-      }
+      if (!gatedN) continue;
+      const acc = round1(gatedHits / gatedN * 100);
+      const coverage = round1(gatedN / sorted.length * 100);
+      if (coverage < 30) continue; // coverage floor: abstention cannot game the %
+      const cand = { acc, n: gatedN, coverage, gateAcc, eligible, mode };
+      if (!best || cand.acc > best.acc || (cand.acc === best.acc && cand.coverage > best.coverage)) best = cand;
     }
-    if (!gatedN) continue;
-    const acc = round1(gatedHits / gatedN * 100);
-    const coverage = round1(gatedN / sorted.length * 100);
-    const cand = { acc, n: gatedN, coverage, gateAcc, eligible };
-    if (!best || cand.acc > best.acc) best = cand;
   }
   return best;
 }
@@ -314,7 +340,7 @@ function calcStats(records, symbol, mode, tf) {
   const liveHits = liveRecs.filter((r) => (r.p >= 0.5 ? 1 : 0) === r.y).length;
   const sel = selectiveStats(sorted);
   const selective = (sel && sel.n >= 100 && sel.coverage >= 30 && sel.acc > acc + 1) ? sel : null;
-  if (selective) lessons.push("Selective gate (skip regimes under " + selective.gateAcc + "% past accuracy): " + selective.acc + "% hit on " + selective.coverage + "% of setups (n=" + selective.n + ", walk-forward) vs " + acc + "% ungated.");
+  if (selective) lessons.push("Selective gate (skip " + (selective.mode === "regime+pattern" ? "regimes/patterns" : "regimes") + " under " + selective.gateAcc + "% past accuracy): " + selective.acc + "% hit on " + selective.coverage + "% of setups (n=" + selective.n + ", walk-forward) vs " + acc + "% ungated.");
   return {
     selective,
     n, hits, acc, baseAcc,
@@ -786,4 +812,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, sameOrigin, cleanRecord, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, sameOrigin, cleanRecord, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
