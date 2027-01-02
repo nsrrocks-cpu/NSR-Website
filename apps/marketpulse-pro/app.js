@@ -3805,7 +3805,41 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
       }
     }
   }
-  var validatedApplied = blendApplied || interApplied || phaseApplied || round6Applied;
+  // AI team ensemble: specialist votes (pattern/regime/phase/weekday/
+  // prev/inter) with server-measured weights; only when walk-forward
+  // validation beat the champion by >1pp (mem.ensemble non-null).
+  var ensembleApplied = false;
+  if (mem.ensemble && mem.ensemble.weights && mem.baseUp != null && isFinite(mem.baseUp)) {
+    var ew = mem.ensemble.weights, votes = [];
+    var patKeyE = pattern ? String(pattern).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : null;
+    var phKeyE = sessionPhase(Date.now(), S.mode);
+    var wdKeyE = 'wd' + (S.mode === 'crypto' ? new Date().getUTCDay() : istParts(Date.now()).wd);
+    var voteSrc = [
+      ['pattern', patKeyE && mem.patternStats ? mem.patternStats[patKeyE] : null],
+      ['regime', regime && mem.regimeStats ? mem.regimeStats[regime] : null],
+      ['phase', phKeyE !== 'off' && mem.phaseStats ? mem.phaseStats[phKeyE] : null],
+      ['weekday', mem.weekdayStats ? mem.weekdayStats[wdKeyE] : null],
+      ['prev', prevUp != null && mem.prevStats ? mem.prevStats[prevUp ? 'prev-up' : 'prev-down'] : null],
+      ['inter', patKeyE && regime && mem.interStats ? mem.interStats[patKeyE + '|' + String(regime).toLowerCase()] : null]
+    ];
+    var wSumE = 0, pSumE = 0;
+    voteSrc.forEach(function (vs) {
+      var st = vs[1], w = ew[vs[0]] || 0;
+      if (st && st.n >= 20 && st.upPct != null && w > 0) {
+        var ww = w * (st.n / (st.n + 30));
+        wSumE += ww; pSumE += ww * (st.upPct / 100);
+      }
+    });
+    if (wSumE > 0) {
+      var ensP = pSumE / wSumE;
+      var ensAdj = clamp((ensP - mem.baseUp / 100) * 0.5, -0.06, 0.06);
+      if (Math.abs(ensAdj) >= 0.001) {
+        adj += ensAdj; ensembleApplied = true;
+        parts.push('AI team vote, checked on old data (' + (ensAdj >= 0 ? '+' : '') + (ensAdj * 100).toFixed(1) + ' points)');
+      }
+    }
+  }
+  var validatedApplied = blendApplied || interApplied || phaseApplied || round6Applied || ensembleApplied;
   adj = clamp(adj, validatedApplied ? -0.13 : -0.05, validatedApplied ? 0.13 : 0.05);
   var applied = Math.abs(adj) >= 0.002;
   var pOut = clamp(base + (applied ? adj : 0), 0.03, 0.97);

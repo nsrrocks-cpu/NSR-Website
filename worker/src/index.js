@@ -174,7 +174,7 @@ const CONTEXT_KEY = "mp-context:v1:latest";
 const CONTEXT_HISTORY_KEY = "mp-context:v1:history";
 
 const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
-const TF_RANGE = { "1m": "5d", "5m": "3mo", "15m": "3mo", "1h": "1y", "4h": "1y", "1d": "2y" }; // Yahoo caps intraday depth server-side; wider range = deepest legal history it will return // deeper history = more lessons per fetch
+const TF_RANGE = { "1m": "5d", "5m": "6mo", "15m": "6mo", "1h": "2y", "4h": "2y", "1d": "5y" }; // deepest old data free source allows; fallbacks below if capped // Yahoo caps intraday depth server-side; wider range = deepest legal history it will return // deeper history = more lessons per fetch
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -230,7 +230,7 @@ async function fetchCandles(yahooSymbol, tf) {
   // ranges such as 15m/5d, while a wider range returns candles. Fall back
   // to wider ranges before giving up, so MCX/commodity learning does not
   // silently stall (observed live: SI=F "Yahoo empty result" every run).
-  const ranges = [range, "1mo", "3mo"].filter((r, i, a) => a.indexOf(r) === i);
+  const ranges = [range, "3mo", "1mo"].filter((r, i, a) => a.indexOf(r) === i);
   let lastErr = null;
   for (const tryRange of ranges) {
    for (const host of ["query1", "query2"]) {

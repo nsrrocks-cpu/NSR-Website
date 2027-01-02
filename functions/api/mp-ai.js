@@ -499,6 +499,69 @@ function strongStats(sorted) {
  * half vs no change. Exposed only if Brier improves >=1% relative
  * out-of-sample with n>=200; page then scales odds deviation by it.
  * Direction/hit-rate unchanged; probability precision improves. */
+/* AI team / ensemble: specialist models (pattern, regime, session
+ * phase, weekday, previous candle, pattern x regime) each vote with
+ * their prior-only bucket up-rate; vote weight = measured prior edge
+ * (specialist hit% - 50, floored at 0) plus the champion model vote.
+ * Walk-forward after 200 warm-up; exposed only if ensemble direction
+ * hit beats the champion by >1pp on n>=200. Champion/challenger:
+ * the team must prove itself on old data before it can lean odds. */
+function ensembleStats(sorted, mode, tf) {
+  const specs = [
+    ["pattern", (r) => r.pat || null],
+    ["regime", (r) => r.reg || null],
+    ["phase", (r) => phaseOf(r.t, mode)],
+    ["weekday", (r) => weekdayKeyOf(r.t, mode)],
+    ["prev", (r, i, s) => prevKeyOf(s, i, tf)],
+    ["inter", (r) => (r.pat && r.reg ? r.pat + "|" + r.reg : null)]
+  ];
+  const buckets = {}; const specHit = {};
+  specs.forEach(([name]) => { buckets[name] = {}; specHit[name] = { n: 0, hits: 0 }; });
+  let eligN = 0, champHits = 0, ensHits = 0, seenUp = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const r = sorted[i];
+    if (i >= 200) {
+      const baseUp = seenUp / i;
+      let wSum = 2, pSum = 2 * r.p; // champion vote, weight 2
+      for (const [name, keyFn] of specs) {
+        const k = keyFn(r, i, sorted); if (!k) continue;
+        const b = buckets[name][k]; if (!b || b.n < 20) continue;
+        const sh = specHit[name];
+        const edge = sh.n >= 50 ? Math.max(0, sh.hits / sh.n - 0.5) : 0;
+        const w = edge * 20 * (b.n / (b.n + 30));
+        if (w <= 0) continue;
+        const vote = (b.up + baseUp * 30) / (b.n + 30);
+        wSum += w; pSum += w * vote;
+      }
+      const ensP = pSum / wSum;
+      eligN += 1;
+      if ((r.p >= 0.5 ? 1 : 0) === r.y) champHits += 1;
+      if ((ensP >= 0.5 ? 1 : 0) === r.y) ensHits += 1;
+    }
+    for (const [name, keyFn] of specs) {
+      const k = keyFn(r, i, sorted); if (!k) continue;
+      const b = buckets[name][k] || (buckets[name][k] = { n: 0, up: 0 });
+      if (b.n >= 20) {
+        const vote = b.up / b.n;
+        specHit[name].n += 1;
+        if ((vote >= 0.5 ? 1 : 0) === r.y) specHit[name].hits += 1;
+      }
+      b.n += 1; b.up += r.y;
+    }
+    seenUp += r.y;
+  }
+  if (eligN < 200) return null;
+  const acc = round1(ensHits / eligN * 100);
+  const ungatedAcc = round1(champHits / eligN * 100);
+  if (!(acc > ungatedAcc + 1)) return null;
+  const weights = {};
+  for (const [name] of specs) {
+    const sh = specHit[name];
+    weights[name] = sh.n >= 50 ? Math.round(Math.max(0, sh.hits / sh.n - 0.5) * 2000) / 100 : 0;
+  }
+  return { acc, ungatedAcc, n: eligN, weights };
+}
+
 function calibStats(sorted) {
   const n = sorted.length;
   if (n < 200) return null;
@@ -524,7 +587,7 @@ function calcStats(records, symbol, mode, tf) {
       proven: false, recent: { n: 0, acc: null },
       selective: null, blend: null, interBlend: null, phaseBlend: null, phaseStats: {},
       prevBlend: null, prevStats: {}, weekdayBlend: null, weekdayStats: {},
-      bandBlend: null, bandStats: {}, calib: null, strong: null, strongCandidates: {},
+      bandBlend: null, bandStats: {}, calib: null, ensemble: null, strong: null, strongCandidates: {},
       patternStats: {}, regimeStats: {}, interStats: {},
       lastT: null, oldestT: null,
       lessons: ["Server memory is ready — no resolved forecasts stored yet for " + (symbol || "this symbol") + ". Memory learns as candles close."]
@@ -651,6 +714,8 @@ function calcStats(records, symbol, mode, tf) {
   if (weekdayBlend) lessons.push("Weekday blend (checked on old data): " + weekdayBlend.acc + "% hit vs " + weekdayBlend.ungatedAcc + "% ungated on " + weekdayBlend.n + " eligible calls (walk-forward).");
   const bandBlend = bandBlendStats(sorted);
   if (bandBlend) lessons.push("Confidence-band calibration (checked on old data): " + bandBlend.acc + "% hit vs " + bandBlend.ungatedAcc + "% ungated on " + bandBlend.n + " eligible calls (walk-forward).");
+  const ensemble = ensembleStats(sorted, mode, tf);
+  if (ensemble) lessons.push("AI team ensemble (pattern/regime/phase/weekday/prev/inter specialists, measured weights): " + ensemble.acc + "% hit vs " + ensemble.ungatedAcc + "% champion on " + ensemble.n + " calls (walk-forward).");
   const calib = calibStats(sorted);
   if (calib) lessons.push("Precision calibration (walk-forward): odds scaled x" + calib.factor + " toward 50% improves Brier " + calib.brierBefore + " -> " + calib.brierAfter + " on " + calib.n + " later calls.");
   const strongAll = strongStats(sorted);
@@ -660,7 +725,7 @@ function calcStats(records, symbol, mode, tf) {
   return {
     selective, blend, interBlend, phaseBlend, phaseStats: phStats,
     prevBlend, prevStats: pvStats, weekdayBlend, weekdayStats: wdStats,
-    bandBlend, bandStats: bdStats, calib, strong, strongCandidates: strongAll.candidates,
+    bandBlend, bandStats: bdStats, calib, ensemble, strong, strongCandidates: strongAll.candidates,
     n, hits, acc, baseAcc,
     liveN: liveRecs.length,
     liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,
