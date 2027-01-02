@@ -505,24 +505,8 @@ html[data-theme="light"] .breadthbar{background:#e3e9f6}
 .aipill-detail{font-size:13px;line-height:1.45;margin:8px 2px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);overflow-wrap:anywhere}
 @media(max-width:640px){.aipill{font-size:12px;padding:7px 9px}}
 
-/* Volatile crypto suggestions + live price in search suggestions */
-.volatilepanel{padding:14px 16px}
-.volhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
-.volhead h2{margin:0;font-size:16px}
-.vollist{display:flex;gap:8px;margin-top:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
-.volrowhead{margin:12px 0 0;font-size:14px}.volrowhead small{color:var(--mu);font-weight:600;font-size:12px}
-.vollist .volcard{flex:0 0 152px}
-.volcard{display:flex;flex-direction:column;align-items:flex-start;gap:3px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--tx);text-align:left;cursor:pointer;min-height:44px}
-.volcard:hover{border-color:var(--ac)}
-.volsym{font-weight:800;font-size:15px}.volsym small{color:var(--mu);font-weight:600}
-.volprice{font-size:14px}.volmeta{color:var(--mu);font-size:12px}
-.volpill{font-size:12px;font-weight:800;border-radius:999px;padding:3px 9px;margin-top:2px}
-.volpill.buy{background:color-mix(in srgb,var(--good,#16a34a) 18%,transparent);color:var(--good,#16a34a)}
-.volpill.sell{background:color-mix(in srgb,var(--bad,#dc2626) 16%,transparent);color:var(--bad,#dc2626)}
-.volpill.wait{background:color-mix(in srgb,#d97706 18%,transparent);color:#d97706}
-.volwarn{margin:10px 0 0}
+/* Live price in search suggestions */
 .sugprice{margin-left:auto;font-size:13px;white-space:nowrap}
-@media(max-width:640px){.vollist .volcard{flex-basis:138px}}
 
 /* Persona pass: busy/mobile tap targets */
 @media(max-width:640px){.tfbar button,.seg button,.subtabs button{min-height:44px;padding:10px 12px}.aipill{min-height:44px}.ic-row button{min-height:44px}}
