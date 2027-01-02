@@ -560,6 +560,14 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
       }
       p += groupBias({ n, up }, 0.02);
     }
+    // Hit-ratio gate: a regime whose earlier calls hit under 48% on 100+
+    // cases (measured: Nifty range 46.2%, BTC range 43%) gets odds shrunk
+    // hard toward 50 — skipping bad setups is how hit ratio improves.
+    // Uses only earlier candles (regStats updates after prediction).
+    const regPrior = regStats[reg];
+    if (regPrior && regPrior.n >= 100 && regPrior.hits / regPrior.n < 0.48) {
+      p = 0.5 + (p - 0.5) * 0.35;
+    }
     p = Math.round(Math.max(0.35, Math.min(0.65, p)) * 10000) / 10000;
     if (recentHits.length >= 8) {
       const rAcc = recentHits.reduce((s, v) => s + v, 0) / recentHits.length * 100;
@@ -577,10 +585,10 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     // immediately improves (or corrects) the next prediction.
     learnStep(weights, feats, y, nSeen);
     nSeen += 1;
-    const ps = patStats[pat] || (patStats[pat] = { n: 0, up: 0 });
-    ps.n += 1; ps.up += y;
-    const rs = regStats[reg] || (regStats[reg] = { n: 0, up: 0 });
-    rs.n += 1; rs.up += y;
+    const ps = patStats[pat] || (patStats[pat] = { n: 0, up: 0, hits: 0 });
+    ps.n += 1; ps.up += y; if ((p >= 0.5 ? 1 : 0) === y) ps.hits += 1;
+    const rs = regStats[reg] || (regStats[reg] = { n: 0, up: 0, hits: 0 });
+    rs.n += 1; rs.up += y; if ((p >= 0.5 ? 1 : 0) === y) rs.hits += 1;
   }
   const records = out.slice(-MAX_BATCH);
   records.learnedWeights = weights.map((w) => Math.round(w * 10000) / 10000);

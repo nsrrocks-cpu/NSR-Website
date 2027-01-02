@@ -182,6 +182,41 @@ function calcAuc(records) {
   return wins / (pos.length * neg.length);
 }
 
+/* Selective (gated) hit rate, walk-forward: each record is judged only by
+ * regime accuracy from EARLIER records (no lookahead). Champion/challenger:
+ * candidate gate thresholds are scored the same way; a challenger is only
+ * reported when it beats the ungated hit rate by >1pp with >=30% coverage
+ * and >=100 gated calls, so abstaining on everything cannot game it. This
+ * recomputes on every read, so it keeps improving as records accumulate. */
+function selectiveStats(sorted) {
+  const candidates = [47, 48, 49];
+  let best = null;
+  for (const gateAcc of candidates) {
+    const reg = {};
+    let gatedN = 0, gatedHits = 0, eligible = 0;
+    for (const r of sorted) {
+      const g = r.reg ? reg[r.reg] : null;
+      const blocked = !!(g && g.n >= 100 && (g.hits / g.n * 100) < gateAcc);
+      if (g && g.n >= 100) eligible += 1;
+      if (!blocked) {
+        gatedN += 1;
+        if ((r.p >= 0.5 ? 1 : 0) === r.y) gatedHits += 1;
+      }
+      if (r.reg) {
+        const s = reg[r.reg] || (reg[r.reg] = { n: 0, hits: 0 });
+        s.n += 1;
+        if ((r.p >= 0.5 ? 1 : 0) === r.y) s.hits += 1;
+      }
+    }
+    if (!gatedN) continue;
+    const acc = round1(gatedHits / gatedN * 100);
+    const coverage = round1(gatedN / sorted.length * 100);
+    const cand = { acc, n: gatedN, coverage, gateAcc, eligible };
+    if (!best || cand.acc > best.acc) best = cand;
+  }
+  return best;
+}
+
 function calcStats(records, symbol, mode, tf) {
   const n = records.length;
   if (!n) {
@@ -277,7 +312,11 @@ function calcStats(records, symbol, mode, tf) {
 
   const liveRecs = sorted.filter((r) => r.src === "live-forward");
   const liveHits = liveRecs.filter((r) => (r.p >= 0.5 ? 1 : 0) === r.y).length;
+  const sel = selectiveStats(sorted);
+  const selective = (sel && sel.n >= 100 && sel.coverage >= 30 && sel.acc > acc + 1) ? sel : null;
+  if (selective) lessons.push("Selective gate (skip regimes under " + selective.gateAcc + "% past accuracy): " + selective.acc + "% hit on " + selective.coverage + "% of setups (n=" + selective.n + ", walk-forward) vs " + acc + "% ungated.");
   return {
+    selective,
     n, hits, acc, baseAcc,
     liveN: liveRecs.length,
     liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,

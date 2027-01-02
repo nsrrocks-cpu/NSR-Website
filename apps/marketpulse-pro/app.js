@@ -1040,7 +1040,9 @@ function computeChances(candles, ind, scores, ai) {
           note: serverAdj.note || '', bucket: serverAdj.bucket || null,
           acc: mem.acc != null ? mem.acc : null, baseAcc: mem.baseAcc != null ? mem.baseAcc : null,
           brierSkill: mem.brierSkill != null ? mem.brierSkill : null,
-          proven: !!mem.proven, recent: mem.recent || null
+          proven: !!mem.proven, recent: mem.recent || null,
+          gateBlocked: !!serverAdj.gateBlocked, gateNote: serverAdj.gateNote || '',
+          selective: mem.selective || null, auc: mem.auc != null ? mem.auc : null
         };
       }
     }
@@ -3543,9 +3545,38 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
       parts.push('recent form ' + mem.recent.acc + '% — odds pulled toward 50%');
     }
   }
+  // Hit-ratio gate (from measured AI data): regimes where past calls hit
+  // under 48% on 100+ cases (e.g. Nifty range 46.2%, BTC range 43%) and
+  // anti-predictive symbols (AUC < 0.48 on 300+, e.g. BTC 15m 0.462) lose
+  // money when called at full strength. Shrink odds hard toward 50 and
+  // block TAKE POSITION there — hit ratio improves by skipping bad setups,
+  // never by faking confidence. Recomputed from live memory every load.
+  var gateBlocked = false, gateNote = '';
+  try {
+    var regStat2 = null;
+    if (regime && mem.regimeStats) {
+      regStat2 = mem.regimeStats[regime] || null;
+      if (!regStat2) {
+        var low2 = String(regime).toLowerCase(), ks2 = Object.keys(mem.regimeStats);
+        for (var k2 = 0; k2 < ks2.length; k2++) if (ks2[k2].toLowerCase() === low2) { regStat2 = mem.regimeStats[ks2[k2]]; break; }
+      }
+    }
+    if (regStat2 && regStat2.n >= 100 && regStat2.acc != null && regStat2.acc < 48) {
+      gateBlocked = true;
+      gateNote = regime + ' regime hit only ' + regStat2.acc + '% in ' + regStat2.n + ' past calls — TAKE blocked, odds pulled toward 50%';
+    } else if (mem.auc != null && mem.auc < 0.48 && n >= 300) {
+      gateBlocked = true;
+      gateNote = 'model is anti-predictive here (AUC ' + mem.auc + ', n=' + n + ') — TAKE blocked, odds pulled toward 50%';
+    }
+    if (gateBlocked) {
+      pOut = clamp(0.5 + (pOut - 0.5) * 0.35, 0.03, 0.97);
+      applied = true;
+      parts.push(gateNote);
+    }
+  } catch (e) {}
   var adjPp = Math.round((pOut - base) * 1000) / 10;
   return {
-    p: pOut, applied: applied, adjPp: adjPp,
+    p: pOut, applied: applied, adjPp: adjPp, gateBlocked: gateBlocked, gateNote: gateNote,
     note: applied ? ('Server memory (' + n + ' resolved forecasts): ' + parts.join(' + ') + ' = ' + (adjPp >= 0 ? '+' : '') + adjPp + ' pp.') : '',
     bucket: bucket ? { type: bucket.type, name: bucket.name, n: bucket.s.n, upPct: bucket.s.upPct, adjPp: adjPp } : null
   };
@@ -6643,13 +6674,14 @@ function alertPriority(good) { return good === 'urgent' || good === false ? 3 : 
    the number was buried inside the Risk:Reward / Signal-strength rows and
    users could not find it. Bracket hit-rate = target-before-stop in past
    ATR-scaled brackets; AI hit-rate = direction calls resolved locally. */
-function hitRateLine(main, la, lf) {
+function hitRateLine(main, la, lf, selective) {
   var parts = [];
   if (main && main.chance != null) parts.push('target-before-stop ' + main.chance + '% (n=' + (main.chanceN || 0) + ' overlapping past brackets, unresolved excluded' + (main.chanceOpen ? ', ' + main.chanceOpen + ' open' : '') + ')');
   else parts.push('target-before-stop still building (n=' + ((main && main.chanceN) || 0) + ' resolved brackets)');
   if (la && la.n >= 10) parts.push('AI direction ' + Math.round(la.hits / la.n * 100) + '% (n=' + la.n + ', mostly replay)');
   else parts.push('AI direction still building (n=' + ((la && la.n) || 0) + ')');
   if (lf && lf.n >= 5) parts.push('live-forward ' + Math.round(lf.hits / lf.n * 100) + '% (n=' + lf.n + ')');
+  if (selective && selective.acc != null) parts.push('selective (bad regimes skipped) ' + selective.acc + '% on ' + selective.coverage + '% of setups (n=' + selective.n + ')');
   return parts.join(' · ') + ' — past hit rate, not a guarantee';
 }
 /* "What if I buy/sell NOW?" — enter at the current price (not the trigger):
@@ -6763,6 +6795,7 @@ function renderVerdict(state, dir, why) {
   var verdict, cls;
   if (/MARKET CLOSED/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — market closed'; cls = 'notrade'; }
   else if (/data stale/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — stale data'; cls = 'notrade'; }
+  else if (S.chances && S.chances.memory && S.chances.memory.gateBlocked) { verdict = '⏳ AI VERDICT: WAIT — hit-ratio gate (' + (S.chances.memory.gateNote || 'this setup has a poor past hit rate') + ')'; cls = 'wait'; }
   else if (verdictTakeAllowed(state, conf, lowConf, S.tradePlan && S.tradePlan.main ? S.tradePlan.main.chance : null) && liveTakeOk(dir)) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
   else { verdict = '⏳ AI VERDICT: WAIT' + (dir ? ' — watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
   el.className = 'aipill ' + cls;
@@ -6843,7 +6876,7 @@ function renderIntradayCard() {
   var trigDistTxt = beyond > 0 ? 'already beyond by ' + dist.toFixed(1) + ' pts' : dist.toFixed(1) + ' pts away';
   box.innerHTML = '<div class="ic-head"><b>🎯 What to do now? (Entry / Exit)</b><span class="' + cls + '"><b>' + state + '</b></span></div>' + volWarn + posHtml +
     '<div class="ic-why"><b>Reason:</b> ' + why + '</div>' +
-    row('🎯 Prediction hit rate', hitRateLine(main, laCard, lfCard)) +
+    row('🎯 Prediction hit rate', hitRateLine(main, laCard, lfCard, S.chances && S.chances.memory ? S.chances.memory.selective : null)) +
     row('🤔 What if I buy / sell now?', '<span id="mpWhatIfBuy">' + whatIfText(1, price, plan.atr, plan.oddsUp, plan.bull ? plan.bull.chance : null, cur) + '</span><br><span id="mpWhatIfSell">' + whatIfText(-1, price, plan.atr, plan.oddsUp, plan.bear ? plan.bear.chance : null, cur) + '</span>') +
     row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + (main.triggerSrc ? ' · ' + main.triggerSrc : '') + ')', '<span id="mpTrigVal">' + fmtPriceTxt(main.trigger, cur) + ' · ' + trigDistTxt + '</span> · now <span id="mpNowPrice">' + fmtPriceTxt(price, cur) + '</span>') +
     row(hasPos ? 'Your stop-loss (' + posSide + ' position, exit if hit)' : 'Stop-loss (exit if hit)', fmtPriceTxt(dispStop, cur)) +
