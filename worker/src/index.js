@@ -1339,10 +1339,8 @@ async function fetchSpeedCandles(symbol) {
       encodeURIComponent(symbol) + "&interval=1m&limit=1000", parseBinanceKlines],
     ["OKX", "https://www.okx.com/api/v5/market/candles?instId=" +
       encodeURIComponent(gatePair.replace("_", "-")) + "&bar=1m&limit=300", parseOkxKlines],
-    ["Bybit", "https://api.bybit.com/v5/market/kline?category=spot&symbol=" +
-      encodeURIComponent(symbol) + "&interval=1&limit=1000", parseBybitKlines],
-    ["Binance", "https://data-api.binance.vision/api/v3/klines?symbol=" +
-      encodeURIComponent(symbol) + "&interval=1m&limit=1000", parseBinanceKlines]
+    // Bybit/Binance dropped: both block this region (403) on every
+    // symbol, so trying them only burns subrequest budget.
   ];
   const errs = [];
   for (const [name, url, parse] of sources) {
@@ -1414,7 +1412,9 @@ async function runSpeedShard(env, now) {
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(6, symbols.length) }, lane));
+  // 2-at-a-time: 6 parallel fetches tripped Gate/OKX HTTP 429 live
+  // (2027-01-02), erroring the tail of every shard.
+  await Promise.all(Array.from({ length: Math.min(2, symbols.length) }, lane));
   state.updatedAt = Date.now();
   await kv.put(key, JSON.stringify(state));
   return { shard: shardIdx, shards: SPEED_SHARDS, symbols: symbols.length,
