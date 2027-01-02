@@ -2594,6 +2594,19 @@ function sentimentOf(text) {
   return p - n;
 }
 function loadNews(query) {
+  // Own server route first (Google News RSS direct + GDELT fallback,
+  // cached). Public CORS proxies died 2027-01-02 and caused
+  // 'news and sentiment unavailable' — they are last resort only now.
+  return fetchTimeout('/api/mp-news?q=' + encodeURIComponent(query), 14000)
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.ok || !j.items || !j.items.length) throw new Error((j && j.error) || 'news empty');
+      S.newsSource = j.source || ''; S.newsSentimentApi = j.sentiment || null;
+      return j.items;
+    })
+    .catch(function () { return loadNewsViaProxy(query); });
+}
+function loadNewsViaProxy(query) {
   var rss = 'https://news.google.com/rss/search?q=' + encodeURIComponent(query + ' stock OR crypto') + '&hl=en&gl=US&ceid=US:en';
   var urls = ['https://api.allorigins.win/raw?url=' + encodeURIComponent(rss), 'https://api.cors.lol/?url=' + encodeURIComponent(rss), 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(rss)];
   if (S.settings.proxy) urls.unshift(S.settings.proxy.replace('{url}', encodeURIComponent(rss)));
@@ -3832,7 +3845,7 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
     var JE = function () { for (var a = 0; a < arguments.length; a++) if (!arguments[a]) return null; return Array.prototype.join.call(arguments, '|'); };
     var specKeysE = {
       pattern: patKeyE, regime: regKeyE, phase: phKeyE, weekday: wdKeyE, prev: prevKeyE,
-      inter: JE(patKeyE, regKeyE), band: bandKeyE, ctx: null,
+      inter: JE(patKeyE, regKeyE), band: bandKeyE, ctx: null, sent: (S.newsSentiment && S.newsSentiment.bucket) || null,
       hour2: 'h' + Math.floor(hrE / 2), hour4: 'h4-' + Math.floor(hrE / 4), minQ: 'mq' + Math.floor(minE / 15),
       patFamily: famE, regFamily: regFamE, weekdayGroup: wdGrpE, strength: strengthE,
       dirStrength: (base >= 0.5 ? 'up' : 'down') + '-' + strengthE,
@@ -3845,6 +3858,7 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
       famBand: JE(famE, bandKeyE)
     };
     var wSumE = 0, pSumE = 0, votersE = 0;
+    var specVotesE = [];
     if (mem.ensemble.specStats) {
       Object.keys(specKeysE).forEach(function (name) {
         var k = specKeysE[name], w = ew[name] || 0;
@@ -3852,6 +3866,7 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
         if (bucket && bucket.n >= 20 && bucket.upPct != null && w > 0) {
           var ww = w * (bucket.n / (bucket.n + 30));
           wSumE += ww; pSumE += ww * (bucket.upPct / 100); votersE += 1;
+          specVotesE.push({ name: name, key: k, weight: ww, upPct: bucket.upPct, n: bucket.n });
         }
       });
     }
@@ -3863,6 +3878,19 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
         parts.push('AI team vote (' + votersE + ' specialists, checked on old data) (' + (ensAdj >= 0 ? '+' : '') + (ensAdj * 100).toFixed(1) + ' points)');
       }
     }
+  }
+  // Top specialists on top: ranked by measured weight x sample, shown
+  // prominently in Simple view; sentiment specialist joins the vote
+  // only when its measured weight proves out (validated-only).
+  try {
+    if (typeof specVotesE !== 'undefined' && specVotesE.length) {
+      S.topSpecialists = specVotesE.slice().sort(function (a, b) { return b.weight - a.weight; }).slice(0, 5);
+    } else if (mem.ensemble && mem.ensemble.topSpecialists) S.topSpecialists = mem.ensemble.topSpecialists;
+    else if (mem.ensembleInfo && mem.ensembleInfo.topSpecialists) S.topSpecialists = mem.ensembleInfo.topSpecialists;
+  } catch (e) {}
+  if (S.newsSentiment && (S.newsSentiment.pos + S.newsSentiment.neg) >= 3) {
+    parts.push('news sentiment checked by AI: ' + S.newsSentiment.label + ' (' + S.newsSentiment.pos + ' positive / ' + S.newsSentiment.neg + ' negative headlines' +
+      ((typeof specVotesE !== 'undefined' && specVotesE.some(function (v) { return v.name === 'sent'; })) ? ', sentiment specialist voting' : ', sentiment specialist still learning — not moving odds yet') + ')');
   }
   var validatedApplied = blendApplied || interApplied || phaseApplied || round6Applied || ensembleApplied;
   adj = clamp(adj, validatedApplied ? -0.13 : -0.05, validatedApplied ? 0.13 : 0.05);
@@ -5073,7 +5101,10 @@ function renderNews(items) {
   var pos = 0, neg = 0, neu = 0;
   // sentiment cached for the Suggestions panel (set after counting below)
   items.forEach(function (it) { if (it.sent > 0) pos++; else if (it.sent < 0) neg++; else neu++; });
-  S.newsSentiment = { pos: pos, neg: neg, neu: neu };
+  var sentScore = (pos + neg) ? Math.round((pos - neg) / (pos + neg) * 100) / 100 : 0;
+  S.newsSentiment = { pos: pos, neg: neg, neu: neu, score: sentScore,
+    label: sentScore >= 0.25 ? 'positive' : sentScore <= -0.25 ? 'negative' : 'mixed',
+    bucket: sentScore >= 0.25 ? 'sent-pos' : sentScore <= -0.25 ? 'sent-neg' : 'sent-mixed' };
   var total = Math.max(1, pos + neg + neu);
   var mood = pos > neg ? 'Headlines skew positive' : neg > pos ? 'Headlines skew negative' : 'Headlines are mixed/neutral';
   $('newsSent').innerHTML = '<b>' + mood + '</b> <span class="muted small">(keyword count: ' + pos + ' positive · ' + neg + ' negative · ' + neu + ' neutral)</span>' +
@@ -5743,8 +5774,15 @@ function renderSimpleView() {
   }
 
   var box = $('simpleNews');
-  if (S.newsSentiment && S.newsListHtml) { box.innerHTML = S.newsListHtml; }
-  else { box.innerHTML = '<span class="muted small">Loading news…</span>'; }
+  var topHtml = '';
+  if (S.topSpecialists && S.topSpecialists.length) {
+    topHtml = '<div class="topspec"><b>🏆 Top AI specialists</b> ' + S.topSpecialists.map(function (v, i) {
+      return '<span class="topspec-chip">' + (i + 1) + '. ' + esc(v.label || v.name) + (v.upPct != null ? ' · past up ' + v.upPct + '%' : '') + (v.acc != null ? ' · right ' + v.acc + '%' : '') + '</span>';
+    }).join(' ') + '</div>';
+  }
+  var sentHtml = S.newsSentiment ? '<div class="muted small">📰 News sentiment (AI checked): <b>' + esc(S.newsSentiment.label || 'mixed') + '</b> · ' + S.newsSentiment.pos + ' positive / ' + S.newsSentiment.neg + ' negative headlines</div>' : '';
+  if (S.newsSentiment && S.newsListHtml) { box.innerHTML = topHtml + sentHtml + S.newsListHtml; }
+  else { box.innerHTML = topHtml + '<span class="muted small">Loading news…</span>'; }
 
   var existing = $('simpleAdvice');
   if (existing && existing.querySelector) {
@@ -6008,7 +6046,13 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
       loadNews(q).then(function (items) {
         renderNews(items);
         if (S.scores && S.candles.length) { S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan); renderChances(); }
-      }).catch(function () { $('newsList').innerHTML = '<span class="muted">News feed unavailable right now (proxy busy). Try Refresh, or open the News tab again by reloading the symbol.</span>'; });
+        try { applyAiMemoryToState(); } catch (e) {}
+        if (typeof maybeRenderIntradayCard === 'function') maybeRenderIntradayCard(true);
+      }).catch(function (e) {
+        $('newsList').innerHTML = '<span class="muted">News unavailable right now — sources did not answer. </span><button type="button" id="newsRetry">Retry news</button>';
+        var rb = $('newsRetry');
+        if (rb) rb.onclick = function () { $('newsList').textContent = 'Loading news…'; loadNews(q).then(renderNews).catch(function () { $('newsList').innerHTML = '<span class="muted">Still unavailable — try again in a minute.</span>'; }); };
+      });
     }
     startPolling();
   }).catch(function (err) {

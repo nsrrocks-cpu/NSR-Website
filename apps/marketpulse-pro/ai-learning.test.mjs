@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { _test as W } from '../../worker/src/index.js';
 import { _test as F } from '../../functions/api/mp-ai.js';
+import { _test as NEWS } from '../../functions/api/mp-news.js';
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('PASS', n, name); };
@@ -486,9 +487,9 @@ t('worker watchlist not truncated at 24 lanes', () => {
 });
 
 // Ensemble v2: 37 specialists, walk-forward, ON only if >1pp better
-t('ensemble: 37 specialists defined', () => {
+t('ensemble: 38 specialists defined (37 + sentiment)', () => {
   const keys = F.specKeysOf({ t: Date.UTC(2027,0,4,4,0), p: 0.56, pat: 'hammer', reg: 'bulltrend', ctx: 'neutral' }, 0, [], 'stock', '5m');
-  assert.strictEqual(Object.keys(keys).length, 37);
+  assert.strictEqual(Object.keys(keys).length, 38);
   assert.strictEqual(keys.patFamily, 'bull');
   assert.strictEqual(keys.inter, 'hammer|bulltrend');
 });
@@ -503,7 +504,7 @@ t('ensemble: pattern signal team beats champion and turns ON', () => {
   const out = F.ensembleStats(recs, 'stock', '5m');
   assert.ok(out.info.acc > out.info.ungatedAcc + 1, JSON.stringify(out.info));
   assert.ok(out.ensemble && out.ensemble.specStats.pattern, 'specStats shipped');
-  assert.strictEqual(out.info.specialists, 37);
+  assert.strictEqual(out.info.specialists, 38);
 });
 t('ensemble: noise stays OFF but info reports honestly', () => {
   const recs = []; let seed = 123456789;
@@ -536,3 +537,26 @@ t('ensemble: noise stays OFF but info reports honestly', () => {
   n++; console.log('PASS', n, 'audit: worker corrupt KV abort, no put');
   console.log('All audit async tests passed. Total:', n);
 })().catch((e) => { console.error('AUDIT ASYNC FAIL', e); process.exit(1); });
+
+// News + sentiment + top specialists (2027-01-02)
+t('mp-news parses RSS and scores sentiment', () => {
+  const items = NEWS.parseRss('<rss><channel><item><title>Nifty rally surge record profit</title><link>https://x</link><pubDate>today</pubDate><source>ET</source></item><item><title>Market crash fall loss warning</title><link>https://y</link></item></channel></rss>');
+  assert.strictEqual(items.length, 2);
+  assert.ok(items[0].sent > 0 && items[1].sent < 0);
+  const sum = NEWS.sentimentSummary(items);
+  assert.strictEqual(sum.pos, 1); assert.strictEqual(sum.neg, 1);
+});
+t('sentiment specialist key + top specialists ranked', () => {
+  const recs = [];
+  for (let i = 0; i < 600; i++) recs.push({ t: 1700000000000 + i * 300000, p: 0.55, y: i % 3 ? 1 : 0, pat: 'hammer', reg: 'bulltrend', sent: i % 3 ? 'sent-pos' : 'sent-neg' });
+  const keys = F.specKeysOf(recs[10], 10, recs, 'stock', '5m');
+  assert.strictEqual(keys.sent, recs[10].sent);
+  const ens = F.ensembleStats(recs, 'stock', '5m');
+  assert.ok(Array.isArray(ens.info.topSpecialists));
+  assert.ok(ens.info.specialists >= 38);
+});
+t('cleanRecord keeps valid sentiment bucket only', () => {
+  const now = Date.now();
+  assert.strictEqual(F.cleanRecord({ t: now, p: 0.55, y: 1, sent: 'sent-pos' }).sent, 'sent-pos');
+  assert.strictEqual(F.cleanRecord({ t: now, p: 0.55, y: 1, sent: 'junk' }).sent, undefined);
+});

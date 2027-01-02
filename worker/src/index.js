@@ -540,7 +540,9 @@ function snapshotFeatures(ctx) {
     expiryDays: num(nifty, "daysToExpiry"),
     bankPcrOi: num(bank, "pcrOi"),
     bankMaxPainDistPct: num(bank, "maxPainDistPct"),
-    bankExpiryDays: num(bank, "daysToExpiry")
+    bankExpiryDays: num(bank, "daysToExpiry"),
+    sentNifty: num(src.newsSentiment, "niftyScore"),
+    sentBtc: num(src.newsSentiment, "btcScore")
   };
 }
 /* Options bucket for one symbol from a context snapshot. Only the two
@@ -554,6 +556,13 @@ function optionsBucketFor(snap, symbol) {
   return null;
 }
 
+function sentimentBucketFor(snap, symbol) {
+  if (!snap) return null;
+  const v = symbol === "^NSEI" || symbol === "^NSEBANK" || symbol === "^NIFTYBANK" || symbol === "^BSESN" ? snap.sentNifty
+    : symbol === "BTCUSDT" ? snap.sentBtc : null;
+  if (v == null) return null;
+  return v >= 0.25 ? "sent-pos" : v <= -0.25 ? "sent-neg" : "sent-mixed";
+}
 function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
   const tfMs = TF_MS[tf] || 300000;
   const out = [];
@@ -572,7 +581,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     const pat = patternAt(candles, i);
     const reg = regimeAt(candles, i);
     const feats = featuresAt(candles, i);
-    let bucket = null, optBucket = null;
+    let bucket = null, optBucket = null, sentBucket = null;
     if (Array.isArray(ctxHistory)) {
       let best = null, bestOpt = null;
       for (const snap of ctxHistory) {
@@ -587,6 +596,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
       }
       bucket = contextBucket(best);
       optBucket = optionsBucketFor(bestOpt, symbol);
+      sentBucket = sentimentBucketFor(best, symbol);
     }
     // Predict FIRST with everything learned so far (out-of-sample).
     let p = predictUp(candles, i, weights);
@@ -647,6 +657,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     const rec = { t: cur.t, p, y, b: baseRateUp(candles, i), pat, reg, src: "worker-replay", issuedAt: cur.t };
     if (bucket) rec.ctx = bucket;
     if (optBucket) rec.opt = optBucket;
+    if (sentBucket) rec.sent = sentBucket; // news sentiment at forecast time; ensemble learns its measured value
     out.push(rec);
     // THEN learn from the outcome: weights + group stats update for the
     // next candle. This is the fast-learner loop — every resolved candle
@@ -953,6 +964,25 @@ async function scanContext(env, now) {
     throw new Error("no bhavcopy in last 7 days");
   });
 
+  await grab("newsSentiment", async () => {
+    // Headline sentiment (keyword) for Nifty + BTC from Google News RSS
+    // direct — AI checks sentiment and learns whether it actually helps.
+    const POS = ['surge','rally','jump','gain','rise','bullish','beat','record','profit','growth','soar','climb','upgrade','strong','boost'];
+    const NEG = ['fall','drop','plunge','loss','selloff','bearish','miss','warning','slump','downgrade','crash','decline','weak','risk'];
+    const scoreFor = async (q) => {
+      const r = await fetch('https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=en-IN&gl=IN&ceid=IN:en',
+        { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MarketPulseWorker/1.0)' } });
+      if (!r.ok) throw new Error('Google News HTTP ' + r.status);
+      const xml = await r.text();
+      const titles = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>/g)].slice(0, 14).map(m => m[1].toLowerCase());
+      let pos = 0, neg = 0;
+      for (const t of titles) { const p = POS.some(w => t.includes(w)), n = NEG.some(w => t.includes(w)); if (p && !n) pos++; else if (n && !p) neg++; }
+      return { score: pos + neg ? Math.round((pos - neg) / (pos + neg) * 100) / 100 : 0, pos, neg, n: titles.length };
+    };
+    const nifty = await scoreFor('Nifty Sensex stock market India');
+    const btc = await scoreFor('Bitcoin BTC crypto');
+    return { niftyScore: nifty.score, btcScore: btc.score, nifty, btc, source: 'Google News RSS keyword sentiment' };
+  });
   await grab("optionsEod", async () => {
     // NSE F&O bhavcopy EOD options signals (previous session). Once/day-ish:
     // reuse the KV last-good bundle the /api/mp-options endpoint also reads
