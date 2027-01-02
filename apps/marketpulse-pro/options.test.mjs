@@ -256,9 +256,13 @@ await t('options row paints when EOD fetch resolves after first card render (clo
   S.tradePlan = { dir: 1, score: 60, oddsUp: 52, atr: 50,
     main: { dir: 1, trigger: 25300, stop: 25200, target1: 25400, target2: 25500, rr: 2, chance: 55, chanceN: 10, chanceOpen: 0 } };
   MP.maybeRenderIntradayCard(true); // first render, fetch not resolved yet
-  assert.ok(els.intradayCard.innerHTML.includes('could not be loaded'), 'pre-fetch note shown');
-  await MP.refreshOptionsEod();
-  assert.strictEqual(calls, 1);
+  // Regression (live 2027-01-02): row must exist from first paint and the
+  // card render itself must kick the EOD fetch — previously neither the
+  // row nor any PCR text appeared on a closed market.
+  assert.ok(els.intradayCard.innerHTML.includes('Options EOD (PCR / max pain)'), 'row present from first paint');
+  assert.ok(els.intradayCard.innerHTML.includes('PCR'), 'PCR text present from first paint');
+  await new Promise((r) => setTimeout(r, 50)); // let kicked fetch settle + repaint
+  assert.strictEqual(calls, 1, 'card render kicked exactly one EOD fetch');
   assert.ok(els.intradayCard.innerHTML.includes('Options EOD (PCR / max pain)'), 'row painted after fetch');
   assert.ok(els.intradayCard.innerHTML.includes('PCR(OI) 0.79'), 'PCR value painted');
   assert.ok(els.intradayCard.innerHTML.includes('max pain'), 'max pain painted');
