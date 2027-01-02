@@ -399,7 +399,7 @@ var S = {
   watch: (function () { var v = storage('mp_watch2', []); return Array.isArray(v) ? v.filter(function (w) { return w && typeof w.symbol === 'string' && w.symbol && typeof w.mode === 'string'; }).map(function (w) { if (w.symbol === '^NIFTYBANK') w.symbol = '^NSEBANK'; return w; }) : []; })(),
   alerts: (function () { var v = storage('mp_alerts2', []); return Array.isArray(v) ? v.filter(function (a) { return a && a.symbol && isFinite(+a.price); }).map(function (a) { if (a.symbol === '^NIFTYBANK') a.symbol = '^NSEBANK'; return a; }) : []; })(),
   checklist: (function () { var v = storage('mp_checklist1', {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })(),
-  simpleView: storage('mp_simpleView', false),
+  simpleView: storage('mp_simpleView2', true), /* Simple first by default; new key so an old OFF does not hide it */
   settings: {
     brand: (function () { var v = storage('mp_brand', ''); return typeof v === 'string' && v ? v : 'MarketPulse'; })(),
     proxy: (function () { var v = storage('mp_proxy', ''); return typeof v === 'string' ? v : ''; })(),
@@ -5426,6 +5426,28 @@ function pricePrediction(candles, ind, scores, chances, ai) {
 }
 
 /* ---------- simple view panel ---------- */
+/* One plain next action for the Simple view (regression-tested). */
+function simpleNextAction(cls, state) {
+  state = String(state || '');
+  if (/MARKET CLOSED/.test(state)) return 'Next: do nothing. Wait for the market to reopen, then check the fresh price.';
+  if (cls && cls.indexOf('take') === 0) return 'Next: only if you enter, keep the stop-loss below and mark your position in the Entry / Exit card so exit alerts can protect you.';
+  if (cls === 'notrade' || /NO-TRADE|not updating/.test(state)) return 'Next: do not enter. Wait until the price is updating again.';
+  if (/GET READY/.test(state)) return 'Next: get ready, but enter only if this candle closes beyond the entry trigger.';
+  return 'Next: do nothing now. Check again after the next candle close, or when price reaches the entry trigger.';
+}
+function simpleFreshText(bucket, tickAt, age) {
+  var t = tickAt ? fmtIstHms(tickAt) + ' IST' : '';
+  if (bucket === 'closed') return '🔒 MARKET CLOSED' + (t ? ' · last price ' + t : '');
+  if (bucket === 'stale') return '⚠ PRICE NOT UPDATING' + (t ? ' · last tick ' + t : '');
+  if (bucket === 'delayed') return '⏳ DELAYED' + (age != null && age < 9000 ? ' ' + Math.round(age) + 's' : '') + (t ? ' · ' + t : '');
+  if (bucket === 'live') return '🟢 LIVE' + (t ? ' · ' + t : '');
+  return '⏳ Loading fresh price…';
+}
+function simpleSourceText(mode) {
+  if (mode === 'stock') return 'Source: Yahoo relay — not direct NSE';
+  if (mode === 'mcom') return 'Source: TradingView relay — not direct MCX';
+  return 'Source: Binance / Bybit';
+}
 function renderSimpleView() {
   var panel = $('simplePanel'); if (!panel) return;
   if (!S.simpleView) { panel.hidden = true; return; }
@@ -5440,13 +5462,25 @@ function renderSimpleView() {
   $('simplePrice').innerHTML = '<span class="liveprice-dot" aria-hidden="true"></span>' + esc(fmtPrice(price, cur)) + (S.usdInr && cur !== '₹' ? ' <small class="inr-note">≈ ₹' + (price * S.usdInr).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</small>' : '');
   $('simpleChange').innerHTML = '<span class="' + (chg >= 0 ? 'up' : 'dn') + '">' + (chg >= 0 ? '▲' : '▼') + ' ' + fmtPct(chg, true) + '</span>';
 
-  var sigEl = $('simpleSignal'); sigEl.className = 'simplesignal ' + pred.signal;
-  var icon = pred.signal === 'buy' ? '🟢' : pred.signal === 'sell' ? '🔴' : '🟡';
-  var txt = pred.signal === 'buy' ? 'BUY — bullish setup' : pred.signal === 'sell' ? 'SELL / WAIT — bearish setup' : 'WAIT — mixed signals';
-  $('simpleSignalIcon').textContent = icon;
-  $('simpleSignalText').textContent = txt;
-
-  $('simpleAdviceText').textContent = pred.advice || 'Loading analysis…';
+  /* One decision only: Simple shows the same authoritative verdict as the
+     AI pill / Entry-Exit card (WAIT / TAKE POSITION / NO TRADE / CLOSED),
+     never a second conflicting BUY/SELL signal. */
+  var v = S._verdict || null;
+  var sigEl = $('simpleSignal');
+  var sigCls = v ? (v.cls.indexOf('take') === 0 ? (v.cls.indexOf('short') >= 0 ? 'sell' : 'buy') : v.cls === 'notrade' ? 'sell' : 'wait')
+    : (pred.signal === 'buy' ? 'buy' : pred.signal === 'sell' ? 'sell' : 'wait');
+  sigEl.className = 'simplesignal ' + sigCls;
+  $('simpleSignalIcon').textContent = v && v.cls.indexOf('take') === 0 ? '✅' : v && v.cls === 'notrade' ? '⛔' : '⏳';
+  $('simpleSignalText').textContent = v ? v.verdict.replace(/^[^A-Z]*AI VERDICT:\s*/, '') : 'WAIT — loading fresh price…';
+  $('simpleAdviceText').textContent = (v && v.why) ? v.why : (pred.advice || 'Loading analysis…');
+  var nextEl = $('simpleNext');
+  if (nextEl) nextEl.textContent = simpleNextAction(v ? v.cls : 'wait', v ? v.state : '');
+  var freshEl = $('simpleFresh');
+  if (freshEl) {
+    var tickAtS = S.lastTickAt || (m && m.liveTime) || 0;
+    var ageS = tickAtS ? Math.max(0, Math.floor((Date.now() - tickAtS) / 1000)) : 9999;
+    freshEl.textContent = simpleFreshText(typeof currentFreshness === 'function' ? currentFreshness(ageS) : 'loading', tickAtS, ageS) + ' · ' + simpleSourceText(S.mode);
+  }
 
   var pl = pred.plan && pred.plan.main ? pred.plan.main : null;
   var isDir = !!(pred.plan && pred.plan.dir !== 0);
@@ -5458,6 +5492,18 @@ function renderSimpleView() {
   var dirStop = pl ? pl.stop : pred.stop;
   $('simpleTarget').textContent = dirTarget != null ? fmtPriceTxt(dirTarget, cur) : '—';
   $('simpleStop').textContent = dirStop != null ? fmtPriceTxt(dirStop, cur) : '—';
+  var entryEl = $('simpleEntry'), entryLab = $('simpleEntryLab');
+  if (entryEl) entryEl.textContent = pl && pl.trigger != null ? fmtPriceTxt(pl.trigger, cur) : '—';
+  if (entryLab) entryLab.textContent = 'Entry trigger' + (pl ? ' · candle close ' + (pl.dir > 0 ? 'above' : 'below') : '');
+  var hitEl = $('simpleHit');
+  if (hitEl) {
+    var laS = null, lfS = null;
+    try { laS = localAcc(); } catch (e) {}
+    try { lfS = storage('mp_local_acc_live', {})[S.mode + '|' + S.symbol + '|' + S.tf] || null; } catch (e) {}
+    hitEl.textContent = hitRateLine(S.tradePlan && S.tradePlan.main ? S.tradePlan.main : pl, laS, lfS,
+      S.chances && S.chances.memory ? S.chances.memory.selective : null,
+      S.chances && S.chances.memory ? S.chances.memory : null);
+  }
   var chEl = $('simpleChance');
   if (chEl) chEl.textContent = pl && pl.chance != null ? pl.chance + '% target before stop (history)' : '—';
   $('simplePred').textContent = pred.up != null ? '▲ ' + pred.up + '% up · ▼ ' + pred.down + '% down' : '—';
@@ -7022,6 +7068,7 @@ function renderVerdict(state, dir, why) {
     cls = 'take' + (dir > 0 ? '' : ' short');
   }
   else { verdict = '⏳ AI VERDICT: WAIT — no clear move yet' + (dir ? ', watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
+  S._verdict = { cls: cls, verdict: verdict, why: why, state: state, dir: dir };
   el.className = 'aipill ' + cls;
   var short = cls.indexOf('take') === 0 ? '✅ TAKE ' + (dir > 0 ? 'BUY' : 'SELL')
     : cls === 'notrade' ? '⛔ NO TRADE'
@@ -7167,6 +7214,7 @@ function renderIntradayCard() {
       }
       return '<div class="muted small">' + notes.join(' ') + '</div>';
     })();
+  try { if (S.simpleView) renderSimpleView(); } catch (e) {}
 }
 
 /* Per-second lightweight refresh of the "What to do now?" card: only the
@@ -7177,6 +7225,7 @@ function renderIntradayCard() {
  * re-evaluation. A full rebuild happens only if the trigger-cross state
  * actually flips. */
 function updateIntradayLive(price) {
+  try { var sp = $('simplePrice'); if (sp && S.simpleView && price > 0) { var curS = (S.meta && S.meta.currency) || ''; sp.innerHTML = '<span class="liveprice-dot" aria-hidden="true"></span>' + esc(fmtPrice(price, curS)) + (S.usdInr && curS !== '₹' ? ' <small class="inr-note">≈ ₹' + (price * S.usdInr).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + '</small>' : ''); } } catch (e) {}
   if (!price || !isFinite(price) || price <= 0) return;
   var cur = (S.meta && S.meta.currency) || '';
   var pos = getPosition();
@@ -7227,6 +7276,7 @@ function tickClocks() {
     $('updatedAt').textContent = (closedMkt ? '🔒 MARKET CLOSED · ' : stale ? '⚠ STALE DATA · ' : delayed ? '⏳ TICK DELAYED · feed alive · ' : '') +
       (tickAt ? 'Last tick ' + fmtIstHms(tickAt) + ' IST · ' + ageTxt : 'Waiting for first tick') + (S.paused ? '  (paused)' : '');
     $('updatedAt').style.color = stale || delayed || closedMkt ? '#f59e0b' : '';
+    if ($('simpleFresh')) $('simpleFresh').textContent = simpleFreshText(bucket0, tickAt, age) + ' · ' + simpleSourceText(S.mode);
     if (closedMkt && $('liveTxt')) $('liveTxt').textContent = '🔒 CLOSED' + (tickAt ? ' · last tick ' + fmtIstHms(tickAt) + ' IST' : '');
     else if (stale && !S.paused && $('liveTxt')) $('liveTxt').textContent = '⚠ STALE ' + (age >= 9000 ? '· no tick' : age + 's');
     else if (delayed && $('liveTxt')) $('liveTxt').textContent = '⏳ DELAYED · tick ' + age + 's';
@@ -7585,17 +7635,34 @@ function init() {
   // header buttons
   $('themeBtn').addEventListener('click', function () { applyTheme(S.settings.theme === 'light' ? 'dark' : 'light'); });
   $('fgChip').addEventListener('click', loadFG);
+  function applySimpleMode() {
+    document.body.classList.toggle('simple-on', !!S.simpleView);
+    if (!S.simpleView) document.body.classList.remove('show-full');
+    var btn = $('simpleBtn');
+    btn.classList.toggle('active', !!S.simpleView);
+    btn.setAttribute('aria-pressed', String(!!S.simpleView));
+    btn.textContent = S.simpleView ? '✓ Simple view ON' : '📊 Simple view';
+    var ft = $('fullToggle');
+    if (ft) {
+      ft.hidden = !S.simpleView;
+      var full = document.body.classList.contains('show-full');
+      ft.textContent = full ? 'Hide chart & full analysis ↑' : 'Show chart & full analysis ↓';
+      ft.setAttribute('aria-expanded', String(full));
+    }
+    renderSimpleView();
+  }
   $('simpleBtn').addEventListener('click', function () {
     S.simpleView = !S.simpleView;
-    save('mp_simpleView', S.simpleView);
-    $('simpleBtn').classList.toggle('active', S.simpleView);
-    $('simpleBtn').setAttribute('aria-pressed', String(!!S.simpleView));
-    renderSimpleView();
+    save('mp_simpleView2', S.simpleView);
+    applySimpleMode();
+    toast(S.simpleView ? 'Simple view ON — one clear decision at the top' : 'Full view — all analysis blocks shown');
   });
-  // init simple view state
-  $('simpleBtn').classList.toggle('active', S.simpleView);
-  $('simpleBtn').setAttribute('aria-pressed', String(!!S.simpleView));
-  renderSimpleView();
+  if ($('fullToggle')) $('fullToggle').addEventListener('click', function () {
+    document.body.classList.toggle('show-full');
+    applySimpleMode();
+    if (document.body.classList.contains('show-full')) { try { drawChart(); } catch (e) {} }
+  });
+  applySimpleMode();
   // plain-English help, bigger text, first-visit strip (normal-human personas)
   if ($('helpBtn')) $('helpBtn').addEventListener('click', function () { $('helpModal').hidden = false; });
   if ($('closeHelp')) $('closeHelp').addEventListener('click', function () { $('helpModal').hidden = true; });
@@ -7674,7 +7741,7 @@ window.MP = {
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S,
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
-  intradayDecision: intradayDecision, hitRateLine: hitRateLine, whatIfText: whatIfText, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, marketSessionOpen: marketSessionOpen, freshnessBucket: freshnessBucket, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
+  intradayDecision: intradayDecision, hitRateLine: hitRateLine, whatIfText: whatIfText, simpleNextAction: simpleNextAction, simpleFreshText: simpleFreshText, simpleSourceText: simpleSourceText, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, marketSessionOpen: marketSessionOpen, freshnessBucket: freshnessBucket, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
   checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
   wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote, loadCandles: loadCandles, verdictTakeAllowed: verdictTakeAllowed, optionsSymbolFor: optionsSymbolFor, optionsNudgePp: optionsNudgePp, applyOptionsNudge: applyOptionsNudge, activeOptionsEod: activeOptionsEod, refreshOptionsEod: refreshOptionsEod, canonicalDeepLink: canonicalDeepLink, addPriceAlert: addPriceAlert, cachedBinanceKlines: cachedBinanceKlines, updateDecisionStrip: updateDecisionStrip,
   tvStockQuote: tvStockQuote, tvTickerFor: tvTickerFor, marketBadgeText: marketBadgeText, fmtPrice: fmtPrice, STOCK_UNIVERSE: STOCK_UNIVERSE, RENAMED_TICKERS: RENAMED_TICKERS, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
