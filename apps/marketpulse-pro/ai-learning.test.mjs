@@ -115,3 +115,11 @@ t('cleanModel keeps worker validation fields', () => {
   assert.strictEqual(m.validationSource, 'worker-replay');
 });
 console.log('Origin/validation tests done. Total:', n);
+t('experts: exact origin + record clamp/ancient reject', () => {
+  const req = (origin) => ({ headers: { get: (h) => h === 'origin' ? origin : null } });
+  assert.strictEqual(F.sameOrigin(req('https://evil.pages.dev')), false);
+  const now = Date.now();
+  assert.strictEqual(F.cleanRecord({ t: now - 1000, p: 0.99, y: 1 }).p, 0.65);
+  assert.strictEqual(F.cleanRecord({ t: now - 10 * 365 * 86400000, p: 0.5, y: 1 }), null);
+});
+console.log('Expert backend tests done. Total:', n);

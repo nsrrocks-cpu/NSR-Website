@@ -60,7 +60,7 @@
         <div id="suggestBox" class="suggest" hidden></div>
       </div>
       <button id="searchBtn" class="primary">Analyze →</button>
-      <button id="aiVerdict" class="aipill wait" type="button" aria-expanded="false" title="AI verdict — tap for detail">🤖 …</button>
+      <button id="aiVerdict" aria-live="polite" class="aipill wait" type="button" aria-expanded="false" title="AI verdict — tap for detail">🤖 …</button>
     </div>
     <div id="aiVerdictDetail" class="aipill-detail" hidden></div>
     <div id="firstHelp" class="firsthelp" hidden>
@@ -119,7 +119,7 @@
     </div>
   </section>
 
-  <div id="exitBanner" hidden></div>
+  <div id="exitBanner" role="alert" hidden></div>
   <section class="panel" id="intradayPanel"><div id="intradayCard"><b>Intraday Entry / Exit</b><div class="muted small">Load a symbol…</div></div></section>
 
   <div class="maingrid">
@@ -444,7 +444,7 @@
 </div>
 
 <div id="toastBox"></div>
-<script src="app.js?v=20270102stocks2"></script>
+<script src="app.js?v=20270102experts1"></script>
 <script src="volatile.js?v=20270102testpass1"></script>
 <script src="sources.js?v=20270102testpass1"></script>
 <script src="pro.js?v=20270102stocks2" defer></script>

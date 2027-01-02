@@ -96,13 +96,13 @@ function cleanRecord(raw) {
   const t = Number(raw.t);
   const p = Number(raw.p);
   const y = Number(raw.y);
-  if (!isFinite(t) || t < 946684800000 || t > Date.now() + 5 * 60000) return null; // future candles = poisoning, reject
+  if (!isFinite(t) || t < Date.now() - 5 * 365 * 86400000 || t > Date.now() + 5 * 60000) return null; // future/ancient = poisoning, reject
   if (!isFinite(p) || p < 0 || p > 1) return null;
   if (y !== 0 && y !== 1) return null;
   const b = raw.b != null && isFinite(Number(raw.b)) ? Math.max(0, Math.min(1, Number(raw.b))) : null;
   const out = {
     t: Math.round(t),
-    p: Math.round(p * 10000) / 10000,
+    p: Math.round(Math.max(0.35, Math.min(0.65, p)) * 10000) / 10000, // model odds are shrunk; perfect p = poison
     y,
     b: b == null ? null : Math.round(b * 10000) / 10000,
     pat: cleanPattern(raw.pat),
@@ -612,7 +612,7 @@ function sameOrigin(request) {
   if (!origin) return false;
   try {
     const host = new URL(origin).hostname;
-    return host === "natwarrathore.in" || host === "www.natwarrathore.in" || host.endsWith(".pages.dev");
+    return host === "natwarrathore.in" || host === "www.natwarrathore.in" || host === "natwar-creative-world.pages.dev"; // exact hosts only: any *.pages.dev was open to anyone
   } catch { return false; }
 }
 
@@ -683,4 +683,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, sameOrigin };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, sameOrigin, cleanRecord };
