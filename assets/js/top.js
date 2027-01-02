@@ -1,0 +1,132 @@
+/* Top-sites guard (2027-01-02): React hydration re-renders #root and
+   wipes static-only homepage sections (same failure landor.js /
+   home-memorable.js guard against). This guard keeps the intent
+   gateway ("What do you need?"), the after-work CTA band and the
+   final-CTA primary button present in the rendered page a visitor
+   actually sees. Idempotent, markup mirrors home/index.html,
+   no content invented — prices/claims are the site's existing ones. */
+(function () {
+  "use strict";
+  var WA_CARD = "https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20need%20business%20card%20design.";
+  var WA_BROCHURE = "https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20need%20a%20brochure%20%2F%20pamphlet%20design.";
+  var WA_LOGO = "https://wa.me/919241111191?text=Hi%20Natwar%2C%20I'm%20looking%20for%20a%20logo%20%26%20brand%20identity%20package%20for%20my%20business.%20My%20business%20name%20and%20city%20are%3A";
+
+  var ICONS = {
+    logo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17"/></svg>',
+    identity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
+    card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 11h6M7 15h10"/></svg>',
+    brochure: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h5v16H5zM10 4h4v16h-4zM14 4h5v16h-5z"/></svg>'
+  };
+
+  var GATEWAY =
+    '<section class="top-gateway" aria-label="What do you need?"><div class="shell">' +
+    '<div class="top-gateway__head"><div><p class="top-gateway__tag">Start here</p>' +
+    '<h2 class="top-gateway__title">What do you need?</h2></div>' +
+    '<p class="top-gateway__proof"><b>140+ projects</b> · 20+ industries · fixed price in writing · 100% copyright transfer</p></div>' +
+    '<div class="top-grid">' +
+    '<a class="top-card" href="/logo-design/"><span class="top-card__icon">' + ICONS.logo + '</span>' +
+    '<span class="top-card__name">Logo Design</span>' +
+    '<span class="top-card__desc">2–3 original concepts in 24–48 hours, editable vector files you own.</span>' +
+    '<span class="top-card__meta"><span class="top-card__price">From $99</span><span class="top-card__go">See packages</span></span></a>' +
+    '<a class="top-card" href="/logo-design/#packages"><span class="top-card__icon">' + ICONS.identity + '</span>' +
+    '<span class="top-card__name">Brand Identity</span>' +
+    '<span class="top-card__desc">Logo system, colours, typography and brand sheet — ready for signboard to social.</span>' +
+    '<span class="top-card__meta"><span class="top-card__price">From $249</span><span class="top-card__go">See packages</span></span></a>' +
+    '<a class="top-card" href="' + WA_CARD + '" target="_blank" rel="noopener noreferrer"><span class="top-card__icon">' + ICONS.card + '</span>' +
+    '<span class="top-card__name">Business Cards</span>' +
+    '<span class="top-card__desc">Print-ready cards matched to your logo, front and back.</span>' +
+    '<span class="top-card__meta"><span class="top-card__price">Add-on</span><span class="top-card__go">WhatsApp brief</span></span></a>' +
+    '<a class="top-card" href="' + WA_BROCHURE + '" target="_blank" rel="noopener noreferrer"><span class="top-card__icon">' + ICONS.brochure + '</span>' +
+    '<span class="top-card__name">Brochures &amp; Pamphlets</span>' +
+    '<span class="top-card__desc">Menus, flyers and brochures that carry the same identity everywhere.</span>' +
+    '<span class="top-card__meta"><span class="top-card__price">Add-on</span><span class="top-card__go">WhatsApp brief</span></span></a>' +
+    '</div>' +
+    '<p class="top-gateway__also">Also available: <a href="/video-editing/">video editing</a> · <a href="/tools/">123 free creator tools</a> · <a href="/blog/">27 branding guides</a></p>' +
+    '</div></section>';
+
+  var CTABAND =
+    '<section class="top-ctaband" aria-label="Start your logo project"><div class="shell">' +
+    '<div class="top-ctaband__inner"><div class="top-ctaband__copy">' +
+    '<h2 class="top-ctaband__title">Your logo could look like this.</h2>' +
+    '<p class="top-ctaband__sub">Concepts in 24–48 hours, fixed price in writing, files you own 100%. Packages from $99.</p></div>' +
+    '<div class="top-ctaband__actions">' +
+    '<a class="top-btn top-btn--primary" href="#configure">Scope a logo project</a>' +
+    '<a class="top-btn top-btn--ghost" href="' + WA_LOGO + '" target="_blank" rel="noopener noreferrer">WhatsApp now</a>' +
+    '</div></div></div></section>';
+
+  function insertBefore(html, before) {
+    if (!before || !before.parentNode) return false;
+    var tpl = document.createElement("template");
+    tpl.innerHTML = html.trim();
+    before.parentNode.insertBefore(tpl.content.firstChild, before);
+    return true;
+  }
+  function insertAfter(html, after) {
+    if (!after || !after.parentNode) return false;
+    return insertBefore(html, after.nextSibling) ||
+      (after.parentNode.appendChild((function () {
+        var t = document.createElement("template");
+        t.innerHTML = html.trim(); return t.content.firstChild;
+      })()), true);
+  }
+
+  function ensure() {
+    var ok = true;
+    var hero = document.querySelector(".hero");
+    var worlds = document.querySelector(".ld-worlds");
+    var premium = document.getElementById("premium-offer");
+    var work = document.getElementById("work");
+
+    /* Intent gateway directly after hero (before Identity Worlds) */
+    if (!document.querySelector(".top-gateway")) {
+      ok = (insertBefore(GATEWAY, worlds || premium || work) ||
+            insertAfter(GATEWAY, hero)) && ok;
+    }
+
+    /* Consistent CTA band right after the work section */
+    if (!document.querySelector(".top-ctaband")) {
+      var anchor = document.querySelector(".proof-strip") ||
+        document.querySelector(".ld-statement") ||
+        document.getElementById("disciplines");
+      ok = (insertBefore(CTABAND, anchor) || insertAfter(CTABAND, work)) && ok;
+    }
+
+    /* Final CTA: same primary wording first */
+    var row = document.querySelector(".cta__row");
+    if (row && !row.querySelector(".top-btn--primary")) {
+      var a = document.createElement("a");
+      a.className = "top-btn top-btn--primary";
+      a.href = "#configure";
+      a.textContent = "Scope a logo project";
+      row.insertBefore(a, row.firstChild);
+    } else if (!row) ok = false;
+
+    return ok;
+  }
+
+  function present() {
+    return document.querySelector(".top-gateway") &&
+      document.querySelector(".top-ctaband") &&
+      document.querySelector(".cta__row .top-btn--primary");
+  }
+
+  function boot() {
+    ensure();
+    var pending = false;
+    if ("MutationObserver" in window && document.body) {
+      new MutationObserver(function () {
+        if (pending || present()) return;
+        pending = true;
+        requestAnimationFrame(function () { pending = false; ensure(); });
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+    var tries = 0;
+    var timer = setInterval(function () {
+      ensure();
+      if (++tries > 75) clearInterval(timer);
+    }, 400);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
