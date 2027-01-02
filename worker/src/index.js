@@ -1299,22 +1299,54 @@ function unpackSpeedRecord(a) {
   if (SPEED_VOLS[a[6]]) r.vol = SPEED_VOLS[a[6]];
   return r;
 }
+/* Speed candle sources, in order. Measured live 2027-01-02: the Worker
+ * region gets Binance HTTP 451 on BOTH api.binance.com and
+ * data-api.binance.vision (primary crypto lanes survive via Yahoo
+ * fallback), so speed shards try Bybit spot first (its public API
+ * already works from the Worker for funding), then Gate.io, MEXC and
+ * Binance. First source that returns >=120 closed 1m candles wins;
+ * symbols a venue does not list fall through to the next venue. */
+function parseBybitKlines(j) {
+  const list = j && j.result && j.result.list;
+  if (!Array.isArray(list)) return [];
+  return list.map((r) => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
+}
+function parseGateKlines(rows) {
+  if (!Array.isArray(rows)) return [];
+  // [tsSec, quoteVolume, close, high, low, open, baseVolume, closed]
+  return rows.map((r) => ({ t: +r[0] * 1000, o: +r[5], h: +r[3], l: +r[4], c: +r[2], v: +r[6] }));
+}
+function parseBinanceKlines(rows) {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r) => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }));
+}
 async function fetchSpeedCandles(symbol) {
+  const gatePair = symbol.replace(/(USDT|USDC|TRY)$/, "_$1");
+  const sources = [
+    ["Bybit", "https://api.bybit.com/v5/market/kline?category=spot&symbol=" +
+      encodeURIComponent(symbol) + "&interval=1&limit=1000", parseBybitKlines],
+    ["Gate", "https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=" +
+      encodeURIComponent(gatePair) + "&interval=1m&limit=1000", parseGateKlines],
+    ["MEXC", "https://api.mexc.com/api/v3/klines?symbol=" +
+      encodeURIComponent(symbol) + "&interval=1m&limit=1000", parseBinanceKlines],
+    ["Binance", "https://data-api.binance.vision/api/v3/klines?symbol=" +
+      encodeURIComponent(symbol) + "&interval=1m&limit=1000", parseBinanceKlines]
+  ];
   let lastErr = null;
-  for (const host of ["data-api.binance.vision", "api.binance.com"]) {
+  for (const [name, url, parse] of sources) {
     try {
-      const res = await fetch("https://" + host + "/api/v3/klines?symbol=" +
-        encodeURIComponent(symbol) + "&interval=1m&limit=1000",
+      const res = await fetch(url,
         { signal: AbortSignal.timeout(8000), headers: { "Accept": "application/json" },
           cf: { cacheTtl: 0, cacheEverything: false } });
-      if (!res.ok) throw new Error("Binance HTTP " + res.status);
-      const rows = await res.json();
-      if (!Array.isArray(rows) || rows.length < 120) throw new Error("Binance too few candles");
-      return rows.map((r) => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }))
-        .filter((c) => isFinite(c.c) && c.c > 0).sort((a, b) => a.t - b.t);
+      if (!res.ok) throw new Error(name + " HTTP " + res.status);
+      const candles = parse(await res.json())
+        .filter((c) => isFinite(c.c) && c.c > 0 && isFinite(c.t))
+        .sort((a, b) => a.t - b.t);
+      if (candles.length < 120) throw new Error(name + " too few candles: " + candles.length);
+      return candles;
     } catch (e) { lastErr = e; }
   }
-  throw lastErr || new Error("Binance fetch failed");
+  throw lastErr || new Error("speed candle fetch failed");
 }
 /* Learn one shard: fetch each symbol once, derive all its timeframes,
  * merge frozen records into packed state, one KV put for the shard.
@@ -1545,4 +1577,5 @@ export default {
 
 /* Exported for local syntax/logic tests only; harmless in production. */
 export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, interBlendAdj, interValidated, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH, DEFAULT_WATCHLIST, TF_PERIOD_DAYS, SYMBOLS, SPEED_SYMBOLS, SPEED_TFS, SPEED_SHARDS,
-  speedShardOf, speedTfsFor, packSpeedRecord, unpackSpeedRecord, speedLessonsPerHour, runSpeedShard };
+  speedShardOf, speedTfsFor, packSpeedRecord, unpackSpeedRecord, speedLessonsPerHour, runSpeedShard,
+  parseBybitKlines, parseGateKlines, parseBinanceKlines };
