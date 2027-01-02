@@ -997,6 +997,8 @@ async function scanContext(env, now) {
     } finally { clearTimeout(timer); }
   };
   const btcPrices = {};
+  const hourSlotCtx = Math.floor(now.getTime() / 3600000);
+  const rotateIn = (slot) => hourSlotCtx % 2 === slot; // display-only diet: 2 of 4 per hour
   const priceGrab = (name, url, pick) => grab(name, async () => {
     const j = await getJson(url);
     const price = pick(j);
@@ -1012,55 +1014,35 @@ async function scanContext(env, now) {
       (j) => +(j.data && j.data[0] && j.data[0].last)),
     priceGrab("kucoin", "https://api.kucoin.com/api/v1/market/orderbook/level1?symbol=BTC-USDT",
       (j) => +(j.data && j.data.price)),
-    priceGrab("gateio", "https://api.gateio.ws/api/v4/spot/tickers?currency_pair=BTC_USDT",
-      (j) => +(Array.isArray(j) && j[0] && j[0].last)),
-    priceGrab("bitstamp", "https://www.bitstamp.net/api/v2/ticker/btcusd/", (j) => +j.last),
-    priceGrab("deribit", "https://www.deribit.com/api/v2/public/get_index_price?index_name=btc_usd",
-      (j) => +(j.result && j.result.index_price)),
-    grab("coinGecko", async () => {
-      const j = await getJson("https://api.coingecko.com/api/v3/global");
-      const d = j && j.data;
-      if (!d) throw new Error("empty");
-      return {
-        btcDominance: d.market_cap_percentage ? +d.market_cap_percentage.btc : null,
-        totalMcapChange24hPct: d.market_cap_change_percentage_24h_usd != null ? +d.market_cap_change_percentage_24h_usd : null,
-        activeCoins: d.active_cryptocurrencies || null, source: "CoinGecko public API"
-      };
-    }),
-    grab("binanceFunding", async () => {
-      const j = await getJson("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT");
-      return { fundingRate: +j.lastFundingRate, markPrice: +j.markPrice, source: "Binance futures public API" };
-    }),
-    grab("binanceOpenInterest", async () => {
-      const j = await getJson("https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT");
-      return { openInterestBtc: +j.openInterest, source: "Binance futures public API" };
-    }),
+    // CoinGecko (429) and Binance futures funding/OI (403) dropped from the
+    // fetch diet: display-only/erroring, they burned subrequests. Funding
+    // comes from Bybit below; sources registry list stays intact.
     grab("bybitLinear", async () => {
       const j = await getJson("https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT");
       const d = j && j.result && j.result.list && j.result.list[0];
       if (!d) throw new Error("empty");
       return { fundingRate: +d.fundingRate, openInterest: +d.openInterest, lastPrice: +d.lastPrice, source: "Bybit public API" };
     }),
-    grab("mempoolFees", async () => {
+    rotateIn(0) ? grab("mempoolFees", async () => {
       const j = await getJson("https://mempool.space/api/v1/fees/recommended");
       return { fastestFeeSatVb: j.fastestFee, hourFeeSatVb: j.hourFee, source: "mempool.space" };
-    }),
+    }) : Promise.resolve(),
     grab("usdInr", async () => {
       const j = await getJson("https://api.frankfurter.app/latest?from=USD&to=INR,EUR");
       return { usdInr: j.rates && +j.rates.INR, eurUsd: j.rates && j.rates.EUR ? 1 / +j.rates.EUR : null, date: j.date, source: "Frankfurter (ECB reference rates)" };
     }),
-    grab("delhiWeather", async () => {
+    rotateIn(1) ? grab("delhiWeather", async () => {
       const j = await getJson("https://api.open-meteo.com/v1/forecast?latitude=28.61&longitude=77.21&current=temperature_2m,precipitation,wind_speed_10m");
       const c = j && j.current;
       if (!c) throw new Error("empty");
       return { tempC: c.temperature_2m, precipMm: c.precipitation, windKmh: c.wind_speed_10m, source: "Open-Meteo" };
-    }),
-    grab("usTreasury", async () => {
+    }) : Promise.resolve(),
+    rotateIn(0) ? grab("usTreasury", async () => {
       const j = await getJson("https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?sort=-record_date&page%5Bsize%5D=1");
       const d = j && j.data && j.data[0];
       if (!d) throw new Error("empty");
       return { avgRatePct: +d.avg_interest_rate_amt, date: d.record_date, source: "US Treasury FiscalData" };
-    }),
+    }) : Promise.resolve(),
     grab("gdeltNews", async () => {
       // News-website discovery via GDELT's official API: domains and
       // headline count only — articles themselves are never copied/scraped.
@@ -1076,7 +1058,7 @@ async function scanContext(env, now) {
         source: "GDELT official API"
       };
     }),
-    grab("fedRss", async () => {
+    rotateIn(1) ? grab("fedRss", async () => {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 9000);
       try {
@@ -1088,7 +1070,7 @@ async function scanContext(env, now) {
           .map((m) => m[1].trim()).slice(0, 3);
         return { latestHeadlines: titles, source: "Federal Reserve RSS" };
       } finally { clearTimeout(timer); }
-    })
+    }) : Promise.resolve()
   ]);
   // Cross-exchange BTC dispersion: wide spread = fragmented/stressed tape.
   const px = Object.values(btcPrices).filter((v) => isFinite(v) && v > 0).sort((a, b) => a - b);
@@ -1097,7 +1079,7 @@ async function scanContext(env, now) {
     ctx.sources.btcCrossExchange = {
       exchanges: px.length, medianBtcUsd: median,
       spreadPct: Math.round(((px[px.length - 1] - px[0]) / median) * 10000) / 100,
-      source: "Kraken/Coinbase/OKX/KuCoin/Gate.io/Bitstamp/Deribit public APIs"
+      source: "Kraken/Coinbase/OKX/KuCoin public APIs"
     };
   }
   /* Auto-discovery probe: rotating subset of documented public endpoints.
@@ -1105,7 +1087,11 @@ async function scanContext(env, now) {
    * code change after it proves healthy — never by scraping it blind. */
   try {
     const hourSlot = Math.floor(now.getTime() / 3600000);
-    const subset = DISCOVERY_CANDIDATES.filter((_, i) => i % 2 === hourSlot % 2);
+    // Subrequest diet: probe 2 rotating candidates/hour (was ~7); the full
+    // candidate list still cycles through over ~7 hours.
+    const startAt = (hourSlot * 2) % DISCOVERY_CANDIDATES.length;
+    const subset = [DISCOVERY_CANDIDATES[startAt],
+      DISCOVERY_CANDIDATES[(startAt + 1) % DISCOVERY_CANDIDATES.length]];
     const probed = await Promise.all(subset.map(async (c) => {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 7000);

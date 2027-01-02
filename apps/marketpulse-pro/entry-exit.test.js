@@ -19,7 +19,7 @@ const sandbox = {
   document: { getElementById: id => id === 'chartCanvas' ? null : fakeEl(id), createElement: () => fakeEl('tmp'+Math.random()), querySelectorAll: () => [], documentElement: {}, hidden: false },
   navigator: {},
   location: { search: '' },
-  URLSearchParams,
+  URLSearchParams, AbortController, URL,
   fetch: () => Promise.reject(new Error('offline in tests')),
   WebSocket: class { constructor(url) { sandbox.__wsUrls.push(url); this.readyState = 1; } send() {} close() {} },
   __wsUrls: [],
@@ -69,9 +69,17 @@ t('stale boundary 25s/26s', () => {
 });
 // 8b open market: lagging tick timestamp + feed answering = delayed WAIT,
 // never the NO-TRADE stale zone, and never TAKE even if trigger confirmed
-t('open market delayed tick is WAIT not stale zone', () => {
+t('delayed tick <=60s + confirmed close may trigger (smaller size), >60 WAIT', () => {
   const r = D({ dir: 1, age: 60, sessionOpen: true, feedAge: 1, confirmed: true });
-  assert.strictEqual(r.kind, 'delayed'); assert.match(r.state, /WAIT/); assert.doesNotMatch(r.state, /NO-TRADE|TRIGGERED/);
+  assert.strictEqual(r.kind, 'triggered'); assert.match(r.state, /TRIGGERED/); assert.match(r.state, /smaller size/);
+  const r61 = D({ dir: 1, age: 61, sessionOpen: true, feedAge: 1, confirmed: true });
+  assert.strictEqual(r61.kind, 'delayed'); assert.match(r61.state, /WAIT/); assert.doesNotMatch(r61.state, /TRIGGERED/);
+  const r40 = D({ dir: -1, age: 40, sessionOpen: true, feedAge: 1, confirmed: true });
+  assert.strictEqual(r40.kind, 'triggered');
+  const r40c = D({ dir: 1, age: 40, sessionOpen: true, feedAge: 1, confirmed: true, conditional: true });
+  assert.strictEqual(r40c.kind, 'delayed', 'conditional/chop still WAIT on delayed tick');
+  const r40u = D({ dir: 1, age: 40, sessionOpen: true, feedAge: 1 });
+  assert.strictEqual(r40u.kind, 'delayed', 'no trigger close still WAIT');
 });
 t('open market tick >120s feed alive is delayed WAIT, no cap', () => {
   for (const age of [121, 180, 900, 3600]) {
@@ -322,11 +330,24 @@ t('applyLiveTick no exchange time = stale, no update', () => {
   assert.strictEqual(MP.state.meta.liveTime, 123456789, 'liveTime not fabricated');
 });
 // 33 audit: chance=null bracket must NOT TAKE
-t('verdict TAKE gate: null chance is WAIT', () => {
-  assert.strictEqual(MP.verdictTakeAllowed('🟢 TRIGGERED — long plan active', 60, false, null), false);
-  assert.strictEqual(MP.verdictTakeAllowed('🟢 TRIGGERED — long plan active', 60, false, 44), false);
-  assert.strictEqual(MP.verdictTakeAllowed('🟢 TRIGGERED — long plan active', 60, false, 50), true);
+t('verdict TAKE gate: null chance is WAIT, calibrated conf52/chance40', () => {
+  const T = '🟢 TRIGGERED — long plan active';
+  assert.strictEqual(MP.verdictTakeAllowed(T, 60, false, null), false);
+  assert.strictEqual(MP.verdictTakeAllowed(T, 60, false, 39), false, 'chance<40 WAIT');
+  assert.strictEqual(MP.verdictTakeAllowed(T, 60, false, 40), true, 'chance 40 = 1.5R breakeven');
+  assert.strictEqual(MP.verdictTakeAllowed(T, 52, false, 50), true, 'conf 52 TAKE');
+  assert.strictEqual(MP.verdictTakeAllowed(T, 51, false, 50), false, 'conf<52 WAIT');
+  assert.strictEqual(MP.verdictTakeAllowed(T, 52, false, 50, { mtfNeutral: true }), false, 'MTF neutral needs 53');
+  assert.strictEqual(MP.verdictTakeAllowed(T, 53, false, 50, { mtfNeutral: true }), true);
   assert.strictEqual(MP.verdictTakeAllowed('👀 WAIT — long trigger above', 60, false, 60), false);
+  // soft hit-ratio gate: losing bucket acc>=45 can TAKE clear move; hard only acc<45 & conf<55
+  assert.strictEqual(MP.verdictTakeAllowed(T, 56, false, 50, { gateAcc: 47.2 }), true, 'BankNifty-like gate soft');
+  assert.strictEqual(MP.verdictTakeAllowed(T, 56, false, 50, { gateAcc: 43 }), true, 'acc<45 but conf>=55 clear move');
+  assert.strictEqual(MP.verdictTakeAllowed(T, 54, false, 50, { gateAcc: 43 }), false, 'acc<45 & conf<55 hard block');
+  // evidence Low = 1pp penalty when trigger+score agree, block otherwise
+  assert.strictEqual(MP.verdictTakeAllowed(T, 54, true, 50, { scoreAgree: true }), true);
+  assert.strictEqual(MP.verdictTakeAllowed(T, 52, true, 50, { scoreAgree: true }), false, 'penalty pulls to 51');
+  assert.strictEqual(MP.verdictTakeAllowed(T, 60, true, 50, { scoreAgree: false }), false);
 });
 // 34 audit: proven gate needs n>=300 when sample size known
 t('aiHasEdge n>=300 gate', () => {
@@ -335,10 +356,21 @@ t('aiHasEdge n>=300 gate', () => {
   assert.strictEqual(MP.aiHasEdge(0.05, 0.6, 55, 50), true, 'legacy no-n call unchanged');
 });
 // 35 audit: deep-link canonicalisation
-t('canonicalDeepLink btc/SILVER/^NSEBANK', () => {
+t('canonicalDeepLink btc/SILVER/BankNifty aliases -> ^NSEBANK, quoted pairs intact', () => {
   const a = MP.canonicalDeepLink('crypto', 'btc'); assert.strictEqual(a.mode + '|' + a.symbol, 'crypto|BTCUSDT');
   const b = MP.canonicalDeepLink('mcom', 'SILVER'); assert.strictEqual(b.mode + '|' + b.symbol, 'mcom|SI=F');
-  const c = MP.canonicalDeepLink('stock', '^NSEBANK'); assert.strictEqual(c.mode + '|' + c.symbol, 'stock|^NIFTYBANK');
+  for (const alias of ['^NSEBANK', 'NSEBANK', 'BANKNIFTY', 'NIFTYBANK', '^NIFTYBANK']) {
+    const c = MP.canonicalDeepLink('stock', alias);
+    assert.strictEqual(c.mode + '|' + c.symbol, 'stock|^NSEBANK', alias);
+    assert.strictEqual(MP.normalizeSymbol('stock', alias), '^NSEBANK', 'normalize ' + alias);
+  }
+  assert.strictEqual(MP.canonicalDeepLink('crypto', 'ETHBTC').symbol, 'ETHBTC', 'no USDT appended to BTC-quoted pair');
+  assert.strictEqual(MP.canonicalDeepLink('crypto', 'ETHUSDC').symbol, 'ETHUSDC');
+  assert.ok(MP.STOCK_UNIVERSE.some(x => x[0] === '^NSEBANK'), 'universe uses Yahoo symbol');
+  assert.ok(!MP.STOCK_UNIVERSE.some(x => x[0] === '^NIFTYBANK'));
+  assert.strictEqual(MP.TV_INDEX_MAP['^NSEBANK'].ticker, 'NSE:BANKNIFTY');
+  assert.strictEqual(MP.optionsSymbolFor('stock', '^NSEBANK'), 'BANKNIFTY');
+  assert.strictEqual(MP.isIndianSymbol('stock', '^NSEBANK'), true);
 });
 // 36 audit: alert dedupe across add paths
 t('addPriceAlert dedupes mode+symbol+side+price', () => {
@@ -361,10 +393,12 @@ console.log('Audit tests done. Total tests:', n);
 t('hitRateLine visible while building and when ready', () => {
   assert.match(MP.hitRateLine({ chance: null, chanceN: 0 }, { n: 0, hits: 0 }, null), /still building/);
   const ready = MP.hitRateLine({ chance: 54, chanceN: 120 }, { n: 50, hits: 27 }, { n: 10, hits: 6 });
-  assert.match(ready, /target-before-stop 54% \(n=120/);
-  assert.match(ready, /AI direction 54% \(n=50/);
-  assert.match(ready, /live-forward 60% \(n=10\)/);
+  assert.match(ready, /Past calls right: 54% of 50/);
+  assert.match(ready, /target before stop: 54% of 120 past tries/);
+  assert.match(ready, /live calls right: 60% of 10/);
   assert.match(ready, /not a guarantee/);
+  const withServer = MP.hitRateLine({ chance: 54, chanceN: 120 }, { n: 50, hits: 27 }, null, null, { acc: 51.2, n: 1200 });
+  assert.match(withServer, /Past calls right: 51\.2% of 1200/);
 });
 // 40 trigger anchored to closed candle: forming-candle price move must not move it
 t('trigger does not chase live price', () => {
@@ -430,6 +464,46 @@ t('full-audit: whatIf stop never negative on huge ATR', () => {
 });
 console.log('Full-audit tests done. Total tests:', n);
 
+
+// ---- live/wait round ----
+t('worker taxonomy buckets match server memory keys', () => {
+  const flat = [];
+  for (let i = 0; i < 30; i++) flat.push({ t: i * 300000, o: 100, h: 101, l: 99, c: 100, v: 1 });
+  const strong = flat.concat([{ t: 30 * 300000, o: 100, h: 110.2, l: 99.9, c: 110, v: 1 }]);
+  assert.strictEqual(MP.workerPatternAt(strong, 30), 'breakout20');
+  const inside = flat.concat([{ t: 30 * 300000, o: 100, h: 100.5, l: 99.5, c: 100.2, v: 1 }]);
+  assert.strictEqual(MP.workerPatternAt(inside, 30), 'inside-bar');
+  assert.strictEqual(MP.workerPatternAt(flat, 5), 'none');
+  const up = [];
+  for (let i = 0; i < 60; i++) up.push({ t: i * 300000, o: 100 + i, h: 101 + i, l: 99 + i, c: 100 + i, v: 1 });
+  assert.strictEqual(MP.workerRegimeAt(up, 59), 'bulltrend');
+  const dn = up.slice().reverse().map((c, i) => ({ ...c, t: i * 300000 }));
+  assert.strictEqual(MP.workerRegimeAt(dn, 59), 'beartrend');
+  assert.strictEqual(MP.workerRegimeAt(flat, 29), 'range');
+});
+t('liveTakeOk window 0.5 ATR + RR>=1.0', () => {
+  MP.state.tradePlan = { atr: 10, main: { trigger: 100, stop: 90, target1: 115 } };
+  MP.state.meta = { price: 104 }; // beyond 0.4 ATR (old 0.35 blocked), RR 11/14<1? reward 11 risk 14 -> false
+  assert.strictEqual(MP.liveTakeOk(1), false, 'RR<1 blocks');
+  MP.state.tradePlan = { atr: 10, main: { trigger: 100, stop: 95, target1: 115 } };
+  MP.state.meta = { price: 104.9 };
+  assert.strictEqual(MP.liveTakeOk(1), true, 'within 0.5 ATR, RR>=1');
+  MP.state.meta = { price: 105.1 };
+  assert.strictEqual(MP.liveTakeOk(1), false, 'beyond 0.5 ATR chasing');
+  MP.state.meta = { price: 99 };
+  assert.strictEqual(MP.liveTakeOk(1), false, 'fell back through trigger');
+});
+t('checkAlerts fresh watcher quote not blocked by old lastTickAt', () => {
+  MP.state.mode = 'stock'; MP.state.symbol = '^NSEI'; MP.state.meta = { currency: '' };
+  MP.state.lastTickAt = Date.now() - 3600000; // stale on-screen tick
+  MP.state.alerts = [{ mode: 'stock', symbol: '^NSEI', side: 'above', price: 100 }];
+  MP.checkAlerts(101, 'stock', '^NSEI', '', false);
+  assert.strictEqual(MP.state.alerts.length, 1, 'stale guard blocks unfresh');
+  MP.checkAlerts(101, 'stock', '^NSEI', '', true);
+  assert.strictEqual(MP.state.alerts.length, 0, 'fresh watcher quote fires');
+});
+console.log('Live/wait round tests done. Total tests:', n);
+
 // 38 audit async: background crypto load must not hijack main WS; main load does connect
 (async () => {
   MP.state.mode = 'crypto'; MP.state.symbol = 'BTCUSDT';
@@ -439,5 +513,18 @@ console.log('Full-audit tests done. Total tests:', n);
   await MP.loadCandles('crypto', 'BTCUSDT', '1d').catch(() => null);
   assert.ok(sandbox.__wsUrls.some(u => /btcusdt/i.test(u)), 'main symbol load connects WS: ' + sandbox.__wsUrls.join(','));
   n++; console.log('PASS', n, 'audit: background load no WS hijack, main load connects');
+  // watcher stock quote: Yahoo only, never TradingView scanner race
+  const urls = [];
+  const realFetch = sandbox.fetch;
+  sandbox.fetch = (url) => {
+    urls.push(String(url));
+    const payload = { chart: { result: [{ meta: { regularMarketPrice: 25000, regularMarketTime: Math.floor(Date.now() / 1000) } }] } };
+    return Promise.resolve({ ok: true, json: async () => payload, text: async () => '' });
+  };
+  const wq = await MP.fetchQuoteFor('stock', '^NSEI');
+  sandbox.fetch = realFetch;
+  assert.strictEqual(wq, 25000, 'fresh Yahoo watcher quote returned');
+  assert.ok(!urls.some(u => /tradingview/i.test(u)), 'no TV scanner in watcher race: ' + urls.join(','));
+  n++; console.log('PASS', n, 'watcher fetchQuoteFor Yahoo-only, no TV race');
   console.log('All audit async tests passed. Total tests:', n);
 })().catch((e) => { console.error('AUDIT ASYNC FAIL', e); process.exit(1); });

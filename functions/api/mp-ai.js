@@ -70,9 +70,20 @@ function normMode(v) {
   return MODES.has(s) ? s : "";
 }
 
-function normSymbol(v) {
-  const s = String(v || "").trim().toUpperCase().replace(/[^A-Z0-9.^=!:_-]/g, "");
-  return s.slice(0, 32);
+function normSymbol(v, mode) {
+  const s = String(v || "").trim().toUpperCase().replace(/[^A-Z0-9.^=!:_-]/g, "").slice(0, 32);
+  // Page internal symbol is Yahoo ^NSEBANK; worker lane / stored memory key
+  // is ^NIFTYBANK (n=1200). Canonicalise every Bank Nifty alias to the
+  // stored key so page requests read the same memory.
+  if (["^NSEBANK", "NSEBANK", "BANKNIFTY", "NIFTYBANK", "^NIFTYBANK"].includes(s)) return "^NIFTYBANK";
+  // Bare crypto (BTC) -> USDT pair, same lane as BTCUSDT. Already-quoted
+  // pairs (ETHBTC, ETHUSDC) stay intact.
+  if (mode === "crypto" && /^[A-Z0-9]{2,10}$/.test(s)) {
+    const quoted = ["USDT", "USDC", "FDUSD", "BTC", "ETH", "BNB", "USD", "EUR", "GBP"]
+      .some((q) => s.length > q.length + 1 && s.endsWith(q));
+    if (!quoted) return s + "USDT"; // BTC -> BTCUSDT, ETHBTC stays ETHBTC
+  }
+  return s;
 }
 
 function normTf(v) {
@@ -91,7 +102,7 @@ function cleanRegime(v) {
   return String(v || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 20);
 }
 
-function cleanRecord(raw) {
+function cleanRecord(raw, trusted) {
   if (!raw || typeof raw !== "object") return null;
   const t = Number(raw.t);
   const p = Number(raw.p);
@@ -115,8 +126,10 @@ function cleanRecord(raw) {
   // Provenance: live-forward (issued before outcome) vs replay/worker-replay.
   // Existing records without src stay unknown — never relabelled as live.
   const src = String(raw.src || "").toLowerCase();
-  // Client cannot claim live-forward/worker provenance; server stamps only replay for page posts.
-  if (src === "replay") out.src = src;
+  // Client cannot claim live-forward/worker provenance; server stamps only
+  // replay for page posts. Trusted path (sanitizeState re-reading stored
+  // state) preserves stored provenance instead of stripping it.
+  if (src === "replay" || (trusted && (src === "worker-replay" || src === "live-forward"))) out.src = src;
   const issuedAt = Number(raw.issuedAt);
   if (isFinite(issuedAt) && issuedAt > 0 && issuedAt <= t + 86400000 && issuedAt <= Date.now() + 5 * 60000) out.issuedAt = Math.round(issuedAt);
   return out;
@@ -377,8 +390,8 @@ function calcStats(records, symbol, mode, tf) {
     acc: recentSlice.length >= 8 ? round1(recentHits / recentSlice.length * 100) : null
   };
 
-  function finishGroup(obj) {
-    const keys = Object.keys(obj).sort((a, b) => obj[b].n - obj[a].n).slice(0, 30);
+  function finishGroup(obj, limit) {
+    const keys = Object.keys(obj).sort((a, b) => obj[b].n - obj[a].n).slice(0, limit || 30);
     const out = {};
     keys.forEach((k) => {
       const g = obj[k];
@@ -393,7 +406,7 @@ function calcStats(records, symbol, mode, tf) {
   }
   const pStats = finishGroup(patternStats);
   const rStats = finishGroup(regimeStats);
-  const iStats = finishGroup(interStats);
+  const iStats = finishGroup(interStats, 200); // pattern x regime pairs: top-30 starved the blend
 
   const lessons = [];
   if (n < 8) {
@@ -442,7 +455,7 @@ function sanitizeState(raw) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.records)) return null;
   const byT = new Map();
   raw.records.forEach((r) => {
-    const c = cleanRecord(r);
+    const c = cleanRecord(r, true); // stored state: preserve src provenance
     if (c && !byT.has(c.t)) byT.set(c.t, c);
   });
   const updatedAt = Number(raw.updatedAt);
@@ -773,7 +786,7 @@ async function telegraphPost(mode, symbol, tf, incoming, model, context, env) {
 export async function onRequestGet({ request, env }) {
   const sp = new URL(request.url).searchParams;
   const mode = normMode(sp.get("mode"));
-  const symbol = normSymbol(sp.get("symbol"));
+  const symbol = normSymbol(sp.get("symbol"), mode);
   const tf = normTf(sp.get("tf"));
   if (!mode || !symbol || !tf) {
     return json({ ok: false, error: "Invalid mode, symbol or timeframe" }, 400);
@@ -829,13 +842,13 @@ export async function onRequestPost({ request, env }) {
   }
   if (!body || typeof body !== "object") return json({ ok: false, error: "Invalid body" }, 400);
   const mode = normMode(body.mode);
-  const symbol = normSymbol(body.symbol);
+  const symbol = normSymbol(body.symbol, mode);
   const tf = normTf(body.tf);
   if (!mode || !symbol || !tf) return json({ ok: false, error: "Invalid mode, symbol or timeframe" }, 400);
   if (!symbolAllowed(mode, symbol)) return json({ ok: false, error: "Symbol not in known universe" }, 400);
 
   const incoming = Array.isArray(body.records)
-    ? body.records.slice(-MAX_POST_RECORDS).map(cleanRecord).filter(Boolean)
+    ? body.records.slice(-MAX_POST_RECORDS).map((r) => cleanRecord(r)).filter(Boolean) // untrusted: no provenance claims
     : [];
   if (incoming.length && !recordsValid(incoming, mode, tf)) {
     return json({ ok: false, error: "Records must be resolved and on the timeframe grid" }, 400); // no KV write
@@ -894,4 +907,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, sameOrigin, cleanRecord, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, sameOrigin, cleanRecord, sanitizeState, normSymbol, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
