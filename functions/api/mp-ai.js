@@ -22,7 +22,7 @@ const MAX_POST_RECORDS = 80;
 const MAX_BODY = 48000;
 const MAX_SYMBOLS = 160;
 const MODES = new Set(["stock", "crypto", "mcom"]);
-const TFS = new Set(["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]);
+const TFS = new Set(["1m", "2m", "3m", "5m", "10m", "15m", "30m", "1h", "4h", "1d", "1w", "1M"]);
 
 /* Fallback storage (Telegraph API): a dedicated author account owns one
    registry page plus one page per symbol/timeframe. Pages are addressed by
@@ -832,11 +832,11 @@ function parseGlobal(raw) {
     return { global: g, corrupt: false };
   } catch { return { global: null, corrupt: true }; }
 }
-const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000, "1w": 604800000, "1M": 28 * 86400000 };
+const TF_MS = { "1m": 60000, "2m": 120000, "3m": 180000, "5m": 300000, "10m": 600000, "15m": 900000, "30m": 1800000, "1h": 3600000, "4h": 14400000, "1d": 86400000, "1w": 604800000, "1M": 28 * 86400000 };
 const MCOM_SYMBOLS = new Set(["GC=F", "SI=F", "CL=F", "NG=F", "HG=F", "ZNC=F", "ALI=F"]);
 function symbolAllowed(mode, symbol) {
   if (mode === "mcom") return MCOM_SYMBOLS.has(symbol);
-  if (mode === "crypto") return /^[A-Z0-9]{2,15}(USDT|FDUSD|USDC|USD|EUR|GBP|BTC|ETH)$/.test(symbol);
+  if (mode === "crypto") return /^[A-Z0-9]{2,15}(USDT|FDUSD|USDC|USD|EUR|GBP|BTC|ETH|TRY)$/.test(symbol);
   return /^(\^[A-Z]{2,12}|[A-Z0-9][A-Z0-9.&-]{0,14}(\.(NS|BO))?)$/.test(symbol);
 }
 /* Records must be resolved-only and on the timeframe grid: a forecast for a
@@ -1049,6 +1049,10 @@ async function telegraphGet(mode, symbol, tf, env) {
   } catch (e) {
     return json({ ok: true, configured: false, persisted: false, storage: "telegraph", memory: null, warning: "Server fallback storage read failed" });
   }
+  if ((!state || !state.records || !state.records.length)) {
+    const speedState = await readSpeedState(kv, mode, symbol, tf);
+    if (speedState) state = speedState;
+  }
   const records = state && state.records ? state.records : [];
   const stats = calcStats(records, symbol, mode, tf);
   const readOnly = !cfg.token;
@@ -1127,6 +1131,44 @@ async function telegraphPost(mode, symbol, tf, incoming, model, context, env) {
 }
 
 /* ---------------- request handlers ---------------- */
+
+/* 109x speed shards: the Worker packs 864 crypto symbols x 6 timeframes
+ * into 72 KV shard keys. When a symbol/timeframe has no primary lane
+ * state, serve its packed speed-lane memory so every learned lesson is
+ * readable by the page/ensemble (validated-only voting unchanged). */
+const SPEED_SHARDS = 72;
+const SPEED_TFS = new Set(["1m", "2m", "3m", "5m", "10m", "15m"]);
+const SPEED_PATTERNS = ["none","breakout20","breakdown20","bullish-engulfing","bearish-engulfing","doji","hammer","shooting-star","inside-bar","strong-bull","strong-bear"];
+const SPEED_REGIMES = ["range","bulltrend","beartrend"];
+const SPEED_VOLS = ["", "vol-hi", "vol-med", "vol-lo"];
+function speedShardOf(symbol) {
+  let h = 0;
+  for (const ch of symbol) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % SPEED_SHARDS;
+}
+function unpackSpeedRecord(a) {
+  if (!Array.isArray(a) || a.length < 7) return null;
+  const r = { t: a[0] * 60000, p: a[1] / 10000, y: a[2], b: a[3] / 10000,
+    pat: SPEED_PATTERNS[a[4]] || "none", reg: SPEED_REGIMES[a[5]] || "range",
+    src: "worker-replay", issuedAt: a[0] * 60000 };
+  if (SPEED_VOLS[a[6]]) r.vol = SPEED_VOLS[a[6]];
+  return r;
+}
+async function readSpeedState(kv, mode, symbol, tf) {
+  if (mode !== "crypto" || !SPEED_TFS.has(tf)) return null;
+  try {
+    const raw = await kv.get("mp-speed:v1:shard:" + speedShardOf(symbol));
+    if (!raw) return null;
+    const shard = JSON.parse(raw);
+    const packed = shard && shard.symbols && shard.symbols[symbol] && shard.symbols[symbol][tf];
+    if (!Array.isArray(packed) || !packed.length) return null;
+    const records = packed.map(unpackSpeedRecord).filter(Boolean)
+      .sort((a, b) => a.t - b.t);
+    if (!records.length) return null;
+    return { records, model: { speedLane: true, fastLearner: true },
+      context: null, updatedAt: shard.updatedAt || 0, createdAt: shard.updatedAt || 0 };
+  } catch { return null; }
+}
 
 export async function onRequestGet({ request, env }) {
   const sp = new URL(request.url).searchParams;
@@ -1252,4 +1294,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, phaseBlendStats, phaseOf, prevBlendStats, weekdayBlendStats, bandBlendStats, strongStats, ensembleStats, specKeysOf, prevKeyOf, weekdayKeyOf, bandKeyOf, sameOrigin, cleanRecord, sanitizeState, normSymbol, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, phaseBlendStats, phaseOf, prevBlendStats, weekdayBlendStats, bandBlendStats, strongStats, ensembleStats, specKeysOf, prevKeyOf, weekdayKeyOf, bandKeyOf, sameOrigin, cleanRecord, sanitizeState, normSymbol, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost, speedShardOf, unpackSpeedRecord, readSpeedState };

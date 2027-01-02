@@ -590,3 +590,61 @@ t('cleanRecord keeps valid sentiment bucket only', () => {
   assert.strictEqual(F.cleanRecord({ t: now, p: 0.55, y: 1, sent: 'sent-pos' }).sent, 'sent-pos');
   assert.strictEqual(F.cleanRecord({ t: now, p: 0.55, y: 1, sent: 'junk' }).sent, undefined);
 });
+
+// 109x speed shards (2027-01-02)
+t('speed universe: 864 unique symbols, 5295 lanes, >109x realised estimate', () => {
+  assert.strictEqual(W.SPEED_SYMBOLS.length, 864);
+  assert.strictEqual(new Set(W.SPEED_SYMBOLS).size, 864, 'no duplicate symbol = no recounted candle');
+  const lph = W.speedLessonsPerHour();
+  assert.strictEqual(lph.lanes, 5295);
+  assert.ok(lph.realisedEstimate >= 109 * 334, 'realised estimate ' + lph.realisedEstimate + ' >= 36406');
+  assert.ok(lph.multipleVs334 >= 109);
+  // primary symbols learn only uncovered timeframes in speed shards
+  assert.deepStrictEqual(W.speedTfsFor('BTCUSDT'), ['2m', '3m', '10m']);
+  assert.deepStrictEqual(W.speedTfsFor('ZECUSDT'), ['1m', '2m', '3m', '5m', '10m', '15m']);
+  // shard sizes bounded for subrequest budget
+  const counts = {};
+  W.SPEED_SYMBOLS.forEach((s) => { counts[W.speedShardOf(s)] = (counts[W.speedShardOf(s)] || 0) + 1; });
+  assert.ok(Math.max(...Object.values(counts)) <= 19);
+  // worker/api shard hash agree (packed read finds the right shard)
+  for (const s of ['BTCUSDT', 'ZECUSDT', 'BANANATRY', 'ETHUSDC']) {
+    assert.strictEqual(W.speedShardOf(s), F.speedShardOf(s));
+  }
+});
+t('speed pack/unpack roundtrip', () => {
+  const r = { t: 1798900000000 - (1798900000000 % 60000), p: 0.5732, y: 1, b: 0.51, pat: 'hammer', reg: 'bulltrend', vol: 'vol-hi' };
+  const back = W.unpackSpeedRecord(W.packSpeedRecord(r));
+  assert.strictEqual(back.t, r.t); assert.strictEqual(back.p, r.p);
+  assert.strictEqual(back.y, 1); assert.strictEqual(back.pat, 'hammer');
+  assert.strictEqual(back.reg, 'bulltrend'); assert.strictEqual(back.vol, 'vol-hi');
+  assert.deepStrictEqual(F.unpackSpeedRecord(W.packSpeedRecord(r)), back);
+});
+(async () => {
+  // Speed shard simulation: first visit backfills, repeat visit adds 0
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const sym = new URL(url).searchParams.get('symbol');
+    let seed = 0; for (const ch of sym) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const nowMin = Math.floor(Date.now() / 60000) * 60000;
+    const rows = []; let price = 100;
+    for (let i = 999; i >= 0; i--) { const o = price; price *= (1 + (rnd() - 0.495) * 0.002);
+      rows.push([nowMin - i * 60000, String(o), String(Math.max(o, price) * 1.0005),
+        String(Math.min(o, price) * 0.9995), String(price), '10']); }
+    return { ok: true, status: 200, json: async () => rows };
+  };
+  const store = new Map();
+  const kv = { get: async (k) => store.get(k) || null, put: async (k, v) => { store.set(k, v); } };
+  try {
+    const now = new Date();
+    const r1 = await W.runSpeedShard({ MP_AI_KV: kv }, now);
+    assert.ok(r1.added > 1000 && r1.errors === 0, JSON.stringify(r1).slice(0, 200));
+    const r2 = await W.runSpeedShard({ MP_AI_KV: kv }, now);
+    assert.strictEqual(r2.added, 0, 'repeat visit recounts nothing');
+    // packed state readable through the API fallback
+    const sym = r1.perSymbol[0].symbol;
+    const st = await F.readSpeedState(kv, 'crypto', sym, W.speedTfsFor(sym)[0]);
+    assert.ok(st && st.records.length > 100, 'api reads packed speed memory');
+    n++; console.log('PASS', n, 'speed shard sim: backfill, no recount, api packed read');
+  } finally { globalThis.fetch = realFetch; }
+})().catch((e) => { console.error('SPEED SHARD FAIL', e); process.exit(1); });

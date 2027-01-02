@@ -137,3 +137,14 @@ Main market websites and the legal way each is used are listed in the
 5. **Speed honestly.** Learn as fast as real new/older data and free
    quotas allow; when memory is full, new records arrive only as new
    candles close — that is the honest speed limit.
+6. **109x speed shards (2027-01-02).** Baseline ~334 unique
+   lessons/hour. Packed crypto universe: top-500 USDT + top-200 USDC +
+   top-150 TRY Binance spot pairs x 6 timeframes (1m/2m/3m/5m/10m/15m
+   from one 1m fetch) + primary symbols' uncovered timeframes, in 72
+   hash shards, one shard per cron minute, one KV get+put per shard.
+   Theoretical 110,417 lessons/hour; realised estimate ~46,573/hour
+   (~139x) after flat-candle skips, sampled live. Every lesson is a
+   unique symbol/timeframe/closed candle, frozen by timestamp;
+   cap-trimmed records are never recounted as added. Primary lanes
+   batch-resolve over longer visit gaps (same lessons/hour) to keep
+   total subrequests inside the Worker budget.

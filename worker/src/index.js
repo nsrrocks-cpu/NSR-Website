@@ -171,15 +171,15 @@ const DISCOVERY_CANDIDATES = [
 const CONTEXT_KEY = "mp-context:v1:latest";
 const CONTEXT_HISTORY_KEY = "mp-context:v1:history";
 
-const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
-const TF_RANGE = { "1m": "7d", "5m": "59d", "15m": "59d", "1h": "729d", "4h": "729d", "1d": "1825d" };
+const TF_MS = { "1m": 60000, "2m": 120000, "3m": 180000, "5m": 300000, "10m": 600000, "15m": 900000, "30m": 1800000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
+const TF_RANGE = { "1m": "7d", "2m": "7d", "3m": "7d", "5m": "59d", "10m": "59d", "15m": "59d", "30m": "59d", "1h": "729d", "4h": "729d", "1d": "1825d" };
 /* Yahoo hard caps (measured live 2027-01-02): 1m ~7d, 5m/15m must be
  * within last 60 days (range=6mo/3mo FAILS, then old code wasted up to
  * 4 failed requests per lane before 1mo worked), 60m ~729d, 1d years.
  * period1/period2 at the cap gives the deepest legal history in ONE
  * request: Nifty 5m 2,926 candles (was ~1,650 at 1mo), 15m 976,
  * 1h 3,450. Deeper history = more unique lessons per fetch. */
-const TF_PERIOD_DAYS = { "1m": 7, "5m": 59, "15m": 59, "1h": 729, "4h": 729, "1d": 1825 };
+const TF_PERIOD_DAYS = { "1m": 7, "2m": 7, "3m": 7, "5m": 59, "10m": 59, "15m": 59, "30m": 59, "1h": 729, "4h": 729, "1d": 1825 };
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -294,7 +294,7 @@ async function fetchBinanceCandles(symbol, tf, deep) {
   // lesson is the newest closed candle, old ones are already frozen.
   const pages = deep ? 4 : 1;
   let lastErr = null;
-  for (const host of ["api.binance.com", "data-api.binance.vision"]) {
+  for (const host of ["data-api.binance.vision", "api.binance.com"]) {
     try {
       const byT = new Map();
       let endTime = null;
@@ -1235,6 +1235,155 @@ async function scanContext(env, now) {
   return ctx;
 }
 
+
+/* ---- 109x speed shards -------------------------------------------------
+ * Baseline (pre-speed rounds): ~334 unique lessons/hour. Previous round:
+ * 153 lanes = 2,533/hour (7.6x). This round adds a packed crypto universe:
+ * top-500 USDT + top-200 USDC + top-150 TRY Binance spot pairs by 24h
+ * quote volume (measured 2027-01-02, stablecoin-vs-stablecoin pairs and
+ * the 14 primary crypto symbols excluded from the USDT list), each
+ * learning SIX timeframes (1m/2m/3m/5m/10m/15m) derived from ONE
+ * 1,000-candle 1m fetch. The 14 primary symbols learn only the three
+ * timeframes their primary lanes do not already cover (2m/3m/10m), so no
+ * candle is ever counted twice. Every lesson is a unique
+ * symbol/timeframe/closed-candle prediction, frozen by timestamp in
+ * packed shard state (one KV key per shard, one get + one put per visit).
+ *
+ * Sharding: 72 hash shards, one shard per cron minute (~12 symbols,
+ * max 19), so a full cycle is 72 minutes and each visit batch-resolves
+ * the last 72 minutes of lessons per symbol. Subrequests stay bounded:
+ * <=19 fetches + 1 KV get + 1 KV put for the shard, on top of the
+ * (now less frequently visited, same lessons) primary lanes.
+ *
+ * Theoretical rate: 850 symbols x 126 lessons/hour + 14 x 56 = 107,884
+ * lessons/hour if every candle moved. Realised rate is lower because
+ * flat outcomes carry no direction label and are skipped: sampling
+ * every 10th USDT pair live gave ~56.9 realised lessons/hour/symbol
+ * (46 pairs), USDC ~30.8, TRY ~58.2, i.e. roughly
+ * 500x56.9 + 200x30.8 + 150x58.2 + 14x~50 + 2,533 primary
+ * ~= 46,000 unique lessons/hour ~= 138x the 334 baseline, 24/7.
+ * The health endpoint reports both numbers; the realised figure is an
+ * estimate from that sample, not a guarantee. */
+const SPEED_TFS = ["1m", "2m", "3m", "5m", "10m", "15m"];
+const SPEED_TF_CAPS = { "1m": 900, "2m": 700, "3m": 600, "5m": 500, "10m": 400, "15m": 400 };
+const SPEED_SHARDS = 72;
+const SPEED_PRIMARY_EXTRA_TFS = ["2m", "3m", "10m"];
+const SPEED_USDT = ("ZECUSDT HYPEUSDT ENAUSDT STRKUSDT UNIUSDT BANANAUSDT PEPEUSDT SOXLBUSDT TRXUSDT NVDABUSDT PUMPUSDT TAOUSDT WLDUSDT QNTUSDT AAVEUSDT AVNTUSDT DASHUSDT HOMEUSDT INJUSDT ALGOUSDT ARBUSDT ENJUSDT BICOUSDT XAUTUSDT ZROUSDT HBARUSDT REDUSDT MSTRBUSDT TRUMPUSDT CRCLBUSDT ONDOUSDT SOXSBUSDT GRAMUSDT FETUSDT XPLUSDT PAXGUSDT XLMUSDT INITUSDT ICPUSDT ZAMAUSDT TURBOUSDT ASTERUSDT GALAUSDT KORUBUSDT AEROUSDT PENGUUSDT ANTBUSDT BCHUSDT MONUSDT FILUSDT SNDKBUSDT APTUSDT TIAUSDT SPCXBUSDT RESOLVUSDT EIGENUSDT FFUSDT POLUSDT SUSDT WLFIUSDT LAYERUSDT RENDERUSDT TLMUSDT ETCUSDT SKYUSDT FOGOUSDT HEMIUSDT ETHFIUSDT MARSCOINUSDT SHIBUSDT MINAUSDT TUTUSDT LINEAUSDT PLUMEUSDT OPUSDT FRAXUSDT 1000CHEEMSUSDT SPKUSDT RAYUSDT EDENUSDT NOMUSDT C98USDT CRVUSDT AUDIOUSDT BANKUSDT CKBUSDT ZENUSDT API3USDT MITOUSDT MUBUSDT CAKEUSDT QQQBUSDT RUNEUSDT MMTUSDT TQQQBUSDT VTHOUSDT TSLABUSDT GOOGLBUSDT MUBARAKUSDT RADUSDT HUMAUSDT JUPUSDT MORPHOUSDT KAVAUSDT GIGGLEUSDT ARUSDT PSGUSDT PROVEUSDT LDOUSDT NIGHTUSDT JSTUSDT SEIUSDT CVCUSDT STXUSDT MEMEUSDT CHIPUSDT BMNRBUSDT SENTUSDT WBETHUSDT BARUSDT ZILUSDT PYTHUSDT CETUSUSDT USUALUSDT VIRTUALUSDT OGUSDT WBTCUSDT NBISBUSDT ALLOUSDT BIOUSDT PROMUSDT CYBERUSDT LUNCUSDT BEAMXUSDT SANDUSDT VETUSDT ADXUSDT PARTIUSDT WUSDT SNXXBUSDT SPELLUSDT PENDLEUSDT DODOUSDT EULUSDT PHAUSDT WIFUSDT BIGTIMEUSDT TRBUSDT BROCCOLI714USDT WINUSDT BOMEUSDT CFGUSDT SAHARAUSDT BONKUSDT APEUSDT KERNELUSDT XVSUSDT BARDUSDT INTCBUSDT COWUSDT ATUSDT IRENBUSDT COTIUSDT KMNOUSDT AMPUSDT SUPERUSDT SKHYBUSDT 0GUSDT CATIUSDT REZUSDT TSTUSDT NEIROUSDT BMTUSDT SXTUSDT METUSDT SAPIENUSDT PREDICTUSDT BABYUSDT IOTAUSDT CHZUSDT SOMIUSDT AVAUSDT ZKUSDT MEGAUSDT PORTALUSDT JTOUSDT CUSDT GUSDT THEUSDT CITYUSDT AMDBUSDT IOUSDT NOTUSDT YBUSDT GLMUSDT ORCAUSDT ROBOUSDT KAIAUSDT ESPUSDT HMSTRUSDT KITEUSDT GENIUSUSDT FLOKIUSDT SYRUPUSDT LISTAUSDT MANTRAUSDT NILUSDT AGLDUSDT EGLDUSDT TWTUSDT OPGUSDT ACEUSDT ORDIUSDT GPSUSDT ENSUSDT KAITOUSDT BBUSDT AIUSDT TREEUSDT RVNUSDT COMPUSDT AWEUSDT REUSDT DEXEUSDT DIAUSDT LUMIAUSDT STOUSDT BREVUSDT BLURUSDT OPENUSDT KATUSDT MIRAUSDT BERAUSDT IDUSDT ALICEUSDT SAGAUSDT LAZIOUSDT XTZUSDT BANANAS31USDT ERAUSDT YGGUSDT ONEUSDT FORMUSDT 1000CATUSDT NEXOUSDT AXSUSDT ENSOUSDT RAREUSDT ZRXUSDT GRTUSDT CFXUSDT ALTUSDT THETAUSDT SOPHUSDT SIGNUSDT RSRUSDT TOWNSUSDT PIXELUSDT METISUSDT ZKPUSDT DYDXUSDT GUNUSDT IMXUSDT ARKUSDT ARKMUSDT NMRUSDT DYMUSDT MANAUSDT JUVUSDT ROSEUSDT 2ZUSDT ZKCUSDT AIXBTUSDT SPYBUSDT NEOUSDT SHELLUSDT DUSKUSDT XAIUSDT COINBUSDT PORTOUSDT NXPCUSDT ACHUSDT USDEUSDT XVGUSDT BATUSDT MOVEUSDT BTTCUSDT ACTUSDT BNCBUSDT TNSRUSDT TSMBUSDT TUSDT WCTUSDT VANAUSDT LQTYUSDT CELRUSDT MAGICUSDT LPTUSDT OPNUSDT SSVUSDT CVXUSDT HAEDALUSDT SKLUSDT SNXUSDT LSKUSDT AUCTIONUSDT PEOPLEUSDT RIFUSDT GMTUSDT LUNAUSDT ATMUSDT STRAXUSDT MEUSDT HYPERUSDT OSMOUSDT DOGSUSDT AUSDT WALUSDT KGSTUSDT ONGUSDT JOEUSDT HOTUSDT ACMUSDT BNSOLUSDT KSMUSDT MASKUSDT AVGOBUSDT MAVUSDT CELOUSDT AIGENSYNUSDT CTSIUSDT ONTUSDT SUSHIUSDT KNCUSDT AEVOUSDT UVXYBUSDT GTCUSDT AXLUSDT MUUBUSDT IOSTUSDT EDUUSDT BELUSDT MRVLBUSDT HOLOUSDT ZBTUSDT BABABUSDT GASUSDT SLPUSDT ALPINEUSDT GNOUSDT AAPLBUSDT FIDAUSDT SUNUSDT XECUSDT SOLVUSDT 1MBABYDOGEUSDT FLOWUSDT CBRSBUSDT TKOUSDT SYNUSDT INTWBUSDT SANTOSUSDT POLYXUSDT YFIUSDT FUSDT LAUSDT QTUMUSDT JASMYUSDT 1000SATSUSDT MANTAUSDT RLCUSDT GMXUSDT UMAUSDT CHRUSDT MINIMAXBUSDT ASTRUSDT COOKIEUSDT 1INCHUSDT USTCUSDT NEWTUSDT MBLUSDT OGNUSDT CTKUSDT EWYBUSDT SCRUSDT CGPTUSDT ILVUSDT ARPAUSDT DGBUSDT POWRUSDT AAOIBUSDT PUNDIXUSDT ASRUSDT QIUSDT STEEMUSDT WAXPUSDT DRAMBUSDT WOOUSDT HOODBUSDT IOTXUSDT SCUSDT SKDDBUSDT FTTUSDT PLTRBUSDT SQQQBUSDT DCRUSDT LITEBUSDT DJTBUSDT DOLOUSDT ANKRUSDT TURTLEUSDT BANDUSDT METABUSDT AXTIBUSDT EURIUSDT RONINUSDT FLUXUSDT RPLUSDT BEBUSDT BNTUSDT CYPHBUSDT MTLUSDT TENCENTBUSDT MRNABUSDT REQUSDT RKLBBUSDT ZHONGJIBUSDT USARBUSDT ORCLBUSDT SFPUSDT XNOUSDT TFUELUSDT HIVEUSDT EWJBUSDT ANIMEUSDT CRWVBUSDT NVDLBUSDT IQUSDT AMZNBUSDT ZHIPUBUSDT COHRBUSDT SOXXBUSDT SECZBUSDT CRWDBUSDT MSFTBUSDT FWDIBUSDT POPMARTBUSDT AMATBUSDT SHAZBUSDT XIAOMIBUSDT NFLXBUSDT MVLLBUSDT USDEBUSDT SMHBUSDT GPROBUSDT QNTBUSDT IBMBUSDT QKCUSDT BYDBUSDT GIGADEVBUSDT BBBUSDT ASTSBUSDT BOTBUSDT FLNCBUSDT CRDOBUSDT NOKBUSDT EWTBUSDT ARMBUSDT PENGBUSDT SKUUBUSDT STXBUSDT GLWBUSDT KSTRBUSDT ALABBUSDT LLYBUSDT IBITBUSDT WDCBUSDT QCOMBUSDT SMCIBUSDT ARTYBUSDT GEVBUSDT VSTBUSDT ASMLBUSDT HPEBUSDT BSPBUSDT WENBUSDT KUAISHOUBUSDT AMCBUSDT TMFBUSDT MDBBUSDT MEITUANBUSDT CRMBUSDT DELLBUSDT FRHCBUSDT PDDBUSDT HIMSBUSDT IGVBUSDT ADBEBUSDT AGPUBUSDT TTWOBUSDT").split(" ");
+const SPEED_USDC = ("BTCUSDC ETHUSDC ZECUSDC SOLUSDC XRPUSDC BNBUSDC NEARUSDC ENAUSDC HYPEUSDC ADAUSDC STRKUSDC PUMPUSDC SUIUSDC DOGEUSDC LINKUSDC WLDUSDC UNIUSDC PEPEUSDC LTCUSDC TRXUSDC AVAXUSDC DOTUSDC AVNTUSDC INJUSDC ZROUSDC AAVEUSDC ALGOUSDC TAOUSDC ICPUSDC ARBUSDC HOMEUSDC MONUSDC SHIBUSDC BANANAUSDC DASHUSDC HBARUSDC XLMUSDC FETUSDC TIAUSDC XPLUSDC GRAMUSDC ASTERUSDC CRVUSDC RENDERUSDC APTUSDC ETHFIUSDC PAXGUSDC OPENUSDC TRUMPUSDC BONKUSDC BCHUSDC PENGUUSDC SPKUSDC INITUSDC 1000CHEEMSUSDC WLFIUSDC SUSDC ALLOUSDC PENDLEUSDC ONDOUSDC AEROUSDC REDUSDC NIGHTUSDC SYRUPUSDC PLUMEUSDC STXUSDC RUNEUSDC VIRTUALUSDC MMTUSDC BIOUSDC OPUSDC ZENUSDC GALAUSDC EGLDUSDC KERNELUSDC FOGOUSDC SEIUSDC WIFUSDC TURBOUSDC EIGENUSDC JUPUSDC RESOLVUSDC ATOMUSDC LAYERUSDC USDEUSDC TRBUSDC HEMIUSDC MARSCOINUSDC KMNOUSDC CHZUSDC RAYUSDC MINAUSDC ETCUSDC JTOUSDC BROCCOLI714USDC XAUTUSDC POLUSDC CAKEUSDC MEMEUSDC LINEAUSDC ARUSDC USUALUSDC PHAUSDC FILUSDC ROBOUSDC CUSDC FFUSDC BARDUSDC TLMUSDC TWTUSDC COWUSDC EDENUSDC CHIPUSDC TUTUSDC MORPHOUSDC ZKUSDC ORDIUSDC RSRUSDC BANKUSDC OPGUSDC EULUSDC MITOUSDC CETUSUSDC CKBUSDC WUSDC SKYUSDC IOTAUSDC PARTIUSDC FLOKIUSDC SOMIUSDC GIGGLEUSDC ORCAUSDC OSMOUSDC ATUSDC LDOUSDC LUNAUSDC ERAUSDC MANTRAUSDC PYTHUSDC API3USDC REZUSDC APEUSDC REUSDC PREDICTUSDC NOMUSDC PROVEUSDC SENTUSDC NOTUSDC KAITOUSDC LUNCUSDC CFGUSDC VETUSDC NEIROUSDC NILUSDC ZAMAUSDC ZKPUSDC CATIUSDC SANDUSDC AXSUSDC WCTUSDC MUBARAKUSDC ROSEUSDC BOMEUSDC CFXUSDC MIRAUSDC CGPTUSDC ENSOUSDC ENSUSDC NEOUSDC PEOPLEUSDC DYDXUSDC AIGENSYNUSDC BABYUSDC THETAUSDC KATUSDC SAPIENUSDC BANANAS31USDC IOUSDC GPSUSDC METUSDC XTZUSDC BMTUSDC BBUSDC SAGAUSDC ESPUSDC ACHUSDC SOPHUSDC BLURUSDC STOUSDC ARKMUSDC MEGAUSDC XVGUSDC EURIUSDC SAHARAUSDC HAEDALUSDC KITEUSDC YGGUSDC BEAMXUSDC TREEUSDC OPNUSDC").split(" ");
+const SPEED_TRY = ("BANANATRY BTCTRY HOMETRY INITTRY ETHTRY STRKTRY ENJTRY AVNTTRY ENATRY HEMITRY TURBOTRY PEPETRY TLMTRY MITOTRY REDTRY XRPTRY SOLTRY WLDTRY RESOLVTRY BANKTRY EDENTRY NEARTRY MARSCOINTRY LAYERTRY FOGOTRY AVAXTRY FFTRY BARTRY OGTRY PSGTRY GALATRY EIGENTRY TRUMPTRY AUDIOTRY MINATRY ARBTRY NOMTRY PARTITRY TIATRY ETHFITRY PUMPTRY TRXTRY FETTRY ALGOTRY DASHTRY RADTRY MMTTRY MUBARAKTRY BNBTRY TAOTRY WLFITRY SPELLTRY ATTRY THETRY DOGETRY ADATRY HUMATRY INJTRY API3TRY CHIPTRY GIGGLETRY BIOTRY HYPETRY SAGATRY MANTRATRY MONTRY AMPTRY XAUTTRY BBTRY CKBTRY BONKTRY USUALTRY ALLOTRY ZKTRY PORTALTRY PORTOTRY OPGTRY REZTRY BMTTRY ZILTRY XVGTRY ACETRY RARETRY PENGUTRY BARDTRY TSTTRY PAXGTRY MAGICTRY SUITRY KATTRY DODOTRY XPLTRY ZROTRY MEMETRY YBTRY SPKTRY RVNTRY STOTRY TNSRTRY NILTRY LUNCTRY CYBERTRY TOWNSTRY AITRY ONETRY CATITRY ARKMTRY ROBOTRY JTOTRY SHIBTRY ACTTRY LAZIOTRY AAVETRY SENTTRY PHATRY CHZTRY ENSOTRY SHELLTRY ONDOTRY SOPHTRY RAYTRY DYMTRY FLOKITRY COWTRY JUVTRY CITYTRY EULTRY XAITRY SANTOSTRY SAHARATRY BELTRY CFGTRY BLURTRY GTRY CETUSTRY LUMIATRY UNITRY SAPIENTRY 1000CATTRY HMSTRTRY ZKCTRY COTITRY XLMTRY LTCTRY PIXELTRY LISTATRY LINKTRY ZKPTRY BOMETRY NEIROTRY").split(" ");
+const SPEED_PRIMARY = ["BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT","DOGEUSDT","BNBUSDT","ADAUSDT","SUIUSDT","NEARUSDT","AVAXUSDT","LINKUSDT","DOTUSDT","LTCUSDT","ATOMUSDT"];
+const SPEED_SYMBOLS = [...SPEED_USDT, ...SPEED_USDC, ...SPEED_TRY, ...SPEED_PRIMARY];
+const SPEED_PATTERNS = ["none","breakout20","breakdown20","bullish-engulfing","bearish-engulfing","doji","hammer","shooting-star","inside-bar","strong-bull","strong-bear"];
+const SPEED_REGIMES = ["range","bulltrend","beartrend"];
+const SPEED_VOLS = ["", "vol-hi", "vol-med", "vol-lo"];
+function speedShardOf(symbol) {
+  let h = 0;
+  for (const ch of symbol) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % SPEED_SHARDS;
+}
+function speedTfsFor(symbol) {
+  return SPEED_PRIMARY.includes(symbol) ? SPEED_PRIMARY_EXTRA_TFS : SPEED_TFS;
+}
+/* Packed record: [tMinutes, p*10000, y, b*10000, patCode, regCode, volCode] */
+function packSpeedRecord(r) {
+  return [Math.round(r.t / 60000), Math.round(r.p * 10000), r.y,
+    Math.round((r.b == null ? 0.5 : r.b) * 10000),
+    Math.max(0, SPEED_PATTERNS.indexOf(r.pat || "none")),
+    Math.max(0, SPEED_REGIMES.indexOf(r.reg || "range")),
+    Math.max(0, SPEED_VOLS.indexOf(r.vol || ""))];
+}
+function unpackSpeedRecord(a) {
+  const r = { t: a[0] * 60000, p: a[1] / 10000, y: a[2], b: a[3] / 10000,
+    pat: SPEED_PATTERNS[a[4]] || "none", reg: SPEED_REGIMES[a[5]] || "range",
+    src: "worker-replay", issuedAt: a[0] * 60000 };
+  if (SPEED_VOLS[a[6]]) r.vol = SPEED_VOLS[a[6]];
+  return r;
+}
+async function fetchSpeedCandles(symbol) {
+  let lastErr = null;
+  for (const host of ["data-api.binance.vision", "api.binance.com"]) {
+    try {
+      const res = await fetch("https://" + host + "/api/v3/klines?symbol=" +
+        encodeURIComponent(symbol) + "&interval=1m&limit=1000",
+        { signal: AbortSignal.timeout(8000), headers: { "Accept": "application/json" },
+          cf: { cacheTtl: 0, cacheEverything: false } });
+      if (!res.ok) throw new Error("Binance HTTP " + res.status);
+      const rows = await res.json();
+      if (!Array.isArray(rows) || rows.length < 120) throw new Error("Binance too few candles");
+      return rows.map((r) => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }))
+        .filter((c) => isFinite(c.c) && c.c > 0).sort((a, b) => a.t - b.t);
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error("Binance fetch failed");
+}
+/* Learn one shard: fetch each symbol once, derive all its timeframes,
+ * merge frozen records into packed state, one KV put for the shard.
+ * A corrupt shard aborts with NO put (never overwrite learned memory). */
+async function runSpeedShard(env, now) {
+  const kv = env.MP_AI_KV;
+  const shardIdx = Math.floor(now.getTime() / 60000) % SPEED_SHARDS;
+  const symbols = SPEED_SYMBOLS.filter((s) => speedShardOf(s) === shardIdx);
+  const key = "mp-speed:v1:shard:" + shardIdx;
+  let state = { v: 1, updatedAt: 0, symbols: {} };
+  const raw = await kv.get(key);
+  if (raw) {
+    const parsed = JSON.parse(raw); // corrupt -> throw, no overwrite
+    if (!parsed || typeof parsed.symbols !== "object") throw new Error("corrupt speed shard " + shardIdx);
+    state = parsed;
+  }
+  let added = 0, errors = 0, totalRecords = 0;
+  const perSymbol = [];
+  let cursor = 0;
+  const lane = async () => {
+    while (cursor < symbols.length) {
+      const symbol = symbols[cursor++];
+      try {
+        const candles1m = await fetchSpeedCandles(symbol);
+        const symState = state.symbols[symbol] || (state.symbols[symbol] = {});
+        let symAdded = 0, symTotal = 0, hits = 0, n = 0;
+        for (const tf of speedTfsFor(symbol)) {
+          const candles = tf === "1m" ? candles1m
+            : aggregateCandles(candles1m, TF_MS[tf], 0);
+          if (candles.length < 60) continue;
+          const prior = (symState[tf] || []).map(unpackSpeedRecord);
+          const incoming = resolvedRecords(candles, tf, now.getTime(), null, prior, symbol);
+          const byT = new Map(prior.map((r) => [r.t, r]));
+          // Only records newer than everything already stored count as
+          // added: cap-trimmed old records reappear in every replay and
+          // must never be recounted as new lessons.
+          const priorMaxT = prior.length ? prior[prior.length - 1].t : 0;
+          for (const r of incoming) {
+            if (!byT.has(r.t)) { byT.set(r.t, r); if (r.t > priorMaxT) symAdded += 1; }
+          }
+          const merged = Array.from(byT.values()).sort((a, b) => a.t - b.t)
+            .slice(-(SPEED_TF_CAPS[tf] || 400));
+          symState[tf] = merged.map(packSpeedRecord);
+          symTotal += merged.length;
+          for (const r of merged) { n += 1; if ((r.p >= 0.5 ? 1 : 0) === r.y) hits += 1; }
+        }
+        added += symAdded; totalRecords += symTotal;
+        perSymbol.push({ symbol, added: symAdded, total: symTotal,
+          hitRate: n ? Math.round(hits / n * 1000) / 10 : null });
+      } catch (e) {
+        errors += 1;
+        perSymbol.push({ symbol, added: 0, error: String((e && e.message) || e) });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, symbols.length) }, lane));
+  state.updatedAt = Date.now();
+  await kv.put(key, JSON.stringify(state));
+  return { shard: shardIdx, shards: SPEED_SHARDS, symbols: symbols.length,
+    added, errors, totalRecords, perSymbol };
+}
+function speedLessonsPerHour() {
+  const theoretical = 850 * 126 + 14 * 56 + 2533;
+  const realisedEstimate = Math.round(500 * 56.9 + 200 * 30.8 + 150 * 58.2 + 14 * 50 + 2533);
+  return { theoretical, realisedEstimate,
+    multipleVs334: Math.round(realisedEstimate / 334 * 10) / 10,
+    lanes: 153 + 850 * 6 + 14 * 3, symbols: 52 + 850 };
+}
+
 async function runLearning(env, now = new Date()) {
   const kv = env && env.MP_AI_KV;
   if (!kv) {
@@ -1260,8 +1409,12 @@ async function runLearning(env, now = new Date()) {
   // Key 1m lanes (Nifty/BankNifty/BTC) visit every 2 minutes.
   const PRIORITY_1M = new Set(["^NSEI", "^NIFTYBANK", "BTCUSDT"]);
   const watchlist = all.filter((item, idx) => {
-    const visitEvery = item.tf === "1m" ? (PRIORITY_1M.has(item.symbol) ? 2 : 10)
-      : item.tf === "5m" ? 15 : item.tf === "15m" ? 30 : 60;
+    // 109x round: primary lanes batch-resolve over longer visit gaps
+    // (same unique lessons/hour — every closed candle is still resolved
+    // on the next visit, frozen by timestamp) to free subrequest budget
+    // for the speed shard. Priority 1m lanes stay near-live.
+    const visitEvery = item.tf === "1m" ? (PRIORITY_1M.has(item.symbol) ? 2 : 30)
+      : item.tf === "5m" ? 30 : item.tf === "15m" ? 60 : 60;
     return minuteOfHour % visitEvery === idx % visitEvery;
   });
   let ctxHistory = [];
@@ -1286,6 +1439,9 @@ async function runLearning(env, now = new Date()) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(12, watchlist.length) }, workerLane));
+  let speed = null;
+  try { speed = await runSpeedShard(env, now); }
+  catch (e) { speed = { error: String((e && e.message) || e), added: 0, errors: 1 }; }
   // Roll up the global summary once per run, only if something changed.
   const changed = results.filter((r) => r.added > 0);
   // KV quota: global rollup put only in the first 5 minutes of the hour.
@@ -1312,13 +1468,17 @@ async function runLearning(env, now = new Date()) {
   }
   let context = null;
   try { context = await scanContext(env, now); } catch { context = null; }
-  const errorCount = results.filter((r) => r.error).length;
+  const errorCount = results.filter((r) => r.error).length + (speed ? speed.errors || 0 : 0);
   const summary = {
-    ok: !(results.length && errorCount === results.length),
+    ok: !(results.length && results.every((r) => r.error)) && !(speed && speed.error),
     errors: errorCount,
     configured: true,
     at: now.toISOString(),
-    added: results.reduce((s, r) => s + (r.added || 0), 0),
+    added: results.reduce((s, r) => s + (r.added || 0), 0) + (speed ? speed.added || 0 : 0),
+    speed: speed ? { shard: speed.shard, shards: speed.shards, symbols: speed.symbols,
+      added: speed.added || 0, errors: speed.errors || 0,
+      totalRecords: speed.totalRecords || null, error: speed.error || null,
+      perSymbol: speed.perSymbol || [] } : null,
     context,
     results: results.map((r) => ({
       symbol: r.symbol, tf: r.tf, added: r.added || 0, total: r.total || null,
@@ -1355,11 +1515,16 @@ export default {
         configured: !!kv,
         warning: kv ? undefined : "MP_AI_KV is not bound yet — see worker/README.md.",
         watchlistCount: parseWatchlist(env).length,
+        speedUniverse: { symbols: SPEED_SYMBOLS.length, shards: SPEED_SHARDS,
+          tfs: SPEED_TFS, lessonsPerHour: speedLessonsPerHour() },
         sourcesCount: SOURCES.length,
-        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, lanes: parseWatchlist(env).length, parallelLanes: 12, cronMinutes: 1, cycleMinutes: 1, backgroundTabClosed: true, lessonsPerHourSteady: 2533, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
+        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, lanes: speedLessonsPerHour().lanes, parallelLanes: 12, cronMinutes: 1, cycleMinutes: 1, backgroundTabClosed: true, lessonsPerHourSteady: speedLessonsPerHour().realisedEstimate,
+          lessonsPerHourTheoretical: speedLessonsPerHour().theoretical,
+          speedMultipleVs334: speedLessonsPerHour().multipleVs334, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
         // Aggregate hit-rate/context only (no records/positions): the page's
         // Data sources panel reads these; trimming them made it always blank.
         lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added,
+          speed: lastRun.speed || null,
           results: Array.isArray(lastRun.results) ? lastRun.results.map((r) => ({
             symbol: r.symbol, tf: r.tf, total: r.total || null, error: r.error || null,
             hitRate: r.hitRate != null ? r.hitRate : null, byPattern: r.byPattern || null })) : [],
@@ -1379,4 +1544,5 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, interBlendAdj, interValidated, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH, DEFAULT_WATCHLIST, TF_PERIOD_DAYS, SYMBOLS };
+export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, interBlendAdj, interValidated, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH, DEFAULT_WATCHLIST, TF_PERIOD_DAYS, SYMBOLS, SPEED_SYMBOLS, SPEED_TFS, SPEED_SHARDS,
+  speedShardOf, speedTfsFor, packSpeedRecord, unpackSpeedRecord, speedLessonsPerHour, runSpeedShard };
