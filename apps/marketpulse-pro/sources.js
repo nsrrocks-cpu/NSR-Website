@@ -81,6 +81,7 @@
     var p = params();
     var symbol = (p.get("symbol") || "BTCUSDT").toUpperCase();
     var type = p.get("type") || "crypto";
+    try { if (window.MP && MP.state && MP.state.symbol) { symbol = String(MP.state.symbol).toUpperCase(); type = MP.state.mode || type; } } catch (e) {}
     var tv = tvSymbol(symbol, type);
     var plain = plainSymbol(symbol);
 

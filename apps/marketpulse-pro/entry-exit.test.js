@@ -147,3 +147,42 @@ t('trend flip on matching TF fires urgent', () => {
   assert.match(fakeEl('exitBanner').innerHTML, /Trend reversed/);
 });
 console.log('Scenario tests done. Total tests:', n);
+
+// 17 watcher: stop-loss fires while viewing ANOTHER symbol (price-based)
+t('watcher stop fires for other symbol, flip does not', () => {
+  fakeEl('exitBanner').hidden = true; MP.state._exitPrio = 0; MP.state._exitQueue = [];
+  MP.state.mode = 'stock'; MP.state.symbol = '^NSEI'; MP.state.tf = '5m';
+  MP.setPosition({ mode:'crypto', symbol:'BTCUSDT', tf:'15m', dir:1, entry:100, stop:90, target1:115, target2:120, at:Date.now(), peak:0, fired:{}, cur:'$' });
+  MP.checkPosition(89); // no watcher flag + other symbol: must NOT fire on wrong price
+  assert.strictEqual(fakeEl('exitBanner').hidden, true, 'wrong-symbol price ignored');
+  MP.checkPosition(89, { watcher: true }); // position's own quote via watcher
+  assert.match(fakeEl('exitBanner').innerHTML, /Stop-loss hit/);
+});
+// 18 watcher targets include position + alerts, deduped
+t('watcher targets dedupe position and alerts', () => {
+  MP.setPosition({ mode:'crypto', symbol:'BTCUSDT', tf:'15m', dir:1, entry:100, stop:90, target1:115, target2:120, at:Date.now(), peak:0, fired:{} });
+  MP.state.alerts = [
+    { mode:'crypto', symbol:'BTCUSDT', side:'above', price:120 },
+    { mode:'stock', symbol:'^NSEI', side:'below', price:25000 }
+  ];
+  const tg = MP.watcherTargets();
+  assert.strictEqual(tg.length, 2);
+  assert.strictEqual(tg[0].pos, true);
+});
+// 19 price alert fires for other symbol via watcher path
+t('alert fires for other symbol', () => {
+  MP.state.mode = 'stock'; MP.state.symbol = '^NSEI';
+  MP.state.alerts = [{ mode:'crypto', symbol:'BTCUSDT', side:'above', price:110 }];
+  MP.checkAlerts(111, 'crypto', 'BTCUSDT', '$');
+  assert.strictEqual(MP.state.alerts.length, 0, 'fired alert removed');
+  MP.state.alerts = [{ mode:'crypto', symbol:'BTCUSDT', side:'above', price:110 }];
+  MP.checkAlerts(111); // current-symbol path must not fire BTC alert on Nifty price
+  assert.strictEqual(MP.state.alerts.length, 1);
+});
+// 20 urgent styling for good===false alerts
+t('good=false banner is urgent styled', () => {
+  fakeEl('exitBanner').hidden = true; MP.state._exitPrio = 0; MP.state._exitQueue = [];
+  MP.exitAlert('time exit test', false);
+  assert.strictEqual(fakeEl('exitBanner').className, 'urgent');
+});
+console.log('Watcher tests done. Total tests:', n);

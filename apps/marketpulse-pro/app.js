@@ -4003,7 +4003,7 @@ function renderLastCandles() {
     S._lastCandleData = null;
     return;
   }
-  var cur = (S.meta && S.meta.currency) || '';
+  var cur = pos.cur != null ? pos.cur : (sameSymbol && S.meta ? (S.meta.currency || '') : '');
   var res = analyzeRecentCandles(S.candles, S.ind, S.tf, 12, S.patterns, S.ai);
   var patMap = {};
   (S.patterns || []).forEach(function (p) { if (!patMap[p.idx] || p.dir !== 'neutral') patMap[p.idx] = p; });
@@ -5679,18 +5679,20 @@ function renderAlerts() {
   var b = $('alClear');
   if (b) b.addEventListener('click', function () { S.alerts = S.alerts.filter(function (a) { return !(a.mode === S.mode && a.symbol === S.symbol); }); saveAlerts(); renderAlerts(); toast('Alerts cleared'); });
 }
-function checkAlerts(price) {
+function checkAlerts(price, mode, symbol, currency) {
   if (price == null) return;
+  mode = mode || S.mode; symbol = symbol || S.symbol;
   var fired = [];
   S.alerts = S.alerts.filter(function (a) {
-    if (a.mode !== S.mode || a.symbol !== S.symbol) return true;
+    if (a.mode !== mode || a.symbol !== symbol) return true;
     var hit = (a.side === 'above' && price >= a.price) || (a.side === 'below' && price <= a.price);
     if (hit) { fired.push(a); return false; }
     return true;
   });
   if (fired.length) {
     saveAlerts(); renderAlerts();
-    var msg = '🔔 ' + S.symbol + ' hit ' + fmtPrice(price, S.meta.currency || '') + inrText(price, S.meta.currency || '') + ' (' + fired[0].side + ' alert)';
+    var cur = currency != null ? currency : ((S.meta && S.meta.currency) || '');
+    var msg = '🔔 ' + symbol + ' hit ' + fmtPrice(price, cur) + inrText(price, cur) + ' (' + fired[0].side + ' alert)';
     toast(msg);
     if (typeof beep === 'function') beep(true);
     if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch (e) {} }
@@ -6033,7 +6035,7 @@ function setPosition(pos) { save('mp_position', pos); }
 function beep(urgent) {
   if (storage('mp_sound', true) === false) return;
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var ctx = beep._ctx || (beep._ctx = new (window.AudioContext || window.webkitAudioContext)());
     if (ctx.state === 'suspended' && ctx.resume) ctx.resume(); // browsers start audio suspended until a user gesture
     (urgent ? [0, 0.25, 0.5, 0.9, 1.15, 1.4] : [0, 0.25, 0.5]).forEach(function (d) {
       var o = ctx.createOscillator(), g = ctx.createGain();
@@ -6061,7 +6063,7 @@ function exitAlert(msg, good) {
     return;
   }
   S._exitPrio = prio;
-  var urgent = good === 'urgent';
+  var urgent = good === 'urgent' || good === false;
   var b = $('exitBanner');
   if (b) {
     b.hidden = false; b.className = urgent ? 'urgent' : good === 'warn' ? 'warn' : good ? 'good' : '';
@@ -6079,9 +6081,14 @@ function exitAlert(msg, good) {
   if ('Notification' in window && Notification.permission === 'granted') { try { new Notification(urgent ? 'MarketPulse — Trend Reversed, Exit Now' : 'MarketPulse — Exit Alert', { body: msg, requireInteraction: urgent }); } catch (e) {} }
   toast(msg);
 }
-function checkPosition(price) {
+function checkPosition(price, opts) {
   var pos = getPosition();
-  if (!pos || pos.mode !== S.mode || pos.symbol !== S.symbol || !price) return;
+  if (!pos || !price) return;
+  var sameSymbol = pos.mode === S.mode && pos.symbol === S.symbol;
+  // Price-based stop/target/giveback alerts must fire even while viewing
+  // another symbol (independent watcher below feeds the position's own
+  // quote); only trend-flip logic needs the on-screen plan.
+  if (!sameSymbol && !(opts && opts.watcher)) return;
   var dir = pos.dir, profit = (price - pos.entry) * dir;
   var risk = Math.abs(pos.entry - pos.stop) || 1;
   // Peak: keep exact peak in memory, persist at most every 2s (was a
@@ -6129,7 +6136,7 @@ function checkPosition(price) {
   // Trend flip/weakening use the plan of the timeframe on screen; only
   // apply them when it matches the timeframe the entry was marked on.
   // Price-based stop/target/giveback above always apply.
-  if (plan && plan.main && (!pos.tf || pos.tf === S.tf)) {
+  if (sameSymbol && plan && plan.main && (!pos.tf || pos.tf === S.tf)) {
     var support = dir * (isFinite(plan.score) ? plan.score : 0); // >0 supports position
     var oddsSupport = plan.oddsUp == null ? 50 : (dir > 0 ? plan.oddsUp : 100 - plan.oddsUp);
     // plan.dir is frozen for the candle (anti-flapping), so also treat a
@@ -6162,6 +6169,64 @@ function checkPosition(price) {
     pos.lastTimeAlert = Date.now(); setPosition(pos);
     exitAlert('⏰ 2 hours in this intraday trade — consider a time exit, especially if in profit.', false);
   }
+}
+
+/* ---- Independent position/alert watcher ----
+   The main polling loop pauses when the tab is hidden and only checks
+   the symbol on screen, so a marked position in another symbol (or a
+   hidden tab) got no stop/target alert. This watcher fetches the
+   position's and alerts' own quotes on its own timer, visible or
+   hidden. Honest limit: browsers throttle hidden-tab timers (often to
+   ~1/min) and a closed tab cannot alert at all — no free stack fixes
+   that without a server push service + subscription. */
+function fetchQuoteFor(mode, symbol) {
+  if (mode === 'crypto') {
+    return raceFirst([
+      function () { return fetchJSON('https://api.binance.com/api/v3/ticker/price?symbol=' + encodeURIComponent(symbol), 3000)
+        .then(function (j) { var v = j && +j.price; if (!isFinite(v) || v <= 0) throw new Error('empty'); return v; }); },
+      function () { return bybitTicker(symbol).then(function (t) { if (!t || !t.price) throw new Error('empty'); return t.price; }); }
+    ]).catch(function () { return null; });
+  }
+  if (mode === 'mcom') {
+    return fetchMcomQuote(symbol).then(function (tv) {
+      var v = tv && +tv.close; return isFinite(v) && v > 0 ? v : null;
+    }).catch(function () { return null; });
+  }
+  return raceFirst([
+    function () { return yahooQuote(symbol).then(function (q) { if (!q || !isFinite(q.price)) throw new Error('empty'); return q.price; }); },
+    function () { return tvStockQuote(symbol).then(function (tv) { if (!tv || tv.delayed || !isFinite(tv.price)) throw new Error('delayed/empty'); return tv.price; }); }
+  ]).catch(function () { return null; });
+}
+function watcherTargets() {
+  var seen = {}, out = [];
+  var pos = getPosition();
+  if (pos && pos.symbol) { var k = pos.mode + '|' + pos.symbol; seen[k] = 1; out.push({ mode: pos.mode, symbol: pos.symbol, pos: true }); }
+  (S.alerts || []).forEach(function (a) {
+    var k2 = a.mode + '|' + a.symbol;
+    if (!seen[k2]) { seen[k2] = 1; out.push({ mode: a.mode, symbol: a.symbol }); }
+  });
+  return out;
+}
+function runPositionWatcher() {
+  if (S._watcherInFlight) return Promise.resolve();
+  var targets = watcherTargets().filter(function (t) {
+    return !(t.mode === S.mode && t.symbol === S.symbol && !document.hidden && !S.paused);
+  });
+  if (!targets.length) return Promise.resolve();
+  S._watcherInFlight = true;
+  return Promise.all(targets.map(function (t) {
+    return fetchQuoteFor(t.mode, t.symbol).then(function (price) {
+      if (price == null) return;
+      try { checkAlerts(price, t.mode, t.symbol, t.pos ? ((getPosition() || {}).cur || '') : ''); } catch (e) {}
+      if (t.pos) { try { checkPosition(price, { watcher: true }); } catch (e) {} }
+    }).catch(function () {});
+  })).then(function () { S._watcherInFlight = false; }, function () { S._watcherInFlight = false; });
+}
+function startPositionWatcher() {
+  if (S._watcherTimer) return;
+  S._watcherTimer = setInterval(runPositionWatcher, 5000);
+  document.addEventListener('visibilitychange', function () { runPositionWatcher(); });
+  window.addEventListener('online', function () { runPositionWatcher(); });
 }
 /* Pure entry/exit decision (regression-tested). Order matters:
    stale data beats everything (never TAKE POSITION on a dead feed,
@@ -6559,7 +6624,7 @@ function init() {
       var d = act === 'buy' ? 1 : -1;
       var riskD = Math.abs(plan.trigger - plan.stop) || px * 0.005;
       setPosition({ mode: S.mode, symbol: S.symbol, tf: S.tf, dir: d, entry: px, stop: px - d * riskD,
-        target1: px + d * riskD * 1.5, target2: px + d * riskD * 2, at: Date.now(), peak: 0, fired: {} });
+        target1: px + d * riskD * 1.5, target2: px + d * riskD * 2, at: Date.now(), peak: 0, fired: {}, cur: (S.meta && S.meta.currency) || '' });
       if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
       beep(); toast('✅ Entry marked — you will get a big alert at target, stop, or signal flip.');
       renderIntradayCard(); return;
@@ -6701,6 +6766,7 @@ function init() {
     $('alPrice').value = '';
   });
   renderAlerts();
+  startPositionWatcher();
 
   // board
   $$('#boardSeg button').forEach(function (b) { b.addEventListener('click', function () { loadBoard(b.getAttribute('data-board')); }); });
@@ -6790,7 +6856,7 @@ window.MP = {
   backtest: runBacktest, resample: resample, state: S,
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
   intradayDecision: intradayDecision, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
-  checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert,
+  checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
   wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote,
   tvStockQuote: tvStockQuote, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
 };
