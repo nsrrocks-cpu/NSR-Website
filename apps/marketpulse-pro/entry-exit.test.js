@@ -231,3 +231,12 @@ t('inr grouping', () => {
   assert.strictEqual(MP.fmtPrice(120000, '$'), '$120,000.00');
 });
 console.log('Stock tests done. Total tests:', n);
+
+// 28 stocks round2: Dow/SBI aliases, prevClose honesty, badge no-tick
+t('dow and sbi aliases', () => {
+  assert.strictEqual(MP.resolveStockLocal('DOW'), '^DJI');
+  assert.strictEqual(MP.resolveStockLocal('SBI'), 'SBIN.NS');
+  assert.strictEqual(MP.yahooPrevClose({ chartPreviousClose: 100 }, 110), null);
+  assert(/^STALE/.test(MP.marketBadgeText('stock', 0, 'NSE')));
+});
+console.log('Stock round2 tests done. Total tests:', n);

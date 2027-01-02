@@ -22,7 +22,7 @@ function fmtPriceInr(v, cur) { return fmtPrice(v, cur) + inrTag(v, cur); }
 /* Plain-text version (no HTML tags) for panels that escape their strings, e.g. Suggestions. */
 function fmtPriceTxt(v, cur) { return fmtPrice(v, cur) + inrText(v, cur); }
 function inrText(price, cur) {
-  if (!S.usdInr || cur === '₹' || !isFinite(price)) return '';
+  if (!S.usdInr || cur !== '$' || !isFinite(price)) return '';
   return ' (≈ ₹' + (price * S.usdInr).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ')';
 }
 function fmtPrice(v, cur) {
@@ -36,7 +36,7 @@ function fmtPrice(v, cur) {
   return (cur || '') + s;
 }
 function inrTag(price, cur) {
-  if (!S.usdInr || cur === '₹' || (S.mode === 'mcom' && MCX_CONVERSION[S.symbol]) || !isFinite(price)) return '';
+  if (!S.usdInr || cur !== '$' || !isFinite(price)) return '';
   var inr = price * S.usdInr;
   var s = inr >= 1000 ? inr.toLocaleString('en-IN', { maximumFractionDigits: 0 }) : inr >= 1 ? inr.toFixed(2) : inr.toFixed(4);
   return ' <small class="inr-note" title="USD → INR at live rate">≈ ₹' + s + '</small>';
@@ -55,7 +55,7 @@ function exchangeTz() {
   // otherwise candle labels look offset by hours on foreign devices.
   try {
     if (typeof S !== 'undefined' && S && (S.mode === 'mcom' || /^\^(NSEI|NIFTYBANK|BSESN)$|\.(NS|BO)$/.test(S.symbol || ''))) return 'Asia/Kolkata';
-    if (typeof S !== 'undefined' && S && S.mode === 'stock' && (/^\^(GSPC|IXIC|DJIA)$/.test(S.symbol || '') || /^[A-Z]{1,5}$/.test(S.symbol || ''))) return 'America/New_York';
+    if (typeof S !== 'undefined' && S && S.mode === 'stock' && (/^\^(GSPC|IXIC|DJI)$/.test(S.symbol || '') || /^[A-Z]{1,5}$/.test(S.symbol || ''))) return 'America/New_York';
   } catch (e) {}
   return undefined;
 }
@@ -163,7 +163,7 @@ var STOCK_UNIVERSE = [
   ['JPM', 'JPMorgan Chase', 'NYSE'], ['BAC', 'Bank of America', 'NYSE'], ['WMT', 'Walmart', 'NYSE'],
   ['V', 'Visa', 'NYSE'], ['MA', 'Mastercard', 'NYSE'], ['XOM', 'Exxon Mobil', 'NYSE'],
   ['PFE', 'Pfizer', 'NYSE'], ['INTC', 'Intel', 'NASDAQ'], ['CRM', 'Salesforce', 'NYSE'],
-  ['COIN', 'Coinbase', 'NASDAQ'], ['PLTR', 'Palantir', 'NASDAQ'], ['^GSPC', 'S&P 500 Index', ''], ['^IXIC', 'Nasdaq Composite', ''], ['^DJIA', 'Dow Jones Industrial', '']
+  ['COIN', 'Coinbase', 'NASDAQ'], ['PLTR', 'Palantir', 'NASDAQ'], ['^GSPC', 'S&P 500 Index', ''], ['^IXIC', 'Nasdaq Composite', ''], ['^DJI', 'Dow Jones Industrial', '']
 ];
 var BOARD_STOCKS = ['^NSEI', '^BSESN', 'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'SBIN.NS', 'AAPL', 'MSFT', 'NVDA', 'TSLA', '^GSPC'];
 /* tickers that were renamed/delisted on data providers — map old -> current */
@@ -625,6 +625,7 @@ function swingLevels(candles, price) {
 /* ---------- session-aware level tools (Nifty 50 / indices) ---------- */
 var INDEX_ALIASES = {
   'NIFTY': '^NSEI', 'NIFTY50': '^NSEI', 'NIFTY 50': '^NSEI', 'NIFTY-50': '^NSEI', 'NSEI': '^NSEI', 'NIFTY50INDEX': '^NSEI',
+  'DOW': '^DJI', 'DJIA': '^DJI', '^DJIA': '^DJI', 'SBI': 'SBIN.NS', 'M&M': 'M&M.NS', 'BAJAJ-AUTO': 'BAJAJ-AUTO.NS',
   'BANKNIFTY': '^NIFTYBANK', 'BANK NIFTY': '^NIFTYBANK', 'NIFTYBANK': '^NIFTYBANK', 'NIFTY BANK': '^NIFTYBANK', 'BANKNIFTY50': '^NIFTYBANK',
   'SENSEX': '^BSESN', 'BSE SENSEX': '^BSESN', 'BSE': '^BSESN'
 };
@@ -1586,8 +1587,8 @@ function yahooParams(tf, symbol) {
   var fut = /=F$/.test(symbol || '');
   switch (tf) {
     case '1m': return { interval: '1m', range: fut ? '7d' : '1d' };
-    case '5m': return { interval: '5m', range: fut ? '1mo' : '5d' };
-    case '15m': return { interval: '15m', range: fut ? '1mo' : '5d' };
+    case '5m': return { interval: '5m', range: '1mo' };
+    case '15m': return { interval: '15m', range: '1mo' };
     case '1h': return { interval: '60m', range: '1mo' };
     case '4h': return { interval: '60m', range: '3mo', resample: 4 };
     case '1w': return { interval: '1wk', range: '5y' };
@@ -1646,8 +1647,12 @@ function fetchFastest(rawUrl, validate, msPer) {
     function consider(res) {
       settled.push(res);
       if (res.ok && res.data != null && (!validate || validate(res.data))) {
-        if (!fastest) fastest = res;
-        else if (!second) second = res;
+        if (!fastest) {
+          fastest = res;
+          // Do not wait for a hanging route (8s) once a valid payload is in:
+          // short grace for a second source to validate, then finish.
+          setTimeout(finish, 400);
+        } else if (!second) { second = res; finish(); }
       }
     }
     function fire(list) {
@@ -1735,7 +1740,7 @@ function yahooChart(symbol, interval, range) {
       return result;
     })
     .catch(function (e) {
-      if (cached && cached.result) return cached.result;
+      if (cached && cached.result) { cached.result._staleCacheAt = cached.at; return cached.result; }
       var x = new Error('All stock data routes failed');
       x.cause = e;
       throw x;
@@ -1788,9 +1793,9 @@ function tvStockQuote(symbol) {
     market = idxInfo.market;
     ticker = idxInfo.ticker;
   } else if (symbol.indexOf('.NS') >= 0) {
-    market = 'india'; ticker = 'NSE:' + symbol.replace('.NS', '');
+    market = 'india'; ticker = 'NSE:' + symbol.replace('.NS', '').replace(/&/g, '_').replace(/-/g, '_');
   } else if (symbol.indexOf('.BO') >= 0) {
-    market = 'india'; ticker = 'BSE:' + symbol.replace('.BO', '');
+    market = 'india'; ticker = 'BSE:' + symbol.replace('.BO', '').replace(/&/g, '_').replace(/-/g, '_');
   } else if (symbol.indexOf(':') >= 0) {
     market = /^(NSE|BSE):/i.test(symbol) ? 'india' : 'america';
     ticker = symbol;
@@ -1839,7 +1844,8 @@ function yahooPrevClose(m, price) {
       if (isFinite(pc) && pc > 0) return pc;
     }
   }
-  if (m.chartPreviousClose != null && isFinite(+m.chartPreviousClose) && +m.chartPreviousClose > 0) return +m.chartPreviousClose;
+  // chartPreviousClose is the close before the requested RANGE (5d/1mo/2y
+  // ago) — never use it as yesterday's close; unknown prevClose shows as —.
   if (m.previousClose != null && isFinite(+m.previousClose) && +m.previousClose > 0) return +m.previousClose;
   return null;
 }
@@ -1902,10 +1908,14 @@ function stockData(symbol, tf) {
     // Only use TradingView as the live anchor when it is real-time (not delayed).
     // NSE/BSE scanner quotes are delayed_streaming_900, so for Nifty they freeze
     // at the previous close while Yahoo already carries the live exchange tick.
-    var tvLive = !!(tv && !tv.delayed && tv.price != null && isFinite(tv.price) && tv.price > 0);
+    var yahooPx = m.regularMarketPrice != null && isFinite(+m.regularMarketPrice) && +m.regularMarketPrice > 0 ? +m.regularMarketPrice : null;
+    var tvLive = !!(tv && !tv.delayed && tv.price != null && isFinite(tv.price) && tv.price > 0 &&
+      (yahooPx == null || Math.abs(tv.price - yahooPx) / yahooPx <= 0.05));
     if (tvLive) {
       m.price = tv.price;
-      m.liveTime = Date.now();
+      // Scanner carries no tick timestamp — never fabricate Date.now() as
+      // exchange time (a Friday close would look live all weekend).
+      m.liveTime = m.regularMarketTime ? m.regularMarketTime * 1000 : null;
       m.exchange = tv.exchange || m.fullExchangeName || m.exchangeName || m.exchange || '';
       if (tv.change != null && isFinite(tv.change)) m.prevClose = tv.price / (1 + tv.change / 100);
       if (tv.high != null && isFinite(tv.high)) m.tvHigh = tv.high;
@@ -1923,13 +1933,14 @@ function stockData(symbol, tf) {
       candles: candles,
       meta: {
         name: tv ? (tv.name || m.longName || m.shortName || symbol) : (m.longName || m.shortName || symbol),
-        currency: ({ INR: '₹', USD: '$', GBP: '£', EUR: '€', JPY: '¥', AUD: 'A$', CAD: 'C$' })[m.currency] || (m.currency ? m.currency + ' ' : ''),
+        currency: symbol.charAt(0) === '^' ? '' : (({ INR: '₹', USD: '$', GBP: '£', EUR: '€', JPY: '¥', AUD: 'A$', CAD: 'C$' })[m.currency] || (m.currency ? m.currency + ' ' : '')),
+        currencyCode: m.currency || null,
         price: m.price, prevClose: m.prevClose,
         liveTime: m.liveTime,
         high52: m.fiftyTwoWeekHigh, low52: m.fiftyTwoWeekLow,
         exchange: m.exchange,
         priceSource: tvLive ? 'TradingView' : 'Yahoo live',
-        tfNotice: r[0]._tfNotice || null, tfFallback: r[0]._tfFallback || null
+        tfNotice: r[0]._tfNotice || (r[0]._staleCacheAt ? 'Showing cached candles from ' + new Date(r[0]._staleCacheAt).toLocaleString('en-GB') + ' — live fetch failed, treat levels as stale.' : null), tfFallback: r[0]._tfFallback || null
       }
     };
   });
@@ -2239,7 +2250,8 @@ function wsDisconnect() {
 }
 function marketBadgeText(mode, liveTime, exchange) {
   var age = liveTime ? Math.floor((Date.now() - liveTime) / 1000) : null;
-  if (mode === 'stock' && age != null && age > 300) return 'CLOSED / STALE · last tick ' + fmtHms(liveTime);
+  if (mode === 'stock' && age == null) return 'STALE · no exchange tick time';
+  if (mode === 'stock' && age > 300) return 'CLOSED / STALE · last tick ' + fmtHms(liveTime);
   if (mode === 'stock' && age != null && age > 25) return 'STALE · tick ' + age + 's old';
   return 'LIVE' + (exchange ? ' · ' + exchange : '');
 }
@@ -2272,6 +2284,10 @@ function applyLiveTick(price, time, extras) {
   if (S.paused) return; // Pause must freeze quote/chart/badge — WS ticks included
   if (S._loading || !S.candles || !S.candles.length) return;
   if (price == null || !isFinite(price) || price <= 0) return;
+  if (S.mode === 'stock') {
+    var refPx = (S.meta && S.meta.price) || (S.candles.length && S.candles[S.candles.length - 1].c);
+    if (refPx > 0 && Math.abs(price - refPx) / refPx > 0.12) return; // bad/wrong-symbol tick: never patch candle or fire exits
+  }
   var ts = (time && isFinite(time)) ? time : Date.now();
   var tf = S.tf;
   var ms = tfMsFor(tf);
@@ -3417,6 +3433,8 @@ function collectResolvedAiRecords(ai, max) {
     var outcomeClosed = (i + 1 < n - 1) || candleCloseTime(nx.t, S.tf) <= Date.now();
     if (!outcomeClosed) return;
     if (nx.c === c.c) return; // flat outcomes carry no direction label
+    var tfMs = tfMsFor(S.tf);
+    if (tfMs && nx.t - c.t > tfMs * 1.5) return; // overnight/weekend gap is not a next-candle move
     out.push({
       t: c.t,
       p: Math.round(p * 10000) / 10000,
@@ -5246,6 +5264,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage) {
     S._loading = false;
     if (!data.candles || data.candles.length < 2) throw new Error('Not enough candles returned');
     S.candles = data.candles; S.meta = data.meta;
+    S.lastTickAt = data.meta.liveTime || 0; // never inherit previous symbol's fresh tick (crypto->stock weekend)
     if (data.meta.tfFallback && data.meta.tfFallback !== S.tf) {
       S.tf = data.meta.tfFallback;
       $$('#tfBar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tf') === S.tf); });
@@ -5365,7 +5384,7 @@ function syncLiveQuote() {
     return tvStockQuote(sym).then(function (tv) {
       if (!tv || tv.delayed || tv.price == null || !isFinite(tv.price)) throw new Error('delayed/empty');
       var prevClose = (tv.change != null && isFinite(tv.change)) ? (tv.price / (1 + tv.change / 100)) : null;
-      return { price: tv.price, time: Date.now(), prevClose: prevClose, high: tv.high, low: tv.low, source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s' };
+      return { price: tv.price, time: (S.meta && S.meta.liveTime) || 0, prevClose: prevClose, high: tv.high, low: tv.low, source: 'TV ' + (tv.exchange || 'EXCH') + ' 1s' };
     });
   };
   return raceFirst([yahooAttempt, tvAttempt]).then(function (q) {
@@ -6146,7 +6165,7 @@ function checkPosition(price, opts) {
     save('mp_journal', j.slice(0, 20));
     exitAlert(msg, good);
   }
-  var cur = (S.meta && S.meta.currency) || '';
+  var cur = pos.cur != null ? pos.cur : ((S.meta && S.meta.currency) || '');
   if ((dir > 0 && price <= pos.stop) || (dir < 0 && price >= pos.stop))
     fire('stop', '🛑 EXIT NOW — Stop-loss hit (' + fmtPriceTxt(pos.stop, cur) + '). Do not wait, the loss will grow.', 'urgent');
   else if ((dir > 0 && price >= pos.target1) || (dir < 0 && price <= pos.target1))
