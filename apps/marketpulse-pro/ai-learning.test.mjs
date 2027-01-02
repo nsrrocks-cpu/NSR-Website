@@ -623,14 +623,18 @@ t('speed pack/unpack roundtrip', () => {
   // Speed shard simulation: first visit backfills, repeat visit adds 0
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    const sym = new URL(url).searchParams.get('symbol');
+    const u = new URL(url);
+    const sym = u.searchParams.get('symbol') || (u.searchParams.get('currency_pair') || '').replace('_', '') || u.searchParams.get('instId') || 'X';
     let seed = 0; for (const ch of sym) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
     const nowMin = Math.floor(Date.now() / 60000) * 60000;
     const rows = []; let price = 100;
     for (let i = 999; i >= 0; i--) { const o = price; price *= (1 + (rnd() - 0.495) * 0.002);
-      rows.push([nowMin - i * 60000, String(o), String(Math.max(o, price) * 1.0005),
-        String(Math.min(o, price) * 0.9995), String(price), '10']); }
+      const t = nowMin - i * 60000, h = Math.max(o, price) * 1.0005, l = Math.min(o, price) * 0.9995;
+      // Gate format: [tsSec, quoteVol, close, high, low, open, baseVol, closed]
+      rows.push(url.includes('gateio')
+        ? [String(t / 1000), '1000', String(price), String(h), String(l), String(o), '10', 'true']
+        : [t, String(o), String(h), String(l), String(price), '10']); }
     return { ok: true, status: 200, json: async () => rows };
   };
   const store = new Map();

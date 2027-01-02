@@ -1363,8 +1363,16 @@ async function fetchSpeedCandles(symbol) {
  * A corrupt shard aborts with NO put (never overwrite learned memory). */
 async function runSpeedShard(env, now) {
   const kv = env.MP_AI_KV;
-  const shardIdx = Math.floor(now.getTime() / 60000) % SPEED_SHARDS;
-  const symbols = SPEED_SYMBOLS.filter((s) => speedShardOf(s) === shardIdx);
+  const minuteIdx = Math.floor(now.getTime() / 60000);
+  const shardIdx = minuteIdx % SPEED_SHARDS;
+  // Half-shard per visit (alternating each 72-min cycle): a full shard
+  // plus primary lanes exceeded the Worker's subrequest limit and
+  // tripped Gate/OKX 429 live. Each symbol is still visited every
+  // 144 minutes and resolves every closed candle since its last visit,
+  // so unique lessons/hour is unchanged — only latency grows.
+  const half = Math.floor(minuteIdx / SPEED_SHARDS) % 2;
+  const symbols = SPEED_SYMBOLS.filter((s) => speedShardOf(s) === shardIdx &&
+    (Array.from(s).reduce((a, ch) => a + ch.charCodeAt(0), 0) % 2) === half);
   const key = "mp-speed:v1:shard:" + shardIdx;
   let state = { v: 1, updatedAt: 0, symbols: {} };
   const raw = await kv.get(key);
