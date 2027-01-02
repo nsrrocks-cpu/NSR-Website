@@ -606,3 +606,5 @@ body.simple-on #mpDecisionStrip{display:none!important}
   .simple-main-levels .simpletarget small{grid-column:1/-1}
   .simple-change-sym{margin-left:0}
 }
+
+.topspec{margin:6px 0;font-size:12.5px}.topspec-chip{display:inline-block;margin:2px;padding:2px 8px;border:1px solid var(--line,#444);border-radius:999px}

@@ -123,6 +123,8 @@ function cleanRecord(raw, trusted) {
   if (ctx) out.ctx = ctx; // preserve context bucket (fast-learner memory)
   const opt = String(raw.opt || "").toLowerCase().replace(/[^a-z-]/g, "").slice(0, 24);
   if (opt) out.opt = opt; // preserve options-EOD bucket (rec.opt, worker-written)
+  const sent = String(raw.sent || "").toLowerCase();
+  if (sent === "sent-pos" || sent === "sent-neg" || sent === "sent-mixed") out.sent = sent; // news-sentiment bucket
   // Provenance: live-forward (issued before outcome) vs replay/worker-replay.
   // Existing records without src stay unknown — never relabelled as live.
   const src = String(raw.src || "").toLowerCase();
@@ -517,7 +519,7 @@ const PAT_FAMILY = { "breakout20": "bull", "bullish-engulfing": "bull", "hammer"
   "strong-bull": "bull", "breakdown20": "bear", "bearish-engulfing": "bear",
   "shooting-star": "bear", "strong-bear": "bear", "doji": "neutral", "inside-bar": "neutral", "none": "neutral" };
 function specKeysOf(r, i, sorted, mode, tf) {
-  const pat = r.pat || null, reg = r.reg || null, ctx = r.ctx || null;
+  const pat = r.pat || null, reg = r.reg || null, ctx = r.ctx || null, sent = r.sent || null;
   const phase = phaseOf(r.t, mode);
   const wd = weekdayKeyOf(r.t, mode);
   const prev = prevKeyOf(sorted, i, tf);
@@ -535,7 +537,7 @@ function specKeysOf(r, i, sorted, mode, tf) {
   const J = (...a) => a.every(Boolean) ? a.join("|") : null;
   return {
     pattern: pat, regime: reg, phase, weekday: wd, prev, inter: J(pat, reg),
-    band, ctx, hour2, hour4, minQ, patFamily: fam, regFamily: regFam,
+    band, ctx, sent, hour2, hour4, minQ, patFamily: fam, regFamily: regFam,
     weekdayGroup: wdGrp, strength, dirStrength: dir + "-" + strength,
     patPhase: J(pat, phase), regPhase: J(reg, phase), patWeekday: J(pat, wd),
     regWeekday: J(reg, wd), prevReg: J(prev, reg), prevPat: J(prev, pat),
@@ -596,12 +598,18 @@ function ensembleStats(sorted, mode, tf) {
       if (Object.keys(out).length) specStats[name] = out;
     }
   }
-  if (eligN < 200) return { ensemble: null, info: { acc: null, ungatedAcc: null, n: eligN, specialists: names.length, active, on: false } };
+  const LABELS = { pattern:'Candle pattern', regime:'Market type', phase:'Session phase', weekday:'Weekday', prev:'Previous candle', inter:'Pattern × market type', band:'Confidence band', ctx:'Market context', sent:'News sentiment', hour2:'Time of day', patFamily:'Pattern family', regFamily:'Trend/range', strength:'Signal strength' };
+  const topSpecialists = names.map((name) => { const sh = specHit[name];
+      return { name, label: LABELS[name] || name, weight: weights[name] || 0,
+        acc: sh.n ? round1(sh.hits / sh.n * 100) : null, n: sh.n }; })
+    .filter((x) => x.weight > 0 && x.n >= 50)
+    .sort((a, b) => b.weight - a.weight).slice(0, 5);
+  if (eligN < 200) return { ensemble: null, info: { acc: null, ungatedAcc: null, n: eligN, specialists: names.length, active, on: false, topSpecialists } };
   const acc = round1(ensHits / eligN * 100);
   const ungatedAcc = round1(champHits / eligN * 100);
-  const info = { acc, ungatedAcc, n: eligN, specialists: names.length, active, on: acc > ungatedAcc + 1 };
+  const info = { acc, ungatedAcc, n: eligN, specialists: names.length, active, on: acc > ungatedAcc + 1, topSpecialists };
   if (!info.on) return { ensemble: null, info };
-  return { ensemble: { acc, ungatedAcc, n: eligN, weights, specStats, specialists: names.length, active }, info };
+  return { ensemble: { acc, ungatedAcc, n: eligN, weights, specStats, specialists: names.length, active, topSpecialists }, info };
 }
 
 function calibStats(sorted) {
