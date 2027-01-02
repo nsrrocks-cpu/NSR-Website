@@ -517,9 +517,9 @@ t('worker watchlist not truncated; env lanes union with expanded default', () =>
 });
 
 // Ensemble v2: 37 specialists, walk-forward, ON only if >1pp better
-t('ensemble: 42 specialists defined (38 + vol/volReg/volPat/prev2)', () => {
+t('ensemble: 60 specialists defined (42 + 18 momentum/sentiment/vol combos)', () => {
   const keys = F.specKeysOf({ t: Date.UTC(2027,0,4,4,0), p: 0.56, pat: 'hammer', reg: 'bulltrend', ctx: 'neutral' }, 0, [], 'stock', '5m');
-  assert.strictEqual(Object.keys(keys).length, 42);
+  assert.strictEqual(Object.keys(keys).length, 60);
   assert.strictEqual(keys.patFamily, 'bull');
   assert.strictEqual(keys.inter, 'hammer|bulltrend');
 });
@@ -534,7 +534,9 @@ t('ensemble: pattern signal team beats champion and turns ON', () => {
   const out = F.ensembleStats(recs, 'stock', '5m');
   assert.ok(out.info.acc > out.info.ungatedAcc + 1, JSON.stringify(out.info));
   assert.ok(out.ensemble && out.ensemble.specStats.pattern, 'specStats shipped');
-  assert.strictEqual(out.info.specialists, 42);
+  assert.strictEqual(out.info.specialists, 60);
+  assert.ok(out.info.evolution && out.info.evolution.challengersTested >= 8, 'recursive evolution challengers tested');
+  assert.ok(Array.isArray(out.info.evolution.retired), 'retired specialists reported');
 });
 t('ensemble: noise stays OFF but info reports honestly', () => {
   const recs = []; let seed = 123456789;
@@ -592,20 +594,20 @@ t('cleanRecord keeps valid sentiment bucket only', () => {
 });
 
 // 109x speed shards (2027-01-02)
-t('speed universe: 864 unique symbols, 5295 lanes, >109x realised estimate', () => {
-  assert.strictEqual(W.SPEED_SYMBOLS.length, 864);
-  assert.strictEqual(new Set(W.SPEED_SYMBOLS).size, 864, 'no duplicate symbol = no recounted candle');
+t('speed universe: 1464 unique symbols, 14737 lanes, >200x realised estimate', () => {
+  assert.strictEqual(W.SPEED_SYMBOLS.length, 1464);
+  assert.strictEqual(new Set(W.SPEED_SYMBOLS).size, 1464, 'no duplicate symbol = no recounted candle');
   const lph = W.speedLessonsPerHour();
-  assert.strictEqual(lph.lanes, 5295);
-  assert.ok(lph.realisedEstimate >= 109 * 334, 'realised estimate ' + lph.realisedEstimate + ' >= 36406');
-  assert.ok(lph.multipleVs334 >= 109);
+  assert.strictEqual(lph.lanes, 14737);
+  assert.ok(lph.realisedEstimate >= 200 * 334, 'realised estimate ' + lph.realisedEstimate);
+  assert.ok(lph.multipleVs334 >= 200);
   // primary symbols learn only uncovered timeframes in speed shards
-  assert.deepStrictEqual(W.speedTfsFor('BTCUSDT'), ['2m', '3m', '10m']);
-  assert.deepStrictEqual(W.speedTfsFor('ZECUSDT'), ['1m', '2m', '3m', '5m', '10m', '15m']);
+  assert.deepStrictEqual(W.speedTfsFor('BTCUSDT'), ['2m', '3m', '4m', '10m', '20m', '30m']);
+  assert.deepStrictEqual(W.speedTfsFor('ZECUSDT'), ['1m', '2m', '3m', '4m', '5m', '10m', '15m', '20m', '30m', '1h']);
   // shard sizes bounded for subrequest budget
   const counts = {};
   W.SPEED_SYMBOLS.forEach((s) => { counts[W.speedShardOf(s)] = (counts[W.speedShardOf(s)] || 0) + 1; });
-  assert.ok(Math.max(...Object.values(counts)) <= 19);
+  assert.ok(Math.max(...Object.values(counts)) <= 32, 'shard size ' + Math.max(...Object.values(counts)));
   // worker/api shard hash agree (packed read finds the right shard)
   for (const s of ['BTCUSDT', 'ZECUSDT', 'BANANATRY', 'ETHUSDC']) {
     assert.strictEqual(W.speedShardOf(s), F.speedShardOf(s));

@@ -3865,7 +3865,20 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp, volNow) {
       bandPhase: JE(bandKeyE, phKeyE), weekdayPhase: JE(wdKeyE, phKeyE), ctxReg: null, ctxPat: null,
       prevWeekday: JE(prevKeyE, wdKeyE), bandWeekday: JE(bandKeyE, wdKeyE), famReg: JE(famE, regKeyE),
       famPhase: JE(famE, phKeyE), prevBand: JE(prevKeyE, bandKeyE), ctxPhase: null, ctxWeekday: null,
-      famBand: JE(famE, bandKeyE), vol: volNow || null, volReg: JE(volNow, regKeyE), volPat: JE(volNow, patKeyE), prev2: null
+      famBand: JE(famE, bandKeyE), vol: volNow || null, volReg: JE(volNow, regKeyE), volPat: JE(volNow, patKeyE), prev2: null,
+      sentReg: JE((S.newsSentiment && S.newsSentiment.bucket) || null, regKeyE),
+      sentPat: JE((S.newsSentiment && S.newsSentiment.bucket) || null, patKeyE),
+      sentPhase: JE((S.newsSentiment && S.newsSentiment.bucket) || null, phKeyE),
+      volPhase: JE(volNow, phKeyE), volBand: JE(volNow, bandKeyE),
+      volSent: JE(volNow, (S.newsSentiment && S.newsSentiment.bucket) || null),
+      ctxSent: null, prevVol: JE(prevKeyE, volNow),
+      prevSent: JE(prevKeyE, (S.newsSentiment && S.newsSentiment.bucket) || null),
+      famVol: JE(famE, volNow), strengthVol: JE(strengthE, volNow),
+      dirVol: JE((base >= 0.5 ? 'up' : 'down'), volNow),
+      hourReg: JE('h' + Math.floor(hrE / 2), regKeyE),
+      hourPat: JE('h' + Math.floor(hrE / 2), patKeyE),
+      minReg: JE('mq' + Math.floor(minE / 15), regKeyE),
+      prev3: null, patPrev2: null, regPrev2: null
     };
     var wSumE = 0, pSumE = 0, votersE = 0;
     var specVotesE = [];

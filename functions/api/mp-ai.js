@@ -550,7 +550,15 @@ function specKeysOf(r, i, sorted, mode, tf) {
     ctxPat: J(ctx, pat), prevWeekday: J(prev, wd), bandWeekday: J(band, wd),
     famReg: J(fam, reg), famPhase: J(fam, phase), prevBand: J(prev, band),
     ctxPhase: J(ctx, phase), ctxWeekday: J(ctx, wd), famBand: J(fam, band),
-    vol, volReg: J(vol, reg), volPat: J(vol, pat), prev2
+    vol, volReg: J(vol, reg), volPat: J(vol, pat), prev2,
+    sentReg: J(sent, reg), sentPat: J(sent, pat), sentPhase: J(sent, phase),
+    volPhase: J(vol, phase), volBand: J(vol, band), volSent: J(vol, sent),
+    ctxSent: J(ctx, sent), prevVol: J(prev, vol), prevSent: J(prev, sent),
+    famVol: J(fam, vol), strengthVol: J(strength, vol), dirVol: J(dir, vol),
+    hourReg: J(hour2, reg), hourPat: J(hour2, pat), minReg: J(minQ, reg),
+    prev3: i >= 3 && sorted[i - 1] && sorted[i - 2] && sorted[i - 3]
+      ? "streak3-" + (sorted[i - 1].y ? "u" : "d") + (sorted[i - 2].y ? "u" : "d") + (sorted[i - 3].y ? "u" : "d") : null,
+    patPrev2: J(pat, prev2), regPrev2: J(reg, prev2)
   };
 }
 function ensembleStats(sorted, mode, tf) {
@@ -558,12 +566,14 @@ function ensembleStats(sorted, mode, tf) {
   const buckets = {}; const specHit = {};
   names.forEach((name) => { buckets[name] = {}; specHit[name] = { n: 0, hits: 0 }; });
   let eligN = 0, champHits = 0, ensHits = 0, seenUp = 0;
+  const voteRows = []; // per eligible record: champion p, outcome, specialist votes (for recursive evolution)
   for (let i = 0; i < sorted.length; i++) {
     const r = sorted[i];
     const keys = specKeysOf(r, i, sorted, mode, tf);
     if (i >= 200) {
       const baseUp = seenUp / i;
       let wSum = 2, pSum = 2 * r.p; // champion vote, weight 2
+      const rowVotes = [];
       for (const name of names) {
         const k = keys[name]; if (!k) continue;
         const b = buckets[name][k]; if (!b || b.n < 20) continue;
@@ -573,8 +583,10 @@ function ensembleStats(sorted, mode, tf) {
         if (w <= 0) continue;
         const vote = (b.up + baseUp * 30) / (b.n + 30);
         wSum += w; pSum += w * vote;
+        rowVotes.push({ name, w, vote });
       }
       const ensP = pSum / wSum;
+      voteRows.push({ p: r.p, y: r.y, votes: rowVotes });
       eligN += 1;
       if ((r.p >= 0.5 ? 1 : 0) === r.y) champHits += 1;
       if ((ensP >= 0.5 ? 1 : 0) === r.y) ensHits += 1;
@@ -609,12 +621,76 @@ function ensembleStats(sorted, mode, tf) {
         acc: sh.n ? round1(sh.hits / sh.n * 100) : null, n: sh.n }; })
     .filter((x) => x.weight > 0 && x.n >= 50)
     .sort((a, b) => b.weight - a.weight).slice(0, 5);
-  if (eligN < 200) return { ensemble: null, info: { acc: null, ungatedAcc: null, n: eligN, specialists: names.length, active, on: false, topSpecialists } };
+  /* Recursive self-improvement (2027-01-02 night, user request):
+   * the team evaluates its own errors and breeds challenger configs
+   * (top-K specialist subsets, weight exponents, champion weight),
+   * walk-forward validates each on the same prior-only vote rows,
+   * mutates the winner for 3 generations, promotes only if it beats
+   * the current ensemble by >0.5pp, and retires specialists whose
+   * measured accuracy is <48% on 100+ judged calls. Runs on every
+   * read with the newest records, so the loop repeats every minute
+   * the page/worker asks — validated only, never fake. */
+  const retired = names.filter((name) => specHit[name].n >= 100 && specHit[name].hits / specHit[name].n < 0.48);
+  const evalCfg = (cfg) => {
+    let hits = 0;
+    const allowed = cfg.topK ? new Set(topSpecialistsAll.slice(0, cfg.topK).map((x) => x.name)) : null;
+    for (const row of voteRows) {
+      let wSum = cfg.champW, pSum = cfg.champW * row.p;
+      for (const v of row.votes) {
+        if (allowed && !allowed.has(v.name)) continue;
+        if (retired.includes(v.name)) continue;
+        const w = Math.pow(v.w, cfg.exp);
+        wSum += w; pSum += w * v.vote;
+      }
+      if (((pSum / wSum) >= 0.5 ? 1 : 0) === row.y) hits += 1;
+    }
+    return voteRows.length ? hits / voteRows.length * 100 : 0;
+  };
+  const topSpecialistsAll = names.map((name) => ({ name, weight: weights[name] || 0 }))
+    .filter((x) => x.weight > 0).sort((a, b) => b.weight - a.weight);
+  let evolution = null;
+  if (eligN >= 200) {
+    let championCfg = { topK: 0, exp: 1, champW: 2 };
+    let championAcc = evalCfg(championCfg);
+    const generations = [];
+    for (let gen = 1; gen <= 3; gen++) {
+      const challengers = [
+        { topK: 5, exp: championCfg.exp, champW: championCfg.champW },
+        { topK: 10, exp: championCfg.exp, champW: championCfg.champW },
+        { topK: 20, exp: championCfg.exp, champW: championCfg.champW },
+        { topK: championCfg.topK, exp: 0.5, champW: championCfg.champW },
+        { topK: championCfg.topK, exp: 2, champW: championCfg.champW },
+        { topK: championCfg.topK, exp: championCfg.exp, champW: 1 },
+        { topK: championCfg.topK, exp: championCfg.exp, champW: 4 },
+        { topK: 0, exp: 1, champW: 2 }
+      ];
+      let best = null;
+      for (const c of challengers) {
+        const acc = evalCfg(c);
+        if (!best || acc > best.acc) best = { cfg: c, acc };
+      }
+      generations.push({ gen, challengers: challengers.length,
+        bestAcc: round1(best.acc), championAcc: round1(championAcc) });
+      if (best.acc > championAcc + 0.5) { championCfg = best.cfg; championAcc = best.acc; }
+      else break;
+    }
+    const baseEnsAcc = eligN ? ensHits / eligN * 100 : 0;
+    evolution = { generations, promoted: championAcc > baseEnsAcc + 0.5,
+      config: championCfg, acc: round1(championAcc), baseEnsAcc: round1(baseEnsAcc),
+      retired, challengersTested: generations.reduce((a, g) => a + g.challengers, 0) };
+    if (evolution.promoted && championCfg.topK) {
+      const keep = new Set(topSpecialistsAll.slice(0, championCfg.topK).map((x) => x.name));
+      for (const name of names) if (!keep.has(name)) { weights[name] = 0; delete specStats[name]; }
+      active = keep.size;
+    }
+    for (const name of retired) { weights[name] = 0; delete specStats[name]; }
+  }
+  if (eligN < 200) return { ensemble: null, info: { acc: null, ungatedAcc: null, n: eligN, specialists: names.length, active, on: false, topSpecialists, evolution } };
   const acc = round1(ensHits / eligN * 100);
   const ungatedAcc = round1(champHits / eligN * 100);
-  const info = { acc, ungatedAcc, n: eligN, specialists: names.length, active, on: acc > ungatedAcc + 1, topSpecialists };
+  const info = { acc, ungatedAcc, n: eligN, specialists: names.length, active, on: acc > ungatedAcc + 1, topSpecialists, evolution };
   if (!info.on) return { ensemble: null, info };
-  return { ensemble: { acc, ungatedAcc, n: eligN, weights, specStats, specialists: names.length, active, topSpecialists }, info };
+  return { ensemble: { acc, ungatedAcc, n: eligN, weights, specStats, specialists: names.length, active, topSpecialists, evolution }, info };
 }
 
 function calibStats(sorted) {
