@@ -286,28 +286,29 @@ async function fetchCandles(yahooSymbol, tf) {
  * Yahoo BTC-USD is an aggregated quote that can differ from the traded
  * BTCUSDT pair the page shows, so Binance is primary for crypto learning
  * and Yahoo stays the fallback if Binance is unreachable. */
-async function fetchBinanceCandles(symbol, tf) {
+async function fetchBinanceCandles(symbol, tf, deep) {
   const interval = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d" }[tf] || "15m";
-  // Deeper + parallel: pages fetched at once with computed endTime
-  // offsets (was 3 sequential pages). 1m: 10k candles (~7d), 5m: 8k
-  // (~28d), 15m: 6k (~62d), 1h: 4k (~167d) of unique old lessons.
-  const pages = { "1m": 10, "5m": 8, "15m": 6, "1h": 4, "4h": 4, "1d": 4 }[tf] || 6;
-  const tfMs = TF_MS[tf] || 900000;
+  // Sequential pages (parallel pages live-failed every crypto lane:
+  // Binance rate-limits bursts from the Worker). Deep visits paginate
+  // 4k candles; routine 1m visits fetch only the latest page — the new
+  // lesson is the newest closed candle, old ones are already frozen.
+  const pages = deep ? 4 : 1;
   let lastErr = null;
   for (const host of ["api.binance.com", "data-api.binance.vision"]) {
     try {
-      const nowMs = Date.now();
-      const pageRows = await Promise.all(Array.from({ length: pages }, async (_, page) => {
-        const endTime = nowMs - page * 1000 * tfMs;
+      const byT = new Map();
+      let endTime = null;
+      for (let page = 0; page < pages; page++) {
         const url = "https://" + host + "/api/v3/klines?symbol=" + encodeURIComponent(symbol) +
-          "&interval=" + interval + "&limit=1000&endTime=" + endTime;
+          "&interval=" + interval + "&limit=1000" + (endTime ? "&endTime=" + endTime : "");
         const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { "Accept": "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
         if (!res.ok) throw new Error("Binance HTTP " + res.status);
         const rows = await res.json();
-        return Array.isArray(rows) ? rows : [];
-      }));
-      const byT = new Map();
-      for (const rows of pageRows) for (const r of rows) byT.set(r[0], { t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] });
+        if (!Array.isArray(rows) || !rows.length) break;
+        for (const r of rows) byT.set(r[0], { t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] });
+        endTime = rows[0][0] - 1;
+        if (rows.length < 1000) break;
+      }
       const candles = Array.from(byT.values()).filter((c) => isFinite(c.c) && c.c > 0).sort((a, b) => a.t - b.t);
       if (candles.length < 60) throw new Error("Binance too few candles");
       return candles;
@@ -316,9 +317,16 @@ async function fetchBinanceCandles(symbol, tf) {
   throw lastErr || new Error("Binance fetch failed");
 }
 
-async function fetchItemCandles(item) {
+async function fetchItemCandles(item, nowMs) {
+  // Deep history on a staggered 15-minute cadence per lane; routine
+  // 1m visits fetch a short window (new lesson only, faster + lighter).
+  let hash = 0;
+  const key = item.mode + ":" + item.symbol + ":" + item.tf;
+  for (const ch of key) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const minute = new Date(nowMs || Date.now()).getMinutes();
+  const deep = item.tf !== "1m" || minute % 15 === hash % 15;
   if (item.mode === "crypto") {
-    try { return await fetchBinanceCandles(item.symbol, item.tf); }
+    try { return await fetchBinanceCandles(item.symbol, item.tf, deep); }
     catch { return fetchCandles(item.yahoo, item.tf); }
   }
   return fetchCandles(item.yahoo, item.tf);
@@ -916,7 +924,7 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
 }
 
 async function learnOne(env, item, nowMs, ctxHistory) {
-  const candles = await fetchItemCandles(item);
+  const candles = await fetchItemCandles(item, nowMs);
   const main = await learnFromCandles(env, item, candles, nowMs, ctxHistory);
   // Extra unique lessons from the SAME fetch (no extra source calls):
   // 15m -> 1h aggregate, 1h -> 4h + 1d aggregates. Direct 1h lanes
@@ -1350,7 +1358,7 @@ export default {
         // Data sources panel reads these; trimming them made it always blank.
         lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added,
           results: Array.isArray(lastRun.results) ? lastRun.results.map((r) => ({
-            symbol: r.symbol, tf: r.tf, total: r.total || null,
+            symbol: r.symbol, tf: r.tf, total: r.total || null, error: r.error || null,
             hitRate: r.hitRate != null ? r.hitRate : null, byPattern: r.byPattern || null })) : [],
           context: lastRun.context || null } : null
       });
