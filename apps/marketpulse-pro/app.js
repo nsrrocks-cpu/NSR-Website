@@ -1149,7 +1149,9 @@ function computeChances(candles, ind, scores, ai) {
       if (mem) {
         var patNow = workerPatternAt(candles, lastIdx);
         var regNow = workerRegimeAt(candles, lastIdx);
-        serverAdj = aiMemoryAdjust(finalP / 100, mem, patNow, regNow);
+        var prevUpNow = (lastIdx > 0 && candles[lastIdx] && candles[lastIdx - 1])
+          ? (candles[lastIdx].c > candles[lastIdx - 1].c ? true : (candles[lastIdx].c < candles[lastIdx - 1].c ? false : null)) : null;
+        serverAdj = aiMemoryAdjust(finalP / 100, mem, patNow, regNow, prevUpNow);
         if (serverAdj.applied) finalP = serverAdj.p * 100;
         out.memory = {
           n: mem.n || 0, applied: !!serverAdj.applied, adjPp: serverAdj.adjPp || 0,
@@ -3658,7 +3660,7 @@ function workerPatternAt(candles, i) {
   if (c.c < c.o && body / range > 0.7) return 'strong-bear';
   return 'none';
 }
-function aiMemoryAdjust(p, mem, pattern, regime) {
+function aiMemoryAdjust(p, mem, pattern, regime, prevUp) {
   var base = clamp(p == null ? 0.5 : p, 0.02, 0.98);
   if (!mem || !(mem.n >= 16)) return { p: base, applied: false, adjPp: 0, note: '', bucket: null, gateBlocked: false, blendApplied: false, interApplied: false };
   var n = mem.n | 0, adj = 0, parts = [];
@@ -3763,7 +3765,48 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
       }
     }
   }
-  adj = clamp(adj, (blendApplied || interApplied || phaseApplied) ? -0.13 : -0.05, (blendApplied || interApplied || phaseApplied) ? 0.13 : 0.05);
+  // Round 6 challengers: previous-candle outcome, weekday and
+  // confidence-band calibration. Each applies ONLY when the server
+  // walk-forward validation on this symbol beat ungated by >1pp
+  // (mem.prevBlend / weekdayBlend / bandBlend non-null); otherwise the
+  // lean is untouched. Plain-English notes, capped like phase blend.
+  var round6Applied = false;
+  if (mem.baseUp != null && isFinite(mem.baseUp)) {
+    if (mem.prevBlend && mem.prevStats && prevUp != null) {
+      var pvStat = mem.prevStats[prevUp ? 'prev-up' : 'prev-down'] || null;
+      if (pvStat && pvStat.n >= 30 && pvStat.upPct != null) {
+        var pvAdj = clamp(((pvStat.upPct - mem.baseUp) / 100) * 0.6 * (pvStat.n / (pvStat.n + 30)), -0.05, 0.05);
+        if (Math.abs(pvAdj) >= 0.001) {
+          adj += pvAdj; round6Applied = true;
+          parts.push('previous-candle lean from past results, checked on old data (' + (pvAdj >= 0 ? '+' : '') + (pvAdj * 100).toFixed(1) + ' points)');
+        }
+      }
+    }
+    if (mem.weekdayBlend && mem.weekdayStats) {
+      var wdKey = 'wd' + (S.mode === 'crypto' ? new Date().getUTCDay() : istParts(Date.now()).wd);
+      var wdStat = mem.weekdayStats[wdKey] || null;
+      if (wdStat && wdStat.n >= 30 && wdStat.upPct != null) {
+        var wdAdj = clamp(((wdStat.upPct - mem.baseUp) / 100) * 0.6 * (wdStat.n / (wdStat.n + 30)), -0.05, 0.05);
+        if (Math.abs(wdAdj) >= 0.001) {
+          adj += wdAdj; round6Applied = true;
+          parts.push('weekday lean from past results, checked on old data (' + (wdAdj >= 0 ? '+' : '') + (wdAdj * 100).toFixed(1) + ' points)');
+        }
+      }
+    }
+  }
+  if (mem.bandBlend && mem.bandStats) {
+    var bdKey = base < 0.45 ? 'b35' : base < 0.5 ? 'b45' : base < 0.55 ? 'b50' : 'b55';
+    var bdStat = mem.bandStats[bdKey] || null;
+    if (bdStat && bdStat.n >= 30 && bdStat.upPct != null && bdStat.avgP != null) {
+      var bdAdj = clamp(((bdStat.upPct - bdStat.avgP) / 100) * 0.6 * (bdStat.n / (bdStat.n + 30)), -0.05, 0.05);
+      if (Math.abs(bdAdj) >= 0.001) {
+        adj += bdAdj; round6Applied = true;
+        parts.push('confidence check from past results, checked on old data (' + (bdAdj >= 0 ? '+' : '') + (bdAdj * 100).toFixed(1) + ' points)');
+      }
+    }
+  }
+  var validatedApplied = blendApplied || interApplied || phaseApplied || round6Applied;
+  adj = clamp(adj, validatedApplied ? -0.13 : -0.05, validatedApplied ? 0.13 : 0.05);
   var applied = Math.abs(adj) >= 0.002;
   var pOut = clamp(base + (applied ? adj : 0), 0.03, 0.97);
   // Recent-drift shrink: poor last-20 form (<45%) means regime may have
@@ -3822,7 +3865,7 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
       gateBlocked = true; gateAcc = (mem.acc != null && isFinite(mem.acc)) ? mem.acc : null;
       gateNote = 'past calls right only ' + mem.acc + '% of ' + n + ' — smaller size';
     }
-    if (gateBlocked && !blendApplied && !interApplied) { // validated blend lean must not be shrunk away
+    if (gateBlocked && !validatedApplied) { // validated blend lean (incl. phase/round-6) must not be shrunk away
       pOut = clamp(0.5 + (pOut - 0.5) * 0.5, 0.03, 0.97);
       applied = true;
       parts.push(gateNote);

@@ -424,6 +424,46 @@ t('phaseBlendStats: enables only when walk-forward beats ungated >1pp', () => {
   assert.strictEqual(F.phaseBlendStats(flat,'stock'),null);
 });
 
+// Round 6 challengers: prev-candle / weekday / confidence-band, validated only
+t('prevBlendStats: mean-reversion signal enables, flat stays null, gap excluded', () => {
+  const recs = []; const t0 = Date.UTC(2026, 11, 1, 4, 0);
+  for (let i = 0; i < 800; i++) recs.push({ t: t0 + i * 300000, p: 0.52, y: i % 2 });
+  const r = F.prevBlendStats(recs, '5m');
+  assert(r && r.acc > r.ungatedAcc + 1, JSON.stringify(r));
+  const flat = []; for (let i = 0; i < 800; i++) flat.push({ t: t0 + i * 300000, p: 0.55, y: 1 });
+  assert.strictEqual(F.prevBlendStats(flat, '5m'), null);
+  assert.strictEqual(F.prevKeyOf([{ t: 0, y: 1 }, { t: 3600000, y: 0 }], 1, '5m'), null);
+  assert.strictEqual(F.prevKeyOf([{ t: 0, y: 1 }, { t: 300000, y: 0 }], 1, '5m'), 'prev-up');
+});
+t('weekdayBlendStats + bandBlendStats: validated only', () => {
+  const recs = []; const t0 = Date.UTC(2026, 10, 2, 4, 0);
+  for (let w = 0; w < 30; w++) for (let d = 0; d < 5; d++) for (let i = 0; i < 10; i++)
+    recs.push({ t: t0 + (w * 7 + d) * 86400000 + i * 300000, p: 0.45, y: d === 0 ? 1 : 0 });
+  const r = F.weekdayBlendStats(recs, 'stock');
+  assert(r && r.acc > r.ungatedAcc + 1, JSON.stringify(r));
+  const band = []; const t1 = Date.UTC(2026, 11, 1, 4, 0);
+  for (let i = 0; i < 800; i++) band.push({ t: t1 + i * 300000, p: i % 2 ? 0.54 : 0.46, y: i % 2 ? 0 : 1 });
+  const b = F.bandBlendStats(band);
+  assert(b && b.acc > b.ungatedAcc + 1, JSON.stringify(b));
+  assert.strictEqual(F.bandKeyOf(0.44), 'b35'); assert.strictEqual(F.bandKeyOf(0.52), 'b50');
+});
+t('page round-6: validated prev lean applies, unvalidated does not; phase lean not gate-shrunk', () => {
+  const mem = { n: 1200, acc: 47, auc: 0.46, calBias: 0, baseUp: 50, recent: { n: 20, acc: 55 },
+    patternStats: {}, regimeStats: {}, prevBlend: { acc: 52, ungatedAcc: 47, n: 900 },
+    prevStats: { 'prev-up': { n: 500, up: 200, upPct: 40 } } };
+  const out = MP.aiMemoryAdjust(0.55, mem, 'none', 'range', true);
+  assert.ok(out.p < 0.55, 'prev-up mean-reversion lean down: ' + out.p);
+  const out2 = MP.aiMemoryAdjust(0.55, { ...mem, prevBlend: null }, 'none', 'range', true);
+  assert.ok(!/previous-candle/.test(out2.note), 'unvalidated prev blend ignored');
+  const ph = { n: 300, up: 180, upPct: 60 };
+  const mem3 = { n: 1200, acc: 47, auc: 0.46, calBias: 0, baseUp: 50, recent: { n: 20, acc: 55 },
+    patternStats: {}, regimeStats: { range: { n: 200, up: 100, upPct: 50, acc: 43 } },
+    phaseBlend: { acc: 52, ungatedAcc: 47, n: 900 },
+    phaseStats: { open: ph, mid: ph, close: ph, 'mcx-morning': ph, 'mcx-evening': ph, utc0: ph, utc1: ph, utc2: ph, utc3: ph } };
+  const out3 = MP.aiMemoryAdjust(0.55, mem3, 'none', 'range', null);
+  assert.ok(out3.p > 0.55, 'phase lean survives gate shrink: ' + out3.p);
+});
+
 (async () => {
   const mkReq = (body, headers) => ({
     headers: { get: (h) => (headers || {})[h.toLowerCase()] || null },
