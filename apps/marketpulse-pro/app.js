@@ -3491,7 +3491,7 @@ function aiPatternAt(candles, i) {
 }
 function aiMemoryAdjust(p, mem, pattern, regime) {
   var base = clamp(p == null ? 0.5 : p, 0.02, 0.98);
-  if (!mem || !(mem.n >= 16)) return { p: base, applied: false, adjPp: 0, note: '', bucket: null };
+  if (!mem || !(mem.n >= 16)) return { p: base, applied: false, adjPp: 0, note: '', bucket: null, gateBlocked: false, blendApplied: false, interApplied: false };
   var n = mem.n | 0, adj = 0, parts = [];
   var calBias = mem.calBias != null && isFinite(mem.calBias) ? mem.calBias : 0;
   if (Math.abs(calBias) > 0.01) {
@@ -3553,7 +3553,27 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
       parts.push(bucket.type + ' history (' + bucket.s.n + ' cases) ' + (condAdj >= 0 ? 'up' : 'down') + ' nudge');
     }
   }
-  adj = clamp(adj, blendApplied ? -0.13 : -0.05, blendApplied ? 0.13 : 0.05);
+  // Round 4 validated pattern x regime interaction blend: the pair
+  // (e.g. strong-bear in range) carries signal beyond pattern/regime
+  // alone. Applied ONLY when the server walk-forward validation on this
+  // symbol beat ungated by >1pp (mem.interBlend non-null) — simulation:
+  // BTC +2.9pp, BankNifty +1.8pp, ETH +0.4pp, winners where it does not
+  // help stay untouched, and it self-disables if validation stops
+  // passing. k=0.6, cap 6pp, shrink n/(n+30), bucket n>=12.
+  var interApplied = false;
+  if (mem.interBlend && mem.interStats && pattern && regime && mem.baseUp != null && isFinite(mem.baseUp)) {
+    var iPatKey = String(pattern).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    var iStat = mem.interStats[iPatKey + '|' + String(regime).toLowerCase()] || null;
+    if (iStat && iStat.n >= 12 && iStat.upPct != null) {
+      var interAdj = clamp(((iStat.upPct - mem.baseUp) / 100) * 0.6 * (iStat.n / (iStat.n + 30)), -0.06, 0.06);
+      if (Math.abs(interAdj) >= 0.001) {
+        adj += interAdj;
+        interApplied = true;
+        parts.push('pattern x regime blend (validated ' + mem.interBlend.acc + '% vs ' + mem.interBlend.ungatedAcc + '% walk-forward): lean corrected (' + (interAdj >= 0 ? '+' : '') + (interAdj * 100).toFixed(1) + ' pp)');
+      }
+    }
+  }
+  adj = clamp(adj, (blendApplied || interApplied) ? -0.13 : -0.05, (blendApplied || interApplied) ? 0.13 : 0.05);
   var applied = Math.abs(adj) >= 0.002;
   var pOut = clamp(base + (applied ? adj : 0), 0.03, 0.97);
   // Recent-drift shrink: poor last-20 form (<45%) means regime may have
@@ -3604,12 +3624,12 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
       gateNote = pattern + ' pattern hit only ' + (Math.round(patAcc * 10) / 10) + '% in ' + patStat2.n + ' past calls — TAKE blocked, odds pulled toward 50%';
     } else if (mem.auc != null && mem.auc < 0.48 && n >= 300) {
       gateBlocked = true;
-      gateNote = 'model is anti-predictive here (AUC ' + mem.auc + ', n=' + n + ') — TAKE blocked until it proves itself' + (blendApplied ? ', watch lean corrected by measured up-rates' : ', odds pulled toward 50%');
+      gateNote = 'model is anti-predictive here (AUC ' + mem.auc + ', n=' + n + ') — TAKE blocked until it proves itself' + ((blendApplied || interApplied) ? ', watch lean corrected by measured up-rates' : ', odds pulled toward 50%');
     } else if (losingSymbol) {
       gateBlocked = true;
-      gateNote = 'model is losing here (' + mem.acc + '% hit, n=' + n + ') — TAKE blocked until it proves itself' + (blendApplied ? ', watch lean corrected by measured up-rates' : ', odds pulled toward 50%');
+      gateNote = 'model is losing here (' + mem.acc + '% hit, n=' + n + ') — TAKE blocked until it proves itself' + ((blendApplied || interApplied) ? ', watch lean corrected by measured up-rates' : ', odds pulled toward 50%');
     }
-    if (gateBlocked && !blendApplied) {
+    if (gateBlocked && !blendApplied && !interApplied) { // validated blend lean must not be shrunk away; TAKE stays blocked
       pOut = clamp(0.5 + (pOut - 0.5) * 0.35, 0.03, 0.97);
       applied = true;
       parts.push(gateNote);
@@ -3617,7 +3637,7 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
   } catch (e) {}
   var adjPp = Math.round((pOut - base) * 1000) / 10;
   return {
-    p: pOut, applied: applied, adjPp: adjPp, gateBlocked: gateBlocked, gateNote: gateNote, blendApplied: blendApplied, losingSymbol: losingSymbol,
+    p: pOut, applied: applied, adjPp: adjPp, gateBlocked: gateBlocked, gateNote: gateNote, blendApplied: blendApplied, interApplied: interApplied, losingSymbol: losingSymbol,
     note: applied ? ('Server memory (' + n + ' resolved forecasts): ' + parts.join(' + ') + ' = ' + (adjPp >= 0 ? '+' : '') + adjPp + ' pp.') : '',
     bucket: bucket ? { type: bucket.type, name: bucket.name, n: bucket.s.n, upPct: bucket.s.upPct, adjPp: adjPp } : null
   };

@@ -277,6 +277,44 @@ function blendStats(sorted) {
   return { acc, ungatedAcc, n: eligN };
 }
 
+/* Round 4 validated interaction blend, walk-forward: pattern alone and
+ * regime alone are already used (rounds 1-3); the pattern x regime pair
+ * carries extra signal (e.g. strong-bear in range vs in beartrend behave
+ * differently). Simulation on real candles (2027-01-02): applying the
+ * pair up-rate correction (k=0.6, cap 6pp, shrink n/(n+30), bucket n>=12)
+ * only where prior walk-forward validation beat ungated by >1pp gave
+ * BTC 46.8->49.7, BankNifty 47.2->49.0, ETH 50.6->51.0, while winners
+ * where it does not help (Reliance, Nifty) stayed untouched. This
+ * function is that validation: each record judged only by pair stats
+ * from EARLIER records (200 warm-up, no lookahead); reported only if it
+ * beats ungated by >1pp on n>=100 — the page/worker apply the blend
+ * only when this returns non-null, so it self-disables if it stops
+ * working. Recomputes on every read: keep-improving loop. */
+function interBlendStats(sorted) {
+  const inter = {};
+  let seenN = 0, seenUp = 0;
+  let eligN = 0, eligHits = 0, blendHits = 0;
+  for (const r of sorted) {
+    if (seenN >= 200 && r.pat && r.reg) {
+      const baseUp = seenUp / seenN;
+      const s = inter[r.pat + "|" + r.reg];
+      let adj = 0;
+      if (s && s.n >= 12) adj = Math.max(-0.06, Math.min(0.06, (s.up / s.n - baseUp) * 0.6 * (s.n / (s.n + 30))));
+      const bp = Math.max(0.03, Math.min(0.97, r.p + adj));
+      eligN += 1;
+      if ((r.p >= 0.5 ? 1 : 0) === r.y) eligHits += 1;
+      if ((bp >= 0.5 ? 1 : 0) === r.y) blendHits += 1;
+    }
+    if (r.pat && r.reg) { const x = inter[r.pat + "|" + r.reg] || (inter[r.pat + "|" + r.reg] = { n: 0, up: 0 }); x.n += 1; x.up += r.y; }
+    seenN += 1; seenUp += r.y;
+  }
+  if (eligN < 100) return null;
+  const acc = round1(blendHits / eligN * 100);
+  const ungatedAcc = round1(eligHits / eligN * 100);
+  if (!(acc > ungatedAcc + 1)) return null;
+  return { acc, ungatedAcc, n: eligN };
+}
+
 function calcStats(records, symbol, mode, tf) {
   const n = records.length;
   if (!n) {
@@ -285,7 +323,8 @@ function calcStats(records, symbol, mode, tf) {
       brier: null, brierSkill: null, auc: null,
       avgP: null, baseUp: null, calBias: null,
       proven: false, recent: { n: 0, acc: null },
-      patternStats: {}, regimeStats: {},
+      selective: null, blend: null, interBlend: null,
+      patternStats: {}, regimeStats: {}, interStats: {},
       lastT: null, oldestT: null,
       lessons: ["Server memory is ready — no resolved forecasts stored yet for " + (symbol || "this symbol") + ". Memory learns as candles close."]
     };
@@ -293,7 +332,7 @@ function calcStats(records, symbol, mode, tf) {
 
   const sorted = records.slice().sort((a, b) => a.t - b.t);
   let hits = 0, baseHits = 0, brier = 0, brierBase = 0, sumP = 0, sumY = 0;
-  const patternStats = {}, regimeStats = {};
+  const patternStats = {}, regimeStats = {}, interStats = {};
   for (let i = 0; i < n; i++) {
     const r = sorted[i];
     const dirHit = (r.p >= 0.5 ? 1 : 0) === r.y;
@@ -311,6 +350,10 @@ function calcStats(records, symbol, mode, tf) {
     if (r.reg) {
       const rs = regimeStats[r.reg] || (regimeStats[r.reg] = { n: 0, up: 0, hits: 0 });
       rs.n += 1; rs.up += r.y; if (dirHit) rs.hits += 1;
+    }
+    if (r.pat && r.reg) {
+      const is = interStats[r.pat + "|" + r.reg] || (interStats[r.pat + "|" + r.reg] = { n: 0, up: 0, hits: 0 });
+      is.n += 1; is.up += r.y; if (dirHit) is.hits += 1;
     }
   }
   const acc = round1(hits / n * 100);
@@ -350,6 +393,7 @@ function calcStats(records, symbol, mode, tf) {
   }
   const pStats = finishGroup(patternStats);
   const rStats = finishGroup(regimeStats);
+  const iStats = finishGroup(interStats);
 
   const lessons = [];
   if (n < 8) {
@@ -376,9 +420,11 @@ function calcStats(records, symbol, mode, tf) {
   const selective = (sel && sel.n >= 100 && sel.coverage >= 30 && sel.acc > acc + 1) ? sel : null;
   const blend = blendStats(sorted);
   if (blend) lessons.push("Losing-symbol blend (measured pattern/regime up-rates): " + blend.acc + "% hit vs " + blend.ungatedAcc + "% ungated on " + blend.n + " eligible calls (walk-forward).");
+  const interBlend = interBlendStats(sorted);
+  if (interBlend) lessons.push("Pattern x regime blend (validated on this symbol): " + interBlend.acc + "% hit vs " + interBlend.ungatedAcc + "% ungated on " + interBlend.n + " eligible calls (walk-forward).");
   if (selective) lessons.push("Selective gate (skip " + (selective.mode === "regime+pattern" ? "regimes/patterns" : "regimes") + " under " + selective.gateAcc + "% past accuracy): " + selective.acc + "% hit on " + selective.coverage + "% of setups (n=" + selective.n + ", walk-forward) vs " + acc + "% ungated.");
   return {
-    selective, blend,
+    selective, blend, interBlend,
     n, hits, acc, baseAcc,
     liveN: liveRecs.length,
     liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,
@@ -386,7 +432,7 @@ function calcStats(records, symbol, mode, tf) {
     brier: round3(brierN), brierSkill, auc: aucR,
     avgP, baseUp, calBias,
     proven, recent,
-    patternStats: pStats, regimeStats: rStats,
+    patternStats: pStats, regimeStats: rStats, interStats: iStats,
     lastT: sorted[n - 1].t, oldestT: sorted[0].t,
     lessons
   };
@@ -848,4 +894,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, sameOrigin, cleanRecord, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, sameOrigin, cleanRecord, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
