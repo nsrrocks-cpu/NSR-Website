@@ -3546,11 +3546,15 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
     }
   }
   // Hit-ratio gate (from measured AI data): regimes where past calls hit
-  // under 48% on 100+ cases (e.g. Nifty range 46.2%, BTC range 43%) and
-  // anti-predictive symbols (AUC < 0.48 on 300+, e.g. BTC 15m 0.462) lose
-  // money when called at full strength. Shrink odds hard toward 50 and
-  // block TAKE POSITION there — hit ratio improves by skipping bad setups,
-  // never by faking confidence. Recomputed from live memory every load.
+  // under 48% on 100+ cases (e.g. Nifty range 46.2%, BTC range 43%),
+  // patterns whose accuracy shrunk toward the symbol average is under 48%
+  // on 50+ cases (e.g. Nifty strong-bull 45.8% n=59, shooting-star 46.2%
+  // n=52), and anti-predictive symbols (AUC < 0.48 on 300+, e.g. BTC 15m
+  // 0.462) lose money when called at full strength. Shrink odds hard
+  // toward 50 and block TAKE POSITION there — hit ratio improves by
+  // skipping bad setups, never by faking confidence. Pattern accuracy is
+  // shrunk with a 20-case prior at the symbol hit rate so a small sample
+  // cannot block on noise. Recomputed from live memory every load.
   var gateBlocked = false, gateNote = '';
   try {
     var regStat2 = null;
@@ -3561,9 +3565,21 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
         for (var k2 = 0; k2 < ks2.length; k2++) if (ks2[k2].toLowerCase() === low2) { regStat2 = mem.regimeStats[ks2[k2]]; break; }
       }
     }
+    var patStat2 = null;
+    if (pattern && mem.patternStats) {
+      var patKey2 = String(pattern).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      patStat2 = mem.patternStats[patKey2] || mem.patternStats[pattern] || null;
+    }
+    var patAcc = patStat2 ? (patStat2.acc != null ? patStat2.acc : (patStat2.hits != null && patStat2.n ? patStat2.hits / patStat2.n * 100 : null)) : null;
+    var priorAcc = (mem.acc != null && isFinite(mem.acc)) ? mem.acc : 50;
+    var patShrunkAcc = (patStat2 && patAcc != null && patStat2.n > 0)
+      ? (patAcc * patStat2.n + priorAcc * 20) / (patStat2.n + 20) : null;
     if (regStat2 && regStat2.n >= 100 && regStat2.acc != null && regStat2.acc < 48) {
       gateBlocked = true;
       gateNote = regime + ' regime hit only ' + regStat2.acc + '% in ' + regStat2.n + ' past calls — TAKE blocked, odds pulled toward 50%';
+    } else if (patStat2 && patStat2.n >= 50 && patShrunkAcc != null && patShrunkAcc < 48) {
+      gateBlocked = true;
+      gateNote = pattern + ' pattern hit only ' + (Math.round(patAcc * 10) / 10) + '% in ' + patStat2.n + ' past calls — TAKE blocked, odds pulled toward 50%';
     } else if (mem.auc != null && mem.auc < 0.48 && n >= 300) {
       gateBlocked = true;
       gateNote = 'model is anti-predictive here (AUC ' + mem.auc + ', n=' + n + ') — TAKE blocked, odds pulled toward 50%';
@@ -6681,7 +6697,7 @@ function hitRateLine(main, la, lf, selective) {
   if (la && la.n >= 10) parts.push('AI direction ' + Math.round(la.hits / la.n * 100) + '% (n=' + la.n + ', mostly replay)');
   else parts.push('AI direction still building (n=' + ((la && la.n) || 0) + ')');
   if (lf && lf.n >= 5) parts.push('live-forward ' + Math.round(lf.hits / lf.n * 100) + '% (n=' + lf.n + ')');
-  if (selective && selective.acc != null) parts.push('selective (bad regimes skipped) ' + selective.acc + '% on ' + selective.coverage + '% of setups (n=' + selective.n + ')');
+  if (selective && selective.acc != null) parts.push('selective (' + (selective.mode === 'regime+pattern' ? 'bad regimes/patterns skipped' : 'bad regimes skipped') + ') ' + selective.acc + '% on ' + selective.coverage + '% of setups (n=' + selective.n + ')');
   return parts.join(' · ') + ' — past hit rate, not a guarantee';
 }
 /* "What if I buy/sell NOW?" — enter at the current price (not the trigger):
