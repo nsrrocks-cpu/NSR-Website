@@ -102,7 +102,9 @@ export async function onRequestGet({ request, env }) {
       const firstFetchedAt = sameSession ? (lastGood.fetchedAt || fetchedAt) : fetchedAt;
       try { await kv.put(key, JSON.stringify({ fetchedAt: firstFetchedAt, checkedAt: fetchedAt, bundle })); } catch { /* best-effort */ }
       if (sameSession) {
-        return json(payload(symbol, lastGood.bundle, firstFetchedAt, "kv-cache"), 200, "public, max-age=180");
+        // Serve the just-fetched bundle (parser fixes apply immediately);
+        // only the original fetchedAt is preserved in KV.
+        return json(payload(symbol, bundle, firstFetchedAt, "nse-archive"), 200, "public, max-age=180");
       }
     }
     const res = json(payload(symbol, bundle, fetchedAt, "nse-archive"), 200, "public, max-age=180, s-maxage=1800");
