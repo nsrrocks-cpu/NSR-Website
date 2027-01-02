@@ -24,8 +24,8 @@ import { fetchOptionsEod, optionsBucket } from "./options.js";
 const PREFIX = "mp-ai:v2:";
 const GLOBAL_KEY = PREFIX + "global";
 const LAST_RUN_KEY = "mp-worker:v1:last-run";
-const MAX_RECORDS = 1200; // fast learner: 5x deeper memory per symbol
-const MAX_BATCH = 1200; // records learned per symbol per visit — fills memory to MAX_RECORDS cap (was 600, memory stuck ~600)
+const MAX_RECORDS = 2400; // deeper memory: real older candles backfill (Yahoo 3mo intraday), never recounts
+const MAX_BATCH = 2400; // records learned per symbol per visit — fills memory to MAX_RECORDS cap in one visit
 const MAX_SYMBOLS = 160;
 
 const DEFAULT_WATCHLIST = [
@@ -57,7 +57,12 @@ const DEFAULT_WATCHLIST = [
   { mode: "crypto", symbol: "SOLUSDT", yahoo: "SOL-USD", tf: "15m" },
   { mode: "crypto", symbol: "XRPUSDT", yahoo: "XRP-USD", tf: "15m" },
   { mode: "crypto", symbol: "DOGEUSDT", yahoo: "DOGE-USD", tf: "15m" },
-  { mode: "crypto", symbol: "BNBUSDT", yahoo: "BNB-USD", tf: "15m" }
+  { mode: "crypto", symbol: "BNBUSDT", yahoo: "BNB-USD", tf: "15m" },
+  // 1-minute learning lanes: a new lesson exists every minute here, so
+  // these update at the fastest speed real new data allows.
+  { mode: "stock", symbol: "^NSEI", yahoo: "^NSEI", tf: "1m" },
+  { mode: "stock", symbol: "^NIFTYBANK", yahoo: "^NSEBANK", tf: "1m" },
+  { mode: "crypto", symbol: "BTCUSDT", yahoo: "BTC-USD", tf: "1m" }
 ];
 
 /* Main market websites given to the AI, with the legal way each can be used.
@@ -274,11 +279,11 @@ async function fetchBinanceCandles(symbol, tf) {
   let lastErr = null;
   for (const host of ["api.binance.com", "data-api.binance.vision"]) {
     try {
-      // Paginate two pages (public API, limit 1000/page) so replay keeps
-      // ~2000 candles of experience instead of the last 1000 only.
+      // Paginate three pages (public API, limit 1000/page) so replay keeps
+      // ~3000 candles of real older experience, filling the 2400-record memory.
       const byT = new Map();
       let endTime = null;
-      for (let page = 0; page < 2; page++) {
+      for (let page = 0; page < 3; page++) {
         const url = "https://" + host + "/api/v3/klines?symbol=" + encodeURIComponent(symbol) +
           "&interval=" + interval + "&limit=1000" + (endTime ? "&endTime=" + endTime : "");
         const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { "Accept": "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
@@ -833,10 +838,13 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
       contextChanged = true;
     }
   }
-  // KV quota batching: records are recomputable from candles, so persist a
-  // lane only when >=4 new records landed or in the first quarter-hour.
+  // KV quota batching: records are recomputable from candles, so persist
+  // a lane on backfill bursts (>=20) or in the first 2 minutes of the
+  // hour. With 1-min cron + 32 lanes this keeps writes ~350/day, inside
+  // the free 1,000 writes/day budget; learning compute still runs every
+  // minute and deferred records are recomputed, never lost.
   const minute = new Date(nowMs).getMinutes();
-  const shouldPut = (added > 0 || modelChanged || contextChanged) && (added >= 4 || minute < 15);
+  const shouldPut = (added > 0 || modelChanged || contextChanged) && (added >= 20 || minute < 2);
   if (shouldPut) await kv.put(key, JSON.stringify(state));
   return { key, symbol: item.symbol, tf: item.tf, added, deferred: !shouldPut && added > 0, total: state.records.length, stats: statsFor(state.records), learnedSamples: incoming.learnedSamples || 0 };
 }
@@ -1137,15 +1145,20 @@ async function runLearning(env, now = new Date()) {
     return { ok: false, configured: false, warning: "MP_AI_KV is not bound to this Worker — background learning is prepared but not active. See worker/README.md." };
   }
   const all = parseWatchlist(env);
-  // Fast learner rotation: ~15 symbols per 5-min run — full 29-lane list
-  // cycles in ~10 min (was ~20 with the 24-lane truncation). Fetches run 6-at-a-time in parallel so a run
-  // finishes quickly and never queues behind one slow source. KV writes
-  // still happen only when new records resolve. Market closed is NOT
-  // skipped: historical candles backfill learning from old records,
-  // frozen per timestamp so nothing double-counts.
-  const slot = Math.floor(now.getTime() / 300000);
-  const groups = Math.max(1, Math.ceil(all.length / 15));
-  const watchlist = all.filter((_, i) => i % groups === slot % groups);
+  // Fast learner, full speed: cron every 1 minute, tab open or closed.
+  // A lane is fetched only when a candle of its timeframe has just
+  // closed (1m lanes every run, 5m every 5th minute, 15m every 15th) —
+  // checking faster than the candle would re-read the same candle and
+  // teach nothing new. Learning therefore updates within ~1 minute of
+  // every candle close on every lane (was up to ~10-min cycle), while
+  // Yahoo load stays ~330 req/hr. Fetches run 10-at-a-time in parallel.
+  // Market closed is NOT skipped: historical candles backfill learning
+  // from old records, frozen per timestamp so nothing double-counts.
+  const minuteOfHour = now.getMinutes();
+  const watchlist = all.filter((item) => {
+    const tfMin = Math.max(1, Math.round((TF_MS[item.tf] || 900000) / 60000));
+    return tfMin >= 60 || minuteOfHour % tfMin === 0;
+  });
   let ctxHistory = [];
   try {
     const rawHist = await kv.get(CONTEXT_HISTORY_KEY);
@@ -1167,7 +1180,7 @@ async function runLearning(env, now = new Date()) {
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(6, watchlist.length) }, workerLane));
+  await Promise.all(Array.from({ length: Math.min(10, watchlist.length) }, workerLane));
   // Roll up the global summary once per run, only if something changed.
   const changed = results.filter((r) => r.added > 0);
   // KV quota: global rollup put only in the first 5 minutes of the hour.
@@ -1238,7 +1251,7 @@ export default {
         warning: kv ? undefined : "MP_AI_KV is not bound yet — see worker/README.md.",
         watchlistCount: parseWatchlist(env).length,
         sourcesCount: SOURCES.length,
-        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 15, parallelLanes: 6, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
+        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 32, parallelLanes: 10, cronMinutes: 1, cycleMinutes: 1, backgroundTabClosed: true, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
         // Aggregate hit-rate/context only (no records/positions): the page's
         // Data sources panel reads these; trimming them made it always blank.
         lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added,
