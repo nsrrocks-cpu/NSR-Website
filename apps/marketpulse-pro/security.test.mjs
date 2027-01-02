@@ -21,6 +21,6 @@ const items = parseRss('<rss><channel>' +
   '</channel></rss>');
 assert.strictEqual(items[0].link, '#', 'javascript: link stripped');
 assert.strictEqual(items[1].link, 'https://example.com/a', 'https link kept');
-assert.strictEqual(items[2].link, '#', 'plain http link stripped');
+assert.strictEqual(items[2].link, 'http://example.com/b', 'plain http news link kept (Bing RSS uses http)');
 
 console.log('Security tests PASS (rate limit + news link sanitising)');
