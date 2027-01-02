@@ -309,6 +309,54 @@ t('blend stats: winning symbol reports null (no fake number)', () => {
   assert.strictEqual(st.blend, null);
 });
 
+// ---- hit-ratio round 4: validated pattern x regime interaction blend ----
+t('inter blend: validated symbol lean corrected by pair up-rate', () => {
+  const mem = { n: 1200, acc: 47.1, calBias: 0, baseUp: 50.9, auc: 0.463, recent: { n: 20, acc: 65 },
+    patternStats: { 'strong-bear': { n: 77, up: 49, upPct: 63.6, hits: 28, acc: 36.4 } },
+    regimeStats: { range: { n: 222, up: 119, upPct: 53.6, hits: 95, acc: 42.8 } },
+    interStats: { 'strong-bear|range': { n: 60, up: 42, upPct: 70, hits: 20, acc: 33.3 } },
+    interBlend: { acc: 49.7, ungatedAcc: 46.8, n: 1000 } };
+  const out = MP.aiMemoryAdjust(0.45, mem, 'Strong Bear', 'range');
+  assert.strictEqual(out.interApplied, true);
+  assert.ok(out.p > 0.5, 'pair lean corrected up: ' + out.p);
+  assert.strictEqual(out.gateBlocked, true, 'TAKE still blocked on losing symbol');
+});
+t('inter blend: unvalidated symbol untouched (no fake correction)', () => {
+  const mem = { n: 1200, acc: 51.2, calBias: 0, baseUp: 49.3, auc: 0.501, recent: { n: 20, acc: 55 },
+    patternStats: { 'strong-bear': { n: 65, up: 36, upPct: 55.4, hits: 32, acc: 49.2 } },
+    regimeStats: { bulltrend: { n: 404, up: 194, upPct: 48, hits: 213, acc: 52.7 } },
+    interStats: { 'strong-bear|bulltrend': { n: 60, up: 42, upPct: 70, hits: 20, acc: 33.3 } },
+    interBlend: null };
+  const out = MP.aiMemoryAdjust(0.44, mem, 'Strong Bear', 'bullTrend');
+  assert.strictEqual(out.interApplied, false);
+  assert.strictEqual(out.blendApplied, false);
+});
+t('inter blend: worker helper caps + validation gate', () => {
+  assert.ok(W.interBlendAdj({ n: 60, up: 42 }, 0.509) > 0.03);
+  assert.strictEqual(W.interBlendAdj({ n: 11, up: 11 }, 0.5), 0, 'n<12');
+  assert.ok(W.interBlendAdj({ n: 10000, up: 10000 }, 0) <= 0.06, 'cap 6pp');
+  assert.strictEqual(W.interValidated(99, 40, 60), false, 'n<100');
+  assert.strictEqual(W.interValidated(1000, 468, 497), true, '>1pp');
+  assert.strictEqual(W.interValidated(1000, 468, 478), false, 'exactly 1pp not enough');
+});
+t('inter blend stats: walk-forward validated where pair signal is real', () => {
+  // strong-bear in range: next candle up 2/3, model calls down;
+  // inside-bar in range: down, model calls down (correct).
+  const recs = [];
+  for (let i = 0; i < 900; i++) {
+    if (i % 2 === 0) recs.push({ t: 1700000000000 + i * 900000, p: 0.44, y: i % 6 === 0 ? 0 : 1, b: 0.5, pat: 'strong-bear', reg: 'range' });
+    else recs.push({ t: 1700000000000 + i * 900000, p: 0.44, y: 0, b: 0.5, pat: 'inside-bar', reg: 'range' });
+  }
+  const st = F.calcStats(recs, 'BTCUSDT', 'crypto', '15m');
+  assert.ok(st.interBlend, 'interBlend reported');
+  assert.ok(st.interBlend.acc > st.interBlend.ungatedAcc + 1);
+  assert.ok(st.interStats['strong-bear|range'].n >= 12, 'pair stats exposed');
+});
+t('inter blend stats: no pair signal reports null (no fake number)', () => {
+  const st = F.calcStats(goodRecs(600).map(r => ({ ...r, pat: 'breakout20', reg: 'bullTrend' })), '^NSEI', 'stock', '5m');
+  assert.strictEqual(st.interBlend, null);
+});
+
 // async: POST caps/validation + worker corrupt-KV lane abort (no put)
 (async () => {
   const mkReq = (body, headers) => ({

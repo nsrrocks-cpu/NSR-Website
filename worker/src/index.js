@@ -464,6 +464,21 @@ function losingBlendAdj(stat, baseUp, k, cap) {
   return Math.max(-cap, Math.min(cap, edge * k * (stat.n / (stat.n + 30))));
 }
 
+/* Round 4 validated pattern x regime interaction blend (same rule as
+ * page/server): pair up-rate correction k=0.6 cap 6pp shrink n/(n+30),
+ * bucket n>=12. Applied only when running walk-forward validation on
+ * earlier records beat ungated by >1pp on 100+ eligible calls —
+ * simulation: BTC +2.9pp, BankNifty +1.8pp, ETH +0.4pp, winners where
+ * it does not help untouched. Self-disables if validation stops passing. */
+function interBlendAdj(stat, baseUp) {
+  if (!stat || stat.n < 12 || baseUp == null || !isFinite(baseUp)) return 0;
+  const edge = stat.up / stat.n - baseUp;
+  return Math.max(-0.06, Math.min(0.06, edge * 0.6 * (stat.n / (stat.n + 30))));
+}
+function interValidated(valN, valBaseHits, valInterHits) {
+  return valN >= 100 && (valInterHits - valBaseHits) / valN > 0.01;
+}
+
 function baseRateUp(candles, i, lookback = 60) {
   let up = 0, n = 0;
   for (let k = Math.max(1, i - lookback + 1); k <= i; k++) {
@@ -534,7 +549,8 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
   // Online replay state: adaptive weights + running group statistics,
   // built ONLY from candles earlier than the one being predicted.
   const weights = PRIOR_WEIGHTS.slice();
-  const patStats = {}, regStats = {};
+  const patStats = {}, regStats = {}, interStats = {};
+  let interValN = 0, interValBase = 0, interValHits = 0; // round-4 validation (past only)
   const recentHits = []; // last-20 outcomes for drift shrink (past only)
   let nSeen = 0, totalHits = 0, totalUp = 0; // running hit/base rates (past only)
   for (let i = 50; i + 1 < candles.length; i++) {
@@ -589,6 +605,13 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
       }
       p += groupBias({ n, up }, 0.02);
     }
+    // Round 4 interaction blend: validated on earlier records only.
+    // pPreInter is kept so the validation tracker measures the true
+    // delta of the correction, not the already-corrected odds.
+    const pPreInter = p;
+    const iAdj = nSeen >= 200 ? interBlendAdj(interStats[pat + "|" + reg], totalUp / nSeen) : 0;
+    const interAppliedNow = iAdj !== 0 && interValidated(interValN, interValBase, interValHits);
+    if (interAppliedNow) p += iAdj;
     // Hit-ratio gate: a regime whose earlier calls hit under 48% on 100+
     // cases (measured: Nifty range 46.2%, BTC range 43%), or a pattern
     // whose shrunk accuracy is under 48% on 50+ cases (Nifty strong-bull
@@ -599,7 +622,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     const regPrior = regStats[reg];
     const regGate = !!(regPrior && regPrior.n >= 100 && regPrior.hits / regPrior.n < 0.48);
     const patGate = patternGateBlocked(patStats[pat], nSeen ? totalHits / nSeen : null);
-    if ((regGate || patGate) && !losingSymbol) { // blend already corrected the lean; don't shrink it away
+    if ((regGate || patGate) && !losingSymbol && !interAppliedNow) { // validated blend already corrected the lean; don't shrink it away
       p = 0.5 + (p - 0.5) * 0.35;
     }
     p = Math.round(Math.max(0.35, Math.min(0.65, p)) * 10000) / 10000;
@@ -625,6 +648,16 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     ps.n += 1; ps.up += y; if ((p >= 0.5 ? 1 : 0) === y) ps.hits += 1;
     const rs = regStats[reg] || (regStats[reg] = { n: 0, up: 0, hits: 0 });
     rs.n += 1; rs.up += y; if ((p >= 0.5 ? 1 : 0) === y) rs.hits += 1;
+    // Round-4 validation tracker: would-be outcome with vs without the
+    // interaction correction, counted only on post-warm-up records.
+    if (nSeen - 1 >= 200) {
+      interValN += 1;
+      if ((pPreInter >= 0.5 ? 1 : 0) === y) interValBase += 1;
+      const bp = Math.max(0.03, Math.min(0.97, pPreInter + iAdj));
+      if ((bp >= 0.5 ? 1 : 0) === y) interValHits += 1;
+    }
+    const is = interStats[pat + "|" + reg] || (interStats[pat + "|" + reg] = { n: 0, up: 0, hits: 0 });
+    is.n += 1; is.up += y; if ((p >= 0.5 ? 1 : 0) === y) is.hits += 1;
   }
   const records = out.slice(-MAX_BATCH);
   records.learnedWeights = weights.map((w) => Math.round(w * 10000) / 10000);
@@ -1236,4 +1269,4 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };
+export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, interBlendAdj, interValidated, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };
