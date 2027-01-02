@@ -37,7 +37,7 @@ export async function onRequestGet({ request }) {
   const safeFields = fields.split(",").map((f) => f.trim()).filter((f) => ALLOWED_FIELDS.has(f)).slice(0, 12).join(",") || "close";
   const url = `https://scanner.tradingview.com/symbol?symbol=${encodeURIComponent(symbol)}&fields=${encodeURIComponent(safeFields)}`;
   try {
-    const upstream = await fetch(url, { signal: AbortSignal.timeout(8000),
+    const upstream = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000),
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
         "Accept": "application/json",
@@ -74,7 +74,7 @@ export async function onRequestPost({ request }) {
   if (!tickers.length || !cols.length) return jsonNoStore(JSON.stringify({ error: "Invalid scanner query" }), 400);
   const safeBody = JSON.stringify({ symbols: { tickers }, columns: cols });
   try {
-    const upstream = await fetch(`https://scanner.tradingview.com/${market}/scan`, { signal: AbortSignal.timeout(8000),
+    const upstream = await fetch(`https://scanner.tradingview.com/${market}/scan`, { redirect: "manual", signal: AbortSignal.timeout(8000),
       method: "POST",
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",

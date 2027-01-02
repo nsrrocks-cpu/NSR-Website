@@ -344,6 +344,11 @@ export async function onRequest(context) {
   }
 
   const isPreviewHost = host.endsWith(".pages.dev");
+  // Preview deployments must not expose production APIs/secrets surface.
+  if (isPreviewHost && host !== "natwar-creative-world.pages.dev" && url.pathname.startsWith("/api/")) {
+    return new Response(JSON.stringify({ ok: false, error: "API disabled on preview deployments" }),
+      { status: 403, headers: { "content-type": "application/json", "x-robots-tag": "noindex, nofollow" } });
+  }
   const finalizePreview = (res) => {
     if (!isPreviewHost) return res;
     const headers = new Headers(res.headers);

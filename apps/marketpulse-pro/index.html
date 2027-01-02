@@ -430,7 +430,7 @@
     </table></div>
   </details>
 
-  <p class="disc">⚠️ Educational tool only — rule-based scores, <b>not financial advice</b>. Stock &amp; index prices use live exchange quotes via Yahoo Finance; crypto uses Binance/Bybit; MCX uses TradingView; Fear &amp; Greed by Alternative.me; news via Google News RSS. Prices can still lag exchange feeds by a few seconds — verify on your broker/exchange before trading.</p>
+  <p class="disc">⚠️ Educational tool only — rule-based scores, <b>not financial advice</b>. Stock &amp; index prices come via a Yahoo relay (not a direct NSE feed); crypto uses Binance/Bybit; MCX via a TradingView relay (not direct MCX); Fear &amp; Greed by Alternative.me; news via Google News RSS. Prices can still lag exchange feeds by a few seconds — verify on your broker/exchange before trading.</p>
 </main>
 
 <footer>
@@ -452,7 +452,15 @@
       <dt>Candle</dt><dd>One bar on the chart. It shows open, high, low and close price for that time.</dd>
       <dt>Chart time (1 min, 1 day…)</dt><dd>How much time each candle covers. Bigger time = slower, calmer view.</dd>
       <dt>Fear &amp; Greed</dt><dd>A mood meter for crypto. Fear = people are scared. Greed = people are over-excited.</dd>
-      <dt>SHORT</dt><dd>Betting the price will fall. Risky for beginners.</dd>
+      <dt>SHORT</dt><dd>Betting the price will fall. Risky for beginners. For a short, your stop-loss is ABOVE entry — exit if price rises to it.</dd>
+      <dt>VWAP</dt><dd>Today's average price. Above VWAP = buyers stronger today. Below = sellers stronger.</dd>
+      <dt>CPR</dt><dd>A support/resistance zone from yesterday's prices. Price inside it often moves sideways.</dd>
+      <dt>PCR / Max pain</dt><dd>Options data from the previous day's close (EOD = end of day, not live). PCR above 1 leans bullish; max pain is the strike where most options expire worthless.</dd>
+      <dt>ATR</dt><dd>How much price usually moves. Bigger ATR = bigger swings, so stops need more room.</dd>
+      <dt>Risk : Reward</dt><dd>1 : 1.5 means risking ₹100 to aim for ₹150. Below 1:1 is usually not worth it.</dd>
+      <dt>Support / Resistance</dt><dd>Support = floor where price often bounces. Resistance = ceiling where price often stops.</dd>
+      <dt>Breakout</dt><dd>Price closes beyond a level. A close matters more than a quick spike.</dd>
+      <dt>Trailing stop / Breakeven</dt><dd>Moving your stop-loss up as price moves in your favour; breakeven = stop moved to entry price.</dd>
       <dt>MCX</dt><dd>Indian commodity market — gold, silver, crude oil and similar.</dd>
     </dl>
     <p class="muted small">⚠️ This is an educational tool, not financial advice. Only use money you can afford to lose. Never borrow money to trade, and never use money kept for home, fees or medicine.</p>

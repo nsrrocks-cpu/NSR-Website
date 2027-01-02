@@ -65,7 +65,7 @@
       "GC=F": "MCX:GOLD1!", "SI=F": "MCX:SILVER1!", "CL=F": "MCX:CRUDEOIL1!", "NG=F": "MCX:NATURALGAS1!"
     };
     if (map[symbol]) return map[symbol];
-    if (type === "crypto") return "BINANCE:" + symbol;
+    if (type === "crypto") return /^[A-Z0-9]{5,20}$/.test(symbol) ? "BINANCE:" + symbol : null;
     if (/\.NS$/.test(symbol)) return "NSE:" + symbol.replace(/\.NS$/, "");
     if (/\.BO$/.test(symbol)) return "BSE:" + symbol.replace(/\.BO$/, "");
     if (/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)) return "NASDAQ:" + symbol;
@@ -148,7 +148,7 @@
         wrap.appendChild(inner);
         var credit = document.createElement("div");
         credit.className = "tradingview-widget-copyright";
-        credit.innerHTML = '<a href="https://www.tradingview.com/symbols/' + esc(tv.replace(":", "-")) +
+        credit.innerHTML = '<a href="https://www.tradingview.com/symbols/' + encodeURIComponent(tv.replace(":", "-")) +
           '/technicals/" rel="noopener nofollow" target="_blank">' + esc(plain) +
           ' technical analysis</a> by TradingView';
         wrap.appendChild(credit);
@@ -156,7 +156,7 @@
         script.type = "text/javascript";
         script.src = "https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js";
         script.async = true;
-        script.innerHTML = JSON.stringify({
+        script.textContent = JSON.stringify({
           interval: "15m", width: "100%", isTransparent: false, height: 420,
           symbol: tv, showIntervalTabs: true, displayMode: "single",
           locale: "en", colorTheme: "dark"

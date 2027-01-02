@@ -186,7 +186,7 @@ function json(data, status = 200) {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8", "cache-control": "no-store",
-      "access-control-allow-origin": "*"
+      "access-control-allow-origin": "https://natwarrathore.in"
     }
   });
 }
@@ -1682,7 +1682,13 @@ export default {
       // Worker secret and sends it in the x-mp-key header.
       const expected = env && env.MP_WORKER_KEY ? String(env.MP_WORKER_KEY) : "";
       if (!expected) return json({ ok: false, error: "Manual run disabled: set the MP_WORKER_KEY secret first." }, 403);
-      if (request.headers.get("x-mp-key") !== expected) return json({ ok: false, error: "Unauthorized" }, 401);
+      const given = String(request.headers.get("x-mp-key") || "");
+      let diff = given.length ^ expected.length;
+      for (let i = 0; i < Math.max(given.length, expected.length); i++) diff |= (given.charCodeAt(i) || 0) ^ (expected.charCodeAt(i) || 0);
+      if (diff !== 0) return json({ ok: false, error: "Unauthorized" }, 401);
+      if (globalThis.__mpLastManualRun && Date.now() - globalThis.__mpLastManualRun < 60000)
+        return json({ ok: false, error: "Manual run already done in last 60s" }, 429);
+      globalThis.__mpLastManualRun = Date.now();
       return json(await runLearning(env, new Date()));
     }
     return json({ ok: false, error: "Not found" }, 404);
