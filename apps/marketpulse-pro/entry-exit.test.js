@@ -351,6 +351,25 @@ t('simulateHold atr-scaled brackets', () => {
 });
 console.log('Hit-rate/trigger tests done. Total tests:', n);
 
+// 43 India time always IST (06:00 UTC = 11:30 IST), whatever symbol/viewer tz
+t('fmtIstHms always Asia/Kolkata', () => {
+  assert.strictEqual(MP.fmtIstHms(Date.UTC(2027, 0, 2, 6, 0, 0)), '11:30:00');
+  assert.strictEqual(MP.fmtIstHms(Date.UTC(2027, 0, 2, 18, 45, 5)), '00:15:05');
+});
+// 44 older tick never overwrites newer price (parallel 1s races out of order)
+t('applyLiveTick monotonic: older tick dropped', () => {
+  MP.state.mode = 'crypto'; MP.state.symbol = 'BTCUSDT'; MP.state.tf = '15m'; MP.state.paused = false; MP.state._loading = false;
+  const now = Date.now();
+  MP.state.candles = [{ t: now - 900000, o: 100, h: 101, l: 99, c: 100, v: 1 }, { t: now - 1000, o: 100, h: 102, l: 99, c: 101, v: 1 }];
+  MP.state.meta = { price: 100, currency: '$' }; MP.state.lastTickAt = null;
+  MP.applyLiveTick(105, now, { source: 'Binance WS' });
+  assert.strictEqual(MP.state.meta.price, 105);
+  MP.applyLiveTick(90, now - 5000, { source: 'Binance 1s' });
+  assert.strictEqual(MP.state.meta.price, 105, 'older tick ignored');
+  assert.strictEqual(MP.state.lastTickAt, now);
+});
+console.log('Live IST/1s tests done. Total tests:', n);
+
 // 38 audit async: background crypto load must not hijack main WS; main load does connect
 (async () => {
   MP.state.mode = 'crypto'; MP.state.symbol = 'BTCUSDT';

@@ -71,6 +71,14 @@ function fmtHms(t) {
   if (!isFinite(d.getTime())) return '—';
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: exchangeTz() });
 }
+/* India time, always: header clock + last-tick stamp must read IST whatever
+   the symbol/viewer timezone (crypto/US symbols previously showed viewer or
+   New York time next to an "IST" label or with no label at all). */
+function fmtIstHms(t) {
+  var d = new Date(t == null ? Date.now() : t);
+  if (!isFinite(d.getTime())) return '—';
+  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' });
+}
 function fmtSecDateTime(t) {
   var d = new Date(t);
   if (!isFinite(d.getTime())) return '—';
@@ -2365,6 +2373,9 @@ function applyLiveTick(price, time, extras) {
       return;
     }
   }
+  // Monotonic ticks only: parallel 1s quote races can resolve out of order;
+  // an older tick must never overwrite a newer price / move lastTickAt back.
+  if (S.lastTickAt && ts < S.lastTickAt) return;
   var tf = S.tf;
   var ms = tfMsFor(tf);
   var prevLen = S.candles.length;
@@ -2400,7 +2411,7 @@ function applyLiveTick(price, time, extras) {
   var liveEl = $('liveTxt');
   if (liveEl) liveEl.title = rawSrc === 'Yahoo live' ? 'Real-time exchange quote via Yahoo Finance' : '';
   if ($('updatedAt')) {
-    $('updatedAt').textContent = 'Synced ' + fmtHms(ts) + ' · ' + (rawSrc || 'live');
+    $('updatedAt').textContent = 'Synced ' + fmtIstHms(ts) + ' IST · ' + (rawSrc || 'live');
   }
   renderQuote();
   drawChart();
@@ -4209,7 +4220,10 @@ function renderLastCandles() {
     S._lastCandleData = null;
     return;
   }
-  var cur = pos.cur != null ? pos.cur : (sameSymbol && S.meta ? (S.meta.currency || '') : '');
+  // Was `pos.cur`/`sameSymbol` copied from checkPosition — neither exists in
+  // this scope, so renderLastCandles threw ReferenceError on every tick and
+  // the last-candles/prediction panel (and applyLiveTick's tail) froze.
+  var cur = (S.meta && S.meta.currency) || '';
   var res = analyzeRecentCandles(S.candles, S.ind, S.tf, 12, S.patterns, S.ai);
   var patMap = {};
   (S.patterns || []).forEach(function (p) { if (!patMap[p.idx] || p.dir !== 'neutral') patMap[p.idx] = p; });
@@ -5518,9 +5532,14 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
   });
 }
 function syncLiveQuote() {
-  if (S.paused || document.hidden || S._loading || !S.candles.length || S._quoteInFlight) return Promise.resolve();
+  if (S.paused || document.hidden || S._loading || !S.candles.length) return Promise.resolve();
+  // A slow quote fetch (>900ms) must not block the next second's sync —
+  // allow one parallel attempt; applyLiveTick's monotonic guard drops any
+  // older tick that resolves late.
+  if (S._quoteInFlight && Date.now() - (S._quoteStartedAt || 0) < 900) return Promise.resolve();
   var mode = S.mode, sym = S.symbol;
   var qid = (S._quoteId = (S._quoteId || 0) + 1);
+  S._quoteStartedAt = Date.now();
   function finishQuote() { if (S._quoteId === qid) S._quoteInFlight = false; }
   // Crypto: WS pushes sub-second ticks; only hit REST fallback if WS silent >2.5s
   if (mode === 'crypto') {
@@ -5585,8 +5604,11 @@ function syncLiveQuote() {
 
 function startPolling() {
   if (S.pollTimer) clearInterval(S.pollTimer);
-  var secs = +S.settings.refresh || 0;
-  if (!secs) return;
+  /* Live price refreshes EVERY SECOND, always. A stored slower auto-refresh
+     setting (5/10/30/60s or Off from an old visit) used to slow the price
+     itself, so the screen looked frozen between ticks. Migrate it to 1s. */
+  if (+S.settings.refresh !== 1) { S.settings.refresh = 1; try { save('mp_refresh4', 1); } catch (e) {} }
+  var secs = 1;
   S._lastHistPoll = Date.now();
   S._lastEval = Date.now();
   S.pollTimer = setInterval(function () {
@@ -6793,7 +6815,7 @@ function updateIntradayLive(price) {
 
 function tickClocks() {
   function f(tz) { try { return new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour12: false }); } catch (e) { return ''; } }
-  if ($('clockIn')) $('clockIn').textContent = f('Asia/Kolkata');
+  if ($('clockIn')) $('clockIn').textContent = fmtIstHms(Date.now());
   if ($('clockUtc')) $('clockUtc').textContent = f('UTC');
   if ($('clockNy')) $('clockNy').textContent = f('America/New_York');
   // live seconds-since-update counter next to the timestamp
@@ -6804,7 +6826,7 @@ function tickClocks() {
     var age = Math.max(0, Math.floor((Date.now() - tickAt) / 1000));
     var ageTxt = age < 60 ? age + 's old' : (Math.floor(age / 60) + 'm ' + (age % 60) + 's old');
     var stale = !S.paused && age > 20;
-    $('updatedAt').textContent = (stale ? '⚠ STALE DATA · ' : '') + 'Last tick ' + fmtHms(tickAt) + (exchangeTz() ? ' IST' : '') + ' · ' + ageTxt + (age > 300 ? ' (market may be closed)' : '') + (S.paused ? '  (paused)' : '');
+    $('updatedAt').textContent = (stale ? '⚠ STALE DATA · ' : '') + 'Last tick ' + fmtIstHms(tickAt) + ' IST · ' + ageTxt + (age > 300 ? ' (market may be closed)' : '') + (S.paused ? '  (paused)' : '');
     $('updatedAt').style.color = stale ? '#f59e0b' : '';
     if (stale && !S.paused && $('liveTxt')) $('liveTxt').textContent = '⚠ STALE ' + age + 's';
     // Rebuild the entry/exit card only when freshness state changes, not every
@@ -7197,7 +7219,11 @@ function init() {
   }, { passive: true });
 
   // clocks + initial loads
-  tickClocks(); setInterval(tickClocks, 1000);
+  tickClocks();
+  // Align to the wall-clock second boundary (setInterval drifts and the
+  // India clock visibly skipped/lagged seconds): each tick re-arms for the
+  // next exact second.
+  (function armClock() { setTimeout(function () { tickClocks(); armClock(); }, 1000 - (Date.now() % 1000) + 5); })();
   loadFG(); setInterval(loadFG, 60000);
   loadUsdInr();
   setModeUI();
@@ -7214,7 +7240,7 @@ window.MP = {
   sma: smaSeries, ema: emaSeries, rsi: rsiSeries, macd: macdSeries,
   stoch: stochSeries, bollinger: bollingerSeries, atr: atrSeries,
   vwap: vwapSeries, obv: obvSeries, adx: adxSeries,
-  indicators: computeIndicators, patterns: detectPatterns, recentCandles: analyzeRecentCandles, formingCandle: describeFormingCandle, fmtSecDateTime: fmtSecDateTime, fmtHms: fmtHms,
+  indicators: computeIndicators, patterns: detectPatterns, recentCandles: analyzeRecentCandles, formingCandle: describeFormingCandle, fmtSecDateTime: fmtSecDateTime, fmtHms: fmtHms, fmtIstHms: fmtIstHms,
   LIVE_CACHE_MS: LIVE_CACHE_MS,
   pivots: pivots, swingLevels: swingLevels, score: scoreAll,
   cprPivots: cprPivots, camarillaPivots: camarillaPivots, fibPivots: fibPivots,
