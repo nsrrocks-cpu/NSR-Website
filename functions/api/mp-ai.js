@@ -1049,10 +1049,8 @@ async function telegraphGet(mode, symbol, tf, env) {
   } catch (e) {
     return json({ ok: true, configured: false, persisted: false, storage: "telegraph", memory: null, warning: "Server fallback storage read failed" });
   }
-  if ((!state || !state.records || !state.records.length)) {
-    const speedState = await readSpeedState(kv, mode, symbol, tf);
-    if (speedState) state = speedState;
-  }
+  // No KV in the Telegraph path, so packed speed shards are unreadable
+  // here; KV path above serves them.
   const records = state && state.records ? state.records : [];
   const stats = calcStats(records, symbol, mode, tf);
   const readOnly = !cfg.token;
@@ -1186,6 +1184,10 @@ export async function onRequestGet({ request, env }) {
     const [rawState, rawGlobal] = await Promise.all([kv.get(key), kv.get(GLOBAL_KEY)]);
     state = readState(rawState);
     global = parseGlobal(rawGlobal).global;
+    if (!state || !state.records || !state.records.length) {
+      const speedState = await readSpeedState(kv, mode, symbol, tf);
+      if (speedState) state = speedState;
+    }
   } catch {
     return json({ ok: false, configured: true, persisted: false, storage: "kv", memory: null, error: "KV read failed or stored state corrupt — nothing overwritten" }, 503);
   }
