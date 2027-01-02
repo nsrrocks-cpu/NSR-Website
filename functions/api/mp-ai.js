@@ -127,7 +127,9 @@ function cleanModel(raw) {
     weights: Array.isArray(raw.weights) && raw.weights.length
       ? raw.weights.slice(0, 16).map((w) => num(w, -1.5, 1.5)).filter((w) => w != null)
       : null,
-    fastLearner: !!raw.fastLearner
+    fastLearner: !!raw.fastLearner,
+    validationSource: String(raw.validationSource || "").replace(/[^a-z-]/g, "").slice(0, 24) || null,
+    updatedAt: Math.max(0, Math.round(Number(raw.updatedAt) || 0)) || null
   };
 }
 
@@ -601,7 +603,21 @@ export async function onRequestGet({ request, env }) {
   });
 }
 
+function sameOrigin(request) {
+  // Learning writes only from this site's own pages. Browsers always send
+  // Origin on POST; a missing/foreign Origin is not our page. (Not full
+  // auth — a determined script can spoof headers — but it stops casual
+  // cross-site poisoning; records are also frozen per candle timestamp.)
+  const origin = request.headers.get("origin") || "";
+  if (!origin) return false;
+  try {
+    const host = new URL(origin).hostname;
+    return host === "natwarrathore.in" || host === "www.natwarrathore.in" || host.endsWith(".pages.dev");
+  } catch { return false; }
+}
+
 export async function onRequestPost({ request, env }) {
+  if (!sameOrigin(request)) return json({ ok: false, error: "Forbidden origin" }, 403);
   const kv = getKV(env);
   let body;
   try {
@@ -667,4 +683,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, sameOrigin };

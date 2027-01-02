@@ -7,7 +7,7 @@ var store={get:function(k,d){try{var v=localStorage.getItem("mppro_"+k);return v
  set:function(k,v){try{localStorage.setItem("mppro_"+k,JSON.stringify(v))}catch(e){}}};
 var fmt=function(n,d){if(!isFinite(n))return"—";return Number(n).toLocaleString("en-IN",{maximumFractionDigits:d==null?2:d})};
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
-function symbol(){var p=new URLSearchParams(location.search);return (p.get("symbol")||"BTCUSDT").toUpperCase()}
+function symbol(){try{if(window.MP&&MP.state&&MP.state.symbol)return String(MP.state.symbol).toUpperCase()}catch(e){} var p=new URLSearchParams(location.search);return (p.get("symbol")||"BTCUSDT").toUpperCase()}
 function toast(m){var t=document.createElement("div");t.className="mppro-toast";t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},3500)}
 function beep(){try{if(JSON.parse(localStorage.getItem("mp_sound"))===false)return}catch(e){} try{var C=new(window.AudioContext||window.webkitAudioContext)(),o=C.createOscillator(),g=C.createGain();o.connect(g);g.connect(C.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(function(){o.stop();C.close()},400)}catch(e){} if(navigator.vibrate)navigator.vibrate([200,100,200])}
 
@@ -28,7 +28,7 @@ card("alerts","🔔 Price alerts (this tab)",
  inp("asym","Symbol","BTCUSDT")+inp("aprice","Alert price",0)+
  '<label>When price<select id="aDir"><option value="above">goes above</option><option value="below">goes below</option></select></label>'+
  '<button class="mppro-btn" id="aAdd">Set alert</button><div id="aList" class="mppro-list"></div>'+
- '<p class="mppro-note">Crypto alerts check Binance every 15s while this tab is open.</p>')+
+ '<p class="mppro-note">Crypto alerts check Binance/Bybit every 15s while this tab is open (hidden tabs may be throttled by the browser).</p>')+
 card("watch","⭐ Watchlist & notes",
  '<label>Symbol<input id="wSym" type="text" placeholder="NIFTY / BTCUSDT / RELIANCE"></label>'+
  '<button class="mppro-btn" id="wAdd">Add</button> <button class="mppro-btn ghost" id="wCurrent">Add current</button>'+
@@ -92,15 +92,18 @@ $("#aAdd").onclick=function(){var p=val("aprice"),s=($("#asym").value||"").toUpp
  if(!s||!p){toast("Enter symbol and price");return}
  if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
  var a=alerts();a.push({sym:s,price:p,dir:$("#aDir").value});store.set("alerts",a);renderAlerts();toast("Alert set for "+s)};
-setInterval(function(){var a=alerts();if(!a.length||document.hidden)return;
+function alertPrice(s){return fetch("https://api.binance.com/api/v3/ticker/price?symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var v=parseFloat(j.price);if(!v)throw new Error("empty");return v}).catch(function(){return fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var t=j&&j.result&&j.result.list&&j.result.list[0];var v=t?parseFloat(t.lastPrice):0;if(!v)throw new Error("empty");return v})})}
+setInterval(function(){var a=alerts();if(!a.length)return;
  var syms={};a.forEach(function(x){syms[x.sym]=1});
- Object.keys(syms).forEach(function(s){fetch("https://api.binance.com/api/v3/ticker/price?symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){
-  var price=parseFloat(j.price);if(!price)return;var keep=[];
-  a.forEach(function(x){var hit=x.sym===s&&((x.dir==="above"&&price>=x.price)||(x.dir==="below"&&price<=x.price));
-   if(hit){beep();toast("🔔 "+s+" is "+fmt(price)+" ("+x.dir+" "+fmt(x.price)+")");
+ Object.keys(syms).forEach(function(s){alertPrice(s).then(function(price){
+  /* Re-read alerts at fire time: the old code filtered a stale copy per
+     symbol, so two symbols resolving together could resurrect alerts. */
+  var cur=alerts(),keep=[],fired=false;
+  cur.forEach(function(x){var hit=x.sym===s&&((x.dir==="above"&&price>=x.price)||(x.dir==="below"&&price<=x.price));
+   if(hit){fired=true;beep();toast("🔔 "+s+" is "+fmt(price)+" ("+x.dir+" "+fmt(x.price)+")");
     if(window.Notification&&Notification.permission==="granted")new Notification("MarketPulse alert",{body:s+" "+fmt(price)});}
    else keep.push(x)});
-  if(keep.length!==a.length){store.set("alerts",keep);renderAlerts()}
+  if(fired){store.set("alerts",keep);renderAlerts()}
  }).catch(function(){})})},15000);
 renderAlerts();
 

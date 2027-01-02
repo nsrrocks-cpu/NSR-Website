@@ -100,3 +100,18 @@ t('page drift shrink on 30% recent form', () => {
 });
 
 console.log('\nAll ' + n + ' AI learning tests passed');
+
+t('learning POST origin check', () => {
+  const req = (origin) => ({ headers: { get: (h) => h === 'origin' ? origin : null } });
+  assert.strictEqual(F.sameOrigin(req('https://natwarrathore.in')), true);
+  assert.strictEqual(F.sameOrigin(req('https://natwar-creative-world.pages.dev')), true);
+  assert.strictEqual(F.sameOrigin(req('https://evil.example.com')), false);
+  assert.strictEqual(F.sameOrigin(req(null)), false);
+});
+t('cleanModel keeps worker validation fields', () => {
+  const m = F.cleanModel({ acc: 51.2, nVal: 1200, validationSource: 'worker-replay', updatedAt: 123 });
+  assert.strictEqual(m.acc, 51.2);
+  assert.strictEqual(m.nVal, 1200);
+  assert.strictEqual(m.validationSource, 'worker-replay');
+});
+console.log('Origin/validation tests done. Total:', n);
