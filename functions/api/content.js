@@ -1,3 +1,5 @@
+import { rateLimit } from "./_guard.js";
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -71,12 +73,22 @@ export async function onRequestGet({ env }) {
 }
 
 export async function onRequestPut({ request, env }) {
+  const limited = rateLimit(request, "admin-content", 30, 60000);
+  if (limited) return limited;
   const auth = await verifyToken(request, env);
   if (!auth.ok) return json({ ok: false, error: auth.error }, auth.status || 401);
   if (!env.SITE_KV) return json({ ok: false, error: "SITE_KV binding not configured. Add a KV binding named SITE_KV in Cloudflare Pages settings." }, 500);
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > 262144) return json({ ok: false, error: "Payload too large" }, 413);
   let body;
-  try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
-  const content = body && body.content && typeof body.content === "object" ? body.content : body;
+  try {
+    const text = await request.text();
+    if (text.length > 262144) return json({ ok: false, error: "Payload too large" }, 413);
+    body = JSON.parse(text);
+  } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+  const content = body && body.content && typeof body.content === "object" && !Array.isArray(body.content) ? body.content
+    : (body && typeof body === "object" && !Array.isArray(body) ? body : null);
+  if (!content) return json({ ok: false, error: "Content must be an object" }, 400);
   await env.SITE_KV.put("site-content", JSON.stringify(content));
   return json({ ok: true, saved: true });
 }

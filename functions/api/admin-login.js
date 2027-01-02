@@ -1,3 +1,5 @@
+import { rateLimit } from "./_guard.js";
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -21,11 +23,25 @@ async function sign(payload, secret) {
   return btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+const ALLOWED_ORIGINS = new Set(["natwarrathore.in", "www.natwarrathore.in", "natwar-creative-world.pages.dev"]);
 export async function onRequestPost({ request, env }) {
+  const limited = rateLimit(request, "admin-login", 10, 10 * 60000);
+  if (limited) return limited;
+  const origin = request.headers.get("origin") || request.headers.get("referer") || "";
+  try { if (!ALLOWED_ORIGINS.has(new URL(origin).hostname)) return json({ ok: false, error: "Forbidden origin" }, 403); }
+  catch { return json({ ok: false, error: "Forbidden origin" }, 403); }
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > 4096) return json({ ok: false, error: "Payload too large" }, 413);
   let body;
-  try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+  try {
+    const text = await request.text();
+    if (text.length > 4096) return json({ ok: false, error: "Payload too large" }, 413);
+    body = JSON.parse(text);
+  } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "Invalid body" }, 400);
   const id = String(body.id || "").trim();
   const pass = String(body.password || "");
+  if (id.length > 128 || pass.length > 256) return json({ ok: false, error: "Incorrect login ID or password." }, 401);
   const adminId = env.ADMIN_ID;
   const adminPass = env.ADMIN_PASSWORD;
   if (!adminId || !adminPass) {
