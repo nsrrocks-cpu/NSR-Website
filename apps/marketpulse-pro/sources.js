@@ -26,7 +26,7 @@
       ["Federal Reserve RSS", "Official press-release headlines"]
     ]],
     ["Main exchanges where trading happens", [
-      ["NSE India · BSE India · MCX · NCDEX", "Official free EOD bhavcopy scanned (NSE close + delivery %); live feed is licensed"],
+      ["NSE India · BSE India · MCX · NCDEX", "Official free EOD bhavcopy scanned (NSE close + delivery %); Nifty/BankNifty PCR, max pain and OI walls from the official F&O bhavcopy EOD file (previous session, not live intraday chain — live chain needs your broker API account); live feed is licensed"],
       ["NYSE · Nasdaq · CME Group", "US equities/futures — live data licensed, link cross-check"],
       ["LSE · Euronext · Deutsche Boerse", "UK/Europe — live data licensed, link cross-check"],
       ["HKEX · SGX · JPX · KRX", "Asia — live data licensed, link cross-check (SGX trades Nifty futures)"],
@@ -204,6 +204,7 @@
           if (ctx.us10y && ctx.us10y.value != null) ctxBits.push("US 10Y " + ctx.us10y.value + "%");
           if (ctx.vix && ctx.vix.value != null) ctxBits.push("VIX " + ctx.vix.value);
           if (ctx.nseEod && ctx.nseEod.date) ctxBits.push("NSE official EOD " + ctx.nseEod.date);
+          if (ctx.optionsEod && ctx.optionsEod.asOf && ctx.optionsEod.nifty) ctxBits.push("Nifty options EOD " + ctx.optionsEod.asOf + " PCR " + ctx.optionsEod.nifty.pcrOi + " max pain " + ctx.optionsEod.nifty.maxPain + " (previous session)");
           if (ctx.btcCrossExchange && ctx.btcCrossExchange.spreadPct != null) ctxBits.push("BTC spread across " + ctx.btcCrossExchange.exchanges + " exchanges " + ctx.btcCrossExchange.spreadPct + "%");
           if (ctx.binanceFunding && ctx.binanceFunding.fundingRate != null) ctxBits.push("BTC funding " + (ctx.binanceFunding.fundingRate * 100).toFixed(3) + "%");
           if (ctx.coinGecko && ctx.coinGecko.btcDominance != null) ctxBits.push("BTC dominance " + ctx.coinGecko.btcDominance.toFixed(1) + "%");
