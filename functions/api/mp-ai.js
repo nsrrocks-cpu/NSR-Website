@@ -243,6 +243,40 @@ function selectiveStats(sorted) {
   return best;
 }
 
+/* Round 3 blend measurement, walk-forward: on records where the symbol was
+ * measured-losing from EARLIER records only (n>=200, acc<49%), would the
+ * pattern+regime empirical up-rate blend have beaten the stored odds?
+ * Reported only if it beats ungated on the same eligible subset by >1pp
+ * on n>=100 — no fake numbers, no lookahead. */
+function blendStats(sorted) {
+  const pat = {}, reg = {};
+  let seenN = 0, seenHits = 0, seenUp = 0;
+  let eligN = 0, eligHits = 0, blendHits = 0;
+  for (const r of sorted) {
+    if (seenN >= 200 && seenHits / seenN < 0.49) {
+      const baseUp = seenUp / seenN;
+      let adj = 0;
+      const ps = r.pat ? pat[r.pat] : null;
+      if (ps && ps.n >= 12) adj += Math.max(-0.08, Math.min(0.08, (ps.up / ps.n - baseUp) * 0.8 * (ps.n / (ps.n + 30))));
+      const rs = r.reg ? reg[r.reg] : null;
+      if (rs && rs.n >= 12) adj += Math.max(-0.05, Math.min(0.05, (rs.up / rs.n - baseUp) * 0.4 * (rs.n / (rs.n + 30))));
+      const bp = Math.max(0.03, Math.min(0.97, r.p + adj));
+      eligN += 1;
+      if ((r.p >= 0.5 ? 1 : 0) === r.y) eligHits += 1;
+      if ((bp >= 0.5 ? 1 : 0) === r.y) blendHits += 1;
+    }
+    if (r.pat) { const x = pat[r.pat] || (pat[r.pat] = { n: 0, up: 0 }); x.n += 1; x.up += r.y; }
+    if (r.reg) { const x = reg[r.reg] || (reg[r.reg] = { n: 0, up: 0 }); x.n += 1; x.up += r.y; }
+    seenN += 1; seenUp += r.y;
+    if ((r.p >= 0.5 ? 1 : 0) === r.y) seenHits += 1;
+  }
+  if (eligN < 100) return null;
+  const acc = round1(blendHits / eligN * 100);
+  const ungatedAcc = round1(eligHits / eligN * 100);
+  if (!(acc > ungatedAcc + 1)) return null;
+  return { acc, ungatedAcc, n: eligN };
+}
+
 function calcStats(records, symbol, mode, tf) {
   const n = records.length;
   if (!n) {
@@ -340,9 +374,11 @@ function calcStats(records, symbol, mode, tf) {
   const liveHits = liveRecs.filter((r) => (r.p >= 0.5 ? 1 : 0) === r.y).length;
   const sel = selectiveStats(sorted);
   const selective = (sel && sel.n >= 100 && sel.coverage >= 30 && sel.acc > acc + 1) ? sel : null;
+  const blend = blendStats(sorted);
+  if (blend) lessons.push("Losing-symbol blend (measured pattern/regime up-rates): " + blend.acc + "% hit vs " + blend.ungatedAcc + "% ungated on " + blend.n + " eligible calls (walk-forward).");
   if (selective) lessons.push("Selective gate (skip " + (selective.mode === "regime+pattern" ? "regimes/patterns" : "regimes") + " under " + selective.gateAcc + "% past accuracy): " + selective.acc + "% hit on " + selective.coverage + "% of setups (n=" + selective.n + ", walk-forward) vs " + acc + "% ungated.");
   return {
-    selective,
+    selective, blend,
     n, hits, acc, baseAcc,
     liveN: liveRecs.length,
     liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,
@@ -812,4 +848,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, sameOrigin, cleanRecord, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, sameOrigin, cleanRecord, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
