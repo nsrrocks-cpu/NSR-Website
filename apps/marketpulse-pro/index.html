@@ -7,8 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MarketPulse Pro — Free Stock &amp; Crypto Analyzer | Natwar Rathore</title>
-<meta name="description" content="Free stock &amp; crypto analyzer with Nifty 50 key levels — CPR, pivots, RSI, MACD, patterns, backtesting, risk calculator and watchlist.">
-<meta name="keywords" content="Nifty 50 levels, CPR central pivot range, Camarilla pivots, Fibonacci pivots, stock analyzer, crypto analyzer, technical analysis, RSI, MACD, Bollinger bands, candlestick patterns, backtesting, risk calculator, watchlist, MarketPulse Pro">
+<meta name="description" content="Private market analysis desk.">
 <meta name="author" content="Natwar Singh Rathore">
 <meta name="theme-color" content="#070b14">
 <link rel="icon" href="/favicon.svg?v=20261217b" type="image/svg+xml" sizes="any" />
@@ -16,8 +15,8 @@
 <link rel="icon" href="/favicon.ico?v=20261217b" sizes="16x16 32x32 48x48" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217b" sizes="180x180" />
 <link rel="manifest" href="/manifest.webmanifest?v=20261217b" />
-<link rel="stylesheet" href="style.css?v=20270102auditfix1">
-<link rel="stylesheet" href="luxury.css?v=20270102lux1">
+<link rel="stylesheet" href="style.css?v=20270102fullaudit1">
+<link rel="stylesheet" href="luxury.css?v=20270102fullaudit1">
 </head>
 <body>
 <div id="fx-prog"></div>
@@ -60,7 +59,7 @@
         <div id="suggestBox" class="suggest" hidden></div>
       </div>
       <button id="searchBtn" class="primary">Analyze →</button>
-      <button id="aiVerdict" aria-live="polite" class="aipill wait" type="button" aria-expanded="false" title="AI verdict — tap for detail">🤖 …</button>
+      <button id="aiVerdict" class="aipill wait" type="button" aria-expanded="false" title="AI verdict — tap for detail">🤖 …</button>
     </div>
     <div id="aiVerdictDetail" class="aipill-detail" hidden></div>
     <div id="firstHelp" class="firsthelp" hidden>
@@ -154,7 +153,7 @@
 
       <div id="ohlcReadout" class="ohlc">Touch or hover the chart to see open / high / low / close prices · Pinch or scroll to zoom · Drag to move</div>
       <div class="chartwrap" id="chartWrap">
-        <canvas id="chartCanvas"></canvas>
+        <canvas id="chartCanvas" role="img" aria-label="Price chart. Use the levels and entry exit sections below for the same information in text."></canvas>
         <div id="chartMsg" class="chartmsg" hidden></div>
       </div>
       <div class="chartlegend">
@@ -402,11 +401,10 @@
 
 <footer>
   <span id="footBrand">MarketPulse Pro</span> · Free stock &amp; crypto analyzer — host this folder on any website.
-  <span class="muted">Made to embed: add <code>?embed=1</code> to the URL inside an iframe.</span>
 </footer>
 
 <!-- Help / glossary -->
-<div id="helpModal" class="modal" hidden>
+<div id="helpModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Help">
   <div class="modalbox helpbox">
     <h3>❓ Words explained — simple English <button id="closeHelp" class="iconbtn" style="float:right" aria-label="Close help">✕</button></h3>
     <dl class="glossary">
@@ -429,26 +427,26 @@
 </div>
 
 <!-- Settings -->
-<div id="settingsModal" class="modal" hidden>
+<div id="settingsModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Settings">
   <div class="modalbox">
-    <h3>Settings <button id="closeSettings" class="iconbtn" style="float:right">✕</button></h3>
+    <h3>Settings <button id="closeSettings" class="iconbtn" style="float:right" aria-label="Close settings">✕</button></h3>
     <label>Brand name (shown in header)
       <input id="brandInput" type="text" placeholder="MarketPulse"></label>
     <label>Custom data proxy URL template <span class="muted">(optional — use <code>{url}</code> placeholder; leave empty for built-in fallbacks)</span>
       <input id="proxyInput" type="text" placeholder="https://your-proxy.workers.dev/?url={url}"></label>
     <label>Auto-refresh
-      <select id="refreshSel"><option value="0">Off</option><option value="1" selected>Every 1s</option><option value="5">Every 5s</option><option value="10">Every 10s</option><option value="30">Every 30s</option><option value="60">Every 60s</option></select></label>
+      <select id="refreshSel"><option value="1" selected>Every 1s (live)</option></select></label>
     <button id="saveSettings" class="primary">Save settings</button>
     <p class="muted small">Stocks load through public CORS proxies by default. If they are slow, host a tiny proxy (e.g. a Cloudflare Worker) and paste it here — stock lookups then use it first.</p>
   </div>
 </div>
 
 <a id="mpDecisionStrip" href="#intradayPanel" hidden aria-label="Current decision — tap for entry and exit plan"></a>
-<div id="toastBox"></div>
-<script src="app.js?v=20270102whatif1"></script>
-<script src="volatile.js?v=20270102testpass1"></script>
-<script src="sources.js?v=20270102options1"></script>
-<script src="pro.js?v=20270102auditfix1" defer></script>
-<script src="luxury.js?v=20270102lux1" defer></script>
+<div id="toastBox" aria-live="polite"></div>
+<script src="app.js?v=20270102fullaudit1" defer></script>
+<script src="volatile.js?v=20270102fullaudit1" defer></script>
+<script src="sources.js?v=20270102fullaudit1" defer></script>
+<script src="pro.js?v=20270102fullaudit1" defer></script>
+<script src="luxury.js?v=20270102fullaudit1" defer></script>
 </body>
 </html>

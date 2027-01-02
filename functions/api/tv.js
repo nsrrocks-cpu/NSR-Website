@@ -60,6 +60,11 @@ export async function onRequestPost({ request }) {
   if (!rawBody || rawBody.length > 4096 || !parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
     return jsonNoStore(JSON.stringify({ error: "Invalid payload" }), 400);
   }
+  // Validate scanner query shape: only tickers + allowed columns, no arbitrary filters/sort relay.
+  const tickers = parsedBody.symbols && Array.isArray(parsedBody.symbols.tickers) ? parsedBody.symbols.tickers.filter((t)=>typeof t==='string' && /^[A-Z0-9_.:!-]{2,32}$/i.test(t)).slice(0,20) : [];
+  const cols = Array.isArray(parsedBody.columns) ? parsedBody.columns.filter((c)=>ALLOWED_FIELDS.has(c)).slice(0,12) : [];
+  if (!tickers.length || !cols.length) return jsonNoStore(JSON.stringify({ error: "Invalid scanner query" }), 400);
+  const safeBody = JSON.stringify({ symbols: { tickers }, columns: cols });
   try {
     const upstream = await fetch(`https://scanner.tradingview.com/${market}/scan`, { signal: AbortSignal.timeout(8000),
       method: "POST",
@@ -70,7 +75,7 @@ export async function onRequestPost({ request }) {
         "Origin": "https://www.tradingview.com",
         "Referer": "https://www.tradingview.com/"
       },
-      body: rawBody,
+      body: safeBody,
       cf: { cacheTtl: 0, cacheEverything: false }
     });
     return jsonNoStore(await upstream.text(), upstream.status);

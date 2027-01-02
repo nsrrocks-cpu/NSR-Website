@@ -36,7 +36,9 @@ export async function onRequestGet({ request }) {
     return new Response("Upstream fetch failed: " + (err?.message || "unknown"), { status: 502 });
   }
 
-  return new Response(await upstream.arrayBuffer(), {
+  const buf = await upstream.arrayBuffer();
+  if (buf.byteLength > 4 * 1024 * 1024) return new Response('Upstream response too large', { status: 502 });
+  return new Response(buf, {
     status: upstream.status,
     headers: {
       "content-type": upstream.headers.get("content-type") || "application/json; charset=utf-8",

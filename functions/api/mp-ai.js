@@ -115,9 +115,10 @@ function cleanRecord(raw) {
   // Provenance: live-forward (issued before outcome) vs replay/worker-replay.
   // Existing records without src stay unknown — never relabelled as live.
   const src = String(raw.src || "").toLowerCase();
-  if (["live-forward", "replay", "worker-replay"].includes(src)) out.src = src;
+  // Client cannot claim live-forward/worker provenance; server stamps only replay for page posts.
+  if (src === "replay") out.src = src;
   const issuedAt = Number(raw.issuedAt);
-  if (isFinite(issuedAt) && issuedAt > 0 && issuedAt <= Date.now() + 5 * 60000) out.issuedAt = Math.round(issuedAt);
+  if (isFinite(issuedAt) && issuedAt > 0 && issuedAt <= t + 86400000 && issuedAt <= Date.now() + 5 * 60000) out.issuedAt = Math.round(issuedAt);
   return out;
 }
 
@@ -156,7 +157,7 @@ function cleanContext(raw) {
 }
 
 function getKV(env) {
-  return (env && (env.MP_AI_KV || env.SITE_KV)) || null;
+  return (env && env.MP_AI_KV) || null; // no SITE_KV fallback: split-brain learning
 }
 
 function round1(v) {
@@ -227,7 +228,8 @@ function calcStats(records, symbol, mode, tf) {
   const avgP = round1(sumP / n * 100);
   const baseUp = round1(sumY / n * 100);
   const calBias = Math.round((sumP / n - sumY / n) * 1000) / 1000;
-  const proven = n >= 300 && brierSkill != null && brierSkill >= 0.02 && auc != null && auc >= 0.54 && acc >= baseAcc + 1;
+  const liveN0 = sorted.filter((r) => r.src === "live-forward").length;
+  const proven = liveN0 >= 100 && n >= 300 && brierSkill != null && brierSkill >= 0.02 && auc != null && auc >= 0.54 && acc >= baseAcc + 1; // replay alone never proves edge
 
   const recentSlice = sorted.slice(-20);
   let recentHits = 0;

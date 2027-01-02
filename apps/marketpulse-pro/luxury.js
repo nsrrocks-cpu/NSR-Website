@@ -4,14 +4,15 @@
   "use strict";
   function txt(id) { var e = document.getElementById(id); return e ? (e.textContent || "").trim() : ""; }
   function firstPrice() {
-    var ids = ["simplePrice", "priceNow", "livePrice", "curPrice", "price"];
+    var ids = ["symPrice", "priceNow", "livePrice", "curPrice", "price"];
     for (var i = 0; i < ids.length; i++) { var t = txt(ids[i]); if (t && t !== "—" && /\d/.test(t)) return t; }
     var el = document.querySelector(".simpleprice,.price-now,[data-price]");
     if (el && /\d/.test(el.textContent || "")) return el.textContent.trim();
     return "—";
   }
   function symbol() {
-    var t = txt("simpleSym");
+    try { if (window.MP && MP.state && MP.state.symbol) return String(MP.state.symbol); } catch (e) {}
+    var t = txt("symTitle") || txt("simpleSym");
     if (t && t !== "—") return t;
     var q = new URLSearchParams(location.search).get("symbol");
     return q || "BTCUSDT";
@@ -59,16 +60,17 @@
       else scrollToText(/pro desk/i);
     });
     function tick() {
+      if (document.hidden) return;
       var p = document.getElementById("luxPrice"); if (!p) return;
       p.textContent = firstPrice();
       document.getElementById("luxSymLab").textContent = "Live price · " + symbol();
-      document.getElementById("luxLive").textContent = txt("liveTxt") || "LIVE";
+      document.getElementById("luxLive").textContent = txt("liveTxt") || "connecting…";
       var ai = txt("aiVerdict").replace(/^🤖\s*/, "");
       document.getElementById("luxAi").textContent = ai || "—";
       document.getElementById("luxFg").textContent = txt("fgChip").replace(/^Fear & Greed:\s*/i, "") || "—";
       document.getElementById("luxClock").textContent = txt("clockIn") || "—";
       document.getElementById("luxDate").textContent =
-        new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
     }
     tick(); setInterval(tick, 1000);
   }

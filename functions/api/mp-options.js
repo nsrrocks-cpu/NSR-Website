@@ -70,7 +70,7 @@ export async function onRequestGet({ request, env }) {
   if (!OPTIONS_SYMBOLS.includes(symbol)) {
     return json({ ok: false, error: "symbol must be NIFTY or BANKNIFTY" }, 400);
   }
-  const kv = env && (env.MP_AI_KV || env.SITE_KV);
+  const kv = env && env.MP_AI_KV;
   const key = KV_PREFIX + symbol;
   let lastGood = null;
   if (kv) {
@@ -78,14 +78,14 @@ export async function onRequestGet({ request, env }) {
       const raw = await kv.get(key);
       if (raw) lastGood = JSON.parse(raw);
     } catch { lastGood = null; }
-    if (lastGood && lastGood.bundle && Date.now() - (lastGood.checkedAt || lastGood.fetchedAt || 0) < KV_FRESH_MS) {
+    if (lastGood && lastGood.bundle && lastGood.bundle.asOf && lastGood.bundle.signals && lastGood.bundle.signals[symbol] && Date.now() - (lastGood.checkedAt || lastGood.fetchedAt || 0) < KV_FRESH_MS) {
       return json(payload(symbol, lastGood.bundle, lastGood.fetchedAt, "kv-cache"), 200, "public, max-age=180");
     }
   } else {
     // No KV bound: Cache API keeps archive fetches rare.
     try {
       const cache = caches.default;
-      const hit = await cache.match(request.url);
+      const hit = await cache.match(new Request(new URL(request.url).origin + '/api/mp-options?symbol=' + symbol));
       if (hit) return hit;
     } catch { /* cache unavailable: fall through to fetch */ }
   }
@@ -109,7 +109,7 @@ export async function onRequestGet({ request, env }) {
     }
     const res = json(payload(symbol, bundle, fetchedAt, "nse-archive"), 200, "public, max-age=180, s-maxage=1800");
     if (!kv) {
-      try { await caches.default.put(request.url, res.clone()); } catch { /* best-effort */ }
+      try { await caches.default.put(new Request(new URL(request.url).origin + '/api/mp-options?symbol=' + symbol), res.clone()); } catch { /* best-effort */ }
     }
     return res;
   } catch (e) {

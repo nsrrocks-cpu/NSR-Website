@@ -197,7 +197,9 @@ export function deriveSignals(parsed, opts) {
   const asOf = parsed.tradeDate || null;
   const spot = parsed.spot > 0 ? parsed.spot : null;
   const expiries = Array.from(new Set(rows.map((r) => r.expiry))).sort();
-  const frontExpiry = expiries.find((e) => !asOf || e >= asOf) || expiries[expiries.length - 1];
+  const refDate = o.todayIso && o.todayIso > (asOf||'') ? o.todayIso : asOf;
+  const frontExpiry = expiries.find((e) => !refDate || e >= refDate) || expiries[expiries.length - 1];
+  const frontExpired = !!(refDate && frontExpiry < refDate);
   const front = rows.filter((r) => r.expiry === frontExpiry);
   const all = pcrSet(rows);
   const f = pcrSet(front);
@@ -275,7 +277,7 @@ export function deriveSignals(parsed, opts) {
     symbol: parsed.symbol,
     asOf,
     spot: spot ? r2(spot) : null,
-    frontExpiry,
+    frontExpiry, frontExpired,
     expiries: expiries.slice(0, 6),
     expiryDays: asOf ? daysBetween(asOf, frontExpiry) : null, // from the EOD session date
     daysToExpiry: o.todayIso ? daysBetween(o.todayIso, frontExpiry) : null, // from today (IST)
@@ -307,7 +309,8 @@ export function deriveSignals(parsed, opts) {
 export function optionsFreshness(asOf, todayIso) {
   if (!asOf || !todayIso) return { stale: true, ageDays: null, label: "EOD · date unknown" };
   const ageDays = daysBetween(asOf, todayIso);
-  if (ageDays <= 0) return { stale: false, ageDays, label: "EOD · " + asOf + " (after close)" };
+  if (ageDays < 0) return { stale: true, ageDays, label: "EOD · future-dated " + asOf + " — treat as stale" };
+  if (ageDays === 0) return { stale: false, ageDays, label: "EOD · " + asOf + " (after close)" };
   if (ageDays <= 4) return { stale: false, ageDays, label: "EOD · previous session " + asOf };
   return { stale: true, ageDays, label: "EOD · STALE, last session " + asOf + " (" + ageDays + " days old)" };
 }
@@ -415,10 +418,11 @@ export async function fetchOptionsEod(symbols, opts) {
           const pr = await fetchImpl(participantUrl(iso), { headers });
           if (pr.ok) {
             participant = parseParticipantOi(await pr.text());
-            if (participant && !participant.date) participant.date = iso; // file is addressed by session date
+            if (participant && participant.date && participant.date !== iso) participant = null; // mismatched session: drop
           }
         } catch { participant = null; }
       }
+      const parsedDates = Object.values(out).map((x)=>x && x.asOf).filter(Boolean);
       return { asOf: iso, todayIso, signals: out, participant, file: "BhavCopy_NSE_FO_0_0_0_" + iso.replace(/-/g, "") + "_F_0000.csv.zip" };
     } catch (e) {
       lastErr = e;

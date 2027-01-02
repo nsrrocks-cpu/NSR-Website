@@ -75,15 +75,20 @@
     return symbol.replace(/^\^/, "").replace(/\.(NS|BO)$/, "").replace(/=F$/, "");
   }
 
+  var builtFor = "";
   function build() {
     var main = document.querySelector("main") || document.body;
-    if (!main || document.getElementById("mpSources")) return;
+    if (!main) return;
+    var existing = document.getElementById("mpSources");
+    var wasOpen = existing && existing.open;
+    if (existing) existing.remove();
     var p = params();
     var symbol = (p.get("symbol") || "BTCUSDT").toUpperCase();
     var type = p.get("type") || "crypto";
     try { if (window.MP && MP.state && MP.state.symbol) { symbol = String(MP.state.symbol).toUpperCase(); type = MP.state.mode || type; } } catch (e) {}
     var tv = tvSymbol(symbol, type);
     var plain = plainSymbol(symbol);
+    builtFor = symbol + "|" + type;
 
     var html = "";
     html += '<details id="mpSources" style="margin:14px 0;border:1px solid var(--border,#333);border-radius:12px;padding:10px 14px">';
@@ -118,7 +123,7 @@
       "<li>Weak patterns lose weight; odds shrink toward 50% when accuracy drops. Learning runs every 5 minutes on the server, even with this page closed.</li>" +
       "<li>Every hour it auto-discovers sources: probes documented public APIs/RSS feeds for health and uses GDELT to see which news websites are reporting on the market. Only legal feeds are read — sites that forbid reuse are linked, never scraped.</li>" +
       " <li>Context (funding rate, Fear &amp; Greed, VIX, BTC dominance, cross-exchange spread) is bucketed and learned too: if crowded-long or extreme-fear setups historically rose less, odds get a small learned nudge (max 3 points, needs 12+ samples).</li>" +
-      "<li><b>Fast learner:</b> model weights adapt online after every resolved candle (predict first, then learn from the outcome — no lookahead), pattern/regime biases are learned the same way, memory holds up to 1,200 resolved candles per symbol, each visit backfills up to 600, key symbols also learn the 1h timeframe from the same data, and context is rescanned every 25 minutes.</li></ol>";
+      "<li><b>Fast learner:</b> model weights adapt online after every resolved candle (predict first, then learn from the outcome — no lookahead), pattern/regime biases are learned the same way, memory holds up to 1,200 resolved candles per symbol, each visit backfills up to 1,200, key symbols also learn the 1h timeframe from the same data, and context is rescanned about every 55 minutes.</li></ol>";
     html += '<p style="font-size:13px;opacity:.85;margin:10px 0 2px">Only free, legal routes are used. ' +
       "A site with no free data API is linked, not scraped, and no number is ever invented. " +
       "Broker-API data needs your own broker account and daily token, so it cannot be built into this public page.</p>";
@@ -161,8 +166,18 @@
         btn.textContent = "TradingView technical rating (below)";
       });
     }
+    if (wasOpen) { var det = document.getElementById("mpSources"); if (det) det.open = true; }
     loadHitRate();
   }
+  // Cross-check links must follow in-page symbol switches, not the first URL.
+  setInterval(function () {
+    try {
+      if (window.MP && MP.state && MP.state.symbol) {
+        var now = String(MP.state.symbol).toUpperCase() + "|" + (MP.state.mode || "");
+        if (builtFor && now !== builtFor) build();
+      }
+    } catch (e) {}
+  }, 2000);
 
   function loadHitRate() {
     var el = document.getElementById("mpHitRate");
