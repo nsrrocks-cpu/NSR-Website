@@ -38,7 +38,7 @@ export function parseRss(xml) {
     const get = (tag) => { const x = b.match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>')); return x ? decode(x[1]) : ''; };
     const title = get('title'); if (!title) continue;
     const rawLink = get('link') || '#';
-    out.push({ title: title.slice(0, 300), link: /^https:\/\//i.test(rawLink) ? rawLink.slice(0, 500) : '#',
+    out.push({ title: title.slice(0, 300), link: /^https?:\/\//i.test(rawLink) ? rawLink.slice(0, 500) : '#',
       date: get('pubDate').slice(0, 64), source: get('source').slice(0, 80), sent: sentimentOf(title) });
   }
   return out;
@@ -78,7 +78,7 @@ async function fetchGdelt(q) {
   if (!r.ok) throw new Error('GDELT HTTP ' + r.status);
   const j = await r.json();
   const items = (j.articles || []).slice(0, 14).map(a => ({
-    title: String(a.title || '').slice(0, 300), link: /^https:\/\//i.test(a.url || '') ? String(a.url).slice(0, 500) : '#',
+    title: String(a.title || '').slice(0, 300), link: /^https?:\/\//i.test(a.url || '') ? String(a.url).slice(0, 500) : '#',
     date: String(a.seendate || '').slice(0, 64), source: String(a.domain || '').slice(0, 80),
     sent: sentimentOf(a.title) })).filter(a => a.title);
   if (!items.length) throw new Error('GDELT empty');

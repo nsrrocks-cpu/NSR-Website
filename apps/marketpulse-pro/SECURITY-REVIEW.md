@@ -28,7 +28,7 @@ No secret values are printed in this document.
 2. **Admin login had no origin check / body cap** — exact-origin required,
    4KB body cap, id/password length caps.
 3. **Admin content PUT had no size cap** — 256KB cap, object-only content.
-4. **News links not sanitised server-side** — https-only links, length
+4. **News links not sanitised server-side** — http/https-only links (javascript:/data: stripped; Bing RSS links are http), length
    caps on title/source/date, control characters stripped from query.
 5. **Upstream error messages leaked** — generic errors from relays;
    forced JSON content-type + nosniff on Yahoo relay; TV response capped.
@@ -40,7 +40,7 @@ No secret values are printed in this document.
   almost everything through its own `esc()` escaping and never injects
   untrusted HTML by design. Adding ~20KB+ to sanitise HTML we do not
   accept would be bloat with new supply-chain surface. Not added;
-  escaping + CSP + https-only links cover the actual sinks.
+  escaping + CSP + http/https-only links (javascript:/data: stripped; Bing RSS links are http) cover the actual sinks.
 - **Chart libraries (Lightweight Charts etc.)** — current canvas chart
   works, is tailored (session view, levels, touch), and a library swap
   is a rewrite risk for no security gain. Not added.
