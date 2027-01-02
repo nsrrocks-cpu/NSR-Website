@@ -123,7 +123,8 @@ export function parseFoBhavcopy(csvText, symbol) {
 export function parseParticipantOi(csvText) {
   const lines = String(csvText || "").split("\n").map((l) => l.replace(/\r$/, "")).filter((l) => l.trim());
   if (lines.length < 3) return null;
-  const dateMatch = lines[0].match(/(\d{1,2})[- ]([A-Za-z]{3})[- ](\d{4})/) || lines[0].match(/(\d{4})-(\d{2})-(\d{2})/);
+  const dateMatch = lines[0].match(/(\d{1,2})[- ]([A-Za-z]{3})[- ](\d{4})/) || lines[0].match(/(\d{4})-(\d{2})-(\d{2})/) ||
+    lines[0].match(/([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})/) || lines[0].match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   const header = splitCsvLine(lines[1]).map((h) => h.trim().toLowerCase());
   const find = (...names) => {
     for (const n of names) { const i = header.findIndex((h) => h.includes(n)); if (i >= 0) return i; }
@@ -148,8 +149,14 @@ export function parseParticipantOi(csvText) {
     };
   }
   if (!Object.keys(groups).length) return null;
+  let pDate = dateMatch ? normDate(dateMatch[0]) : null;
+  if (!pDate && dateMatch && /^[A-Za-z]/.test(dateMatch[1])) {
+    // "January 01, 2027" style title
+    const mon = MONTHS[dateMatch[1].slice(0, 3).toLowerCase()];
+    if (mon != null) pDate = dateMatch[3] + "-" + String(mon + 1).padStart(2, "0") + "-" + String(+dateMatch[2]).padStart(2, "0");
+  }
   return {
-    date: dateMatch ? normDate(dateMatch[0]) : null,
+    date: pDate,
     scope: "all indices pooled (NSE participant file does not split by index)",
     groups
   };
@@ -406,7 +413,10 @@ export async function fetchOptionsEod(symbols, opts) {
       if (o.participant !== false) {
         try {
           const pr = await fetchImpl(participantUrl(iso), { headers });
-          if (pr.ok) participant = parseParticipantOi(await pr.text());
+          if (pr.ok) {
+            participant = parseParticipantOi(await pr.text());
+            if (participant && !participant.date) participant.date = iso; // file is addressed by session date
+          }
         } catch { participant = null; }
       }
       return { asOf: iso, todayIso, signals: out, participant, file: "BhavCopy_NSE_FO_0_0_0_" + iso.replace(/-/g, "") + "_F_0000.csv.zip" };
