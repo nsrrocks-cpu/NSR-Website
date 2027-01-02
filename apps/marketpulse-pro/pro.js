@@ -91,7 +91,7 @@ function renderAlerts(){$("#aList").innerHTML=alerts().map(function(a,i){return 
 $("#aAdd").onclick=function(){var p=val("aprice"),s=($("#asym").value||"").toUpperCase().trim();
  if(!s||!p){toast("Enter symbol and price");return}
  if(window.Notification&&Notification.permission==="default")Notification.requestPermission();
- var a=alerts();a.push({sym:s,price:p,dir:$("#aDir").value});store.set("alerts",a);renderAlerts();toast("Alert set for "+s)};
+ var a=alerts(),dir=$("#aDir").value;if(a.some(function(x){return x.sym===s&&x.dir===dir&&Math.abs(x.price-p)<1e-6})){toast("Alert already set for "+s);return}a.push({sym:s,price:p,dir:dir});store.set("alerts",a);renderAlerts();toast("Alert set for "+s)};
 function alertPrice(s){if(!/USDT$/.test(s)&&window.MP&&MP.fetchQuoteFor){var sym=(MP.resolveStockLocal&&MP.resolveStockLocal(s))||s;return MP.fetchQuoteFor("stock",sym).then(function(v){if(!v)throw new Error("empty");return v})}return fetch("https://api.binance.com/api/v3/ticker/price?symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var v=parseFloat(j.price);if(!v)throw new Error("empty");return v}).catch(function(){return fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol="+encodeURIComponent(s)).then(function(r){return r.json()}).then(function(j){var t=j&&j.result&&j.result.list&&j.result.list[0];var v=t?parseFloat(t.lastPrice):0;if(!v)throw new Error("empty");return v})})}
 setInterval(function(){var a=alerts();if(!a.length)return;
  var syms={};a.forEach(function(x){syms[x.sym]=1});

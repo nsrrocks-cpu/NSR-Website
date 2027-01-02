@@ -21,6 +21,8 @@ const sandbox = {
   location: { search: '' },
   URLSearchParams,
   fetch: () => Promise.reject(new Error('offline in tests')),
+  WebSocket: class { constructor(url) { sandbox.__wsUrls.push(url); this.readyState = 1; } send() {} close() {} },
+  __wsUrls: [],
 };
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
@@ -255,3 +257,68 @@ t('mcx session open gate', () => {
   assert.strictEqual(MP.mcxSessionOpen(Date.UTC(2027, 0, 4, 19, 0)), false); // Tue 00:30 IST
 });
 console.log('Expert tests done. Total tests:', n);
+
+// 31 audit: wsTick for another symbol is dropped, never paints this chart
+t('wsTick wrong symbol dropped', () => {
+  MP.state.mode = 'crypto'; MP.state.symbol = 'BTCUSDT'; MP.state.liveWs = null;
+  MP.WS.sym = 'ETHUSDT'; MP.WS.mode = 'crypto';
+  MP.wsTick(9999, Date.now());
+  assert.strictEqual(MP.state.liveWs, null, 'foreign tick ignored');
+  MP.WS.sym = null; MP.WS.mode = null;
+});
+// 32 audit: timestamp-less stock tick never fabricates freshness
+t('applyLiveTick no exchange time = stale, no update', () => {
+  MP.state.mode = 'stock'; MP.state.symbol = '^NSEI'; MP.state.paused = false; MP.state._loading = false;
+  MP.state.candles = [{ t: Date.now() - 300000, o: 100, h: 101, l: 99, c: 100, v: 1 }];
+  MP.state.meta = { price: 100, liveTime: 123456789 };
+  MP.applyLiveTick(101, null, { source: 'TV' });
+  assert.strictEqual(MP.state.meta.price, 100);
+  assert.strictEqual(MP.state.meta.liveTime, 123456789, 'liveTime not fabricated');
+});
+// 33 audit: chance=null bracket must NOT TAKE
+t('verdict TAKE gate: null chance is WAIT', () => {
+  assert.strictEqual(MP.verdictTakeAllowed('🟢 TRIGGERED — long plan active', 60, false, null), false);
+  assert.strictEqual(MP.verdictTakeAllowed('🟢 TRIGGERED — long plan active', 60, false, 44), false);
+  assert.strictEqual(MP.verdictTakeAllowed('🟢 TRIGGERED — long plan active', 60, false, 50), true);
+  assert.strictEqual(MP.verdictTakeAllowed('👀 WAIT — long trigger above', 60, false, 60), false);
+});
+// 34 audit: proven gate needs n>=300 when sample size known
+t('aiHasEdge n>=300 gate', () => {
+  assert.strictEqual(MP.aiHasEdge(0.05, 0.6, 55, 50, 100), false);
+  assert.strictEqual(MP.aiHasEdge(0.05, 0.6, 55, 50, 300), true);
+  assert.strictEqual(MP.aiHasEdge(0.05, 0.6, 55, 50), true, 'legacy no-n call unchanged');
+});
+// 35 audit: deep-link canonicalisation
+t('canonicalDeepLink btc/SILVER/^NSEBANK', () => {
+  const a = MP.canonicalDeepLink('crypto', 'btc'); assert.strictEqual(a.mode + '|' + a.symbol, 'crypto|BTCUSDT');
+  const b = MP.canonicalDeepLink('mcom', 'SILVER'); assert.strictEqual(b.mode + '|' + b.symbol, 'mcom|SI=F');
+  const c = MP.canonicalDeepLink('stock', '^NSEBANK'); assert.strictEqual(c.mode + '|' + c.symbol, 'stock|^NIFTYBANK');
+});
+// 36 audit: alert dedupe across add paths
+t('addPriceAlert dedupes mode+symbol+side+price', () => {
+  MP.state.mode = 'crypto'; MP.state.symbol = 'BTCUSDT'; MP.state.meta = { currency: '$' }; MP.state.alerts = [];
+  assert.strictEqual(MP.addPriceAlert('crypto', 'BTCUSDT', 'above', 100), true);
+  assert.strictEqual(MP.addPriceAlert('crypto', 'BTCUSDT', 'above', 100), false);
+  assert.strictEqual(MP.addPriceAlert('crypto', 'BTCUSDT', 'below', 100), true);
+  assert.strictEqual(MP.state.alerts.length, 2);
+});
+// 37 audit: Binance cache age cap
+t('cachedBinanceKlines age cap', () => {
+  store['mp_kl_BTCUSDT_1d'] = JSON.stringify({ at: Date.now() - 60 * 60000, rows: [{ t: 1, c: 1 }] });
+  assert.strictEqual(MP.cachedBinanceKlines('BTCUSDT', '1d'), null, 'hour-old cache is dead');
+  store['mp_kl_BTCUSDT_1d'] = JSON.stringify({ at: Date.now() - 60000, rows: [{ t: 1, c: 1 }] });
+  assert.ok(MP.cachedBinanceKlines('BTCUSDT', '1d'), 'fresh cache usable as last resort');
+});
+console.log('Audit tests done. Total tests:', n);
+
+// 38 audit async: background crypto load must not hijack main WS; main load does connect
+(async () => {
+  MP.state.mode = 'crypto'; MP.state.symbol = 'BTCUSDT';
+  sandbox.__wsUrls.length = 0;
+  await MP.loadCandles('crypto', 'ETHUSDT', '1d', { background: true }).catch(() => null);
+  assert.strictEqual(sandbox.__wsUrls.length, 0, 'background load created no WebSocket');
+  await MP.loadCandles('crypto', 'BTCUSDT', '1d').catch(() => null);
+  assert.ok(sandbox.__wsUrls.some(u => /btcusdt/i.test(u)), 'main symbol load connects WS: ' + sandbox.__wsUrls.join(','));
+  n++; console.log('PASS', n, 'audit: background load no WS hijack, main load connects');
+  console.log('All audit async tests passed. Total tests:', n);
+})().catch((e) => { console.error('AUDIT ASYNC FAIL', e); process.exit(1); });

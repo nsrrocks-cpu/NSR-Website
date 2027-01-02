@@ -527,7 +527,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
     const y = nx.c > cur.c ? 1 : 0;
     recentHits.push((p >= 0.5 ? 1 : 0) === y ? 1 : 0);
     if (recentHits.length > 20) recentHits.shift();
-    const rec = { t: cur.t, p, y, b: baseRateUp(candles, i), pat, reg };
+    const rec = { t: cur.t, p, y, b: baseRateUp(candles, i), pat, reg, src: "worker-replay", issuedAt: cur.t };
     if (bucket) rec.ctx = bucket;
     out.push(rec);
     // THEN learn from the outcome: weights + group stats update for the
@@ -614,6 +614,20 @@ function statsFor(records) {
   const acc = Math.round((hits / n) * 1000) / 10;
   const baseAcc = Math.round((baseHits / n) * 1000) / 10;
   const brierSkill = brierBase > 0 ? Math.round((1 - brier / brierBase) * 1000) / 1000 : null;
+  // Rank-based AUC (same proven gate as page/server: >=0.54 when available)
+  let auc = null;
+  {
+    const sorted = records.slice().sort((a, b) => a.p - b.p);
+    let rankSumPos = 0, pos = 0, neg = 0;
+    for (let i = 0; i < sorted.length;) {
+      let j = i;
+      while (j + 1 < sorted.length && sorted[j + 1].p === sorted[i].p) j++;
+      const avgRank = (i + 1 + j + 1) / 2;
+      for (let k = i; k <= j; k++) { if (sorted[k].y === 1) { rankSumPos += avgRank; pos++; } else neg++; }
+      i = j + 1;
+    }
+    if (pos && neg) auc = Math.round(((rankSumPos - pos * (pos + 1) / 2) / (pos * neg)) * 1000) / 1000;
+  }
   // Hit rate learned per candlestick pattern and per regime. Old records
   // written before pattern labelling have pat:"" and are grouped as
   // "unlabelled" — never guessed.
@@ -629,8 +643,8 @@ function statsFor(records) {
     return g;
   };
   return {
-    n, acc, baseAcc, brierSkill,
-    proven: n >= 300 && brierSkill != null && brierSkill >= 0.02 && acc >= baseAcc + 1,
+    n, acc, baseAcc, brierSkill, auc,
+    proven: n >= 300 && brierSkill != null && brierSkill >= 0.02 && auc != null && auc >= 0.54 && acc >= baseAcc + 1,
     lastT: records[n - 1].t,
     byPattern: group((r) => r.pat),
     byRegime: group((r) => r.reg),
@@ -642,10 +656,14 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
   const kv = env.MP_AI_KV || env.SITE_KV;
   const key = PREFIX + item.mode + ":" + item.symbol + ":" + item.tf;
   let state = sanitizeState(null);
-  try {
-    const raw = await kv.get(key);
-    if (raw) state = sanitizeState(JSON.parse(raw));
-  } catch { /* start fresh only if unreadable; merge stays frozen per t */ }
+  // KV read/parse failure aborts this lane with NO put — starting fresh here
+  // would overwrite months of learned memory with a near-empty state.
+  const raw = await kv.get(key);
+  if (raw) {
+    const parsed = JSON.parse(raw); // throws on corrupt -> lane aborts, no overwrite
+    if (!parsed || !Array.isArray(parsed.records)) throw new Error("corrupt stored state for " + key);
+    state = sanitizeState(parsed);
+  }
   const incoming = resolvedRecords(candles, item.tf, nowMs, ctxHistory, state.records);
   const added = mergeRecords(state, incoming);
   // Persist the adaptive weights the replay ended with, so the page and
@@ -685,8 +703,12 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
       contextChanged = true;
     }
   }
-  if (added > 0 || modelChanged || contextChanged) await kv.put(key, JSON.stringify(state)); // write only on change (KV quota)
-  return { key, symbol: item.symbol, tf: item.tf, added, total: state.records.length, stats: statsFor(state.records), learnedSamples: incoming.learnedSamples || 0 };
+  // KV quota batching: records are recomputable from candles, so persist a
+  // lane only when >=4 new records landed or in the first quarter-hour.
+  const minute = new Date(nowMs).getMinutes();
+  const shouldPut = (added > 0 || modelChanged || contextChanged) && (added >= 4 || minute < 15);
+  if (shouldPut) await kv.put(key, JSON.stringify(state));
+  return { key, symbol: item.symbol, tf: item.tf, added, deferred: !shouldPut && added > 0, total: state.records.length, stats: statsFor(state.records), learnedSamples: incoming.learnedSamples || 0 };
 }
 
 async function learnOne(env, item, nowMs, ctxHistory) {
@@ -719,13 +741,13 @@ async function learnOne(env, item, nowMs, ctxHistory) {
  * error in the snapshot — never replaced with invented numbers. */
 async function scanContext(env, now) {
   const kv = env.MP_AI_KV || env.SITE_KV;
-  try {
-    const raw = await kv.get(CONTEXT_KEY);
+  {
+    const raw = await kv.get(CONTEXT_KEY); // read failure propagates: no overwrite
     if (raw) {
-      const prev = JSON.parse(raw);
-      if (prev && now.getTime() - (prev.fetchedAt || 0) < 25 * 60000) return prev;
+      const prev = JSON.parse(raw); // corrupt context: abort scan, never overwrite blind
+      if (prev && now.getTime() - (prev.fetchedAt || 0) < 55 * 60000) return prev;
     }
-  } catch { /* rescan */ }
+  }
   const ctx = { fetchedAt: now.getTime(), at: now.toISOString(), sources: {} };
   const grab = async (name, fn) => {
     try { ctx.sources[name] = await fn(); }
@@ -937,8 +959,8 @@ async function scanContext(env, now) {
   try {
     let hist = [];
     const rawHist = await kv.get(CONTEXT_HISTORY_KEY);
-    if (rawHist) { try { hist = JSON.parse(rawHist); } catch { hist = []; } }
-    if (!Array.isArray(hist)) hist = [];
+    if (rawHist) hist = JSON.parse(rawHist); // corrupt history: throw, do not overwrite
+    if (!Array.isArray(hist)) throw new Error("corrupt context history");
     hist.push(snapshotFeatures(ctx));
     await kv.put(CONTEXT_HISTORY_KEY, JSON.stringify(hist.slice(-1008)));
   } catch { /* best-effort */ }
@@ -984,13 +1006,12 @@ async function runLearning(env, now = new Date()) {
   await Promise.all(Array.from({ length: Math.min(6, watchlist.length) }, workerLane));
   // Roll up the global summary once per run, only if something changed.
   const changed = results.filter((r) => r.added > 0);
-  if (changed.length) {
+  // KV quota: global rollup put only in the first 5 minutes of the hour.
+  if (changed.length && now.getMinutes() < 5) {
     try {
       let global = { symbols: {}, updatedAt: 0 };
       const rawGlobal = await kv.get(GLOBAL_KEY);
-      if (rawGlobal) {
-        try { global = JSON.parse(rawGlobal); } catch { global = { symbols: {}, updatedAt: 0 }; }
-      }
+      if (rawGlobal) global = JSON.parse(rawGlobal); // corrupt global: throw -> skip put, never overwrite
       if (!global.symbols || typeof global.symbols !== "object") global.symbols = {};
       for (const r of changed) {
         global.symbols[r.key] = {
@@ -1009,8 +1030,10 @@ async function runLearning(env, now = new Date()) {
   }
   let context = null;
   try { context = await scanContext(env, now); } catch { context = null; }
+  const errorCount = results.filter((r) => r.error).length;
   const summary = {
-    ok: true,
+    ok: !(results.length && errorCount === results.length),
+    errors: errorCount,
     configured: true,
     at: now.toISOString(),
     added: results.reduce((s, r) => s + (r.added || 0), 0),
@@ -1024,7 +1047,7 @@ async function runLearning(env, now = new Date()) {
       learnedSamples: r.learnedSamples || null, mtf: r.mtf || null
     }))
   };
-  try { if (summary.added > 0 || now.getMinutes() < 5) await kv.put(LAST_RUN_KEY, JSON.stringify(summary)); } catch { /* best-effort; hourly heartbeat only */ }
+  try { if (now.getMinutes() < 5) await kv.put(LAST_RUN_KEY, JSON.stringify(summary)); } catch { /* best-effort; hourly heartbeat only */ }
   return summary;
 }
 
@@ -1051,7 +1074,7 @@ export default {
         warning: kv ? undefined : "MP_AI_KV is not bound yet — see worker/README.md.",
         watchlistCount: parseWatchlist(env).length,
         sourcesCount: SOURCES.length,
-        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 9, parallelLanes: 6, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 25 },
+        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 9, parallelLanes: 6, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
         lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added } : null // trimmed: full run detail is private state
       });
     }
@@ -1068,4 +1091,4 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { driftShrink, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };
+export const _test = { learnFromCandles, driftShrink, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };

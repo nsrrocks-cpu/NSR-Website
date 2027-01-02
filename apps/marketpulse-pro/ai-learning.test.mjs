@@ -123,3 +123,70 @@ t('experts: exact origin + record clamp/ancient reject', () => {
   assert.strictEqual(F.cleanRecord({ t: now - 10 * 365 * 86400000, p: 0.5, y: 1 }), null);
 });
 console.log('Expert backend tests done. Total:', n);
+
+// ---- audit round: proven gate / corrupt KV / POST validation ----
+const goodRecs = (count) => Array.from({ length: count }, (_, i) => {
+  const y = i % 2;
+  return { t: 1700000000000 + i * 300000, p: y ? 0.62 : 0.42, y, b: 0.5, pat: '', reg: 'range' };
+});
+t('audit: server proven needs n>=300 (100 perfect records not proven)', () => {
+  assert.strictEqual(F.calcStats(goodRecs(100), 'BTCUSDT', 'crypto', '5m').proven, false);
+  assert.strictEqual(F.calcStats(goodRecs(300), 'BTCUSDT', 'crypto', '5m').proven, true);
+});
+t('audit: worker proven needs AUC>=0.54 + n>=300', () => {
+  const st = W.statsFor(goodRecs(300));
+  assert.ok(st.auc >= 0.54, 'auc computed: ' + st.auc);
+  assert.strictEqual(st.proven, true);
+  assert.strictEqual(W.statsFor(goodRecs(100)).proven, false);
+});
+t('audit: corrupt stored state throws, never treated as empty', () => {
+  assert.throws(() => F.readState('{not json'));
+  assert.throws(() => F.readState('{"records":"nope"}'));
+  assert.strictEqual(F.readState(null), null);
+  assert.strictEqual(F.parseGlobal('{bad').corrupt, true);
+});
+t('audit: symbol allowlist + resolved/grid record validation', () => {
+  assert.strictEqual(F.symbolAllowed('crypto', 'BTCUSDT'), true);
+  assert.strictEqual(F.symbolAllowed('crypto', 'EVIL;DROP'), false);
+  assert.strictEqual(F.symbolAllowed('mcom', 'SI=F'), true);
+  assert.strictEqual(F.symbolAllowed('mcom', 'XX=F'), false);
+  assert.strictEqual(F.symbolAllowed('stock', '^NSEI'), true);
+  assert.strictEqual(F.symbolAllowed('stock', 'RELIANCE.NS'), true);
+  const now = 1700001000000;
+  const aligned = Math.floor((now - 600000) / 300000) * 300000;
+  assert.strictEqual(F.recordsValid([{ t: aligned }], 'crypto', '5m', now), true);
+  assert.strictEqual(F.recordsValid([{ t: aligned + 60000 }], 'crypto', '5m', now), false, 'off-grid rejected');
+  assert.strictEqual(F.recordsValid([{ t: now - 60000 }], 'crypto', '5m', now), false, 'unresolved rejected');
+});
+t('audit: live-forward stats kept separate from replay', () => {
+  const recs = goodRecs(20).map((r, i) => i < 10 ? { ...r, src: 'live-forward', issuedAt: r.t } : { ...r, src: 'replay', issuedAt: r.t });
+  const st = F.calcStats(recs, 'BTCUSDT', 'crypto', '5m');
+  assert.strictEqual(st.liveN, 10);
+  assert.strictEqual(st.replayN, 10);
+  assert.strictEqual(F.cleanRecord({ t: Date.now() - 3600000, p: 0.55, y: 1, src: 'live-forward', issuedAt: Date.now() - 3600000 }).src, 'live-forward');
+  assert.strictEqual(F.cleanRecord({ t: Date.now() - 3600000, p: 0.55, y: 1, src: 'forged' }).src, undefined);
+});
+console.log('Audit backend tests done. Total:', n);
+
+// async: POST caps/validation + worker corrupt-KV lane abort (no put)
+(async () => {
+  const mkReq = (body, headers) => ({
+    headers: { get: (h) => (headers || {})[h.toLowerCase()] || null },
+    text: async () => typeof body === 'string' ? body : JSON.stringify(body)
+  });
+  const origin = { origin: 'https://natwarrathore.in' };
+  let r = await F.onRequestPost({ request: mkReq('{}', { ...origin, 'content-length': '99999' }), env: {} });
+  assert.strictEqual(r.status, 413, 'content-length cap before read');
+  r = await F.onRequestPost({ request: mkReq({ mode: 'crypto', symbol: 'EVIL', tf: '5m', records: [] }, origin), env: {} });
+  assert.strictEqual(r.status, 400, 'symbol allowlist');
+  r = await F.onRequestPost({ request: mkReq({ mode: 'crypto', symbol: 'BTCUSDT', tf: '5m', records: [{ t: Date.now() - 60000, p: 0.55, y: 1 }] }, origin), env: {} });
+  assert.strictEqual(r.status, 400, 'unresolved record rejected, no put');
+  n++; console.log('PASS', n, 'audit: POST 413/allowlist/unresolved');
+
+  let puts = 0;
+  const kv = { get: async () => '{corrupt', put: async () => { puts++; } };
+  await assert.rejects(() => W.learnFromCandles({ MP_AI_KV: kv }, { mode: 'crypto', symbol: 'BTCUSDT', tf: '5m' }, [], Date.now(), []));
+  assert.strictEqual(puts, 0, 'corrupt KV: lane aborted, nothing overwritten');
+  n++; console.log('PASS', n, 'audit: worker corrupt KV abort, no put');
+  console.log('All audit async tests passed. Total:', n);
+})().catch((e) => { console.error('AUDIT ASYNC FAIL', e); process.exit(1); });

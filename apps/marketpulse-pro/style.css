@@ -557,3 +557,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .mppro-check input{width:auto!important;margin-top:2px}
 .mppro-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;background:#141c36;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:92vw;text-align:center}
 @media(max-width:480px){.mppro-grid{grid-template-columns:1fr}}
+
+/* Sticky mobile decision strip (audit fix): thumb-reachable verdict+P/L */
+#mpDecisionStrip{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:70;display:block;padding:13px 16px;border-radius:14px;background:#141c36;color:#fff;font-weight:800;text-align:center;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:15px}
+#mpDecisionStrip[hidden]{display:none!important}
+@media(min-width:900px){#mpDecisionStrip{display:none!important}}

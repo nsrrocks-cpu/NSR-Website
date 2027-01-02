@@ -156,7 +156,39 @@
       (!mnav || (mnav.dataset.buyerNav && mnav.querySelector('a[href="/logo-design/"]') && mnav.querySelector('a[href="/brochure/"]')));
   }
 
+  /* Nav innerHTML replacement kills React handlers, so mobile-menu links
+     never closed the menu. Delegated temp patch: any mobile-nav link click
+     closes the menu + resets aria-expanded (guard itself stays — the
+     gateway depends on it). Also mirrors menu-open onto <html> so CSS can
+     hide floating focusables (theme toggle / sticky CTA) under the menu. */
+  function closeMobileMenu() {
+    var mnav = document.querySelector(".mobile-nav");
+    if (mnav) mnav.classList.remove("open", "is-open", "show", "active");
+    var toggle = document.querySelector(".nav__toggle");
+    if (toggle) { toggle.setAttribute("aria-expanded", "false"); toggle.setAttribute("aria-label", "Open navigation menu"); }
+    document.documentElement.classList.remove("aw-menu-open");
+    if (document.body) document.body.classList.remove("menu-open", "nav-open");
+  }
+  function bindMenuClose() {
+    if (document.documentElement.dataset.awMenuClose) return;
+    document.documentElement.dataset.awMenuClose = "1";
+    document.addEventListener("click", function (ev) {
+      var a = ev.target && ev.target.closest ? ev.target.closest(".mobile-nav a") : null;
+      if (a) closeMobileMenu();
+    });
+    var sync = function () {
+      var toggle = document.querySelector(".nav__toggle");
+      var open = !!(toggle && toggle.getAttribute("aria-expanded") === "true");
+      document.documentElement.classList.toggle("aw-menu-open", open);
+    };
+    if ("MutationObserver" in window) {
+      new MutationObserver(sync).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["aria-expanded"] });
+    }
+    sync();
+  }
+
   function boot() {
+    bindMenuClose();
     ensure();
     var pending = false;
     if ("MutationObserver" in window && document.body) {

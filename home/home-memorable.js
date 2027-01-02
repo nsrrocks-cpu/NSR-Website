@@ -80,7 +80,7 @@
     card('Graphic design', '<img src="/media/portfolio-business-cards.svg" alt="Presentation and thumbnail design concept sample" width="800" height="590" loading="lazy" decoding="async"/>',
       'Presentation and thumbnail design sample', 'Presentation &amp; thumbnail design', 'Pitch decks, company profiles and YouTube thumbnails that get clicks.',
       'Hi%20Natwar%2C%20I%20need%20presentation%20%2F%20thumbnail%20design.') +
-    '</div><p class="mem-portfolio__cta"><a href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20saw%20your%20portfolio.%20I%20need%20a%20logo%20%2F%20design.%20My%20business%20is%3A%20" target="_blank" rel="noopener noreferrer">Pasand aaya? WhatsApp par apna design shuru karein \u2192</a></p></div></section>';
+    '</div><p class="mem-portfolio__cta"><a href="https://wa.me/919241111191?text=Hi%20Natwar%2C%20I%20saw%20your%20portfolio.%20I%20need%20a%20logo%20%2F%20design.%20My%20business%20is%3A%20" target="_blank" rel="noopener noreferrer">Liked it? Start your design on WhatsApp \u2192</a></p></div></section>';
 
   function initParticles(hero) {
     var canvas = document.createElement('canvas');
@@ -241,7 +241,7 @@ visible = true;
         if (img && fix.title) img.alt = client.trim() + ' \u2014 ' + fix.title.replace(/&amp;/g, '&');
         c.dataset.memfix = '1';
       }
-      var im = c.querySelector('img'); if (im) { im.loading = 'eager'; im.onerror = function(){ if (im.src.indexOf('cw_reels')<0) im.src='/media/cw_reels-800.jpg'; }; }
+      var im = c.querySelector('img'); if (im) { im.loading = 'lazy'; im.onerror = function(){ if (im.src.indexOf('cw_reels')<0) im.src='/media/cw_reels-800.jpg'; }; }
       if (idx === 0) { c.classList.remove('mem-hide'); c.classList.add('aw-in'); c.style.opacity='1'; c.style.transform='none'; }
     });
     if (!grid.querySelector('.mem-ai-card')) {
@@ -324,7 +324,7 @@ visible = true;
       var media = card.querySelector('.journal__media');
       if (media) media.setAttribute('aria-label', 'Read ' + d.t);
       var img = card.querySelector('img');
-      if (img) { img.src = d.img; img.removeAttribute('srcset'); img.removeAttribute('data-blog-alt-src'); img.alt = d.t + ' — logo design guide, photo from Pixabay'; img.loading = i < 2 ? 'eager' : 'lazy'; }
+      if (img) { img.src = d.img; img.removeAttribute('srcset'); img.removeAttribute('data-blog-alt-src'); img.alt = d.t + ' — logo design guide, photo from Pixabay'; img.loading = 'lazy'; }
       var title = card.querySelector('.journal__title a');
       if (title) title.textContent = d.t;
       var ex = card.querySelector('.journal__excerpt');
@@ -384,7 +384,7 @@ visible = true;
     if (lede && lede.textContent.trim().length > 170) { lede.innerHTML = LEDE; lede.dataset.mem = '1'; }
     var oldGhost = hero.querySelector('.mem-ghost');
     if (oldGhost) oldGhost.remove();
-    if (!document.querySelector('.mem-canvas--fixed')) initParticles(hero);
+    /* particles removed: canvas is display:none in award.css, the rAF loop was invisible work */
     if (!hero.querySelector('.mem-badge')) {
       var tpl = document.createElement('template');
       tpl.innerHTML = BADGE.trim();

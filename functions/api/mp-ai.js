@@ -110,6 +110,12 @@ function cleanRecord(raw) {
   };
   const ctx = String(raw.ctx || "").toLowerCase().replace(/[^a-z-]/g, "").slice(0, 24);
   if (ctx) out.ctx = ctx; // preserve context bucket (fast-learner memory)
+  // Provenance: live-forward (issued before outcome) vs replay/worker-replay.
+  // Existing records without src stay unknown — never relabelled as live.
+  const src = String(raw.src || "").toLowerCase();
+  if (["live-forward", "replay", "worker-replay"].includes(src)) out.src = src;
+  const issuedAt = Number(raw.issuedAt);
+  if (isFinite(issuedAt) && issuedAt > 0 && issuedAt <= Date.now() + 5 * 60000) out.issuedAt = Math.round(issuedAt);
   return out;
 }
 
@@ -219,7 +225,7 @@ function calcStats(records, symbol, mode, tf) {
   const avgP = round1(sumP / n * 100);
   const baseUp = round1(sumY / n * 100);
   const calBias = Math.round((sumP / n - sumY / n) * 1000) / 1000;
-  const proven = n >= 30 && brierSkill != null && brierSkill >= 0.02 && auc != null && auc >= 0.54 && acc >= baseAcc + 1;
+  const proven = n >= 300 && brierSkill != null && brierSkill >= 0.02 && auc != null && auc >= 0.54 && acc >= baseAcc + 1;
 
   const recentSlice = sorted.slice(-20);
   let recentHits = 0;
@@ -265,8 +271,13 @@ function calcStats(records, symbol, mode, tf) {
     lessons.push("Pattern " + name + ": " + ps.n + " recorded forecasts, next candle up " + ps.upPct + "% of the time.");
   });
 
+  const liveRecs = sorted.filter((r) => r.src === "live-forward");
+  const liveHits = liveRecs.filter((r) => (r.p >= 0.5 ? 1 : 0) === r.y).length;
   return {
     n, hits, acc, baseAcc,
+    liveN: liveRecs.length,
+    liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,
+    replayN: n - liveRecs.length,
     brier: round3(brierN), brierSkill, auc: aucR,
     avgP, baseUp, calBias,
     proven, recent,
@@ -296,11 +307,46 @@ function sanitizeState(raw) {
 
 function readState(raw) {
   if (!raw) return null;
+  // Corrupt stored JSON must NEVER be treated as empty and overwritten —
+  // throw so the caller aborts with 503 and leaves the stored value intact.
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { throw new Error("corrupt stored state"); }
+  const state = sanitizeState(parsed);
+  if (!state) throw new Error("corrupt stored state");
+  return state;
+}
+function parseGlobal(raw) {
+  if (!raw) return { global: null, corrupt: false };
   try {
-    return sanitizeState(JSON.parse(raw));
-  } catch {
-    return null;
+    const g = JSON.parse(raw);
+    if (!g || typeof g !== "object" || !g.symbols || typeof g.symbols !== "object") return { global: null, corrupt: true };
+    return { global: g, corrupt: false };
+  } catch { return { global: null, corrupt: true }; }
+}
+const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000, "1w": 604800000, "1M": 28 * 86400000 };
+const MCOM_SYMBOLS = new Set(["GC=F", "SI=F", "CL=F", "NG=F", "HG=F", "ZNC=F", "ALI=F"]);
+function symbolAllowed(mode, symbol) {
+  if (mode === "mcom") return MCOM_SYMBOLS.has(symbol);
+  if (mode === "crypto") return /^[A-Z0-9]{2,15}(USDT|FDUSD|USDC|USD|EUR|GBP|BTC|ETH)$/.test(symbol);
+  return /^(\^[A-Z]{2,12}|[A-Z0-9][A-Z0-9.&-]{0,14}(\.(NS|BO))?)$/.test(symbol);
+}
+/* Records must be resolved-only and on the timeframe grid: a forecast for a
+   candle that has not closed yet (t > now - tf) or off-grid timestamps are
+   poisoning/fabrication, rejected wholesale with no KV write. Intraday
+   stock/MCX grids anchor to the 09:15 IST session open (03:45 UTC); 1h/4h
+   accept the 15m grid (US sessions start on :30); daily+ dates vary by
+   exchange calendar so only the resolved check applies. */
+function recordsValid(records, mode, tf, nowMs) {
+  const tfMs = TF_MS[tf];
+  if (!tfMs) return false;
+  const now = nowMs || Date.now();
+  const offset = mode === "crypto" ? 0 : (3 * 60 + 45) * 60000;
+  const grid = tfMs <= 900000 ? tfMs : tfMs < 86400000 ? 900000 : 0;
+  for (const r of records) {
+    if (r.t > now - tfMs) return false; // outcome candle not resolved yet
+    if (grid && ((r.t - offset) % grid + grid) % grid !== 0) return false;
   }
+  return true;
 }
 
 function mergeIncoming(state, incoming, model, context) {
@@ -588,9 +634,9 @@ export async function onRequestGet({ request, env }) {
   try {
     const [rawState, rawGlobal] = await Promise.all([kv.get(key), kv.get(GLOBAL_KEY)]);
     state = readState(rawState);
-    if (rawGlobal) { try { global = JSON.parse(rawGlobal); } catch { global = null; } }
+    global = parseGlobal(rawGlobal).global;
   } catch {
-    return json({ ok: true, configured: true, persisted: false, storage: "kv", memory: null, warning: "KV read failed" });
+    return json({ ok: false, configured: true, persisted: false, storage: "kv", memory: null, error: "KV read failed or stored state corrupt — nothing overwritten" }, 503);
   }
   const records = state && state.records ? state.records : [];
   const stats = calcStats(records, symbol, mode, tf);
@@ -619,10 +665,13 @@ function sameOrigin(request) {
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ ok: false, error: "Forbidden origin" }, 403);
   const kv = getKV(env);
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > MAX_BODY) return json({ ok: false, error: "Payload too large" }, 413); // cap before reading body
   let body;
   try {
     const text = await request.text();
-    if (!text || text.length > MAX_BODY) return json({ ok: false, error: "Invalid payload size" }, 400);
+    if (text && text.length > MAX_BODY) return json({ ok: false, error: "Payload too large" }, 413);
+    if (!text) return json({ ok: false, error: "Invalid payload size" }, 400);
     body = JSON.parse(text);
   } catch {
     return json({ ok: false, error: "Invalid JSON" }, 400);
@@ -632,10 +681,14 @@ export async function onRequestPost({ request, env }) {
   const symbol = normSymbol(body.symbol);
   const tf = normTf(body.tf);
   if (!mode || !symbol || !tf) return json({ ok: false, error: "Invalid mode, symbol or timeframe" }, 400);
+  if (!symbolAllowed(mode, symbol)) return json({ ok: false, error: "Symbol not in known universe" }, 400);
 
   const incoming = Array.isArray(body.records)
     ? body.records.slice(-MAX_POST_RECORDS).map(cleanRecord).filter(Boolean)
     : [];
+  if (incoming.length && !recordsValid(incoming, mode, tf)) {
+    return json({ ok: false, error: "Records must be resolved and on the timeframe grid" }, 400); // no KV write
+  }
   const model = cleanModel(body.model);
   const context = cleanContext(body.context);
   if (!incoming.length && !model && !context) return json({ ok: false, error: "No valid learning data" }, 400);
@@ -643,13 +696,13 @@ export async function onRequestPost({ request, env }) {
   if (!kv) return telegraphPost(mode, symbol, tf, incoming, model, context, env);
 
   const key = PREFIX + mode + ":" + symbol + ":" + tf;
-  let state = null, global = null;
+  let state = null, global = null, globalCorrupt = false;
   try {
     const [rawState, rawGlobal] = await Promise.all([kv.get(key), kv.get(GLOBAL_KEY)]);
     state = readState(rawState) || { records: [], model: null, context: null, updatedAt: 0, createdAt: Date.now() };
-    if (rawGlobal) { try { global = JSON.parse(rawGlobal); } catch { global = null; } }
+    const pg = parseGlobal(rawGlobal); global = pg.global; globalCorrupt = pg.corrupt;
   } catch {
-    return json({ ok: true, configured: true, persisted: false, storage: "kv", added: 0, memory: null, warning: "KV read failed" });
+    return json({ ok: false, configured: true, persisted: false, storage: "kv", added: 0, memory: null, error: "KV read failed or stored state corrupt — nothing overwritten" }, 503);
   }
 
   const merge = mergeIncoming(state, incoming, model, context);
@@ -665,15 +718,22 @@ export async function onRequestPost({ request, env }) {
   try {
     await kv.put(key, JSON.stringify(state));
   } catch {
-    return json({ ok: true, configured: true, persisted: false, storage: "kv", added: 0, memory: null, warning: "KV write failed" });
+    return json({ ok: false, configured: true, persisted: false, storage: "kv", added: 0, memory: null, error: "KV write failed" }, 503);
   }
 
-  try {
-    global = applyGlobalUpdate(global, key, stats);
-    globalSummary = summarizeGlobal(global);
-    await kv.put(GLOBAL_KEY, JSON.stringify(global));
-  } catch {
-    // Symbol memory is already saved; global summary is best-effort.
+  if (!globalCorrupt) { // corrupt global is never overwritten either
+    try {
+      const before = global && global.symbols ? JSON.stringify(global.symbols[key] || null) : null;
+      global = applyGlobalUpdate(global, key, stats);
+      globalSummary = summarizeGlobal(global);
+      const afterEntry = Object.assign({}, global.symbols[key]); delete afterEntry.updatedAt;
+      const beforeEntry = before ? JSON.parse(before) : null; if (beforeEntry) delete beforeEntry.updatedAt;
+      if (JSON.stringify(afterEntry) !== JSON.stringify(beforeEntry)) {
+        await kv.put(GLOBAL_KEY, JSON.stringify(global)); // skip put when unchanged (KV quota)
+      }
+    } catch {
+      // Symbol memory is already saved; global summary is best-effort.
+    }
   }
 
   return json({
@@ -683,4 +743,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, sameOrigin, cleanRecord };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, sameOrigin, cleanRecord, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
