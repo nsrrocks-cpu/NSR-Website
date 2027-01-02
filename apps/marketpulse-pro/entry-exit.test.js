@@ -67,6 +67,37 @@ t('stale boundary 25s/26s', () => {
   assert.notStrictEqual(D({ dir: 1, age: 25 }).kind, 'stale');
   assert.strictEqual(D({ dir: 1, age: 26 }).kind, 'stale');
 });
+// 8b open market: lagging tick timestamp + feed answering = delayed WAIT,
+// never the NO-TRADE stale zone, and never TAKE even if trigger confirmed
+t('open market delayed tick is WAIT not stale zone', () => {
+  const r = D({ dir: 1, age: 60, sessionOpen: true, feedAge: 1, confirmed: true });
+  assert.strictEqual(r.kind, 'delayed'); assert.match(r.state, /WAIT/); assert.doesNotMatch(r.state, /NO-TRADE|TRIGGERED/);
+});
+t('open market tick >120s is stale even if feed answers', () =>
+  assert.strictEqual(D({ dir: 1, age: 180, sessionOpen: true, feedAge: 1 }).kind, 'stale'));
+t('open market feed dead is stale', () =>
+  assert.strictEqual(D({ dir: 1, age: 60, sessionOpen: true, feedAge: 30 }).kind, 'stale'));
+t('provider-delayed feed (MCX) is delayed WAIT, no tick yet', () =>
+  assert.strictEqual(D({ dir: -1, age: 9999, sessionOpen: true, feedAge: 1, delayedFeed: true }).kind, 'delayed'));
+t('closed market stays stale NO-TRADE even if feed answers', () => {
+  const r = D({ dir: 1, age: 3600, sessionOpen: false, feedAge: 1, confirmed: true });
+  assert.strictEqual(r.kind, 'stale'); assert.match(r.state, /NO-TRADE/);
+});
+t('loading first tick is WAIT loading, not stale', () =>
+  assert.strictEqual(D({ dir: 1, age: 9999, sessionOpen: true, loading: true, loadingAge: 3 }).kind, 'loading'));
+t('fresh tick recovers from delayed to triggered', () =>
+  assert.strictEqual(D({ dir: 1, age: 2, sessionOpen: true, feedAge: 0, confirmed: true }).kind, 'triggered'));
+t('market session open/closed by exchange', () => {
+  const sat = Date.UTC(2027, 0, 2, 6, 0); // Saturday 11:30 IST
+  const monIst = Date.UTC(2027, 0, 4, 4, 30); // Monday 10:00 IST
+  const monNy = Date.UTC(2027, 0, 4, 15, 0); // Monday 10:00 ET / 20:30 IST
+  assert.strictEqual(MP.marketSessionOpen('crypto', 'BTCUSDT', sat), true);
+  assert.strictEqual(MP.marketSessionOpen('stock', '^NSEI', sat), false);
+  assert.strictEqual(MP.marketSessionOpen('stock', '^NSEI', monIst), true);
+  assert.strictEqual(MP.marketSessionOpen('stock', 'AAPL', monNy), true);
+  assert.strictEqual(MP.marketSessionOpen('stock', '^NSEI', monNy), false);
+  assert.strictEqual(MP.marketSessionOpen('mcom', 'GC=F', sat), false);
+});
 // 9 alert priority ordering urgent/stop > warn > good
 t('alert priority ordering', () => {
   assert(MP.alertPriority('urgent') > MP.alertPriority('warn'));
@@ -211,7 +242,8 @@ t('tatamotors renamed to TMPV', () => {
 t('closed market badge not LIVE', () => {
   const old = Date.now() - 86400000;
   assert(/^CLOSED \/ STALE/.test(MP.marketBadgeText('stock', old, 'NSE')));
-  assert(/^STALE/.test(MP.marketBadgeText('stock', Date.now() - 60000, 'NSE')));
+  assert(/^DELAYED/.test(MP.marketBadgeText('stock', Date.now() - 60000, 'NSE')));
+  assert(/^STALE/.test(MP.marketBadgeText('stock', Date.now() - 180000, 'NSE')));
   assert(/^LIVE/.test(MP.marketBadgeText('stock', Date.now() - 2000, 'NSE')));
 });
 // 25 stocks: Yahoo daily null-close last row uses meta price, stays latest session
