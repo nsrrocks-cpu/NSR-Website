@@ -103,3 +103,15 @@ section[aria-label="Video editing services"] p{font-size:.95rem}
   .top-card,.top-btn{transition:none}
   .top-card:hover,.top-btn:hover{transform:none}
 }
+
+/* ---------- industry routes (persona walk 2027-01-02) ---------- */
+.top-industries__label{margin:22px 0 10px;font-size:.92rem;font-weight:750;opacity:.85}
+.top-industries{display:flex;flex-wrap:wrap;gap:10px}
+.top-industries a{
+  text-decoration:none;color:inherit;font-weight:750;font-size:.94rem;
+  border:1px solid var(--top-line);border-radius:999px;padding:10px 18px;
+  background:var(--top-card);transition:transform .35s var(--top-ease),border-color .35s var(--top-ease)}
+.top-industries a:hover{transform:translateY(-2px);border-color:rgba(163,25,154,.5)}
+.top-industries a:focus-visible,.top-card:focus-visible,.top-btn:focus-visible{
+  outline:3px solid #6a18f6;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.top-industries a{transition:none}.top-industries a:hover{transform:none}}
