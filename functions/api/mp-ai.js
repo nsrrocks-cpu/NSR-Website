@@ -127,6 +127,14 @@ function cleanRecord(raw, trusted) {
   if (sent === "sent-pos" || sent === "sent-neg" || sent === "sent-mixed") out.sent = sent; // news-sentiment bucket
   const vol = String(raw.vol || "").toLowerCase();
   if (vol === "vol-hi" || vol === "vol-med" || vol === "vol-lo") out.vol = vol; // volatility bucket
+  const MM_ALLOW = { mmSweep:["sweep-up","sweep-down"], mmTrap:["trap-up","trap-down","breakout-up","breakout-down"],
+    mmFlow:["absorb-sell","absorb-buy","climax-up","climax-down","accumulation","distribution","range-build"],
+    mmVwap:["vwap-far-above","vwap-far-below","vwap-above","vwap-below"],
+    mmZone:["demand-zone","supply-zone","above-supply","below-demand"], mmCrowd:["crowded-long","crowded-short"] };
+  for (const f of Object.keys(MM_ALLOW)) {
+    const v = String(raw[f] || "").toLowerCase();
+    if (MM_ALLOW[f].includes(v)) out[f] = v; // market-maker bucket
+  }
   // Provenance: live-forward (issued before outcome) vs replay/worker-replay.
   // Existing records without src stay unknown — never relabelled as live.
   const src = String(raw.src || "").toLowerCase();
@@ -558,7 +566,12 @@ function specKeysOf(r, i, sorted, mode, tf) {
     hourReg: J(hour2, reg), hourPat: J(hour2, pat), minReg: J(minQ, reg),
     prev3: i >= 3 && sorted[i - 1] && sorted[i - 2] && sorted[i - 3]
       ? "streak3-" + (sorted[i - 1].y ? "u" : "d") + (sorted[i - 2].y ? "u" : "d") + (sorted[i - 3].y ? "u" : "d") : null,
-    patPrev2: J(pat, prev2), regPrev2: J(reg, prev2)
+    patPrev2: J(pat, prev2), regPrev2: J(reg, prev2),
+    mmSweep: r.mmSweep || null, mmTrap: r.mmTrap || null, mmFlow: r.mmFlow || null,
+    mmVwap: r.mmVwap || null, mmZone: r.mmZone || null,
+    mmCrowd: r.mmCrowd || (ctx === "crowded-long" || ctx === "crowded-short" ? ctx : null),
+    mmSweepReg: J(r.mmSweep, reg), mmTrapReg: J(r.mmTrap, reg), mmFlowReg: J(r.mmFlow, reg),
+    mmFlowVol: J(r.mmFlow, vol), mmVwapReg: J(r.mmVwap, reg), mmZonePat: J(r.mmZone, pat)
   };
 }
 function ensembleStats(sorted, mode, tf) {
@@ -615,7 +628,7 @@ function ensembleStats(sorted, mode, tf) {
       if (Object.keys(out).length) specStats[name] = out;
     }
   }
-  const LABELS = { pattern:'Candle pattern', regime:'Market type', phase:'Session phase', weekday:'Weekday', prev:'Previous candle', inter:'Pattern × market type', band:'Confidence band', ctx:'Market context', sent:'News sentiment', vol:'Volatility', volReg:'Volatility x market type', volPat:'Volatility x pattern', prev2:'Two-candle streak', hour2:'Time of day', patFamily:'Pattern family', regFamily:'Trend/range', strength:'Signal strength' };
+  const LABELS = { pattern:'Candle pattern', regime:'Market type', phase:'Session phase', weekday:'Weekday', prev:'Previous candle', inter:'Pattern × market type', band:'Confidence band', ctx:'Market context', sent:'News sentiment', vol:'Volatility', volReg:'Volatility x market type', volPat:'Volatility x pattern', prev2:'Two-candle streak', hour2:'Time of day', patFamily:'Pattern family', regFamily:'Trend/range', strength:'Signal strength', mmSweep:'Market maker: liquidity sweep', mmTrap:'Market maker: fake-breakout trap', mmFlow:'Market maker: absorption / accumulation', mmVwap:'Market maker: VWAP deviation', mmZone:'Market maker: supply/demand zone', mmCrowd:'Market maker: funding crowding', mmSweepReg:'Sweep x market type', mmTrapReg:'Trap x market type', mmFlowReg:'Absorption x market type', mmFlowVol:'Absorption x volatility', mmVwapReg:'VWAP x market type', mmZonePat:'Zone x pattern' };
   const topSpecialists = names.map((name) => { const sh = specHit[name];
       return { name, label: LABELS[name] || name, weight: weights[name] || 0,
         acc: sh.n ? round1(sh.hits / sh.n * 100) : null, n: sh.n }; })
@@ -686,11 +699,21 @@ function ensembleStats(sorted, mode, tf) {
     for (const name of retired) { weights[name] = 0; delete specStats[name]; }
   }
   if (eligN < 200) return { ensemble: null, info: { acc: null, ungatedAcc: null, n: eligN, specialists: names.length, active, on: false, topSpecialists, evolution } };
-  const acc = round1(ensHits / eligN * 100);
+  const baseAcc = round1(ensHits / eligN * 100);
   const ungatedAcc = round1(champHits / eligN * 100);
-  const info = { acc, ungatedAcc, n: eligN, specialists: names.length, active, on: acc > ungatedAcc + 1, topSpecialists, evolution };
-  if (!info.on) return { ensemble: null, info };
-  return { ensemble: { acc, ungatedAcc, n: eligN, weights, specStats, specialists: names.length, active, topSpecialists, evolution }, info };
+  // Promoted recursive config must actually reach the verdict: it was
+  // walk-forward validated >0.5pp over the base ensemble, so when it
+  // also beats the ungated champion the team turns ON with the
+  // promoted accuracy + config (topK already applied to weights
+  // above; exp/champW ship for the page vote). Health-check bug:
+  // Nifty evolution promoted 51.3% yet ensemble stayed null/OFF.
+  const promoted = !!(evolution && evolution.promoted);
+  const acc = promoted ? evolution.acc : baseAcc;
+  const on = baseAcc > ungatedAcc + 1 || (promoted && acc > ungatedAcc);
+  const info = { acc, baseEnsAcc: baseAcc, ungatedAcc, n: eligN, specialists: names.length, active, on, topSpecialists, evolution };
+  if (!on) return { ensemble: null, info };
+  return { ensemble: { acc, baseEnsAcc: baseAcc, ungatedAcc, n: eligN, weights, specStats, specialists: names.length, active, topSpecialists, evolution,
+    config: promoted ? evolution.config : null }, info };
 }
 
 function calibStats(sorted) {
@@ -859,7 +882,7 @@ function calcStats(records, symbol, mode, tf) {
     selective, blend, interBlend, phaseBlend, phaseStats: phStats,
     prevBlend, prevStats: pvStats, weekdayBlend, weekdayStats: wdStats,
     bandBlend, bandStats: bdStats, calib, ensemble, ensembleInfo, strong, strongCandidates: strongAll.candidates,
-    n, hits, acc, baseAcc,
+    n, hits, acc, baseAcc, accDisplay: n >= 30 ? acc : null, building: n < 30,
     liveN: liveRecs.length,
     liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,
     replayN: n - liveRecs.length,
@@ -1215,6 +1238,15 @@ const SPEED_TFS = new Set(["1m", "2m", "3m", "5m", "10m", "15m"]);
 const SPEED_PATTERNS = ["none","breakout20","breakdown20","bullish-engulfing","bearish-engulfing","doji","hammer","shooting-star","inside-bar","strong-bull","strong-bear"];
 const SPEED_REGIMES = ["range","bulltrend","beartrend"];
 const SPEED_VOLS = ["", "vol-hi", "vol-med", "vol-lo"];
+const SPEED_MM = {
+  mmSweep: ["", "sweep-up", "sweep-down"],
+  mmTrap: ["", "trap-up", "trap-down", "breakout-up", "breakout-down"],
+  mmFlow: ["", "absorb-sell", "absorb-buy", "climax-up", "climax-down", "accumulation", "distribution", "range-build"],
+  mmVwap: ["", "vwap-far-above", "vwap-far-below", "vwap-above", "vwap-below"],
+  mmZone: ["", "demand-zone", "supply-zone", "above-supply", "below-demand"],
+  mmCrowd: ["", "crowded-long", "crowded-short"]
+};
+const SPEED_MM_FIELDS = Object.keys(SPEED_MM);
 function speedShardOf(symbol) {
   let h = 0;
   for (const ch of symbol) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -1226,6 +1258,7 @@ function unpackSpeedRecord(a) {
     pat: SPEED_PATTERNS[a[4]] || "none", reg: SPEED_REGIMES[a[5]] || "range",
     src: "worker-replay", issuedAt: a[0] * 60000 };
   if (SPEED_VOLS[a[6]]) r.vol = SPEED_VOLS[a[6]];
+  SPEED_MM_FIELDS.forEach((f, k) => { const v = SPEED_MM[f][a[7 + k]]; if (v) r[f] = v; });
   return r;
 }
 async function readSpeedState(kv, mode, symbol, tf) {

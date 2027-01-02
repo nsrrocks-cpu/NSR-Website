@@ -585,6 +585,62 @@ function sentimentBucketFor(snap, symbol) {
   if (v == null) return null;
   return v >= 0.25 ? "sent-pos" : v <= -0.25 ? "sent-neg" : "sent-mixed";
 }
+
+/* Market-maker thinking specialists (2027-01-03, user request):
+ * buckets describing how a market maker / liquidity hunter sees the
+ * tape — liquidity sweep (wick beyond prior 20-candle extreme, close
+ * back inside = stops hunted), fake-breakout trap (close beyond the
+ * extreme but weak close location), accumulation/distribution
+ * (tight range + rising volume), absorption/climax (huge volume,
+ * tiny/huge body), VWAP-proxy deviation (20-candle volume-weighted
+ * price), supply/demand/order-block zone proximity, and funding
+ * crowding for crypto. Computed ONLY from candles up to i (no
+ * lookahead); specialists vote only with measured edge. */
+function marketMakerAt(candles, i, ctx) {
+  const cur = candles[i]; if (!cur || !(cur.c > 0)) return {};
+  const out = {};
+  let hi = -Infinity, lo = Infinity, volSum = 0, volN = 0, pv = 0, vv = 0, rangeSum = 0;
+  for (let k = Math.max(0, i - 20); k < i; k++) {
+    const c = candles[k]; if (!c || !(c.c > 0)) continue;
+    hi = Math.max(hi, c.h); lo = Math.min(lo, c.l);
+    if (c.v > 0) { volSum += c.v; volN += 1; pv += c.c * c.v; vv += c.v; }
+    rangeSum += (c.h - c.l) / c.c;
+  }
+  if (!isFinite(hi) || !isFinite(lo)) return out;
+  const rng = Math.max(cur.h - cur.l, 1e-12);
+  const closeLoc = (cur.c - cur.l) / rng; // 1 = closed at high
+  const avgVol = volN ? volSum / volN : 0;
+  const volRatio = avgVol > 0 && cur.v > 0 ? cur.v / avgVol : null;
+  if (cur.h > hi && cur.c < hi) out.mmSweep = "sweep-up";
+  else if (cur.l < lo && cur.c > lo) out.mmSweep = "sweep-down";
+  if (cur.c > hi && closeLoc < 0.55) out.mmTrap = "trap-up";
+  else if (cur.c < lo && closeLoc > 0.45) out.mmTrap = "trap-down";
+  else if (cur.c > hi) out.mmTrap = "breakout-up";
+  else if (cur.c < lo) out.mmTrap = "breakout-down";
+  const body = Math.abs(cur.c - cur.o) / rng;
+  const avgRange = rangeSum / 20;
+  const tight = avgRange > 0 && (hi - lo) / cur.c < avgRange * 6;
+  if (volRatio != null && volRatio >= 2 && body <= 0.25)
+    out.mmFlow = closeLoc >= 0.5 ? "absorb-sell" : "absorb-buy";
+  else if (volRatio != null && volRatio >= 2.5 && body >= 0.7)
+    out.mmFlow = cur.c >= cur.o ? "climax-up" : "climax-down";
+  else if (tight && volRatio != null && volRatio >= 1.3)
+    out.mmFlow = closeLoc >= 0.55 ? "accumulation" : closeLoc <= 0.45 ? "distribution" : "range-build";
+  if (vv > 0) {
+    const vwap = pv / vv, dev = (cur.c - vwap) / vwap;
+    const band = Math.max(avgRange * 0.8, 0.001);
+    out.mmVwap = dev > band ? "vwap-far-above" : dev < -band ? "vwap-far-below"
+      : dev >= 0 ? "vwap-above" : "vwap-below";
+  }
+  const near = Math.max(avgRange * 0.5, 0.0005);
+  if (Math.abs(cur.c - lo) / cur.c <= near) out.mmZone = "demand-zone";
+  else if (Math.abs(cur.c - hi) / cur.c <= near) out.mmZone = "supply-zone";
+  else if (cur.c > hi) out.mmZone = "above-supply";
+  else if (cur.c < lo) out.mmZone = "below-demand";
+  if (ctx === "crowded-long") out.mmCrowd = "crowded-long";
+  else if (ctx === "crowded-short") out.mmCrowd = "crowded-short";
+  return out;
+}
 function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
   const tfMs = TF_MS[tf] || 300000;
   const out = [];
@@ -713,6 +769,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords, symbol) {
     if (bucket) rec.ctx = bucket;
     if (optBucket) rec.opt = optBucket;
     if (sentBucket) rec.sent = sentBucket; // news sentiment at forecast time; ensemble learns its measured value
+    Object.assign(rec, marketMakerAt(candles, i, bucket)); // market-maker buckets, prior candles only
     out.push(rec);
     // THEN learn from the outcome: weights + group stats update for the
     // next candle. This is the fast-learner loop — every resolved candle
@@ -1277,6 +1334,21 @@ const SPEED_SYMBOLS = [...SPEED_USDT, ...SPEED_USDC, ...SPEED_TRY, ...SPEED_GATE
 const SPEED_PATTERNS = ["none","breakout20","breakdown20","bullish-engulfing","bearish-engulfing","doji","hammer","shooting-star","inside-bar","strong-bull","strong-bear"];
 const SPEED_REGIMES = ["range","bulltrend","beartrend"];
 const SPEED_VOLS = ["", "vol-hi", "vol-med", "vol-lo"];
+const SPEED_MM = {
+  mmSweep: ["", "sweep-up", "sweep-down"],
+  mmTrap: ["", "trap-up", "trap-down", "breakout-up", "breakout-down"],
+  mmFlow: ["", "absorb-sell", "absorb-buy", "climax-up", "climax-down", "accumulation", "distribution", "range-build"],
+  mmVwap: ["", "vwap-far-above", "vwap-far-below", "vwap-above", "vwap-below"],
+  mmZone: ["", "demand-zone", "supply-zone", "above-supply", "below-demand"],
+  mmCrowd: ["", "crowded-long", "crowded-short"]
+};
+const SPEED_MM_FIELDS = Object.keys(SPEED_MM);
+/* Known-dead speed pairs (2027-01-03 health check): listed only on
+ * Binance (region-blocked) / nowhere reachable — every visit burned
+ * subrequests. Skipped from learning lanes (not deleted from the
+ * universe list); the generic fail-blacklist below catches future
+ * dead pairs automatically after 3 failed visits (7-day skip). */
+const SPEED_DEAD = new Set(["ZROTRY", "ZKPTRY", "EWJBUSDT", "ZHIPUBUSDT"]);
 function speedShardOf(symbol) {
   let h = 0;
   for (const ch of symbol) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -1291,13 +1363,15 @@ function packSpeedRecord(r) {
     Math.round((r.b == null ? 0.5 : r.b) * 10000),
     Math.max(0, SPEED_PATTERNS.indexOf(r.pat || "none")),
     Math.max(0, SPEED_REGIMES.indexOf(r.reg || "range")),
-    Math.max(0, SPEED_VOLS.indexOf(r.vol || ""))];
+    Math.max(0, SPEED_VOLS.indexOf(r.vol || "")),
+    ...SPEED_MM_FIELDS.map((f) => Math.max(0, SPEED_MM[f].indexOf(r[f] || "")))];
 }
 function unpackSpeedRecord(a) {
   const r = { t: a[0] * 60000, p: a[1] / 10000, y: a[2], b: a[3] / 10000,
     pat: SPEED_PATTERNS[a[4]] || "none", reg: SPEED_REGIMES[a[5]] || "range",
     src: "worker-replay", issuedAt: a[0] * 60000 };
   if (SPEED_VOLS[a[6]]) r.vol = SPEED_VOLS[a[6]];
+  SPEED_MM_FIELDS.forEach((f, k) => { const v = SPEED_MM[f][a[7 + k]]; if (v) r[f] = v; });
   return r;
 }
 /* Speed candle sources, in order. Measured live 2027-01-02: the Worker
@@ -1372,7 +1446,7 @@ async function runSpeedShard(env, now) {
   // 144 minutes and resolves every closed candle since its last visit,
   // so unique lessons/hour is unchanged — only latency grows.
   const half = Math.floor(minuteIdx / SPEED_SHARDS) % 2;
-  const symbols = SPEED_SYMBOLS.filter((s) => speedShardOf(s) === shardIdx)
+  const shardSymbols = SPEED_SYMBOLS.filter((s) => speedShardOf(s) === shardIdx)
     .filter((s, i) => i % 2 === half);
   const key = "mp-speed:v1:shard:" + shardIdx;
   let state = { v: 1, updatedAt: 0, symbols: {} };
@@ -1382,6 +1456,10 @@ async function runSpeedShard(env, now) {
     if (!parsed || typeof parsed.symbols !== "object") throw new Error("corrupt speed shard " + shardIdx);
     state = parsed;
   }
+  if (!state.dead || typeof state.dead !== "object") state.dead = {};
+  const symbols = shardSymbols.filter((s) => !SPEED_DEAD.has(s) &&
+    !(state.dead[s] && state.dead[s].until > now.getTime()));
+  const skippedDead = shardSymbols.length - symbols.length;
   let added = 0, errors = 0, totalRecords = 0;
   const perSymbol = [];
   let cursor = 0;
@@ -1403,20 +1481,28 @@ async function runSpeedShard(env, now) {
           // added: cap-trimmed old records reappear in every replay and
           // must never be recounted as new lessons.
           const priorMaxT = prior.length ? prior[prior.length - 1].t : 0;
-          for (const r of incoming) {
-            if (!byT.has(r.t)) { byT.set(r.t, r); if (r.t > priorMaxT) symAdded += 1; }
-          }
+          for (const r of incoming) if (!byT.has(r.t)) byT.set(r.t, r);
           const merged = Array.from(byT.values()).sort((a, b) => a.t - b.t)
             .slice(-(SPEED_TF_CAPS[tf] || 400));
+          // added = NEW records actually retained after cap-trim, so
+          // added can never exceed total (health-check bug: backfill
+          // counted records the cap immediately trimmed away).
+          symAdded += merged.filter((r) => r.t > priorMaxT).length;
           symState[tf] = merged.map(packSpeedRecord);
           symTotal += merged.length;
           for (const r of merged) { n += 1; if ((r.p >= 0.5 ? 1 : 0) === r.y) hits += 1; }
         }
+        delete state.dead[symbol];
         added += symAdded; totalRecords += symTotal;
         perSymbol.push({ symbol, added: symAdded, total: symTotal,
-          hitRate: n ? Math.round(hits / n * 1000) / 10 : null });
+          // Small sample: 0% on n=7 is misleading — report building.
+          hitRate: n >= 30 ? Math.round(hits / n * 1000) / 10 : null,
+          hitRateN: n, building: n < 30 });
       } catch (e) {
         errors += 1;
+        const d = state.dead[symbol] || (state.dead[symbol] = { fails: 0, until: 0 });
+        d.fails += 1;
+        if (d.fails >= 3) d.until = now.getTime() + 7 * 86400000; // blacklist 7d, then retry
         perSymbol.push({ symbol, added: 0, error: String((e && e.message) || e) });
       }
     }
@@ -1426,7 +1512,7 @@ async function runSpeedShard(env, now) {
   await Promise.all(Array.from({ length: Math.min(2, symbols.length) }, lane));
   state.updatedAt = Date.now();
   await kv.put(key, JSON.stringify(state));
-  return { shard: shardIdx, shards: SPEED_SHARDS, symbols: symbols.length,
+  return { shard: shardIdx, shards: SPEED_SHARDS, symbols: symbols.length, skippedDead,
     added, errors, totalRecords, perSymbol };
 }
 function speedLessonsPerHour() {
@@ -1604,6 +1690,6 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, interBlendAdj, interValidated, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH, DEFAULT_WATCHLIST, TF_PERIOD_DAYS, SYMBOLS, SPEED_SYMBOLS, SPEED_TFS, SPEED_SHARDS,
+export const _test = { learnFromCandles, driftShrink, patternGateBlocked, losingBlendAdj, interBlendAdj, interValidated, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, optionsBucketFor, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, marketMakerAt, SPEED_DEAD, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH, DEFAULT_WATCHLIST, TF_PERIOD_DAYS, SYMBOLS, SPEED_SYMBOLS, SPEED_TFS, SPEED_SHARDS,
   speedShardOf, speedTfsFor, packSpeedRecord, unpackSpeedRecord, speedLessonsPerHour, runSpeedShard,
   parseBybitKlines, parseGateKlines, parseBinanceKlines };
