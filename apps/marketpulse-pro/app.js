@@ -1261,13 +1261,20 @@ function kCandleStats(candles, k) {
   return { p10: q(0.1), p25: q(0.25), med: q(0.5), p75: q(0.75), p90: q(0.9), up: up, n: rets.length };
 }
 /* ---------- hold-time simulation: target vs stop, from every historical entry ---------- */
-function simulateHold(candles, risk, reward, dir, maxHold) {
+function simulateHold(candles, risk, reward, dir, maxHold, atrSeries, riskMult, rewardMult) {
   dir = dir || 1; maxHold = maxHold || 120;
   if (!candles.length || !(risk > 0) || !(reward > 0)) return null;
-  var wins = 0, losses = 0, open = 0, winHold = [], lossHold = [];
+  var wins = 0, losses = 0, open = 0, winHold = [], lossHold = [], rSum = 0;
   for (var i = Math.min(30, candles.length - 2); i < candles.length - 1; i++) {
     var entry = candles[i].c;
-    var stop = entry - dir * risk, target = entry + dir * reward;
+    /* When an ATR series is supplied, each historical bracket is scaled to
+       the volatility AT THAT TIME (riskMult×ATR stop, rewardMult×ATR target)
+       instead of applying today's ATR to old, calmer/wilder regimes — the
+       old way overstated hit-rate after volatility expanded and understated
+       it after volatility contracted. */
+    var rI = risk, rwI = reward;
+    if (atrSeries && atrSeries[i] > 0 && riskMult > 0 && rewardMult > 0) { rI = riskMult * atrSeries[i]; rwI = rewardMult * atrSeries[i]; }
+    var stop = entry - dir * rI, target = entry + dir * rwI;
     var outcome = 0, held = 0;
     for (var j = i + 1; j < Math.min(candles.length, i + 1 + maxHold); j++) {
       held = j - i;
@@ -1278,8 +1285,8 @@ function simulateHold(candles, risk, reward, dir, maxHold) {
       if (hitStop) { outcome = -1; break; }
       if (hitTgt) { outcome = 1; break; }
     }
-    if (outcome === 1) { wins++; winHold.push(held); }
-    else if (outcome === -1) { losses++; lossHold.push(held); }
+    if (outcome === 1) { wins++; winHold.push(held); rSum += rwI / rI; }
+    else if (outcome === -1) { losses++; lossHold.push(held); rSum -= 1; }
     else open++;
   }
   var done = wins + losses;
@@ -1289,7 +1296,7 @@ function simulateHold(candles, risk, reward, dir, maxHold) {
   return {
     winProb: done ? wins / done * 100 : null, wins: wins, losses: losses, open: open,
     medWinHold: med(winHold), medLossHold: med(lossHold),
-    within: within, expR: done ? (wins * reward - losses * risk) / done / risk : null
+    within: within, expR: done ? rSum / done : null
   };
 }
 
@@ -1305,7 +1312,7 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
   var p = chances && chances.horizons && chances.horizons[1] ? chances.horizons[1].p : null;
   var sc = scores && isFinite(scores.overall) ? scores.overall : 0;
   var aiP = ai && ai.current && ai.current.p1 != null ? Math.round(ai.current.p1 * 100) : null;
-  var sw = swingLevels(candles, price);
+  var sw = swingLevels(candles, candles.length >= 3 ? candles[candles.length - 3].c : price);
   var res = sw.above.length ? sw.above[0] : null, sup = sw.below.length ? sw.below[0] : null;
   var odds = p == null ? 50 : p;
   var provenAi = !!(ai && ai.current && ai.current.edge1);
@@ -1341,36 +1348,45 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
   var comp = (odds - 50) * 0.5 + sc * 0.25 + (aiP != null ? (aiP - 50) * 0.15 : 0);
   var leanDir = comp >= 1 ? 1 : comp <= -1 ? -1 : (sc < 0 || (sc === 0 && aiP != null && aiP < 50) ? -1 : 1);
   var stopDist = 2 * atr, tgtDist = 3 * atr; // stop 2×ATR, target 1.5R
-  function bracket(d, trigger) {
+  /* Trigger anchor: the close BEFORE the last closed candle. The old trigger
+     was live-price ±0.25/0.75×ATR, so it chased every tick/replan (always the
+     same distance away, never a real level) and the "confirmed" check then
+     compared the last closed candle against a trigger invented after it
+     closed — spurious TRIGGERED when price fell back, missed confirmation
+     when it ran. Anchoring to refClose makes the trigger a fixed level for
+     the whole candle: the last closed candle closing beyond it is a genuine
+     confirmation, and the forming candle crossing it is a genuine GET READY. */
+  var refIdx = candles.length >= 3 ? candles.length - 3 : candles.length - 1;
+  var refClose = candles[refIdx].c;
+  var atrRef = ind.atr[refIdx] > 0 ? ind.atr[refIdx] : atr;
+  function bracket(d, trigger, src) {
     var stop = trigger - d * stopDist;
     var target1 = trigger + d * tgtDist;
     var target2 = trigger + d * 2 * stopDist;
-    var sim = simulateHold(candles, stopDist, tgtDist, d, 120);
+    var sim = simulateHold(candles, stopDist, tgtDist, d, 120, ind.atr, 2, 3);
     var chance = sim && sim.winProb != null ? Math.round(sim.winProb) : null;
     // chance counts RESOLVED brackets only (unresolved excluded) — carry n so
     // the UI labels it honestly instead of implying every past setup resolved.
-    return { dir: d, trigger: trigger, stop: stop, target1: target1, target2: target2, stopDist: stopDist, tgtDist: tgtDist, chance: chance, chanceN: sim ? sim.wins + sim.losses : 0, chanceOpen: sim ? sim.open : 0, rr: 1.5 };
+    return { dir: d, trigger: trigger, triggerSrc: src || 'atr', stop: stop, target1: target1, target2: target2, stopDist: stopDist, tgtDist: tgtDist, chance: chance, chanceN: sim ? sim.wins + sim.losses : 0, chanceOpen: sim ? sim.open : 0, rr: 1.5 };
   }
-  // Only use a swing level as a trigger when it is close enough to be actionable;
-  // otherwise use a 0.25–0.75 ATR breakout trigger near price.
-  var maxTrigDist = Math.max(1.5 * atr, price * 0.015);
-  function nearRes(l) { return l && l.price > price && l.price - price <= maxTrigDist; }
-  function nearSup(l) { return l && l.price < price && price - l.price <= maxTrigDist; }
-  var longTrigger = nearRes(res) ? res.price : price + 0.75 * atr;
-  var shortTrigger = nearSup(sup) ? sup.price : price - 0.75 * atr;
-  var bull = bracket(1, longTrigger);
-  var bear = bracket(-1, shortTrigger);
-  var main = null;
-  if (dir > 0) main = bracket(1, nearRes(res) ? res.price : price + 0.25 * atr);
-  else if (dir < 0) main = bracket(-1, nearSup(sup) ? sup.price : price - 0.25 * atr);
-  else main = leanDir > 0 ? bull : bear;
+  // Only use a swing level as a trigger when it is close enough to the anchor
+  // close to be actionable; otherwise a fixed 0.5×ATR breakout level from the
+  // anchor close (same rule for directional and conditional plans — the old
+  // 0.25 vs 0.75 split made the main trigger jump when direction flipped).
+  var maxTrigDist = Math.max(1.5 * atrRef, refClose * 0.015);
+  function nearRes(l) { return l && l.price > refClose && l.price - refClose <= maxTrigDist; }
+  function nearSup(l) { return l && l.price < refClose && refClose - l.price <= maxTrigDist; }
+  var bull = bracket(1, nearRes(res) ? res.price : refClose + 0.5 * atrRef, nearRes(res) ? 'swing resistance' : '0.5×ATR breakout level');
+  var bear = bracket(-1, nearSup(sup) ? sup.price : refClose - 0.5 * atrRef, nearSup(sup) ? 'swing support' : '0.5×ATR breakdown level');
+  var main = dir > 0 ? bull : dir < 0 ? bear : (leanDir > 0 ? bull : bear);
   main.dir = dir !== 0 ? dir : leanDir;
   main.conditional = dir === 0;
   main.basis = basis;
   var plan = {
     price: price, atr: atr, dir: dir, leanDir: leanDir, basis: basis,
     main: main, bull: bull, bear: bear, res: res, sup: sup,
-    oddsUp: p, score: sc, aiP: aiP, biased: dir !== 0
+    oddsUp: p, score: sc, aiP: aiP, biased: dir !== 0,
+    triggerRefClose: refClose, triggerRefT: candles[refIdx].t
   };
   /* Anti-flapping with a hard cap: levels stay stable for at most 90s
      (not the whole candle — on 1D that froze WAIT for a day), and a
@@ -6502,6 +6518,20 @@ function intradayDecision(o) {
     why: 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.' };
 }
 function alertPriority(good) { return good === 'urgent' || good === false ? 3 : good === 'warn' ? 2 : 1; }
+/* One honest hit-rate line for the What-to-do-now card. Always returns text
+   (even while building) so the row is visible from the first paint — before,
+   the number was buried inside the Risk:Reward / Signal-strength rows and
+   users could not find it. Bracket hit-rate = target-before-stop in past
+   ATR-scaled brackets; AI hit-rate = direction calls resolved locally. */
+function hitRateLine(main, la, lf) {
+  var parts = [];
+  if (main && main.chance != null) parts.push('target-before-stop ' + main.chance + '% (n=' + (main.chanceN || 0) + ' past brackets)');
+  else parts.push('target-before-stop still building (n=' + ((main && main.chanceN) || 0) + ' resolved brackets)');
+  if (la && la.n >= 10) parts.push('AI direction ' + Math.round(la.hits / la.n * 100) + '% (n=' + la.n + ', mostly replay)');
+  else parts.push('AI direction still building (n=' + ((la && la.n) || 0) + ')');
+  if (lf && lf.n >= 5) parts.push('live-forward ' + Math.round(lf.hits / lf.n * 100) + '% (n=' + lf.n + ')');
+  return parts.join(' · ') + ' — past hit rate, not a guarantee';
+}
 /* Re-render card + verdict when the decision actually changes (signature),
    throttled so buttons never rebuild under the finger every tick. */
 function maybeRenderIntradayCard(force) {
@@ -6522,6 +6552,10 @@ function maybeRenderIntradayCard(force) {
     age > 300 ? 'closed' : age > 25 ? 'stale' : 'live',
     price && main.trigger ? (main.dir > 0 ? price > main.trigger : price < main.trigger) ? 1 : 0 : 0,
     pos ? pos.mode + pos.symbol + pos.dir + pos.entry : '',
+    // Hit-rate inputs: without these, a chance/local-accuracy update arriving
+    // after first paint never repainted the card, so the hit rate looked missing.
+    main.chance == null ? 'chance:x' : 'chance:' + main.chance + '/' + (main.chanceN || 0),
+    (function () { try { var la0 = localAcc(); return 'la:' + la0.hits + '/' + la0.n; } catch (e) { return 'la:x'; } })(),
     // Options EOD row state: without this, a fetch resolving after the first
     // render never repainted the card on a closed market (signature unchanged).
     S.optionsEod && S.optionsEod.ok ? 'opt:' + S.optionsEod.symbol + '@' + S.optionsEod.asOf : 'opt:x'].join('|');
@@ -6586,7 +6620,8 @@ function renderVerdict(state, dir, why) {
     : cls === 'notrade' ? '⛔ NO TRADE'
     : '⏳ WAIT' + (dir ? ' · ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch' : '');
   var confShown = conf != null && conf >= 50 ? conf : null; // never show <50% beside a BUY/SELL watch
-  el.textContent = '🤖 ' + short + (confShown != null ? ' ' + confShown + '%' : '');
+  var hitPill = la && la.n >= 10 ? ' · hit ' + Math.round(la.hits / la.n * 100) + '%' : '';
+  el.textContent = '🤖 ' + short + (confShown != null ? ' ' + confShown + '%' : '') + hitPill;
   var det = $('aiVerdictDetail');
   if (det) det.innerHTML = '<b>' + esc(verdict) + '</b> — ' + esc(why) + (confShown != null ? ' Confidence ' + confShown + '% means roughly ' + confShown + ' of 100 similar past setups moved this way — it is not a guarantee, and ' + (100-confShown) + ' of 100 went the other way. Decide your stop-loss before entry.' : conf != null ? ' Next-candle odds (' + conf + '% for this lean) do not support entry yet — that is why this is WAIT.' : '') + esc(hitTxt) + '. Educational only, not financial advice.';
   if (!el.dataset.bound) {
@@ -6617,9 +6652,12 @@ function renderIntradayCard() {
   // GET READY and fall back inside by the same buffer to leave it.
   var crossBuf = (plan.atr || 0) * 0.05;
   var beyond = dir > 0 ? price - main.trigger : main.trigger - price;
-  if (beyond > crossBuf) S._crossLatch = main.trigger;
+  // Latch keyed by direction + trigger with tolerance: exact-float equality
+  // lost the latch whenever the trigger moved a tick, flapping GET READY.
+  if (beyond > crossBuf) S._crossLatch = { dir: dir, trigger: main.trigger };
   else if (beyond < -crossBuf) S._crossLatch = null;
-  var crossed = S._crossLatch === main.trigger;
+  var crossed = !!(S._crossLatch && S._crossLatch.dir === dir &&
+    Math.abs(S._crossLatch.trigger - main.trigger) <= Math.max(crossBuf * 2, main.trigger * 0.0005));
   var dec = intradayDecision({ dir: dir, age: age, confirmed: confirmed, conditional: !!(plan.main && plan.main.conditional), crossed: crossed });
   var state = dec.state, cls = dec.cls, why = dec.why;
   S._icCrossedShown = crossed; S._icTriggerShown = main.trigger; S._icDirShown = dir;
@@ -6646,12 +6684,17 @@ function renderIntradayCard() {
   var dispT1 = hasPos ? posNow.target1 : main.target1;
   var dispT2 = hasPos ? posNow.target2 : main.target2;
   var posSide = hasPos ? (posNow.dir > 0 ? 'BUY' : 'SHORT') : '';
+  var laCard = null, lfCard = null;
+  try { laCard = localAcc(); } catch (e) {}
+  try { lfCard = storage('mp_local_acc_live', {})[S.mode + '|' + S.symbol + '|' + S.tf] || null; } catch (e) {}
+  var trigDistTxt = beyond > 0 ? 'already beyond by ' + dist.toFixed(1) + ' pts' : dist.toFixed(1) + ' pts away';
   box.innerHTML = '<div class="ic-head"><b>🎯 What to do now? (Entry / Exit)</b><span class="' + cls + '"><b>' + state + '</b></span></div>' + volWarn + posHtml +
     '<div class="ic-why"><b>Reason:</b> ' + why + '</div>' +
-    row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + ')', '<span id="mpTrigVal">' + fmtPriceTxt(main.trigger, cur) + ' · ' + dist.toFixed(1) + ' pts away</span> · now <span id="mpNowPrice">' + fmtPriceTxt(price, cur) + '</span>') +
+    row('🎯 Prediction hit rate', hitRateLine(main, laCard, lfCard)) +
+    row('Entry trigger (candle close ' + (dir > 0 ? 'above' : 'below') + (main.triggerSrc ? ' · ' + main.triggerSrc : '') + ')', '<span id="mpTrigVal">' + fmtPriceTxt(main.trigger, cur) + ' · ' + trigDistTxt + '</span> · now <span id="mpNowPrice">' + fmtPriceTxt(price, cur) + '</span>') +
     row(hasPos ? 'Your stop-loss (' + posSide + ' position, exit if hit)' : 'Stop-loss (exit if hit)', fmtPriceTxt(dispStop, cur)) +
     row(hasPos ? 'Your Target 1 / Target 2 (' + posSide + ')' : 'Target 1 / Target 2', fmtPriceTxt(dispT1, cur) + ' / ' + fmtPriceTxt(dispT2, cur)) +
-    row('Risk : Reward', '1 : ' + main.rr + (main.chance != null ? ' · unconditional past bracket hit-rate (not setup-matched) ' + main.chance + '% (n=' + (main.chanceN || 0) + ' resolved, ' + (main.chanceOpen || 0) + ' unresolved excluded)' : ' · bracket hit-rate unknown (no resolved history) — WAIT, not TAKE')) +
+    row('Risk : Reward', '1 : ' + main.rr + (main.chance == null ? ' · hit rate unknown yet — WAIT, not TAKE' : '')) +
     (vwap ? row('VWAP', fmtPriceTxt(vwap, cur) + (price >= vwap ? ' · price above (buyers intraday)' : ' · price below (sellers intraday)')) : '') +
     (cpr ? row('CPR (TC / Pivot / BC)', fmtPriceTxt(cpr.TC, cur) + ' / ' + fmtPriceTxt(cpr.P, cur) + ' / ' + fmtPriceTxt(cpr.BC, cur) + (price > cpr.TC ? ' · above CPR' : price < cpr.BC ? ' · below CPR' : ' · inside CPR = range, avoid breakout entries')) : '') +
     (function () {
@@ -6733,15 +6776,18 @@ function updateIntradayLive(price) {
   }
   var trigEl = $('mpTrigVal'), nowEl = $('mpNowPrice');
   if (trigEl && S._icTriggerShown != null) {
-    trigEl.textContent = fmtPriceTxt(S._icTriggerShown, cur) + ' · ' + Math.abs(S._icTriggerShown - price).toFixed(1) + ' pts away';
+    var beyond0 = S._icDirShown > 0 ? price - S._icTriggerShown : S._icTriggerShown - price;
+    trigEl.textContent = fmtPriceTxt(S._icTriggerShown, cur) + ' · ' +
+      (beyond0 > 0 ? 'already beyond by ' : '') + Math.abs(S._icTriggerShown - price).toFixed(1) + ' pts' + (beyond0 > 0 ? '' : ' away');
   }
   if (nowEl) nowEl.textContent = fmtPriceTxt(price, cur);
   if (S._icTriggerShown != null && S._icDirShown) {
     var beyond = S._icDirShown > 0 ? price - S._icTriggerShown : S._icTriggerShown - price;
-    var crossedNow = beyond > 0;
-    if (crossedNow !== !!S._icCrossedShown && Math.abs(beyond) > (S.tradePlan && S.tradePlan.atr ? S.tradePlan.atr * 0.05 : 0)) {
-      renderIntradayCard();
-    }
+    // Same hysteresis buffer as the full render — crossing by a tick must not
+    // rebuild the card back and forth (GET READY flapping under the finger).
+    var buf = S.tradePlan && S.tradePlan.atr ? S.tradePlan.atr * 0.05 : 0;
+    var crossedNow = S._icCrossedShown ? beyond > -buf : beyond > buf;
+    if (crossedNow !== !!S._icCrossedShown) renderIntradayCard();
   }
 }
 
@@ -7190,7 +7236,7 @@ window.MP = {
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S,
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
-  intradayDecision: intradayDecision, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
+  intradayDecision: intradayDecision, hitRateLine: hitRateLine, isTransientLoadError: isTransientLoadError, mcxSessionOpen: mcxSessionOpen, loadSymbol: loadSymbol, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
   checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert, checkAlerts: checkAlerts, watcherTargets: watcherTargets, runPositionWatcher: runPositionWatcher, fetchQuoteFor: fetchQuoteFor,
   wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote, loadCandles: loadCandles, verdictTakeAllowed: verdictTakeAllowed, optionsSymbolFor: optionsSymbolFor, optionsNudgePp: optionsNudgePp, applyOptionsNudge: applyOptionsNudge, activeOptionsEod: activeOptionsEod, refreshOptionsEod: refreshOptionsEod, canonicalDeepLink: canonicalDeepLink, addPriceAlert: addPriceAlert, cachedBinanceKlines: cachedBinanceKlines, updateDecisionStrip: updateDecisionStrip,
   tvStockQuote: tvStockQuote, tvTickerFor: tvTickerFor, marketBadgeText: marketBadgeText, fmtPrice: fmtPrice, STOCK_UNIVERSE: STOCK_UNIVERSE, RENAMED_TICKERS: RENAMED_TICKERS, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
