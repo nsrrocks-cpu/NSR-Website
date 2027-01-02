@@ -169,6 +169,46 @@ t('audit: live-forward stats kept separate from replay', () => {
 });
 console.log('Audit backend tests done. Total:', n);
 
+// ---- hit-ratio gate round ----
+t('hit gate: range regime <48% n>=100 blocks + shrinks odds', () => {
+  const mem = { n: 1200, calBias: 0, baseUp: 49.7, auc: 0.501, recent: { n: 20, acc: 55 },
+    patternStats: {}, regimeStats: { range: { n: 210, up: 100, upPct: 47.6, hits: 97, acc: 46.2 } } };
+  const out = MP.aiMemoryAdjust(0.60, mem, '', 'range');
+  assert.strictEqual(out.gateBlocked, true);
+  assert.ok(out.p < 0.56 && out.p > 0.5, 'shrunk toward 50: ' + out.p);
+});
+t('hit gate: good regime not blocked', () => {
+  const mem = { n: 1200, calBias: 0, baseUp: 49.7, auc: 0.501, recent: { n: 20, acc: 55 },
+    patternStats: {}, regimeStats: { bullTrend: { n: 404, up: 210, upPct: 52, hits: 213, acc: 52.7 } } };
+  const out = MP.aiMemoryAdjust(0.60, mem, '', 'bullTrend');
+  assert.strictEqual(out.gateBlocked, false);
+});
+t('hit gate: anti-predictive AUC<0.48 n>=300 blocks', () => {
+  const mem = { n: 1200, calBias: 0, baseUp: 48.9, auc: 0.462, recent: { n: 20, acc: 55 },
+    patternStats: {}, regimeStats: {} };
+  const out = MP.aiMemoryAdjust(0.60, mem, '', 'bullTrend');
+  assert.strictEqual(out.gateBlocked, true);
+  assert.ok(/anti-predictive/.test(out.gateNote));
+});
+t('selective stats: gated hit beats ungated, coverage shown', () => {
+  // 300 range records mostly wrong + 300 trend records mostly right.
+  const recs = [];
+  for (let i = 0; i < 600; i++) {
+    const range = i % 2 === 0;
+    const y = range ? (i % 4 === 0 ? 1 : 0) : 1; // range: p=0.6 up-call hits 50%... make worse below
+    recs.push({ t: 1700000000000 + i * 300000, p: 0.6, y: range ? 0 : 1, b: 0.5, pat: '', reg: range ? 'range' : 'bullTrend' });
+  }
+  const st = F.calcStats(recs, 'BTCUSDT', 'crypto', '15m');
+  assert.ok(st.selective, 'selective reported');
+  assert.ok(st.selective.acc > st.acc + 1, st.selective.acc + ' > ' + st.acc);
+  assert.ok(st.selective.coverage >= 30 && st.selective.coverage < 100);
+});
+t('selective stats: no fake improvement when uniform', () => {
+  const recs = goodRecs(400).map(r => ({ ...r, reg: 'range' }));
+  const st = F.calcStats(recs, 'BTCUSDT', 'crypto', '15m');
+  assert.strictEqual(st.selective, null);
+});
+
 // async: POST caps/validation + worker corrupt-KV lane abort (no put)
 (async () => {
   const mkReq = (body, headers) => ({
