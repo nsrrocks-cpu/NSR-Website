@@ -1161,7 +1161,7 @@ function computeChances(candles, ind, scores, ai) {
           proven: !!mem.proven, recent: mem.recent || null,
           gateBlocked: !!serverAdj.gateBlocked, gateNote: serverAdj.gateNote || '',
           gateAcc: serverAdj.gateAcc != null ? serverAdj.gateAcc : null,
-          selective: mem.selective || null, auc: mem.auc != null ? mem.auc : null
+          selective: mem.selective || null, strong: mem.strong || null, auc: mem.auc != null ? mem.auc : null
         };
       }
     }
@@ -7063,6 +7063,8 @@ function hitRateLine(main, la, lf, selective, serverMem) {
   else parts.push('target before stop: still building');
   if (lf && lf.n >= 5) parts.push('live calls right: ' + Math.round(lf.hits / lf.n * 100) + '% of ' + lf.n);
   if (selective && selective.acc != null) parts.push('skipping weak setups: ' + selective.acc + '% of ' + selective.n);
+  var strong = serverMem && serverMem.strong;
+  if (strong && strong.acc != null) parts.push('Strong setups only: ' + strong.acc + '% right (' + strong.hits + ' of ' + strong.n + ' calls)');
   return parts.join(' · ') + ' — past results, not a guarantee';
 }
 /* "What if I buy/sell NOW?" — enter at the current price (not the trigger):
@@ -7202,6 +7204,7 @@ function renderVerdict(state, dir, why) {
       { gateAcc: memV && memV.gateBlocked ? memV.gateAcc : null, scoreAgree: scoreAgree, mtfNeutral: mtfNeutral }) && liveTakeOk(dir)) {
     verdict = '✅ AI VERDICT: TAKE POSITION — clear move confirmed, ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT') +
       (memV && memV.gateBlocked ? ' (smaller size — ' + (memV.gateNote || 'past calls were weak here') + ')' : '') +
+      (conf != null && conf >= 55 && memV && memV.strong ? ' (strong setup — past strong calls ' + memV.strong.acc + '% right, ' + memV.strong.hits + ' of ' + memV.strong.n + ')' : '') +
       (/delayed/.test(state) ? ' (price delayed — smaller size)' : '');
     cls = 'take' + (dir > 0 ? '' : ' short');
   }
