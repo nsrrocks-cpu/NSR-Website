@@ -2328,11 +2328,10 @@ function wsDisconnect() {
   if (WS.sock) { try { WS.sock.close(); } catch (e) {} WS.sock = null; }
   WS.sym = null; WS.mode = null; WS.provider = null; WS.price = null; WS.time = 0; WS.onPrice = null;
 }
-function marketBadgeText(mode, liveTime, exchange) {
-  var age = liveTime ? Math.floor((Date.now() - liveTime) / 1000) : null;
+function marketBadgeText(mode, liveTime, exchange, symbol, nowMs) {
+  var age = liveTime ? Math.max(0, Math.floor(((nowMs || Date.now()) - liveTime) / 1000)) : null;
   if (mode === 'stock' && age == null) return 'STALE · no exchange tick time';
-  if (mode === 'stock' && age > 300) return 'CLOSED / STALE · last tick ' + fmtHms(liveTime);
-  if (mode === 'stock' && age != null && age > 120) return 'STALE · tick ' + age + 's old';
+  if (mode === 'stock' && age > 300 && marketSessionOpen('stock', symbol || S.symbol, nowMs) === false) return 'CLOSED · last tick ' + fmtHms(liveTime) + ' IST';
   if (mode === 'stock' && age != null && age > 25) return 'DELAYED · tick ' + age + 's old';
   return 'LIVE' + (exchange ? ' · ' + exchange : '');
 }
@@ -5435,18 +5434,23 @@ function marketSessionOpen(mode, symbol, nowMs) {
    timestamp was >25s old — routine for Yahoo NSE quotes (timestamp lag,
    unchanged price re-polled every second) and low-volume crypto (no trade
    for a minute) — even though the feed itself answered every second.
-   Tiers: live (tick <=25s) · delayed (open market, feed answering, tick
-   26-120s old or provider-flagged delayed: WAIT, never TAKE) · loading
-   (first tick not in yet) · closed (session over: stale NO-TRADE, as
-   before) · stale (open market but feed dead / tick >120s: NO-TRADE). */
+   Tiers: live (tick <=25s; a future tick from clock skew counts as fresh)
+   · delayed (open/unknown session, feed answering, tick >25s old with NO
+   age cap, or provider-flagged delayed: WAIT, never TAKE — Yahoo NSE
+   timestamps and low-volume crypto last-trade times routinely lag past
+   2 minutes while the feed answers every second) · loading (first tick
+   not in yet) · closed (session over: MARKET CLOSED, not "data stale")
+   · stale (feed itself dead / tick age unknown: NO-TRADE). */
 function freshnessBucket(o) {
-  var age = o.age, feedAge = o.feedAge;
-  if (age >= 0 && age <= 25) return 'live';
+  var age = o.age == null ? null : Math.max(0, o.age); // clamp clock skew
+  var feedAge = o.feedAge == null ? null : Math.max(0, o.feedAge);
+  if (age != null && age <= 25) return 'live';
   if (o.sessionOpen === false) return 'closed';
   if (o.loading && (o.loadingAge == null || o.loadingAge <= 20)) return 'loading';
-  var feedAlive = feedAge != null && feedAge >= 0 && feedAge <= 8;
+  var feedAlive = feedAge != null && feedAge <= 8;
   if (feedAlive && o.delayedFeed) return 'delayed';
-  if (feedAlive && age > 25 && age <= 120) return 'delayed';
+  // age >= 9000 is the unknown-age sentinel, not a real tick age.
+  if (feedAlive && age != null && age > 25 && age < 9000) return 'delayed';
   return 'stale';
 }
 /* Record that the quote feed answered just now (separate from the exchange
@@ -5516,7 +5520,7 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
     showChartMsg('⏳ Loading ' + esc(symbol) + ' (' + S.tf.toUpperCase() + ')…');
   }
   if (!S.paused) {
-    setLiveBadge(mode === 'mcom' ? (mcxSessionOpen() ? 'MCX · checking…' : 'CLOSED / STALE · MCX') : mode === 'crypto' ? 'LIVE · CRYPTO' : 'LIVE');
+    setLiveBadge(mode === 'mcom' ? (mcxSessionOpen() ? 'MCX · checking…' : 'CLOSED · MCX') : mode === 'crypto' ? 'LIVE · CRYPTO' : 'LIVE');
     var liveElReset = $('liveTxt'); if (liveElReset) liveElReset.title = '';
   }
   S._quoteId = (S._quoteId || 0) + 1; // invalidate an in-flight quote from the previous symbol
@@ -5547,10 +5551,10 @@ function loadSymbol(mode, symbol, tf, silent, retryStage, attempt) {
     });
     if (!S.paused) {
       if (mode === 'stock') {
-        setLiveBadge(marketBadgeText('stock', S.meta.liveTime, S.meta.exchange || 'EXCHANGE'));
+        setLiveBadge(marketBadgeText('stock', S.meta.liveTime, S.meta.exchange || 'EXCHANGE', S.symbol));
         var liveEl0 = $('liveTxt');
         if (liveEl0) liveEl0.title = S.meta.priceSource === 'Yahoo live' ? 'Real-time exchange quote via Yahoo Finance' : 'Live quote via ' + (S.meta.priceSource || 'market feed');
-      } else if (mode === 'mcom') setLiveBadge(S.meta.mcxLive ? 'LIVE · MCX' : mcxSessionOpen() ? 'DELAYED · MCX' : 'CLOSED / STALE · MCX');
+      } else if (mode === 'mcom') setLiveBadge(S.meta.mcxLive ? 'LIVE · MCX' : mcxSessionOpen() ? 'DELAYED · MCX' : 'CLOSED · MCX');
     }
     ensureDailyContext();
     S.lastUpdate = Date.now();
@@ -5640,7 +5644,7 @@ function syncLiveQuote() {
       if (!(tv && tv.close != null && isFinite(+tv.close) && S._quoteId === qid && S.mode === mode && S.symbol === sym)) return;
       // Never fabricate freshness: delayed TV quote or closed MCX session
       // (weekend/holiday) must not re-stamp Friday close as a live tick.
-      if (tv.delayed || !mcxSessionOpen()) { markFeedAlive(!!tv.delayed && mcxSessionOpen()); setLiveBadge(mcxSessionOpen() ? 'DELAYED · MCX' : 'CLOSED / STALE · MCX'); return; }
+      if (tv.delayed || !mcxSessionOpen()) { markFeedAlive(!!tv.delayed && mcxSessionOpen()); setLiveBadge(mcxSessionOpen() ? 'DELAYED · MCX' : 'CLOSED · MCX'); return; }
       var prevClose = (tv.change != null && isFinite(+tv.change)) ? (+tv.close / (1 + (+tv.change) / 100)) : null;
       applyLiveTick(+tv.close, null, { source: 'TV MCX 1s', sessionVerified: true, prevClose: prevClose, high: tv.high, low: tv.low });
     }).catch(function () {}).then(finishQuote);
@@ -5670,7 +5674,7 @@ function syncLiveQuote() {
     // unchanged — that is a delayed tick, not a frozen feed.
     markFeedAlive(false);
     if (S.meta && S.meta.price != null && q.price === S.meta.price && q.time <= (S.meta.liveTime || 0)) {
-      setLiveBadge(marketBadgeText('stock', S.meta.liveTime, S.meta.exchange || 'EXCHANGE'));
+      setLiveBadge(marketBadgeText('stock', S.meta.liveTime, S.meta.exchange || 'EXCHANGE', S.symbol));
       return;
     }
     applyLiveTick(q.price, q.time, q);
@@ -6598,19 +6602,24 @@ function startPositionWatcher() {
    including >5min / market-closed), a confirmed candle close beats
    conditional WAIT, then conditional, then intra-candle cross. */
 function intradayDecision(o) {
-  var dir = o.dir, age = o.age;
+  var dir = o.dir, age = o.age == null ? null : Math.max(0, o.age);
   var bucket = o.bucket || freshnessBucket(o);
   if (bucket === 'loading') return { kind: 'loading', cls: '',
     state: '⏳ WAIT — loading fresh price…',
     why: 'Waiting for the first fresh tick. No entry until the live price is in.' };
   if (bucket === 'delayed') return { kind: 'delayed', cls: '',
-    state: '⏳ WAIT — tick delayed' + (age >= 0 && age <= 120 ? ' ' + Math.round(age) + 's' : '') + ', feed alive (no entry yet)',
+    state: '⏳ WAIT — tick delayed' + (age != null && age < 9000 ? ' ' + Math.round(age) + 's' : '') + ', feed alive (no entry yet)',
     why: 'Market is open and the feed is answering every second, but the exchange tick timestamp is lagging' +
-      (age >= 0 && age <= 120 ? ' (' + Math.round(age) + 's old)' : ' (provider-flagged delayed)') +
+      (age != null && age < 9000 ? ' (' + Math.round(age) + 's old)' : ' (provider-flagged delayed)') +
       '. This is not a frozen feed — still, do not enter until a fresh tick (under 25s) confirms.' };
+  if (bucket === 'closed') return { kind: 'closed', cls: 'dn',
+    state: '🔒 MARKET CLOSED — no trade until reopen',
+    why: 'This market is closed now, so the price shown is the last tick' +
+      (age != null && age < 9000 ? ' (' + Math.round(age) + 's old)' : '') +
+      ', not a live price. Do not enter on it; wait for the market to reopen and fresh ticks to arrive.' };
   if (bucket !== 'live') return { kind: 'stale', cls: 'dn',
     state: '⛔ NO-TRADE — data stale',
-    why: bucket === 'closed' || age > 300 ? 'Last tick is over 5 minutes old (market may be closed). Do not enter on this price; wait for fresh ticks.'
+    why: age == null || age >= 9000 ? 'No fresh tick time from the feed yet. Do not enter on this price; wait for fresh ticks.'
       : 'Last tick is ' + Math.round(age) + 's old and the feed is not answering. Do not enter on a frozen feed; wait for fresh ticks.' };
   if (o.conditional && o.confirmed) return { kind: 'conditional', cls: '',
     state: '🟡 WAIT — mixed signals, ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch (trigger closed, signals still mixed)',
@@ -6752,7 +6761,8 @@ function renderVerdict(state, dir, why) {
   } catch (e) {}
   var lowConf = S.chances && /low/i.test(String(S.chances.confidence || ''));
   var verdict, cls;
-  if (/data stale/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — stale data'; cls = 'notrade'; }
+  if (/MARKET CLOSED/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — market closed'; cls = 'notrade'; }
+  else if (/data stale/.test(state)) { verdict = '⛔ AI VERDICT: NO TRADE — stale data'; cls = 'notrade'; }
   else if (verdictTakeAllowed(state, conf, lowConf, S.tradePlan && S.tradePlan.main ? S.tradePlan.main.chance : null) && liveTakeOk(dir)) { verdict = '✅ AI VERDICT: TAKE POSITION — ' + (dir > 0 ? 'BUY / LONG' : 'SELL / SHORT'); cls = 'take' + (dir > 0 ? '' : ' short'); }
   else { verdict = '⏳ AI VERDICT: WAIT' + (dir ? ' — watch for ' + (dir > 0 ? 'BUY' : 'SELL') + ' trigger' : ''); cls = 'wait'; }
   el.className = 'aipill ' + cls;
@@ -6951,15 +6961,18 @@ function tickClocks() {
     // Freshness is judged by the EXCHANGE tick time, not when we last fetched:
     // a frozen feed keeps returning the same old tick and must look stale.
     var tickAt = S.lastTickAt || (S.meta && S.meta.liveTime) || 0;
-    var age = Math.max(0, Math.floor((Date.now() - tickAt) / 1000));
-    var ageTxt = age < 60 ? age + 's old' : (Math.floor(age / 60) + 'm ' + (age % 60) + 's old');
+    var age = tickAt ? Math.max(0, Math.floor((Date.now() - tickAt) / 1000)) : 9999;
+    var ageTxt = age >= 9000 ? 'time unknown' : age < 60 ? age + 's old' : (Math.floor(age / 60) + 'm ' + (age % 60) + 's old');
     var bucket0 = currentFreshness(age);
-    var stale = !S.paused && (bucket0 === 'stale' || bucket0 === 'closed');
+    var stale = !S.paused && bucket0 === 'stale';
+    var closedMkt = !S.paused && bucket0 === 'closed';
     var delayed = !S.paused && bucket0 === 'delayed';
-    $('updatedAt').textContent = (stale ? '⚠ STALE DATA · ' : delayed ? '⏳ TICK DELAYED · feed alive · ' : '') + 'Last tick ' + fmtIstHms(tickAt) + ' IST · ' + ageTxt + (age > 300 ? ' (market may be closed)' : '') + (S.paused ? '  (paused)' : '');
-    $('updatedAt').style.color = stale || delayed ? '#f59e0b' : '';
-    if (stale && !S.paused && $('liveTxt')) $('liveTxt').textContent = '⚠ STALE ' + age + 's';
-    else if (delayed && $('liveTxt') && /STALE/.test($('liveTxt').textContent)) $('liveTxt').textContent = '⏳ DELAYED · tick ' + age + 's';
+    $('updatedAt').textContent = (closedMkt ? '🔒 MARKET CLOSED · ' : stale ? '⚠ STALE DATA · ' : delayed ? '⏳ TICK DELAYED · feed alive · ' : '') +
+      (tickAt ? 'Last tick ' + fmtIstHms(tickAt) + ' IST · ' + ageTxt : 'Waiting for first tick') + (S.paused ? '  (paused)' : '');
+    $('updatedAt').style.color = stale || delayed || closedMkt ? '#f59e0b' : '';
+    if (closedMkt && $('liveTxt')) $('liveTxt').textContent = '🔒 CLOSED' + (tickAt ? ' · last tick ' + fmtIstHms(tickAt) + ' IST' : '');
+    else if (stale && !S.paused && $('liveTxt')) $('liveTxt').textContent = '⚠ STALE ' + (age >= 9000 ? '· no tick' : age + 's');
+    else if (delayed && $('liveTxt')) $('liveTxt').textContent = '⏳ DELAYED · tick ' + age + 's';
     // Rebuild the entry/exit card only when freshness state changes, not every
     // second — full DOM rebuild each tick caused mobile jank and recreated
     // buttons under the user's finger.
@@ -7150,7 +7163,7 @@ function init() {
       if (act === 'clear') { setPosition(null); toast('Position tracking stopped.'); renderIntradayCard(); return; }
       var plan = S.tradePlan && S.tradePlan.main, px = S.meta && S.meta.price;
       if (!plan || !px) return;
-      var tickAge = S.lastTickAt ? Math.floor((Date.now() - S.lastTickAt) / 1000) : 9999;
+      var tickAge = S.lastTickAt ? Math.max(0, Math.floor((Date.now() - S.lastTickAt) / 1000)) : 9999;
       if (S.paused || tickAge > 25) { toast('⚠️ Price is ' + (S.paused ? 'paused' : tickAge + 's old') + ' — resume / wait for a fresh tick before marking entry.'); return; }
       var existing = getPosition();
       if (existing && (existing.mode !== S.mode || existing.symbol !== S.symbol || existing.dir !== (act === 'buy' ? 1 : -1))) {
