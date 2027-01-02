@@ -594,7 +594,6 @@ body.simple-on:not(.show-full) #luxDesk,
 body.simple-on:not(.show-full) #proDesk,
 body.simple-on:not(.show-full) .boardpanel,
 body.simple-on:not(.show-full) #mpSources,
-body.simple-on #mpDecisionStrip{display:none!important}
 @media(max-width:640px){
   .tape{display:none} /* moving ticker = noise on a phone decision screen */
   .clocks span:nth-child(2),.clocks span:nth-child(3){display:none} /* India time only */
@@ -608,3 +607,27 @@ body.simple-on #mpDecisionStrip{display:none!important}
 }
 
 .topspec{margin:6px 0;font-size:12.5px}.topspec-chip{display:inline-block;margin:2px;padding:2px 8px;border:1px solid var(--line,#444);border-radius:999px}
+
+/* ---------- UX team review round (2027-01-03) ---------- */
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px;border-radius:8px}
+.simple-quick{margin-top:12px;display:grid;gap:8px}
+.simple-quick-row{display:flex;gap:8px;flex-wrap:wrap}
+.simple-quick-row button{min-height:48px;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font-weight:800;font-size:15px}
+.simple-quick-row button.on{background:var(--ac);color:#04222b;border-color:transparent}
+.simple-quick-row button:active{transform:scale(.97)}
+.settings-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.settings-controls button{min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font-weight:800;text-align:left}
+#watchBody tr{cursor:pointer}
+#watchBody tr:focus-visible{outline:3px solid var(--ac);outline-offset:-3px}
+@media(max-width:640px){
+  .brandrow{gap:8px;padding:8px 12px}
+  .topbtns{margin-left:0;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .topbtns button{flex:0 0 auto}
+  .clocks{order:3}
+  .settings-controls{grid-template-columns:1fr}
+  .simple-quick-row button{flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){
+  .tape-track{animation:none}
+  *{scroll-behavior:auto!important}
+}
