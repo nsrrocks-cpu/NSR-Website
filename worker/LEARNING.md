@@ -1,7 +1,7 @@
 # How the MarketPulse AI learns — data, patterns, hit rate
 
 This is the learning curriculum the AI follows. It is implemented in
-`worker/src/index.js` (background learning, runs every 5 minutes even when
+`worker/src/index.js` (background learning, runs every 1 minute even when
 the page is closed) and in the page model (`apps/marketpulse-pro/app.js`).
 
 ## 1. Read data only from legal, free sources
@@ -98,11 +98,17 @@ Main market websites and the legal way each is used are listed in the
 - **Learned pattern/regime/context bias:** running group statistics from
   earlier candles only; small capped nudges (pattern ±2.5, regime ±2,
   context ±3 points), active from 12 samples with n/(n+30) shrinkage.
-- **Deeper memory:** up to 1,200 resolved records per symbol (was 240),
-  up to 600 learned per visit (was 80), deeper legal history fetches
-  (Binance 1,000 candles; Yahoo 1mo for 5m/15m).
-- **Faster cycle:** 9 symbols per 5-minute run (full list ~10 min, was
-  ~15), fetched 6-at-a-time in parallel. KV writes still only on change.
+- **Deeper memory:** up to 2,400 resolved records per symbol, up to
+  2,400 learned per visit, deeper legal history fetches (Binance 3,000
+  candles paginated; Yahoo 3mo for 5m/15m). Older records are real
+  older candles — never the same candle counted twice.
+- **Faster cycle:** cron every 1 minute; each of the 32 lanes is
+  fetched when its candle closes (1m lanes — Nifty/BankNifty/BTC —
+  every minute, 5m every 5th minute, 15m every 15th), 10-at-a-time
+  in parallel. Checking every 10 seconds would re-read the same
+  forming candle and teach nothing: a new lesson exists only when a
+  candle closes. KV writes stay gated (backfill bursts or first
+  2 minutes of the hour, ~350/day) inside the free 1,000/day budget.
 - **Multi-timeframe:** Nifty, BankNifty, Gold, Crude, BTC and ETH also
   learn the 1h timeframe aggregated from the same fetched candles.
 - **Fresher context:** context scan every 25 minutes (was ~55), history
@@ -110,3 +116,24 @@ Main market websites and the legal way each is used are listed in the
 - Honest limits unchanged: odds capped 35-65%, no accuracy guarantee;
   faster learning means the hit rate is measured and adapted to sooner,
   not that the market becomes predictable.
+
+
+## Clear directions (standing orders for the AI)
+
+1. **Run in the background, tab open or closed.** The Cloudflare Cron
+   Worker (`*/1 * * * *`) is the learner of record; the page is only a
+   viewer. Learning must never depend on the user keeping a tab open.
+2. **Old + live data, every market.** Nifty/BankNifty/Sensex/FinNifty/
+   Midcap/Nifty100/Smallcap/India VIX, NSE stocks, MCX (gold/silver/
+   crude/natural gas) and crypto all learn. Closed markets backfill
+   from real older candles; open markets add each newly closed candle.
+3. **Validated improvements only.** A new signal/blend/gate turns ON
+   only if walk-forward validation on earlier records (no lookahead)
+   beats the ungated model by >1 point. Otherwise it stays OFF.
+4. **No fake confidence.** Odds stay shrunk toward 50% and capped
+   35–65%; hit rate is always shown with sample size, labelled past
+   performance, never a guarantee. Never recount old candles or
+   cherry-pick small samples to inflate the percent.
+5. **Speed honestly.** Learn as fast as real new/older data and free
+   quotas allow; when memory is full, new records arrive only as new
+   candles close — that is the honest speed limit.

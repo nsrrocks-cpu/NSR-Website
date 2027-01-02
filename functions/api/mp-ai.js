@@ -17,7 +17,7 @@
 
 const PREFIX = "mp-ai:v2:";
 const GLOBAL_KEY = PREFIX + "global";
-const MAX_RECORDS = 1200; // fast learner: match Worker memory depth
+const MAX_RECORDS = 2400; // fast learner: match Worker memory depth
 const MAX_POST_RECORDS = 80;
 const MAX_BODY = 48000;
 const MAX_SYMBOLS = 160;
