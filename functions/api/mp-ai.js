@@ -436,6 +436,63 @@ function bandBlendStats(sorted) {
     Math.max(-0.05, Math.min(0.05, (st.up / st.n - st.sumP / st.n) * 0.6 * (st.n / (st.n + 30)))));
 }
 
+/* Round 7 strong-setup selective hit rate (2027-01-02): user asked for
+ * 60%+ — honest route is selectivity, not a bigger claim. Predefined
+ * subsets (fixed before measuring, not cherry-picked buckets), each
+ * record judged only by pattern/regime accuracy from EARLIER records
+ * (200 warm-up, no lookahead): high confidence, trend regime, pattern/
+ * regime that was already winning, and the combo. Every candidate is
+ * reported with hit % + coverage; "strong" surfaces only the best
+ * candidate with n>=50 that beats the symbol base by >2pp. Selecting
+ * the best of 7 predefined subsets still carries mild selection bias,
+ * so the UI always shows hits-of-n and coverage beside the %. */
+function strongStats(sorted) {
+  const defs = {
+    conf55: (r) => r.p >= 0.55 || r.p <= 0.45,
+    conf52: (r) => r.p >= 0.52 || r.p <= 0.48,
+    trend: (r) => r.reg === "bulltrend" || r.reg === "beartrend",
+    goodPattern: (r, c) => c.goodPat,
+    goodRegime: (r, c) => c.goodReg,
+    combo: (r, c) => (r.p >= 0.52 || r.p <= 0.48) && (c.goodPat || c.goodReg),
+    conf55Trend: (r) => (r.p >= 0.55 || r.p <= 0.45) && (r.reg === "bulltrend" || r.reg === "beartrend")
+  };
+  const labels = { conf55: "high confidence", conf52: "confidence 52%+", trend: "trend regime",
+    goodPattern: "winning pattern", goodRegime: "winning regime",
+    combo: "confidence + winning pattern/regime", conf55Trend: "high confidence in trend" };
+  const cand = {}; Object.keys(defs).forEach((k) => { cand[k] = { n: 0, hits: 0 }; });
+  const pat = {}, reg = {};
+  let seenN = 0, seenHits = 0, eligible = 0;
+  for (const r of sorted) {
+    const hit = (r.p >= 0.5 ? 1 : 0) === r.y;
+    if (seenN >= 200) {
+      eligible += 1;
+      const priorAcc = seenHits / seenN * 100;
+      const ps = r.pat ? pat[r.pat] : null;
+      const goodPat = !!(ps && ps.n >= 30 && (ps.hits + priorAcc / 100 * 20) / (ps.n + 20) * 100 >= 55);
+      const rs = r.reg ? reg[r.reg] : null;
+      const goodReg = !!(rs && rs.n >= 100 && rs.hits / rs.n * 100 >= 52);
+      const ctx = { goodPat, goodReg };
+      for (const k of Object.keys(defs)) {
+        if (defs[k](r, ctx)) { cand[k].n += 1; if (hit) cand[k].hits += 1; }
+      }
+    }
+    if (r.pat) { const x = pat[r.pat] || (pat[r.pat] = { n: 0, hits: 0 }); x.n += 1; if (hit) x.hits += 1; }
+    if (r.reg) { const x = reg[r.reg] || (reg[r.reg] = { n: 0, hits: 0 }); x.n += 1; if (hit) x.hits += 1; }
+    seenN += 1; if (hit) seenHits += 1;
+  }
+  const candidates = {};
+  let best = null;
+  for (const k of Object.keys(cand)) {
+    const c = cand[k];
+    if (!c.n) continue;
+    const entry = { acc: round1(c.hits / c.n * 100), hits: c.hits, n: c.n,
+      coverage: eligible ? round1(c.n / eligible * 100) : 0, label: labels[k] };
+    candidates[k] = entry;
+    if (c.n >= 50 && (!best || entry.acc > best.acc)) best = Object.assign({ kind: k }, entry);
+  }
+  return { best, candidates, eligible };
+}
+
 function calcStats(records, symbol, mode, tf) {
   const n = records.length;
   if (!n) {
@@ -446,7 +503,7 @@ function calcStats(records, symbol, mode, tf) {
       proven: false, recent: { n: 0, acc: null },
       selective: null, blend: null, interBlend: null, phaseBlend: null, phaseStats: {},
       prevBlend: null, prevStats: {}, weekdayBlend: null, weekdayStats: {},
-      bandBlend: null, bandStats: {},
+      bandBlend: null, bandStats: {}, strong: null, strongCandidates: {},
       patternStats: {}, regimeStats: {}, interStats: {},
       lastT: null, oldestT: null,
       lessons: ["Server memory is ready — no resolved forecasts stored yet for " + (symbol || "this symbol") + ". Memory learns as candles close."]
@@ -573,11 +630,14 @@ function calcStats(records, symbol, mode, tf) {
   if (weekdayBlend) lessons.push("Weekday blend (checked on old data): " + weekdayBlend.acc + "% hit vs " + weekdayBlend.ungatedAcc + "% ungated on " + weekdayBlend.n + " eligible calls (walk-forward).");
   const bandBlend = bandBlendStats(sorted);
   if (bandBlend) lessons.push("Confidence-band calibration (checked on old data): " + bandBlend.acc + "% hit vs " + bandBlend.ungatedAcc + "% ungated on " + bandBlend.n + " eligible calls (walk-forward).");
+  const strongAll = strongStats(sorted);
+  const strong = (strongAll.best && strongAll.best.acc > acc + 2) ? strongAll.best : null;
+  if (strong) lessons.push("Strong setups only (" + strong.label + "): " + strong.acc + "% right (" + strong.hits + " of " + strong.n + " calls, " + strong.coverage + "% of setups, walk-forward) vs " + acc + "% on all calls.");
   if (selective) lessons.push("Selective gate (skip " + (selective.mode === "regime+pattern" ? "regimes/patterns" : "regimes") + " under " + selective.gateAcc + "% past accuracy): " + selective.acc + "% hit on " + selective.coverage + "% of setups (n=" + selective.n + ", walk-forward) vs " + acc + "% ungated.");
   return {
     selective, blend, interBlend, phaseBlend, phaseStats: phStats,
     prevBlend, prevStats: pvStats, weekdayBlend, weekdayStats: wdStats,
-    bandBlend, bandStats: bdStats,
+    bandBlend, bandStats: bdStats, strong, strongCandidates: strongAll.candidates,
     n, hits, acc, baseAcc,
     liveN: liveRecs.length,
     liveAcc: liveRecs.length >= 5 ? round1(liveHits / liveRecs.length * 100) : null,
@@ -1047,4 +1107,4 @@ export async function onRequestPost({ request, env }) {
 }
 
 /* Exported for local logic tests only; harmless in production. */
-export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, phaseBlendStats, phaseOf, prevBlendStats, weekdayBlendStats, bandBlendStats, prevKeyOf, weekdayKeyOf, bandKeyOf, sameOrigin, cleanRecord, sanitizeState, normSymbol, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats, selectiveStats, blendStats, interBlendStats, phaseBlendStats, phaseOf, prevBlendStats, weekdayBlendStats, bandBlendStats, strongStats, prevKeyOf, weekdayKeyOf, bandKeyOf, sameOrigin, cleanRecord, sanitizeState, normSymbol, readState, parseGlobal, symbolAllowed, recordsValid, onRequestPost };

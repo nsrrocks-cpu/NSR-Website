@@ -464,6 +464,27 @@ t('page round-6: validated prev lean applies, unvalidated does not; phase lean n
   assert.ok(out3.p > 0.55, 'phase lean survives gate shrink: ' + out3.p);
 });
 
+// Round 7 strong-setup selective hit rate
+t('strongStats: high-confidence subset measured walk-forward with coverage', () => {
+  const recs = [];
+  for (let i = 0; i < 400; i++) {
+    const strong = i % 2 === 0;
+    recs.push({ t: i * 300000, p: strong ? 0.6 : 0.51, y: strong ? (i % 10 === 8 ? 0 : 1) : (i % 4 === 1 ? 1 : 0), pat: 'none', reg: 'bulltrend' });
+  }
+  const out = F.strongStats(recs);
+  assert.ok(out.candidates.conf55.n >= 50);
+  assert.ok(out.candidates.conf55.acc > 70, 'conf55 acc ' + out.candidates.conf55.acc);
+  assert.ok(out.best && out.best.n >= 50 && out.best.coverage > 0);
+});
+t('strongStats: small sample never surfaces a best', () => {
+  const recs = Array.from({length: 120}, (_, i) => ({ t: i * 300000, p: 0.6, y: 1, pat: 'none', reg: 'bulltrend' }));
+  assert.strictEqual(F.strongStats(recs).best, null);
+});
+t('worker watchlist not truncated at 24 lanes', () => {
+  const wl = Array.from({length: 29}, (_, i) => ({ mode: 'crypto', symbol: 'S' + i + 'USDT', tf: '15m' }));
+  assert.strictEqual(W.parseWatchlist({ MP_WATCHLIST: JSON.stringify(wl) }).length, 29);
+});
+
 (async () => {
   const mkReq = (body, headers) => ({
     headers: { get: (h) => (headers || {})[h.toLowerCase()] || null },

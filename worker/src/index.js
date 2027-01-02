@@ -200,7 +200,7 @@ function parseWatchlist(env) {
           };
         })
         .filter((w) => { const k = w.mode+":"+w.symbol+":"+w.tf; if (seenW.has(k)) return false; seenW.add(k); return true; })
-        .slice(0, 24);
+        .slice(0, 40); // was 24: silently cut the 29-lane watchlist, last lanes never learned
       if (clean.length) return clean;
     }
   } catch { /* fall through to default */ }
@@ -1137,14 +1137,14 @@ async function runLearning(env, now = new Date()) {
     return { ok: false, configured: false, warning: "MP_AI_KV is not bound to this Worker — background learning is prepared but not active. See worker/README.md." };
   }
   const all = parseWatchlist(env);
-  // Fast learner rotation: 9 symbols per 5-min run — full list cycles in
-  // ~10 min (was ~15). Fetches run 6-at-a-time in parallel so a run
+  // Fast learner rotation: ~15 symbols per 5-min run — full 29-lane list
+  // cycles in ~10 min (was ~20 with the 24-lane truncation). Fetches run 6-at-a-time in parallel so a run
   // finishes quickly and never queues behind one slow source. KV writes
   // still happen only when new records resolve. Market closed is NOT
   // skipped: historical candles backfill learning from old records,
   // frozen per timestamp so nothing double-counts.
   const slot = Math.floor(now.getTime() / 300000);
-  const groups = Math.max(1, Math.ceil(all.length / 9));
+  const groups = Math.max(1, Math.ceil(all.length / 15));
   const watchlist = all.filter((_, i) => i % groups === slot % groups);
   let ctxHistory = [];
   try {
@@ -1238,7 +1238,7 @@ export default {
         warning: kv ? undefined : "MP_AI_KV is not bound yet — see worker/README.md.",
         watchlistCount: parseWatchlist(env).length,
         sourcesCount: SOURCES.length,
-        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 9, parallelLanes: 6, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
+        fastLearner: { adaptiveWeights: true, maxRecordsPerSymbol: MAX_RECORDS, maxBatchPerVisit: MAX_BATCH, symbolsPerRun: 15, parallelLanes: 6, multiTimeframe: Array.from(MTF_SYMBOLS), contextScanMinutes: 55 },
         // Aggregate hit-rate/context only (no records/positions): the page's
         // Data sources panel reads these; trimming them made it always blank.
         lastRun: lastRun ? { ok: lastRun.ok, at: lastRun.at, added: lastRun.added,
