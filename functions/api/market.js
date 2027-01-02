@@ -12,7 +12,7 @@ export async function onRequestGet({ request }) {
 
   let parsed;
   try { parsed = new URL(target); } catch { return new Response("Invalid url", { status: 400 }); }
-  if (parsed.protocol !== "https:" || !YAHOO_HOSTS.test(parsed.hostname)) {
+  if (parsed.protocol !== "https:" || !YAHOO_HOSTS.test(parsed.hostname) || parsed.port || parsed.username || parsed.password || !/^\/v[0-9]+\/finance\//.test(parsed.pathname)) {
     return new Response("Only Yahoo Finance hosts are allowed", { status: 403 });
   }
 

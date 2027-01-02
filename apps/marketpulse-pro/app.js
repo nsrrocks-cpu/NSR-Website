@@ -336,10 +336,10 @@ var MCX_TV = {
 function fetchMcomQuote(symbol) {
   var tv = MCX_TV[symbol];
   if (!tv) return Promise.resolve(null);
-  var fields = 'close,change,high,low,volume';
+  var fields = 'close,change,high,low,volume,update_mode';
   var sameOrigin = '/api/tv?symbol=' + encodeURIComponent(tv) + '&fields=' + encodeURIComponent(fields);
   var direct = 'https://scanner.tradingview.com/symbol?symbol=' + encodeURIComponent(tv) + '&fields=' + encodeURIComponent(fields);
-  var parse = function (j) { return j && j.close != null && isFinite(+j.close) ? j : null; };
+  var parse = function (j) { if (!j || j.close == null || !isFinite(+j.close)) return null; j.delayed = /delayed/i.test(String(j.update_mode || '')); return j; };
   return fetchJSON(sameOrigin, 2500).then(parse).then(function (v) {
     if (v) return v;
     return fetchJSON(direct, 2500).then(parse);
@@ -355,6 +355,9 @@ function anchorMcomToTv(d, tv) {
   var m = d.meta || (d.meta = {});
   if (m.price == null || !isFinite(m.price) || m.price <= 0 || !isFinite(tv.close) || tv.close <= 0) return d;
   var ratio = tv.close / m.price;
+  // Sanity band: a wrong-contract/unit-mismatched quote must never rescale
+  // history, triggers and stops. Normal FX anchor drift is a few percent.
+  if (ratio < 0.8 || ratio > 1.25) return d;
   if (Math.abs(ratio - 1) > 1e-6) {
     d.candles = d.candles.map(function (c) {
       return { t: c.t, o: c.o * ratio, h: c.h * ratio, l: c.l * ratio, c: c.c * ratio, v: c.v };
@@ -383,9 +386,9 @@ var S = {
   _riskManual: false, _rkCurManual: false, _planManual: false, _loading: false,
   dailyContext: null, _dailyLoading: null, levelData: null,
   pivotMethod: storage('mp_pivotMethod', 'classic'),
-  watch: storage('mp_watch2', []),
-  alerts: storage('mp_alerts2', []),
-  checklist: storage('mp_checklist1', {}),
+  watch: (function () { var v = storage('mp_watch2', []); return Array.isArray(v) ? v : []; })(),
+  alerts: (function () { var v = storage('mp_alerts2', []); return Array.isArray(v) ? v.filter(function (a) { return a && a.symbol && isFinite(+a.price); }) : []; })(),
+  checklist: (function () { var v = storage('mp_checklist1', {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })(),
   simpleView: storage('mp_simpleView', false),
   settings: {
     brand: storage('mp_brand', '') || 'MarketPulse',
@@ -6030,7 +6033,12 @@ function recordLocalPred() {
 /* ---- Entry tracking + profit protection: profit must not turn into a loss
    while waiting. With the screen open, alerts show a big banner + sound +
    browser notification. Each alert fires once, then re-arms on recovery. ---- */
-function getPosition() { return storage('mp_position', null); }
+function getPosition() {
+  var pos = storage('mp_position', null);
+  if (!pos || !pos.symbol || !isFinite(+pos.entry) || !isFinite(+pos.stop) || (pos.dir !== 1 && pos.dir !== -1)) return null;
+  if (!isFinite(+pos.at)) pos.at = Date.now();
+  return pos;
+}
 function setPosition(pos) { save('mp_position', pos); }
 function beep(urgent) {
   if (storage('mp_sound', true) === false) return;

@@ -23,7 +23,8 @@ export async function onRequestGet({ request }) {
   if (!symbol || !/^[A-Z0-9_.:!-]{2,32}$/i.test(symbol)) {
     return jsonNoStore(JSON.stringify({ error: "Invalid symbol" }), 400);
   }
-  const url = `https://scanner.tradingview.com/symbol?symbol=${encodeURIComponent(symbol)}&fields=${encodeURIComponent(fields)}`;
+  const safeFields = fields.split(",").map((f) => f.trim()).filter((f) => /^[a-z_]+$/i.test(f)).slice(0, 12).join(",") || "close";
+  const url = `https://scanner.tradingview.com/symbol?symbol=${encodeURIComponent(symbol)}&fields=${encodeURIComponent(safeFields)}`;
   try {
     const upstream = await fetch(url, {
       headers: {
@@ -46,7 +47,9 @@ export async function onRequestPost({ request }) {
     return jsonNoStore(JSON.stringify({ error: "Market not allowed" }), 403);
   }
   const rawBody = await request.text();
-  if (!rawBody || rawBody.length > 4096) {
+  let parsedBody;
+  try { parsedBody = JSON.parse(rawBody); } catch { parsedBody = null; }
+  if (!rawBody || rawBody.length > 4096 || !parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
     return jsonNoStore(JSON.stringify({ error: "Invalid payload" }), 400);
   }
   try {
