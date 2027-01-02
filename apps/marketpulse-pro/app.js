@@ -1347,22 +1347,22 @@ function buildTradePlan(candles, ind, scores, chances, ai) {
     main: main, bull: bull, bear: bear, res: res, sup: sup,
     oddsUp: p, score: sc, aiP: aiP, biased: dir !== 0
   };
-  /* Anti-flapping: freeze direction + trigger/stop/target levels for the
-     whole current candle. Live ticks only refresh score/odds (used by the
-     weakening warning); levels are re-planned once, at the next candle.
-     Without this the card flipped WAIT/NO-TRADE and the trigger jumped
-     every few seconds as price wiggled around the thresholds. */
+  /* Anti-flapping with a hard cap: levels stay stable for at most 90s
+     (not the whole candle — on 1D that froze WAIT for a day), and a
+     direction/conditional change re-plans immediately so a clear move
+     developing mid-candle is never hidden by the freeze. */
   try {
     var candleT = last(candles).t;
     var key = S.mode + '|' + S.symbol + '|' + S.tf + '|' + candleT;
     var cache = S._stablePlan;
-    if (cache && cache.key === key && cache.plan) {
+    if (cache && cache.key === key && cache.plan && Date.now() - (cache.at || 0) < 90000
+        && cache.plan.dir === plan.dir && cache.plan.main.conditional === plan.main.conditional) {
       var frozen = cache.plan;
       frozen.price = price; frozen.atr = atr;
-      frozen.score = sc; frozen.oddsUp = p; frozen.aiP = aiP;
+      frozen.score = sc; frozen.oddsUp = p; frozen.aiP = aiP; frozen.basis = basis;
       return frozen;
     }
-    S._stablePlan = { key: key, plan: plan };
+    S._stablePlan = { key: key, plan: plan, at: Date.now() };
   } catch (e) { /* S not ready yet — return the fresh plan */ }
   return plan;
 }
@@ -2237,6 +2237,8 @@ function runLiveRecompute() {
   S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
   S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
   renderScores(); renderChances(); renderSimpleView();
+  try { if (typeof maybeRenderIntradayCard === 'function') maybeRenderIntradayCard(); } catch (e) {}
+  try { if (S.meta && S.meta.price != null) checkPosition(S.meta.price); } catch (e) {}
   try { recordLocalPred(); refreshMtf(); } catch (e) {}
   // Keep plan panel live price/metrics in sync with ticks (doesn't overwrite manual inputs)
   if (typeof recalcPlan === 'function') { try { recalcPlan(); } catch (e) {} }
@@ -2263,8 +2265,6 @@ function applyLiveTick(price, time, extras) {
   }
   S.meta.price = price;
   S.meta.liveTime = ts;
-  try { checkPosition(price); } catch (e) {}
-  try { if (typeof updateIntradayLive === 'function') updateIntradayLive(price); } catch (e) {}
   if (extras) {
     if (extras.prevClose != null && isFinite(extras.prevClose) && extras.prevClose > 0) S.meta.prevClose = extras.prevClose;
     if (extras.high != null && isFinite(extras.high)) S.meta.tvHigh = extras.high;
@@ -2304,6 +2304,11 @@ function applyLiveTick(price, time, extras) {
       if (!S.paused && !S._loading && S.candles && S.candles.length) runLiveRecompute();
     }, 600 - sinceRecompute);
   }
+  // Exit checks run AFTER the plan recompute above (previously they used
+  // the previous tick's plan, so flip alerts lagged or never fired on
+  // sparse feeds). Trailing recompute re-checks via runLiveRecompute.
+  try { checkPosition(price); } catch (e) {}
+  try { if (typeof updateIntradayLive === 'function') updateIntradayLive(price); } catch (e) {}
   var candleRolled = S.candles.length !== prevLen;
   if (candleRolled) {
     // Recompute patterns on candle roll so patterns stay fresh
@@ -5077,6 +5082,7 @@ function renderAll() {
   S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
   renderQuote(); renderScores(); renderIndicators(); renderPatterns(); renderLastCandles(); renderLevels();
   renderSimpleView();
+  try { if (typeof maybeRenderIntradayCard === 'function') maybeRenderIntradayCard(true); } catch (e) {}
   S._stockCands = [];
   renderChances();
   renderInvestorChecklist();
@@ -5351,6 +5357,8 @@ function startPolling() {
         S.tradePlan = buildTradePlan(S.candles, S.ind, S.scores, S.chances, S.ai);
         S.suggestions = makeSuggestions(S.candles, S.ind, S.scores, S.chances, S.tradePlan);
         renderScores(); renderChances(); renderSimpleView(); renderIndicators();
+        try { if (typeof maybeRenderIntradayCard === 'function') maybeRenderIntradayCard(); } catch (e) {}
+        try { if (S.meta && S.meta.price != null) checkPosition(S.meta.price); } catch (e) {}
         if (!S._planManual && typeof autoPlan === 'function') autoPlan();
         else if (typeof recalcPlan === 'function') recalcPlan();
         if (typeof renderLevels === 'function') renderLevels();
@@ -6013,13 +6021,28 @@ function beep(urgent) {
 }
 function exitAlert(msg, good) {
   // good: true = green, 'warn' = amber early warning, 'urgent' = big red exit banner
+  // Priority queue: a lower-priority alert never overwrites a visible
+  // urgent one; queued alerts show one by one after "Got it".
+  var prio = alertPriority(good);
+  var b0 = $('exitBanner');
+  if (b0 && !b0.hidden && prio <= (S._exitPrio || 0)) {
+    S._exitQueue = S._exitQueue || [];
+    if (S._exitQueue.length < 5) S._exitQueue.push({ msg: msg, good: good });
+    toast(msg);
+    return;
+  }
+  S._exitPrio = prio;
   var urgent = good === 'urgent';
   var b = $('exitBanner');
   if (b) {
     b.hidden = false; b.className = urgent ? 'urgent' : good === 'warn' ? 'warn' : good ? 'good' : '';
     b.innerHTML = esc(msg) + '<button class="ghost" id="exitBannerClose">Got it ✕</button>';
     var cb = $('exitBannerClose');
-    if (cb) cb.addEventListener('click', function () { b.hidden = true; });
+    if (cb) cb.addEventListener('click', function () {
+      b.hidden = true; S._exitPrio = 0;
+      var nxt = S._exitQueue && S._exitQueue.shift();
+      if (nxt) exitAlert(nxt.msg, nxt.good);
+    });
     try { b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
   }
   beep(urgent);
@@ -6032,8 +6055,22 @@ function checkPosition(price) {
   if (!pos || pos.mode !== S.mode || pos.symbol !== S.symbol || !price) return;
   var dir = pos.dir, profit = (price - pos.entry) * dir;
   var risk = Math.abs(pos.entry - pos.stop) || 1;
-  if (profit > (pos.peak || 0)) { pos.peak = profit; setPosition(pos); }
+  // Peak: keep exact peak in memory, persist at most every 2s (was a
+  // localStorage write on nearly every tick).
+  var peakKey = pos.symbol + '|' + pos.at;
+  if (!S._peakMem || S._peakMem.key !== peakKey) S._peakMem = { key: peakKey, peak: pos.peak || 0, savedAt: 0 };
+  if (profit > S._peakMem.peak) S._peakMem.peak = profit;
+  pos.peak = Math.max(pos.peak || 0, S._peakMem.peak);
+  if (pos.peak > 0 && Date.now() - S._peakMem.savedAt >= 2000) { S._peakMem.savedAt = Date.now(); setPosition(pos); }
   var fired = pos.fired || {};
+  // Re-arm one-shot alerts when price clearly recovers, so a second
+  // stop/target/giveback episode in the same trade alerts again.
+  var rearmed = false;
+  if (fired.stop && dir * (price - pos.stop) > 0.25 * risk) { delete fired.stop; rearmed = true; }
+  if (fired.t1 && dir * (pos.target1 - price) > 0.25 * risk) { delete fired.t1; rearmed = true; }
+  if (fired.be && profit < 0.25 * risk) { delete fired.be; rearmed = true; }
+  if (fired.giveback && pos.peak > 0 && profit > pos.peak * 0.85) { delete fired.giveback; rearmed = true; }
+  if (rearmed) { pos.fired = fired; setPosition(pos); }
   function fire(kind, msg, good) {
     if (fired[kind]) return;
     fired[kind] = 1; pos.fired = fired; setPosition(pos);
@@ -6060,7 +6097,10 @@ function checkPosition(price) {
   // Both re-arm if the trend recovers in the position's favour, so a second
   // weakening/reversal later in the same trade alerts again.
   var plan = S.tradePlan;
-  if (plan && plan.main) {
+  // Trend flip/weakening use the plan of the timeframe on screen; only
+  // apply them when it matches the timeframe the entry was marked on.
+  // Price-based stop/target/giveback above always apply.
+  if (plan && plan.main && (!pos.tf || pos.tf === S.tf)) {
     var support = dir * (isFinite(plan.score) ? plan.score : 0); // >0 supports position
     var oddsSupport = plan.oddsUp == null ? 50 : (dir > 0 ? plan.oddsUp : 100 - plan.oddsUp);
     // plan.dir is frozen for the candle (anti-flapping), so also treat a
@@ -6073,18 +6113,74 @@ function checkPosition(price) {
     var weakening = !reversed && profit > 0 && (pos.peak || 0) >= 0.2 * risk &&
       (plan.dir === 0 || support < 15 || oddsSupport < 45 || profit < (pos.peak || 0) * 0.75);
     if (weakening) {
-      if (!pos.weakSince) { pos.weakSince = Date.now(); setPosition(pos); }
+      if (!pos.weakSince) { pos.weakSince = Date.now(); pos.weakLast = Date.now(); setPosition(pos); }
       // Require ~10s of sustained weakening so one noisy tick cannot warn.
       else if (Date.now() - pos.weakSince >= 10000)
         fire('weakening', '⚠️ Trend weakening — protect profit. Consider booking profit, or move your stop to entry now.', 'warn');
-    } else if (pos.weakSince) { pos.weakSince = 0; setPosition(pos); }
+    } else if (pos.weakSince && (strongAgain || reversed || Date.now() - (pos.weakLast || pos.weakSince) > 5000)) {
+      // Hysteresis: a one-tick flicker out of "weakening" does not reset
+      // the 10s timer; only clear recovery, reversal, or a 5s gap does.
+      pos.weakSince = 0; setPosition(pos);
+    }
+    if (weakening) pos.weakLast = Date.now();
     if (reversed)
       fire('flip', profit > 0
         ? '🔄 Trend reversed — exit now to protect profit. Close the position and make a fresh plan.'
         : '🔄 Trend reversed — exit now. Do not let the loss grow; close the position and make a fresh plan.', 'urgent');
   }
-  if (Date.now() - pos.at > 2 * 3600 * 1000 && ['1m', '5m', '15m'].indexOf(S.tf) >= 0)
-    fire('time', '⏰ 2 hours in this intraday trade — consider a time exit, especially if in profit.', false);
+  if (Date.now() - pos.at > 2 * 3600 * 1000 && ['1m', '5m', '15m'].indexOf(pos.tf || S.tf) >= 0
+      && Date.now() - (pos.lastTimeAlert || 0) > 3600 * 1000) {
+    pos.lastTimeAlert = Date.now(); setPosition(pos);
+    exitAlert('⏰ 2 hours in this intraday trade — consider a time exit, especially if in profit.', false);
+  }
+}
+/* Pure entry/exit decision (regression-tested). Order matters:
+   stale data beats everything (never TAKE POSITION on a dead feed,
+   including >5min / market-closed), a confirmed candle close beats
+   conditional WAIT, then conditional, then intra-candle cross. */
+function intradayDecision(o) {
+  var dir = o.dir, age = o.age;
+  if (!(age >= 0) || age > 25) return { kind: 'stale', cls: 'dn',
+    state: '⛔ NO-TRADE — data stale',
+    why: age > 300 ? 'Last tick is over 5 minutes old (market may be closed). Do not enter on this price; wait for fresh ticks.'
+      : 'Last tick is ' + Math.round(age) + 's old. Do not enter on a frozen feed; wait for fresh ticks.' };
+  if (o.confirmed) return { kind: 'triggered', cls: dir > 0 ? 'up' : 'dn',
+    state: dir > 0 ? '🟢 TRIGGERED — long plan active' : '🔴 TRIGGERED — short plan active',
+    why: 'Last closed candle confirmed beyond the trigger. Manage with the stop below; exit if price closes back through it.' };
+  if (o.conditional) return { kind: 'conditional', cls: '',
+    state: '🟡 WAIT — mixed signals, ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch',
+    why: 'Signals are mixed, lean is ' + (dir > 0 ? 'up' : 'down') + '. Wait for a candle CLOSE beyond the trigger, not a wick.' };
+  if (o.crossed) return { kind: 'ready', cls: '',
+    state: '🟠 GET READY — unconfirmed',
+    why: 'Price crossed the trigger intra-candle. Wait for this candle to CLOSE beyond it before entering.' };
+  return { kind: 'wait', cls: '',
+    state: dir > 0 ? '👀 WAIT — long trigger above' : '👀 WAIT — short trigger below',
+    why: 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.' };
+}
+function alertPriority(good) { return good === 'urgent' || good === false ? 3 : good === 'warn' ? 2 : 1; }
+/* Re-render card + verdict when the decision actually changes (signature),
+   throttled so buttons never rebuild under the finger every tick. */
+function maybeRenderIntradayCard(force) {
+  if (typeof renderIntradayCard !== 'function' || !S.tradePlan || !S.tradePlan.main) return;
+  var plan = S.tradePlan, main = plan.main;
+  var tickAt = S.lastTickAt || (S.meta && S.meta.liveTime) || 0;
+  var age = tickAt ? Math.floor((Date.now() - tickAt) / 1000) : 9999;
+  var price = (S.meta && S.meta.price) || 0;
+  var pos = getPosition();
+  var sig = [S.mode, S.symbol, S.tf, plan.dir, main.conditional ? 1 : 0,
+    Math.round(main.trigger * 100) / 100, Math.round(main.stop * 100) / 100,
+    Math.round((plan.score || 0) / 5), plan.oddsUp,
+    age > 300 ? 'closed' : age > 25 ? 'stale' : 'live',
+    price && main.trigger ? (main.dir > 0 ? price > main.trigger : price < main.trigger) ? 1 : 0 : 0,
+    pos ? pos.mode + pos.symbol + pos.dir + pos.entry : ''].join('|');
+  var now = Date.now();
+  if (!force && sig === S._icSig) return;
+  if (!force && now - (S._icRenderedAt || 0) < 1200) {
+    if (!S._icTimer) S._icTimer = setTimeout(function () { S._icTimer = null; maybeRenderIntradayCard(true); }, 1200 - (now - (S._icRenderedAt || 0)));
+    return;
+  }
+  S._icSig = sig; S._icRenderedAt = now;
+  renderIntradayCard();
 }
 /* Big AI verdict at the top: should a position be taken right now?
    TAKE POSITION only on a confirmed candle close with agreeing signals;
@@ -6105,9 +6201,10 @@ function renderVerdict(state, dir, why) {
   var short = cls.indexOf('take') === 0 ? '✅ TAKE ' + (dir > 0 ? 'BUY' : 'SELL')
     : cls === 'notrade' ? '⛔ NO TRADE'
     : '⏳ WAIT' + (dir ? ' · ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch' : '');
-  el.textContent = '🤖 ' + short + (conf != null ? ' ' + conf + '%' : '');
+  var confShown = conf != null && conf >= 50 ? conf : null; // never show <50% beside a BUY/SELL watch
+  el.textContent = '🤖 ' + short + (confShown != null ? ' ' + confShown + '%' : '');
   var det = $('aiVerdictDetail');
-  if (det) det.innerHTML = '<b>' + esc(verdict) + '</b> — ' + esc(why) + (conf != null ? ' Confidence ' + conf + '% means roughly ' + conf + ' of 100 similar past setups moved this way — it is not a guarantee, and ' + (100-conf) + ' of 100 went the other way. Decide your stop-loss before entry.' : '') + esc(hitTxt) + '. Educational only, not financial advice.';
+  if (det) det.innerHTML = '<b>' + esc(verdict) + '</b> — ' + esc(why) + (confShown != null ? ' Confidence ' + confShown + '% means roughly ' + confShown + ' of 100 similar past setups moved this way — it is not a guarantee, and ' + (100-confShown) + ' of 100 went the other way. Decide your stop-loss before entry.' : conf != null ? ' Next-candle odds (' + conf + '% for this lean) do not support entry yet — that is why this is WAIT.' : '') + esc(hitTxt) + '. Educational only, not financial advice.';
   if (!el.dataset.bound) {
     el.dataset.bound = '1';
     el.addEventListener('click', function () {
@@ -6138,16 +6235,8 @@ function renderIntradayCard() {
   if (beyond > crossBuf) S._crossLatch = main.trigger;
   else if (beyond < -crossBuf) S._crossLatch = null;
   var crossed = S._crossLatch === main.trigger;
-  var state, cls, why;
-  // Stale hysteresis: enter stale state after 25s, leave only under 10s,
-  // so the card cannot flip WAIT/NO-TRADE every second near the threshold.
-  if (age > 25 && age <= 300) S._staleLatch = true;
-  else if (age < 10 || age > 300) S._staleLatch = false;
-  if (S._staleLatch) { state = '⛔ NO-TRADE — data stale'; cls = 'dn'; why = 'Last tick is ' + age + 's old. Do not enter on a frozen feed; wait for fresh ticks.'; }
-  else if (plan.main && plan.main.conditional) { state = '🟡 WAIT — mixed signals, ' + (dir > 0 ? 'BUY' : 'SELL') + ' watch'; cls = ''; why = 'Signals are mixed, lean is ' + (dir > 0 ? 'up' : 'down') + '. Wait for a candle CLOSE beyond the trigger, not a wick.'; }
-  else if (confirmed) { state = dir > 0 ? '🟢 TRIGGERED — long plan active' : '🔴 TRIGGERED — short plan active'; cls = dir > 0 ? 'up' : 'dn'; why = 'Last closed candle confirmed beyond the trigger. Manage with the stop below; exit if price closes back through it.'; }
-  else if (crossed) { state = '🟠 GET READY — unconfirmed'; cls = ''; why = 'Price crossed the trigger intra-candle. Wait for this candle to CLOSE beyond it before entering.'; }
-  else { state = dir > 0 ? '👀 WAIT — long trigger above' : '👀 WAIT — short trigger below'; cls = ''; why = 'No entry yet. Enter only on a candle close beyond the trigger; chasing early ruins risk:reward.'; }
+  var dec = intradayDecision({ dir: dir, age: age, confirmed: confirmed, conditional: !!(plan.main && plan.main.conditional), crossed: crossed });
+  var state = dec.state, cls = dec.cls, why = dec.why;
   S._icCrossedShown = crossed; S._icTriggerShown = main.trigger; S._icDirShown = dir;
   if (typeof renderVerdict === 'function') renderVerdict(state, dir, why);
   function row(k, v) { return '<div class="ic-row"><span>' + k + '</span><b>' + v + '</b></div>'; }
@@ -6429,9 +6518,15 @@ function init() {
       if (act === 'clear') { setPosition(null); toast('Position tracking stopped.'); renderIntradayCard(); return; }
       var plan = S.tradePlan && S.tradePlan.main, px = S.meta && S.meta.price;
       if (!plan || !px) return;
+      var tickAge = S.lastTickAt ? Math.floor((Date.now() - S.lastTickAt) / 1000) : 9999;
+      if (S.paused || tickAge > 25) { toast('⚠️ Price is ' + (S.paused ? 'paused' : tickAge + 's old') + ' — resume / wait for a fresh tick before marking entry.'); return; }
+      var existing = getPosition();
+      if (existing && (existing.mode !== S.mode || existing.symbol !== S.symbol || existing.dir !== (act === 'buy' ? 1 : -1))) {
+        if (!window.confirm('You are already tracking ' + (existing.dir > 0 ? 'BUY' : 'SHORT') + ' ' + existing.symbol + '. Replace it with this entry?')) return;
+      }
       var d = act === 'buy' ? 1 : -1;
       var riskD = Math.abs(plan.trigger - plan.stop) || px * 0.005;
-      setPosition({ mode: S.mode, symbol: S.symbol, dir: d, entry: px, stop: px - d * riskD,
+      setPosition({ mode: S.mode, symbol: S.symbol, tf: S.tf, dir: d, entry: px, stop: px - d * riskD,
         target1: px + d * riskD * 1.5, target2: px + d * riskD * 2, at: Date.now(), peak: 0, fired: {} });
       if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
       beep(); toast('✅ Entry marked — you will get a big alert at target, stop, or signal flip.');
@@ -6662,6 +6757,8 @@ window.MP = {
   resolveStockLocal: resolveStockLocal, resolveCoin: resolveCoinSymbolBase, findPair: findBinancePair,
   backtest: runBacktest, resample: resample, state: S,
   fetchFastest: fetchFastest, matchApply: matchApply, lastClose: lastClose,
+  intradayDecision: intradayDecision, alertPriority: alertPriority, maybeRenderIntradayCard: maybeRenderIntradayCard,
+  checkPosition: checkPosition, getPosition: getPosition, setPosition: setPosition, exitAlert: exitAlert,
   wsConnect: wsConnect, wsDisconnect: wsDisconnect, WS: WS, wsTick: wsTick, applyLiveTick: applyLiveTick, syncLiveQuote: syncLiveQuote,
   tvStockQuote: tvStockQuote, TV_INDEX_MAP: TV_INDEX_MAP, yahooQuote: yahooQuote, yahooQuoteFromResult: yahooQuoteFromResult, yahooPrevClose: yahooPrevClose
 };
