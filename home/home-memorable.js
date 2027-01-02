@@ -407,11 +407,9 @@ visible = true;
       var po = document.querySelector('.premium-offer');
       if (po) { var t4 = document.createElement('template'); t4.innerHTML = PORTFOLIO.trim(); po.parentNode.insertBefore(t4.content.firstChild, po.nextSibling); }
     }
-    var nav = document.querySelector('.nav');
-    if (nav && !nav.querySelector('.mem-nav-packages')) {
-      var a = document.createElement('a'); a.className = 'nav__link mem-nav-packages'; a.href = '#premium-offer'; a.textContent = 'Packages';
-      nav.insertBefore(a, nav.firstChild); var p=document.createElement('a'); p.className='nav__link mem-nav-portfolio'; p.href='#portfolio'; p.textContent='Portfolio'; nav.insertBefore(p, a.nextSibling);
-    }
+    /* Buyer-first nav is owned by assets/js/top.js (Work, Logo Design,
+       Packages, Business Cards, Brochures, FAQ) — do not prepend the old
+       Packages/Portfolio links here or the two guards fight. */
     var brand = document.querySelector('.brand');
     if (brand && !brand.querySelector('.mem-brandname')) {
       var bn = document.createElement('span'); bn.className = 'mem-brandname';

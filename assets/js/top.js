@@ -30,11 +30,11 @@
     '<span class="top-card__name">Brand Identity</span>' +
     '<span class="top-card__desc">Logo system, colours, typography and brand sheet — ready for signboard to social.</span>' +
     '<span class="top-card__meta"><span class="top-card__price">From $249</span><span class="top-card__go">See packages</span></span></a>' +
-    '<a class="top-card" href="' + WA_CARD + '" target="_blank" rel="noopener noreferrer"><span class="top-card__icon">' + ICONS.card + '</span>' +
+    '<a class="top-card" href="/business-card/"><span class="top-card__icon">' + ICONS.card + '</span>' +
     '<span class="top-card__name">Business Cards</span>' +
     '<span class="top-card__desc">Print-ready cards matched to your logo, front and back — QR, bleed and CMYK included.</span>' +
     '<span class="top-card__meta"><span class="top-card__price">Fixed quote</span><span class="top-card__go">See details</span></span></a>' +
-    '<a class="top-card" href="' + WA_BROCHURE + '" target="_blank" rel="noopener noreferrer"><span class="top-card__icon">' + ICONS.brochure + '</span>' +
+    '<a class="top-card" href="/brochure/"><span class="top-card__icon">' + ICONS.brochure + '</span>' +
     '<span class="top-card__name">Brochures &amp; Pamphlets</span>' +
     '<span class="top-card__desc">Menus, flyers and brochures that carry the same identity everywhere.</span>' +
     '<span class="top-card__meta"><span class="top-card__price">Fixed quote</span><span class="top-card__go">See details</span></span></a>' +
@@ -90,6 +90,19 @@
         '<a href="/brochure/" class="nav__link">Brochures</a>' +
         '<a href="#faq" class="nav__link">FAQ</a>';
     }
+    var mnav = document.querySelector(".mobile-nav");
+    if (mnav && !mnav.dataset.buyerNav) {
+      mnav.dataset.buyerNav = "1";
+      var cta = mnav.querySelector(".btn");
+      mnav.innerHTML =
+        '<a href="#work" class="mobile-nav__link">Work</a>' +
+        '<a href="/logo-design/" class="mobile-nav__link">Logo Design</a>' +
+        '<a href="/logo-design/#packages" class="mobile-nav__link">Packages</a>' +
+        '<a href="/business-card/" class="mobile-nav__link">Business Cards</a>' +
+        '<a href="/brochure/" class="mobile-nav__link">Brochures</a>' +
+        '<a href="#faq" class="mobile-nav__link">FAQ</a>';
+      if (cta) mnav.appendChild(cta);
+    }
     if (document.title.indexOf("Video Editing") > -1)
       document.title = "Natwar Rathore Creative World — Logo & Brand Identity Studio";
     document.querySelectorAll(".figure__label").forEach(function (el) {
@@ -134,9 +147,13 @@
   }
 
   function present() {
+    var nav = document.querySelector(".nav");
+    var mnav = document.querySelector(".mobile-nav");
     return document.querySelector(".top-gateway") &&
       document.querySelector(".top-ctaband") &&
-      document.querySelector(".cta__row .top-btn--primary");
+      document.querySelector(".cta__row .top-btn--primary") &&
+      (!nav || nav.dataset.buyerNav) &&
+      (!mnav || mnav.dataset.buyerNav);
   }
 
   function boot() {

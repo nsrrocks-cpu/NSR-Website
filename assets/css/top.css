@@ -115,3 +115,9 @@ section[aria-label="Video editing services"] p{font-size:.95rem}
 .top-industries a:focus-visible,.top-card:focus-visible,.top-btn:focus-visible{
   outline:3px solid #6a18f6;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.top-industries a{transition:none}.top-industries a:hover{transform:none}}
+
+/* ---------- theme toggle: never over open menu / footer logo ---------- */
+body:has(.nav__toggle[aria-expanded="true"]) .home-theme-toggle{
+  opacity:0!important;pointer-events:none!important}
+.site-footer{padding-bottom:150px}
+@media (max-width:820px){.site-footer{padding-bottom:170px}}
