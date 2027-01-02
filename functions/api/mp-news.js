@@ -89,16 +89,32 @@ async function handleNews(context) {
   const cacheKey = new Request('https://natwarrathore.in/api/mp-news?q=' + encodeURIComponent(q.toLowerCase()));
   if (cache) { const hit = await cache.match(cacheKey); if (hit) return hit; }
   let result = null, err = '';
-  // Race both sources in parallel: sequential 6s+6s hit Cloudflare's
-  // gateway timeout (plain 502) when Google was slow from the edge.
-  try { result = await Promise.any([fetchGoogle(q), fetchBing(q), fetchGdelt(q)]); }
-  catch (e) { err = (e.errors || [e]).map(x => String(x.message || x)).join('; '); }
+  // Race sources in parallel; on total failure retry the race once
+  // (transient upstream 502s seen live), then serve stale cache
+  // (up to 24h, labelled stale) instead of a hard 502.
+  for (let attempt = 0; attempt < 2 && !result; attempt++) {
+    try { result = await Promise.any([fetchGoogle(q), fetchBing(q), fetchGdelt(q)]); }
+    catch (e) { err = (e.errors || [e]).map(x => String(x.message || x)).join('; '); }
+  }
+  const staleKey = new Request('https://natwarrathore.in/api/mp-news-stale?q=' + encodeURIComponent(q.toLowerCase()));
+  if (!result && cache) {
+    const stale = await cache.match(staleKey);
+    if (stale) {
+      const body = await stale.json().catch(() => null);
+      if (body && body.ok) return json({ ...body, stale: true,
+        note: 'Showing last available headlines (sources briefly unavailable) — keyword sentiment, not a signal on its own.' }, 200, 'public, max-age=60');
+    }
+  }
   if (!result) return json({ ok: false, error: 'News sources unavailable right now (' + err + '). Tap Retry in a minute.' }, 502);
   const payload = { ok: true, q, source: result.source, fetchedAt: Date.now(),
     items: result.items, sentiment: sentimentSummary(result.items),
     note: 'Keyword headline sentiment — AI checks it and learns its measured value; not a signal on its own.' };
   const res = json(payload, 200, 'public, max-age=600');
-  if (cache && context.waitUntil) context.waitUntil(cache.put(cacheKey, res.clone()));
+  if (cache && context.waitUntil) {
+    context.waitUntil(cache.put(cacheKey, res.clone()));
+    context.waitUntil(cache.put(new Request('https://natwarrathore.in/api/mp-news-stale?q=' + encodeURIComponent(q.toLowerCase())),
+      json(payload, 200, 'public, max-age=86400')));
+  }
   return res;
 }
 export const _test = { sentimentOf, sentimentSummary, parseRss };

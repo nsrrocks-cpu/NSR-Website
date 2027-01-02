@@ -517,9 +517,9 @@ t('worker watchlist not truncated; env lanes union with expanded default', () =>
 });
 
 // Ensemble v2: 37 specialists, walk-forward, ON only if >1pp better
-t('ensemble: 60 specialists defined (42 + 18 momentum/sentiment/vol combos)', () => {
+t('ensemble: 72 specialists defined (60 + 12 market-maker)', () => {
   const keys = F.specKeysOf({ t: Date.UTC(2027,0,4,4,0), p: 0.56, pat: 'hammer', reg: 'bulltrend', ctx: 'neutral' }, 0, [], 'stock', '5m');
-  assert.strictEqual(Object.keys(keys).length, 60);
+  assert.strictEqual(Object.keys(keys).length, 72);
   assert.strictEqual(keys.patFamily, 'bull');
   assert.strictEqual(keys.inter, 'hammer|bulltrend');
 });
@@ -534,7 +534,7 @@ t('ensemble: pattern signal team beats champion and turns ON', () => {
   const out = F.ensembleStats(recs, 'stock', '5m');
   assert.ok(out.info.acc > out.info.ungatedAcc + 1, JSON.stringify(out.info));
   assert.ok(out.ensemble && out.ensemble.specStats.pattern, 'specStats shipped');
-  assert.strictEqual(out.info.specialists, 60);
+  assert.strictEqual(out.info.specialists, 72);
   assert.ok(out.info.evolution && out.info.evolution.challengersTested >= 8, 'recursive evolution challengers tested');
   assert.ok(Array.isArray(out.info.evolution.retired), 'retired specialists reported');
 });
@@ -661,4 +661,30 @@ t('speed candle parsers: Bybit/Gate/Binance formats', () => {
   assert.deepStrictEqual(g, [{ t: 1700000000000, o: 10, h: 12, l: 9, c: 11, v: 5 }]);
   const m = W.parseBinanceKlines([[1700000000000, '10', '12', '9', '11', '5']]);
   assert.deepStrictEqual(m, [{ t: 1700000000000, o: 10, h: 12, l: 9, c: 11, v: 5 }]);
+});
+
+t('market-maker buckets: sweep/trap/flow/vwap/zone + pack roundtrip', () => {
+  const cs = [];
+  for (let i = 0; i < 25; i++) cs.push({ t: i * 60000, o: 100, h: 101, l: 99, c: 100, v: 10 });
+  cs.push({ t: 25 * 60000, o: 100, h: 103, l: 99.5, c: 100.5, v: 30 }); // sweep up + absorb
+  const mm = W.marketMakerAt(cs, 25, 'crowded-long');
+  assert.strictEqual(mm.mmSweep, 'sweep-up');
+  assert.strictEqual(mm.mmCrowd, 'crowded-long');
+  assert.ok(mm.mmVwap && mm.mmZone);
+  const r = { t: 1798900000000 - (1798900000000 % 60000), p: 0.55, y: 0, b: 0.5, pat: 'hammer', reg: 'range', vol: 'vol-hi', ...mm };
+  const back = W.unpackSpeedRecord(W.packSpeedRecord(r));
+  assert.strictEqual(back.mmSweep, 'sweep-up');
+  assert.deepStrictEqual(F.unpackSpeedRecord(W.packSpeedRecord(r)), back);
+  const keys = F.specKeysOf({ t: 0, p: 0.55, ...mm }, 0, [], 'crypto', '15m');
+  assert.strictEqual(keys.mmSweep, 'sweep-up');
+  assert.ok('mmFlowReg' in keys && 'mmZonePat' in keys);
+  const cleaned = F.cleanRecord({ t: Date.now() - 60000, p: 0.55, y: 1, pat: 'hammer', reg: 'range', mmSweep: 'sweep-up', mmFlow: 'evil' }, true);
+  assert.strictEqual(cleaned.mmSweep, 'sweep-up');
+  assert.strictEqual(cleaned.mmFlow, undefined);
+});
+t('small sample building + dead pairs', () => {
+  const st = F.calcStats(Array.from({ length: 7 }, (_, i) => ({ t: i * 60000, p: 0.4, y: 1, b: 0.5, pat: 'none', reg: 'range' })), 'X', 'crypto', '15m');
+  assert.strictEqual(st.building, true);
+  assert.strictEqual(st.accDisplay, null);
+  assert.ok(W.SPEED_DEAD.has('ZROTRY') && W.SPEED_DEAD.has('EWJBUSDT'));
 });

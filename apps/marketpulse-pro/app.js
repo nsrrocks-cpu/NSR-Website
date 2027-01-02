@@ -1161,7 +1161,9 @@ function computeChances(candles, ind, scores, ai) {
           var curRange = candles[lastIdx] && candles[lastIdx].c > 0 ? (candles[lastIdx].h - candles[lastIdx].l) / candles[lastIdx].c : 0;
           if (avgRange > 0) volNow = curRange > avgRange * 1.4 ? 'vol-hi' : curRange < avgRange * 0.7 ? 'vol-lo' : 'vol-med';
         } catch (e) {}
-        serverAdj = aiMemoryAdjust(finalP / 100, mem, patNow, regNow, prevUpNow, volNow);
+        var mmNow = null;
+        try { mmNow = marketMakerNow(candles, lastIdx); } catch (e) {}
+        serverAdj = aiMemoryAdjust(finalP / 100, mem, patNow, regNow, prevUpNow, volNow, mmNow);
         if (serverAdj.applied) finalP = serverAdj.p * 100;
         out.memory = {
           n: mem.n || 0, applied: !!serverAdj.applied, adjPp: serverAdj.adjPp || 0,
@@ -3683,7 +3685,47 @@ function workerPatternAt(candles, i) {
   if (c.c < c.o && body / range > 0.7) return 'strong-bear';
   return 'none';
 }
-function aiMemoryAdjust(p, mem, pattern, regime, prevUp, volNow) {
+
+/* Market-maker buckets live (same definitions as worker
+ * marketMakerAt): sweep / trap / absorption-accumulation / VWAP
+ * deviation / supply-demand zone, from candles up to idx only. */
+function marketMakerNow(candles, idx) {
+  var cur = candles[idx]; if (!cur || !(cur.c > 0)) return null;
+  var out = {}, hi = -Infinity, lo = Infinity, volSum = 0, volN = 0, pv = 0, vv = 0, rangeSum = 0;
+  for (var k = Math.max(0, idx - 20); k < idx; k++) {
+    var c = candles[k]; if (!c || !(c.c > 0)) continue;
+    hi = Math.max(hi, c.h); lo = Math.min(lo, c.l);
+    if (c.v > 0) { volSum += c.v; volN += 1; pv += c.c * c.v; vv += c.v; }
+    rangeSum += (c.h - c.l) / c.c;
+  }
+  if (!isFinite(hi) || !isFinite(lo)) return null;
+  var rng = Math.max(cur.h - cur.l, 1e-12), closeLoc = (cur.c - cur.l) / rng;
+  var avgVol = volN ? volSum / volN : 0;
+  var volRatio = avgVol > 0 && cur.v > 0 ? cur.v / avgVol : null;
+  if (cur.h > hi && cur.c < hi) out.mmSweep = 'sweep-up';
+  else if (cur.l < lo && cur.c > lo) out.mmSweep = 'sweep-down';
+  if (cur.c > hi && closeLoc < 0.55) out.mmTrap = 'trap-up';
+  else if (cur.c < lo && closeLoc > 0.45) out.mmTrap = 'trap-down';
+  else if (cur.c > hi) out.mmTrap = 'breakout-up';
+  else if (cur.c < lo) out.mmTrap = 'breakout-down';
+  var body = Math.abs(cur.c - cur.o) / rng, avgRange = rangeSum / 20;
+  var tight = avgRange > 0 && (hi - lo) / cur.c < avgRange * 6;
+  if (volRatio != null && volRatio >= 2 && body <= 0.25) out.mmFlow = closeLoc >= 0.5 ? 'absorb-sell' : 'absorb-buy';
+  else if (volRatio != null && volRatio >= 2.5 && body >= 0.7) out.mmFlow = cur.c >= cur.o ? 'climax-up' : 'climax-down';
+  else if (tight && volRatio != null && volRatio >= 1.3)
+    out.mmFlow = closeLoc >= 0.55 ? 'accumulation' : closeLoc <= 0.45 ? 'distribution' : 'range-build';
+  if (vv > 0) {
+    var vwap = pv / vv, dev = (cur.c - vwap) / vwap, band = Math.max(avgRange * 0.8, 0.001);
+    out.mmVwap = dev > band ? 'vwap-far-above' : dev < -band ? 'vwap-far-below' : dev >= 0 ? 'vwap-above' : 'vwap-below';
+  }
+  var near = Math.max(avgRange * 0.5, 0.0005);
+  if (Math.abs(cur.c - lo) / cur.c <= near) out.mmZone = 'demand-zone';
+  else if (Math.abs(cur.c - hi) / cur.c <= near) out.mmZone = 'supply-zone';
+  else if (cur.c > hi) out.mmZone = 'above-supply';
+  else if (cur.c < lo) out.mmZone = 'below-demand';
+  return out;
+}
+function aiMemoryAdjust(p, mem, pattern, regime, prevUp, volNow, mmNow) {
   var base = clamp(p == null ? 0.5 : p, 0.02, 0.98);
   if (!mem || !(mem.n >= 16)) return { p: base, applied: false, adjPp: 0, note: '', bucket: null, gateBlocked: false, blendApplied: false, interApplied: false };
   var n = mem.n | 0, adj = 0, parts = [];
@@ -3878,7 +3920,13 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp, volNow) {
       hourReg: JE('h' + Math.floor(hrE / 2), regKeyE),
       hourPat: JE('h' + Math.floor(hrE / 2), patKeyE),
       minReg: JE('mq' + Math.floor(minE / 15), regKeyE),
-      prev3: null, patPrev2: null, regPrev2: null
+      prev3: null, patPrev2: null, regPrev2: null,
+      mmSweep: (mmNow && mmNow.mmSweep) || null, mmTrap: (mmNow && mmNow.mmTrap) || null,
+      mmFlow: (mmNow && mmNow.mmFlow) || null, mmVwap: (mmNow && mmNow.mmVwap) || null,
+      mmZone: (mmNow && mmNow.mmZone) || null, mmCrowd: (mmNow && mmNow.mmCrowd) || null,
+      mmSweepReg: JE(mmNow && mmNow.mmSweep, regKeyE), mmTrapReg: JE(mmNow && mmNow.mmTrap, regKeyE),
+      mmFlowReg: JE(mmNow && mmNow.mmFlow, regKeyE), mmFlowVol: JE(mmNow && mmNow.mmFlow, volNow),
+      mmVwapReg: JE(mmNow && mmNow.mmVwap, regKeyE), mmZonePat: JE(mmNow && mmNow.mmZone, patKeyE)
     };
     var wSumE = 0, pSumE = 0, votersE = 0;
     var specVotesE = [];
@@ -3888,13 +3936,18 @@ function aiMemoryAdjust(p, mem, pattern, regime, prevUp, volNow) {
         var bucket = k && mem.ensemble.specStats[name] ? mem.ensemble.specStats[name][k] : null;
         if (bucket && bucket.n >= 20 && bucket.upPct != null && w > 0) {
           var ww = w * (bucket.n / (bucket.n + 30));
+          var cfgE = mem.ensemble.config;
+          if (cfgE && cfgE.exp && cfgE.exp !== 1) ww = Math.pow(ww, cfgE.exp);
           wSumE += ww; pSumE += ww * (bucket.upPct / 100); votersE += 1;
           specVotesE.push({ name: name, key: k, weight: ww, upPct: bucket.upPct, n: bucket.n });
         }
       });
     }
     if (wSumE > 0) {
-      var ensP = pSumE / wSumE;
+      var cfgE2 = mem.ensemble.config;
+      var ensP = (cfgE2 && cfgE2.champW)
+        ? (cfgE2.champW * base + pSumE) / (cfgE2.champW + wSumE)
+        : pSumE / wSumE;
       var ensAdj = clamp((ensP - mem.baseUp / 100) * 0.5, -0.06, 0.06);
       if (Math.abs(ensAdj) >= 0.001) {
         adj += ensAdj; ensembleApplied = true;
@@ -7189,7 +7242,7 @@ function alertPriority(good) { return good === 'urgent' || good === false ? 3 : 
    ATR-scaled brackets; AI hit-rate = direction calls resolved locally. */
 function hitRateLine(main, la, lf, selective, serverMem) {
   var parts = [];
-  if (serverMem && serverMem.acc != null && serverMem.n) parts.push('Past calls right: ' + serverMem.acc + '% of ' + serverMem.n);
+  if (serverMem && serverMem.acc != null && serverMem.n >= 30) parts.push('Past calls right: ' + serverMem.acc + '% of ' + serverMem.n);
   else if (la && la.n >= 10) parts.push('Past calls right: ' + Math.round(la.hits / la.n * 100) + '% of ' + la.n + ' (this browser)');
   else parts.push('Past calls right: still building');
   if (main && main.chance != null) parts.push('target before stop: ' + main.chance + '% of ' + (main.chanceN || 0) + ' past tries');
