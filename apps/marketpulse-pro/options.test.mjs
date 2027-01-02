@@ -228,4 +228,41 @@ await t('app nudge: capped ±2pp, stale = 0, never crosses TAKE gate alone', () 
   assert.strictEqual(MP.applyOptionsNudge(55, 2), 57); // already past gate: full nudge
 });
 
+await t('options row paints when EOD fetch resolves after first card render (closed market)', async () => {
+  const store = { mp_sound: 'false' };
+  const els = {};
+  const fakeEl = (id) => els[id] || (els[id] = { id, hidden: true, innerHTML: '', textContent: '', className: '', style: {}, dataset: {}, addEventListener() {}, appendChild() {}, remove() {}, setAttribute() {} });
+  let calls = 0;
+  const payload = { ok: true, symbol: 'NIFTY', asOf: '2027-01-01', stale: false, freshness: 'EOD · previous session 2027-01-01',
+    signals: { pcrOi: 0.7905, nearAtm: { pcrOi: 0.9035 }, maxPain: 25300, maxPainDistPct: 0.1,
+      resistance: { strike: 26500 }, support: { strike: 25000 }, frontExpiry: '2027-01-05', daysToExpiry: 3 } };
+  const sandbox = {
+    console, setTimeout, clearTimeout, setInterval, clearInterval, AbortController,
+    localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }, key: () => null, get length() { return 0; } },
+    document: { getElementById: (id) => (id === 'chartCanvas' ? null : fakeEl(id)), createElement: () => fakeEl('tmp' + Math.random()), querySelectorAll: () => [], documentElement: {}, hidden: false },
+    navigator: {}, location: { search: '' }, URLSearchParams,
+    fetch: (url) => { calls++; assert.ok(String(url).includes('/api/mp-options?symbol=NIFTY'));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) }); },
+    WebSocket: class { constructor() { this.readyState = 1; } send() {} close() {} }
+  };
+  sandbox.window = sandbox; sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8'), sandbox, { filename: 'app.js' });
+  const MP = sandbox.window.MP, S = MP.state;
+  S.mode = 'stock'; S.symbol = '^NSEI'; S.tf = '5m'; S._loading = false; S.ind = null; S.chances = null;
+  S.candles = Array.from({ length: 10 }, (_, i) => ({ t: 1700000000000 + i * 300000, o: 25270, h: 25290, l: 25260, c: 25275.5, v: 1000 }));
+  S.meta = { price: 25275.5, currency: '₹', liveTime: Date.now() - 3600000 };
+  S.lastTickAt = S.meta.liveTime;
+  S.tradePlan = { dir: 1, score: 60, oddsUp: 52, atr: 50,
+    main: { dir: 1, trigger: 25300, stop: 25200, target1: 25400, target2: 25500, rr: 2, chance: 55, chanceN: 10, chanceOpen: 0 } };
+  MP.maybeRenderIntradayCard(true); // first render, fetch not resolved yet
+  assert.ok(els.intradayCard.innerHTML.includes('could not be loaded'), 'pre-fetch note shown');
+  await MP.refreshOptionsEod();
+  assert.strictEqual(calls, 1);
+  assert.ok(els.intradayCard.innerHTML.includes('Options EOD (PCR / max pain)'), 'row painted after fetch');
+  assert.ok(els.intradayCard.innerHTML.includes('PCR(OI) 0.79'), 'PCR value painted');
+  assert.ok(els.intradayCard.innerHTML.includes('max pain'), 'max pain painted');
+  assert.ok(!els.intradayCard.innerHTML.includes('could not be loaded'), 'failure note gone');
+});
+
 console.log('\nAll ' + n + ' options tests passed.');
