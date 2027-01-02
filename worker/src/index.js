@@ -655,12 +655,29 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
       fastLearner: true,
       updatedAt: Date.now()
     });
-    if (JSON.stringify(model.weights) !== JSON.stringify(state.model && state.model.weights)) {
+    // Worker-computed validation so acc/nVal are never null just because
+    // the page was closed; page-posted validation (when present) wins.
+    if (model.acc == null && state.records.length) {
+      const st = statsFor(state.records);
+      model.acc = st.acc; model.baseAcc = st.baseAcc;
+      model.brierSkill = st.brierSkill; model.nVal = st.n;
+      model.validationSource = "worker-replay";
+    }
+    if (JSON.stringify(model) !== JSON.stringify(state.model || null)) {
       state.model = model;
       modelChanged = true;
     }
   }
-  if (added > 0 || modelChanged) await kv.put(key, JSON.stringify(state)); // write only on change (KV quota)
+  // Context from the newest resolved record when the page never posted one.
+  let contextChanged = false;
+  if (!state.context && state.records.length) {
+    const last = state.records[state.records.length - 1];
+    if (last.reg || last.pat) {
+      state.context = { regime: last.reg || "", pattern: last.pat || "", source: "worker", at: last.t };
+      contextChanged = true;
+    }
+  }
+  if (added > 0 || modelChanged || contextChanged) await kv.put(key, JSON.stringify(state)); // write only on change (KV quota)
   return { key, symbol: item.symbol, tf: item.tf, added, total: state.records.length, stats: statsFor(state.records), learnedSamples: incoming.learnedSamples || 0 };
 }
 

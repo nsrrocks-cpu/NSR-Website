@@ -96,7 +96,7 @@ function cleanRecord(raw) {
   const t = Number(raw.t);
   const p = Number(raw.p);
   const y = Number(raw.y);
-  if (!isFinite(t) || t < 946684800000 || t > Date.now() + 3 * 86400000) return null;
+  if (!isFinite(t) || t < 946684800000 || t > Date.now() + 5 * 60000) return null; // future candles = poisoning, reject
   if (!isFinite(p) || p < 0 || p > 1) return null;
   if (y !== 0 && y !== 1) return null;
   const b = raw.b != null && isFinite(Number(raw.b)) ? Math.max(0, Math.min(1, Number(raw.b))) : null;
