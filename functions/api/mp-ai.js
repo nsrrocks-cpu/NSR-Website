@@ -81,7 +81,10 @@ function normTf(v) {
 }
 
 function cleanPattern(v) {
-  return String(v || "").replace(/[^A-Za-z0-9 ()/&.-]/g, "").trim().slice(0, 40);
+  // Canonical slug ("Bullish Engulfing" -> "bullish-engulfing") so page
+  // pattern names match Worker pattern names in one shared bucket.
+  // Before this, pattern-history learning never matched and never applied.
+  return String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 }
 
 function cleanRegime(v) {
@@ -121,7 +124,7 @@ function cleanModel(raw) {
     samples: Math.max(0, Math.min(1000000, Math.round(Number(raw.samples) || 0))),
     edge1: !!raw.edge1,
     edge5: !!raw.edge5,
-    weights: Array.isArray(raw.weights)
+    weights: Array.isArray(raw.weights) && raw.weights.length
       ? raw.weights.slice(0, 16).map((w) => num(w, -1.5, 1.5)).filter((w) => w != null)
       : null,
     fastLearner: !!raw.fastLearner
@@ -309,10 +312,22 @@ function mergeIncoming(state, incoming, model, context) {
       added += 1;
     }
   }
-  const modelChanged = !!model && JSON.stringify(model) !== JSON.stringify(state.model);
+  // Merge models field-wise: page sends validation without weights,
+  // Worker sends weights without validation — neither may erase the
+  // other (live symptom was acc:null, nVal:0 beside fresh weights).
+  let mergedModel = state.model || null;
+  if (model) {
+    mergedModel = Object.assign({}, state.model || {});
+    Object.keys(model).forEach((k) => {
+      const v = model[k];
+      if (v != null && v !== 0 && v !== false && !(Array.isArray(v) && !v.length)) mergedModel[k] = v;
+      else if (!(k in mergedModel)) mergedModel[k] = v;
+    });
+  }
+  const modelChanged = !!model && JSON.stringify(mergedModel) !== JSON.stringify(state.model);
   const contextChanged = !!context && JSON.stringify(context) !== JSON.stringify(state.context);
   if (added) state.records = Array.from(byT.values()).sort((a, b) => a.t - b.t).slice(-MAX_RECORDS);
-  if (modelChanged) state.model = model;
+  if (modelChanged) state.model = mergedModel;
   if (contextChanged) state.context = context;
   if (added || modelChanged || contextChanged) {
     state.updatedAt = Date.now();
@@ -650,3 +665,6 @@ export async function onRequestPost({ request, env }) {
     memory: memoryPayload(state, stats, globalSummary, true)
   });
 }
+
+/* Exported for local logic tests only; harmless in production. */
+export const _test = { cleanPattern, cleanModel, mergeIncoming, calcStats };

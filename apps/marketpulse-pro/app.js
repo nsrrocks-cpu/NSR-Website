@@ -3280,8 +3280,12 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
   }
   var bucket = null;
   try {
-    if (pattern && mem.patternStats && mem.patternStats[pattern] && mem.patternStats[pattern].n >= 20) {
-      bucket = { type: 'pattern', name: pattern, s: mem.patternStats[pattern] };
+    // Server stores pattern buckets as slugs ("bullish-engulfing");
+    // page pattern names are display form ("Bullish Engulfing").
+    var patKey = pattern ? String(pattern).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : '';
+    var patStat = mem.patternStats ? (mem.patternStats[patKey] || mem.patternStats[pattern] || null) : null;
+    if (pattern && patStat && patStat.n >= 20) {
+      bucket = { type: 'pattern', name: pattern, s: patStat };
     } else if (regime && mem.regimeStats) {
       var regKey = regime;
       var regStat = mem.regimeStats[regKey] || mem.regimeStats[String(regime).toLowerCase()] || null;
@@ -3307,6 +3311,17 @@ function aiMemoryAdjust(p, mem, pattern, regime) {
   adj = clamp(adj, -0.05, 0.05);
   var applied = Math.abs(adj) >= 0.002;
   var pOut = clamp(base + (applied ? adj : 0), 0.03, 0.97);
+  // Recent-drift shrink: poor last-20 form (<45%) means regime may have
+  // shifted — pull odds toward 50% rather than full confidence.
+  if (mem.recent && mem.recent.acc != null && mem.recent.n >= 8 && mem.recent.acc < 45) {
+    var driftStrength = Math.min(0.5, (50 - mem.recent.acc) / 50);
+    var shrunk = clamp(0.5 + (pOut - 0.5) * (1 - driftStrength), 0.03, 0.97);
+    if (Math.abs(shrunk - pOut) >= 0.001) {
+      pOut = shrunk;
+      applied = true;
+      parts.push('recent form ' + mem.recent.acc + '% — odds pulled toward 50%');
+    }
+  }
   var adjPp = Math.round((pOut - base) * 1000) / 10;
   return {
     p: pOut, applied: applied, adjPp: adjPp,

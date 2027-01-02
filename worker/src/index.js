@@ -23,7 +23,7 @@ const PREFIX = "mp-ai:v2:";
 const GLOBAL_KEY = PREFIX + "global";
 const LAST_RUN_KEY = "mp-worker:v1:last-run";
 const MAX_RECORDS = 1200; // fast learner: 5x deeper memory per symbol
-const MAX_BATCH = 600; // records learned per symbol per visit (was 80)
+const MAX_BATCH = 1200; // records learned per symbol per visit — fills memory to MAX_RECORDS cap (was 600, memory stuck ~600)
 const MAX_SYMBOLS = 160;
 
 const DEFAULT_WATCHLIST = [
@@ -156,7 +156,7 @@ const CONTEXT_KEY = "mp-context:v1:latest";
 const CONTEXT_HISTORY_KEY = "mp-context:v1:history";
 
 const TF_MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
-const TF_RANGE = { "1m": "5d", "5m": "1mo", "15m": "1mo", "1h": "3mo", "4h": "3mo", "1d": "1y" }; // deeper history = more lessons per fetch
+const TF_RANGE = { "1m": "5d", "5m": "3mo", "15m": "3mo", "1h": "1y", "4h": "1y", "1d": "2y" }; // Yahoo caps intraday depth server-side; wider range = deepest legal history it will return // deeper history = more lessons per fetch
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -259,14 +259,24 @@ async function fetchBinanceCandles(symbol, tf) {
   let lastErr = null;
   for (const host of ["api.binance.com", "data-api.binance.vision"]) {
     try {
-      const url = "https://" + host + "/api/v3/klines?symbol=" + encodeURIComponent(symbol) +
-        "&interval=" + interval + "&limit=1000";
-      const res = await fetch(url, { headers: { "Accept": "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
-      if (!res.ok) throw new Error("Binance HTTP " + res.status);
-      const rows = await res.json();
-      if (!Array.isArray(rows) || rows.length < 60) throw new Error("Binance too few candles");
-      return rows.map((r) => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }))
-        .filter((c) => isFinite(c.c) && c.c > 0);
+      // Paginate two pages (public API, limit 1000/page) so replay keeps
+      // ~2000 candles of experience instead of the last 1000 only.
+      const byT = new Map();
+      let endTime = null;
+      for (let page = 0; page < 2; page++) {
+        const url = "https://" + host + "/api/v3/klines?symbol=" + encodeURIComponent(symbol) +
+          "&interval=" + interval + "&limit=1000" + (endTime ? "&endTime=" + endTime : "");
+        const res = await fetch(url, { headers: { "Accept": "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+        if (!res.ok) throw new Error("Binance HTTP " + res.status);
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length) break;
+        for (const r of rows) byT.set(r[0], { t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] });
+        endTime = rows[0][0] - 1;
+        if (rows.length < 1000) break;
+      }
+      const candles = Array.from(byT.values()).filter((c) => isFinite(c.c) && c.c > 0).sort((a, b) => a.t - b.t);
+      if (candles.length < 60) throw new Error("Binance too few candles");
+      return candles;
     } catch (e) { lastErr = e; }
   }
   throw lastErr || new Error("Binance fetch failed");
@@ -413,6 +423,16 @@ function groupBias(stat, cap) {
   return Math.max(-cap, Math.min(cap, (stat.up / stat.n - 0.5) * 0.2 * shrink));
 }
 
+/* Recent-drift shrink: when the last-20 hit rate is poor (<45%), the
+ * market regime has likely shifted — pull odds toward 50% instead of
+ * speaking with the same confidence (BTC recent-20 was 30% live while
+ * odds stayed full-strength). Uses only already-resolved outcomes. */
+function driftShrink(p, recentAcc, recentN) {
+  if (recentAcc == null || recentN < 8 || recentAcc >= 45) return p;
+  const strength = Math.min(0.5, (50 - recentAcc) / 50); // 30% recent -> 0.4
+  return Math.round((0.5 + (p - 0.5) * (1 - strength)) * 10000) / 10000;
+}
+
 function baseRateUp(candles, i, lookback = 60) {
   let up = 0, n = 0;
   for (let k = Math.max(1, i - lookback + 1); k <= i; k++) {
@@ -450,7 +470,7 @@ function snapshotFeatures(ctx) {
     fearGreed: num(src.fearGreed, "value"),
     vix: num(src.vix, "value"),
     us10y: num(src.us10y, "value"),
-    funding: num(src.binanceFunding, "fundingRate"),
+    funding: num(src.binanceFunding, "fundingRate") ?? num(src.bybitLinear, "fundingRate"), // Binance futures 403s from some regions; Bybit funding was fetched but unused
     btcDominance: num(src.coinGecko, "btcDominance"),
     btcSpreadPct: num(src.btcCrossExchange, "spreadPct")
   };
@@ -463,6 +483,7 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
   // built ONLY from candles earlier than the one being predicted.
   const weights = PRIOR_WEIGHTS.slice();
   const patStats = {}, regStats = {};
+  const recentHits = []; // last-20 outcomes for drift shrink (past only)
   let nSeen = 0;
   for (let i = 50; i + 1 < candles.length; i++) {
     const cur = candles[i], nx = candles[i + 1];
@@ -494,7 +515,13 @@ function resolvedRecords(candles, tf, nowMs, ctxHistory, priorRecords) {
       p += groupBias({ n, up }, 0.03);
     }
     p = Math.round(Math.max(0.35, Math.min(0.65, p)) * 10000) / 10000;
+    if (recentHits.length >= 8) {
+      const rAcc = recentHits.reduce((s, v) => s + v, 0) / recentHits.length * 100;
+      p = driftShrink(p, rAcc, recentHits.length);
+    }
     const y = nx.c > cur.c ? 1 : 0;
+    recentHits.push((p >= 0.5 ? 1 : 0) === y ? 1 : 0);
+    if (recentHits.length > 20) recentHits.shift();
     const rec = { t: cur.t, p, y, b: baseRateUp(candles, i), pat, reg };
     if (bucket) rec.ctx = bucket;
     out.push(rec);
@@ -620,12 +647,14 @@ async function learnFromCandles(env, item, candles, nowMs, ctxHistory) {
   // health endpoint can show what the model has learned (same KV write).
   let modelChanged = false;
   if (incoming.learnedWeights) {
-    const model = {
+    // Merge, never overwrite: keep page-sent validation (acc/nVal/auc)
+    // alongside worker weights — previously each side erased the other.
+    const model = Object.assign({}, state.model || {}, {
       weights: incoming.learnedWeights,
       samples: incoming.learnedSamples || 0,
       fastLearner: true,
       updatedAt: Date.now()
-    };
+    });
     if (JSON.stringify(model.weights) !== JSON.stringify(state.model && state.model.weights)) {
       state.model = model;
       modelChanged = true;
@@ -687,14 +716,28 @@ async function scanContext(env, now) {
   });
   for (const [name, series] of [["us10y", "DGS10"], ["vix", "VIXCLS"], ["dollarIndex", "DTWEXBGS"]]) {
     await grab(name, async () => {
-      const r = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + series, { headers: { "Accept": "text/csv" } });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      const lines = (await r.text()).trim().split("\n");
-      for (let i = lines.length - 1; i > 0; i--) {
-        const [date, val] = lines[i].split(",");
-        if (val && val !== "." && isFinite(+val)) return { value: +val, date, source: "FRED " + series };
+      try {
+        const r = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + series, { headers: { "Accept": "text/csv" } });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const lines = (await r.text()).trim().split("\n");
+        for (let i = lines.length - 1; i > 0; i--) {
+          const [date, val] = lines[i].split(",");
+          if (val && val !== "." && isFinite(+val)) return { value: +val, date, source: "FRED " + series };
+        }
+        throw new Error("no value");
+      } catch (e) {
+        // FRED has returned HTTP 520 live, starving the high-VIX context
+        // bucket. Stooq's free daily CSV is the legal fallback for VIX.
+        if (name !== "vix") throw e;
+        const r2 = await fetch("https://stooq.com/q/d/l/?s=%5Evix&i=d", { headers: { "Accept": "text/csv" } });
+        if (!r2.ok) throw new Error("FRED " + e.message + "; Stooq HTTP " + r2.status);
+        const lines2 = (await r2.text()).trim().split("\n");
+        for (let i = lines2.length - 1; i > 0; i--) {
+          const c = lines2[i].split(",");
+          if (c[4] && isFinite(+c[4])) return { value: +c[4], date: c[0], source: "Stooq ^VIX (FRED fallback)" };
+        }
+        throw new Error("FRED " + e.message + "; Stooq no value");
       }
-      throw new Error("no value");
     });
   }
   await grab("nseEod", async () => {
@@ -1002,4 +1045,4 @@ export default {
 };
 
 /* Exported for local syntax/logic tests only; harmless in production. */
-export const _test = { parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };
+export const _test = { driftShrink, TF_RANGE, parseWatchlist, isMarketWindow, predictUp, baseRateUp, resolvedRecords, mergeRecords, sanitizeState, statsFor, runLearning, patternAt, contextBucket, snapshotFeatures, SOURCES, DISCOVERY_CANDIDATES, featuresAt, learnStep, groupBias, aggregateCandles, PRIOR_WEIGHTS, MAX_RECORDS, MAX_BATCH };
