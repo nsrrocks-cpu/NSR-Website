@@ -80,3 +80,9 @@
 
 /partials/*
   X-Robots-Tag: noindex, nofollow
+
+/apps/marketpulse-pro/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/apps/marketpulse-pro/index.html
+  Cache-Control: public, max-age=0, must-revalidate
